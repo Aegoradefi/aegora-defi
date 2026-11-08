@@ -1,3 +1,7 @@
+# 공식 원격 확인 후 보충
+
+공식 Aegis 링크가 제공되어 ZIP 814개 파일의 일치를 확인했다. 최신 공식 추가 소스 24개도 별도로 가져왔다. 최신 출처·브랜치·이력은 [HISTORY.md](HISTORY.md)를 기준으로 한다. 아래 내용은 최초 ZIP import 당시의 기록이다.
+
 # Aegis 스냅샷에서 Aegora로 이어가기
 
 대상 저장소: Aegoradefi/aegora-defi

@@ -15,14 +15,16 @@ Aegora는 이지스의 수호 개념을 계승하고, 공동 저축·상호부�
 
 ## 현재 상태
 
-사용자가 제공한 Aegis V3 ZIP을 바탕으로 초기 검토를 진행했습니다. 실제 소스는 Olympus V3 기반이 중심이며, README에 설명된 Aegis 전용 구현 다수가 포함되어 있지 않습니다. Aegora의 공동 저축 및 조합 기능은 앞으로 구현할 목표이며 현재 완성된 기능이 아닙니다.
+사용자가 제공한 Aegis V3 ZIP의 814개 파일이 공식 원격의 `b02cad49` 커밋과 모두 일치함을 확인했습니다. 이후 공식 `7a938cb9` 커밋에 추가된 ATH·Membership·스테이킹·Treasury 등 Solidity 24개를 가져와 현재 원본 기반 Solidity는 551개입니다. 직접 포크 원본은 OlympusDAO/olympus-v3입니다. Aegora의 공동 저축 및 조합 기능은 앞으로 구현할 목표이며 현재 완성된 기능이 아닙니다.
 
-원본 Solidity 527개 파일을 보존했습니다. 기초 라이브러리 일부 기능 123개 검사와 원본 ILO의 테스트 대역 연결 19개 검사가 로컬 EVM에서 통과했습니다. 기존 Foundry 테스트 192개와 전체 프로토콜 통합 검증은 미실행 상태입니다.
+ZIP 기준 Solidity 527개 파일을 변경 없이 보존하고 공식 추가 소스 24개를 연결했습니다. 추가된 24개 파일은 아직 실행 검증하지 않았습니다. 기초 라이브러리 일부 기능 123개 검사와 원본 ILO의 테스트 대역 연결 19개 검사가 로컬 EVM에서 통과했습니다. 기존 Foundry 테스트 192개와 전체 프로토콜 통합 검증은 미실행 상태입니다.
 
 ## 검토 자료와 실행
 
 - [1차 검토 보고서](bottom-up/REPORT.md)
-- [전체 함수·의존 파일 목록](bottom-up/FUNCTIONS.md)
+- [ZIP 기준 함수·의존 파일 목록](bottom-up/FUNCTIONS.md)
+- [공식 추가 소스 24개 기능 목록](bottom-up/AEGIS_FUNCTIONS.md)
+- [원격 출처 및 과거 이력](bottom-up/HISTORY.md)
 - [개발 체크리스트](bottom-up/PLAN.md)
 - [원본 파일 무결성 기록](bottom-up/source-integrity.json)
 
@@ -34,7 +36,7 @@ npm test
 
 ## 출처 및 라이선스
 
-기존 README는 `UPSTREAM_README.md`에 보존합니다. 원본 ZIP의 커밋 표기는 `b02cad4911fd2914a2298ad97fd20053994e03e3`이며 원격 저장소·실제 배포 코드와의 일치는 확인하지 않았습니다.
+기존 README는 `UPSTREAM_README.md`에 보존합니다. 원본 ZIP은 공식 [aegis-defi/aegis-defi-v3](https://github.com/aegis-defi/aegis-defi-v3)의 `b02cad4911fd2914a2298ad97fd20053994e03e3`와 파일 전체가 일치합니다. 공식 추가 소스는 `7a938cb9b54bdc21b9734518335c0a6e33839602`에 고정합니다. 실제 배포 코드와의 일치는 아직 확인하지 않았습니다.
 
 기존 파일의 SPDX 및 저작권 표기를 유지합니다. 원본에는 AGPL 계열·MIT·BUSL-1.1·UNLICENSED 등 여러 표기가 포함되어 있으므로 전체 코드를 하나의 신규 라이선스로 재지정하지 않습니다.
 
@@ -43,10 +45,11 @@ npm test
 ## 브랜치 운영
 
 - `aegis-original`: 제공된 Aegis ZIP의 원본 스냅샷. 원본 비교 기준으로 보존합니다.
+- `aegis-upstream`: 공식 Aegis `7a938cb9`까지의 소스 스냅샷을 보존합니다.
 - `develop`: Aegora의 기능별 구현·테스트·통합을 진행합니다.
 - `main`: 검토 및 검증을 마친 변경을 통합합니다. 초기 업로드는 draft PR에서 검토합니다.
 
-원본 ZIP에는 Git 변경 이력이 없으므로 과거 이력을 가져온 fork는 아닙니다. 원본 커밋 표기와 파일 해시는 `bottom-up/IMPORT.md`와 `bottom-up/source-integrity.json`에 기록합니다.
+공식 원격의 과거 Git 이력을 조회·확보했고 출처를 기록했습니다. Aegora 저장소 자체는 스냅샷 import로 시작했으며 과거 커밋 3,966개를 Aegora의 Git 부모 이력으로 이식한 것은 아닙니다. 원본 커밋 표기와 파일 해시는 `bottom-up/IMPORT.md`와 `bottom-up/source-integrity.json`에 기록합니다.
 
 ## 현재 전체 검사 상태
 

@@ -1,0 +1,1144 @@
+{
+  "upstream_commit": "7a938cb9b54bdc21b9734518335c0a6e33839602",
+  "files": [
+    {
+      "path": "contracts/ATH.sol",
+      "blob_sha": "b448f872532e4fee6c2c3043abd4533e0e39b55f",
+      "sha256": "e89ff2f7c9d192e0e73d8d34d6a2c3d5f5b88336f783dcb1dc8f0b7d6954d2e6",
+      "functions": [
+        {
+          "line": 24,
+          "signature": "constructor()"
+        },
+        {
+          "line": 28,
+          "signature": "function initialize(address admin_) external initializer"
+        },
+        {
+          "line": 46,
+          "signature": "function decimals() public pure override returns (uint8)"
+        },
+        {
+          "line": 50,
+          "signature": "function mint(address to, uint256 amount) external onlyRole(MINTER_ROLE)"
+        },
+        {
+          "line": 54,
+          "signature": "function pause() external onlyRole(PAUSER_ROLE)"
+        },
+        {
+          "line": 58,
+          "signature": "function unpause() external onlyRole(PAUSER_ROLE)"
+        },
+        {
+          "line": 64,
+          "signature": "function _beforeTokenTransfer( address from, address to, uint256 amount ) internal override(ERC20Upgradeable, ERC20PausableUpgradeable)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/AdminAggregatorV1.sol",
+      "blob_sha": "e241d5cac010c465943f0e8b696fec6965ab2c7b",
+      "sha256": "965b909042148a53170d71a303d0b6d7ed5e437b75df5b76af8f9f09f4e5be5d",
+      "functions": [
+        {
+          "line": 6,
+          "signature": "function members(address account) external view returns (uint256 level, address referrer)"
+        },
+        {
+          "line": 7,
+          "signature": "function childrenCountOf(address account) external view returns (uint256)"
+        },
+        {
+          "line": 8,
+          "signature": "function childrenRange(address account, uint256 from, uint256 to) external view returns (address[] memory)"
+        },
+        {
+          "line": 9,
+          "signature": "function rootReferrer() external view returns (address)"
+        },
+        {
+          "line": 14,
+          "signature": "function getUserPosition(address user) external view returns ( uint256 contributed, uint256 gathMinted, uint256 nftCount, address referrer )"
+        },
+        {
+          "line": 43,
+          "signature": "constructor(address membership_, address ilo_)"
+        },
+        {
+          "line": 72,
+          "signature": "function getTeamSummary(address root, uint256 maxNodes) external view returns (TeamTotals memory totals)"
+        },
+        {
+          "line": 120,
+          "signature": "function getTeamSummaryAndDownline(address root, uint256 maxNodes) external view returns ( TeamTotals memory totals, address[] memory descendants )"
+        },
+        {
+          "line": 173,
+          "signature": "function getPositions(address[] calldata addrs) external view returns (Position[] memory out)"
+        },
+        {
+          "line": 193,
+          "signature": "function getMemberDetail(address account, uint256 childrenLimit) external view returns (MemberDetail memory detail)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/Counter.sol",
+      "blob_sha": "8d00cb7c41d6ab8571e0ff4abc5c4314310d0ef3",
+      "sha256": "ce7471aa60fd3d637490bfc5ded69149f476b96f645abfb784cf4786dd5e0e0d",
+      "functions": [
+        {
+          "line": 9,
+          "signature": "function inc() public"
+        },
+        {
+          "line": 14,
+          "signature": "function incBy(uint by) public"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/GATH.sol",
+      "blob_sha": "12d29a4b045e76c20a3f8c14b134893141f33e93",
+      "sha256": "90935b36bbefa1be29c04dd1e30fd2f81fb117a47d062452101db8de19918269",
+      "functions": [
+        {
+          "line": 13,
+          "signature": "constructor()"
+        },
+        {
+          "line": 17,
+          "signature": "function initialize(address admin_) external initializer"
+        },
+        {
+          "line": 28,
+          "signature": "function mint(address to, uint256 amount) external onlyRole(MINTER_ROLE)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/MembershipV1.sol",
+      "blob_sha": "9a79d9d92f0ced81ca40c27c98770df16120e19b",
+      "sha256": "28bf29e5d2071487ab297b382dbaa6dfb972afb425950567cac251e49e70f8b4",
+      "functions": [
+        {
+          "line": 33,
+          "signature": "constructor()"
+        },
+        {
+          "line": 37,
+          "signature": "function initialize(address torchRunner_, address tokenAddress_) external initializer"
+        },
+        {
+          "line": 53,
+          "signature": "function members(address account) external view returns (uint256 level, address referrer)"
+        },
+        {
+          "line": 58,
+          "signature": "function referrerOf(address account) external view returns (address)"
+        },
+        {
+          "line": 62,
+          "signature": "function childrenCountOf(address account) external view returns (uint256)"
+        },
+        {
+          "line": 66,
+          "signature": "function childrenOf(address account, uint256 offset, uint256 limit) external view returns (uint256 total, uint256 off, address[] memory page)"
+        },
+        {
+          "line": 81,
+          "signature": "function childrenRange(address account, uint256 from, uint256 to) external view returns (address[] memory page)"
+        },
+        {
+          "line": 97,
+          "signature": "function join(address referrer) external"
+        },
+        {
+          "line": 101,
+          "signature": "function assignReferrer(address referrer, address member) external onlyRole(TORCH_RUNNER_ROLE)"
+        },
+        {
+          "line": 109,
+          "signature": "function assignReferrerBatch(address[] calldata referrers, address[] calldata members_) external onlyRole(TORCH_RUNNER_ROLE)"
+        },
+        {
+          "line": 120,
+          "signature": "function _writeReferrer(address referrer, address member, bool allowReassign) internal"
+        },
+        {
+          "line": 174,
+          "signature": "function _removeChild(address parent, address child) internal"
+        },
+        {
+          "line": 190,
+          "signature": "function _effectiveReferrer(address referrer) internal view returns (address)"
+        },
+        {
+          "line": 198,
+          "signature": "function _isEoaOrEip7702(address account) internal view returns (bool)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/Proxies.sol",
+      "blob_sha": "61f94e6f1dda2f4e07a60ae377b1bc4d8caf1b3f",
+      "sha256": "d309c1fb36decbf4e72f998794da2776ec4a52b652c70b40d1c0b149617cdc8e",
+      "functions": [],
+      "tested": false
+    },
+    {
+      "path": "contracts/SenatorNFT.sol",
+      "blob_sha": "785e83ded6f646b923131c3ace20f27674a4fd5f",
+      "sha256": "762017a7144c1b5008e84b65fee465bba5c0fc030acc4503263a7bc5944c9762",
+      "functions": [
+        {
+          "line": 21,
+          "signature": "constructor()"
+        },
+        {
+          "line": 25,
+          "signature": "function initialize(address admin_, string memory baseURI_) external initializer"
+        },
+        {
+          "line": 39,
+          "signature": "function mintBatch(address to, uint256 count) external onlyRole(MINTER_ROLE)"
+        },
+        {
+          "line": 48,
+          "signature": "function totalMinted() external view returns (uint256)"
+        },
+        {
+          "line": 52,
+          "signature": "function setBaseURI(string calldata baseURI_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 57,
+          "signature": "function _baseURI() internal view override returns (string memory)"
+        },
+        {
+          "line": 61,
+          "signature": "function supportsInterface(bytes4 interfaceId) public view override(ERC721Upgradeable, AccessControlUpgradeable) returns (bool)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/bond/AegisBondDepository.sol",
+      "blob_sha": "50033af7ba925eff558a102421e30eeb1d5af496",
+      "sha256": "2a5db01241f4ca397157c682d8cc3acffcb8e940746839f486ebbad90bff25fb",
+      "functions": [
+        {
+          "line": 79,
+          "signature": "constructor()"
+        },
+        {
+          "line": 83,
+          "signature": "function initialize( address admin_, address ath_, address sath_, address staking_, address treasury_ ) external initializer"
+        },
+        {
+          "line": 114,
+          "signature": "function reinitV2(uint256 _maxPayoutBps) external reinitializer(2)"
+        },
+        {
+          "line": 121,
+          "signature": "function setMaxPayoutBps(uint256 _bps) external onlyRole(POLICY_ROLE)"
+        },
+        {
+          "line": 128,
+          "signature": "function _effectiveMaxPayoutBps() internal view returns (uint256)"
+        },
+        {
+          "line": 138,
+          "signature": "function deposit(uint256 _id, uint256 _amount, uint256 _maxPrice, address _user) external nonReentrant returns (uint256 payout_, uint256 expiry_, uint256 index_)"
+        },
+        {
+          "line": 200,
+          "signature": "function _decay(uint256 _id, uint48 _time) internal"
+        },
+        {
+          "line": 220,
+          "signature": "function _tune(uint256 _id, uint48 _time) internal"
+        },
+        {
+          "line": 267,
+          "signature": "function create( IERC20Upgradeable _quoteToken, uint256[3] memory _market, bool[2] memory _booleans, uint256[2] memory _terms, uint32[2] memory _intervals ) external onlyRole(POLICY_ROLE) returns (uint256 id_)"
+        },
+        {
+          "line": 355,
+          "signature": "function _validateCreateInputs( IERC20Upgradeable _quoteToken, uint256[3] memory _market, bool[2] memory _booleans, uint256[2] memory _terms, uint32[2] memory _intervals ) internal view"
+        },
+        {
+          "line": 376,
+          "signature": "function close(uint256 _id) external onlyRole(POLICY_ROLE)"
+        },
+        {
+          "line": 384,
+          "signature": "function marketPrice(uint256 _id) public view returns (uint256)"
+        },
+        {
+          "line": 388,
+          "signature": "function payoutFor(uint256 _amount, uint256 _id) external view returns (uint256)"
+        },
+        {
+          "line": 393,
+          "signature": "function debtRatio(uint256 _id) public view returns (uint256)"
+        },
+        {
+          "line": 397,
+          "signature": "function currentDebt(uint256 _id) public view returns (uint256)"
+        },
+        {
+          "line": 401,
+          "signature": "function debtDecay(uint256 _id) public view returns (uint64)"
+        },
+        {
+          "line": 409,
+          "signature": "function currentControlVariable(uint256 _id) public view returns (uint256)"
+        },
+        {
+          "line": 414,
+          "signature": "function isLive(uint256 _id) public view returns (bool)"
+        },
+        {
+          "line": 418,
+          "signature": "function liveMarkets() external view returns (uint256[] memory)"
+        },
+        {
+          "line": 433,
+          "signature": "function liveMarketsFor(address _token) external view returns (uint256[] memory)"
+        },
+        {
+          "line": 449,
+          "signature": "function marketsLength() external view returns (uint256)"
+        },
+        {
+          "line": 455,
+          "signature": "function _marketPrice(uint256 _id) internal view returns (uint256)"
+        },
+        {
+          "line": 459,
+          "signature": "function _debtRatio(uint256 _id) internal view returns (uint256)"
+        },
+        {
+          "line": 463,
+          "signature": "function _controlDecay(uint256 _id) internal view returns (uint64 decay_, uint48 secondsSince_, bool active_)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/bond/types/AegisNoteKeeper.sol",
+      "blob_sha": "bd9137fe97ee175aa282d13991aca1af91f8a707",
+      "sha256": "9198d97d5f86a2f706f3fb43d1b0378482f31211fc15e85d1a5f35d95e2ed651",
+      "functions": [
+        {
+          "line": 62,
+          "signature": "function __AegisNoteKeeper_init( address ath_, address sath_, address staking_, address treasury_ ) internal onlyInitializing"
+        },
+        {
+          "line": 84,
+          "signature": "function _addNote( address user, uint256 payoutATH, uint48 expiry, uint48 marketID ) internal returns (uint256 index_)"
+        },
+        {
+          "line": 119,
+          "signature": "function redeem(address user, uint256[] memory indexes) public nonReentrant returns (uint256 payoutATH)"
+        },
+        {
+          "line": 149,
+          "signature": "function redeemAll(address user) external returns (uint256)"
+        },
+        {
+          "line": 155,
+          "signature": "function pushNote(address to, uint256 index_) external"
+        },
+        {
+          "line": 160,
+          "signature": "function pullNote(address from, uint256 index_) external nonReentrant returns (uint256 newIndex_)"
+        },
+        {
+          "line": 190,
+          "signature": "function indexesFor(address user) public view returns (uint256[] memory)"
+        },
+        {
+          "line": 209,
+          "signature": "function pendingForGons(address user, uint256 index_) public view returns (uint256 gons_, bool matured_)"
+        },
+        {
+          "line": 222,
+          "signature": "function pendingFor(address user, uint256 index_) public view returns (uint256 payoutATH_, bool matured_)"
+        },
+        {
+          "line": 229,
+          "signature": "function claimedForGons(address user, uint256 index_) external view returns (uint256)"
+        },
+        {
+          "line": 236,
+          "signature": "function outstandingGonsFor(address user, uint256 index_) public view returns (uint256)"
+        },
+        {
+          "line": 244,
+          "signature": "function outstandingFor(address user, uint256 index_) external view returns (uint256)"
+        },
+        {
+          "line": 248,
+          "signature": "function notesCount(address user) external view returns (uint256)"
+        },
+        {
+          "line": 254,
+          "signature": "function _vestedGons(Note memory n) internal view returns (uint256)"
+        },
+        {
+          "line": 263,
+          "signature": "function _isOpen(Note memory n, uint256 claimed) internal pure returns (bool)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IATH.sol",
+      "blob_sha": "08f47b0f363a9ca9b4faaf520e7e8e75d3cac01d",
+      "sha256": "3cb58c632b7668ff8744856c0c3ece41801296cc99338438ed67359f55d4d906",
+      "functions": [
+        {
+          "line": 7,
+          "signature": "function mint(address to, uint256 amount) external"
+        },
+        {
+          "line": 9,
+          "signature": "function burn(uint256 amount) external"
+        },
+        {
+          "line": 11,
+          "signature": "function burnFrom(address account, uint256 amount) external"
+        },
+        {
+          "line": 13,
+          "signature": "function decimals() external view returns (uint8)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IDistributor.sol",
+      "blob_sha": "1a36a8b7639bf31619d3ebec47f5d08850420333",
+      "sha256": "d2a3eb1ab8e8f8294d2011c223ea6100db78cc4a201435965ff71bb5eee35492",
+      "functions": [
+        {
+          "line": 5,
+          "signature": "function distribute() external"
+        },
+        {
+          "line": 7,
+          "signature": "function bounty() external view returns (uint256)"
+        },
+        {
+          "line": 9,
+          "signature": "function retrieveBounty() external returns (uint256)"
+        },
+        {
+          "line": 11,
+          "signature": "function nextRewardAt(uint256 _rate) external view returns (uint256)"
+        },
+        {
+          "line": 13,
+          "signature": "function nextRewardFor(address _recipient) external view returns (uint256)"
+        },
+        {
+          "line": 15,
+          "signature": "function setBounty(uint256 _bounty) external"
+        },
+        {
+          "line": 17,
+          "signature": "function addRecipient(address _recipient, uint256 _rewardRate) external"
+        },
+        {
+          "line": 19,
+          "signature": "function removeRecipient(uint256 _index) external"
+        },
+        {
+          "line": 21,
+          "signature": "function setAdjustment(uint256 _index, bool _add, uint256 _rate, uint256 _target) external"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IMembershipV1.sol",
+      "blob_sha": "27d7785802ab91079cb4cf2df18efe22795f4f49",
+      "sha256": "b820716d284397ac222d1babfe82e450696caa29ece6720e371fef75cb6c50be",
+      "functions": [
+        {
+          "line": 5,
+          "signature": "function members(address account) external view returns (uint256 level, address referrer)"
+        },
+        {
+          "line": 7,
+          "signature": "function referrerOf(address account) external view returns (address)"
+        },
+        {
+          "line": 9,
+          "signature": "function childrenCountOf(address account) external view returns (uint256)"
+        },
+        {
+          "line": 11,
+          "signature": "function childrenRange(address account, uint256 from, uint256 to) external view returns (address[] memory page)"
+        },
+        {
+          "line": 16,
+          "signature": "function rootReferrer() external view returns (address)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IStaking.sol",
+      "blob_sha": "40074fb2e9dd3cef5a51c28fe424c69b03d1ea5b",
+      "sha256": "bb3856de85f063dae91bde16b921b6a04bc2545fa5cbcbae77e40738c20e4461",
+      "functions": [
+        {
+          "line": 5,
+          "signature": "function stake(address _to, uint256 _amount, bool _claim) external returns (uint256)"
+        },
+        {
+          "line": 7,
+          "signature": "function claim(address _to) external returns (uint256)"
+        },
+        {
+          "line": 9,
+          "signature": "function forfeit() external returns (uint256)"
+        },
+        {
+          "line": 11,
+          "signature": "function unstake(address _to, uint256 _amount, bool _trigger) external returns (uint256)"
+        },
+        {
+          "line": 13,
+          "signature": "function rebase() external returns (uint256)"
+        },
+        {
+          "line": 15,
+          "signature": "function index() external view returns (uint256)"
+        },
+        {
+          "line": 17,
+          "signature": "function supplyInWarmup() external view returns (uint256)"
+        },
+        {
+          "line": 19,
+          "signature": "function secondsToNextEpoch() external view returns (uint256)"
+        },
+        {
+          "line": 21,
+          "signature": "function epoch() external view returns (uint256 length, uint256 number, uint256 end, uint256 distribute)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IStakingBond.sol",
+      "blob_sha": "0af19fd8d0dff18c4c7f961ef8d96280a793920f",
+      "sha256": "8d216b4fc9c19d8d9d370208720d7de13e688d79cc1be6616c9c6d421a6e1da2",
+      "functions": [
+        {
+          "line": 8,
+          "signature": "function stakeForBond(address _to, uint256 _amount) external returns (uint256)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/ITreasury.sol",
+      "blob_sha": "b89d5949ac4741e488b80a66cb613bff3ff2cb43",
+      "sha256": "5cc252caa0d6db27a2a08f282b05ca0c976ad3c09d00f11d0304d642ffc5ccae",
+      "functions": [
+        {
+          "line": 5,
+          "signature": "function deposit(uint256 amount, address token, uint256 profit) external returns (uint256)"
+        },
+        {
+          "line": 7,
+          "signature": "function mint(address recipient, uint256 amount) external"
+        },
+        {
+          "line": 9,
+          "signature": "function withdraw(uint256 amount, address token) external"
+        },
+        {
+          "line": 11,
+          "signature": "function tokenValue(address token, uint256 amount) external view returns (uint256)"
+        },
+        {
+          "line": 13,
+          "signature": "function baseSupply() external view returns (uint256)"
+        },
+        {
+          "line": 15,
+          "signature": "function isReserveToken(address token) external view returns (bool)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/interfaces/IsATH.sol",
+      "blob_sha": "34b23f25a728405c9c119f2f8a6ac929ea5731d6",
+      "sha256": "464902d430e16d6c91a65420a3cadd35c5f008c445e29ff47927d2cf229b4d8a",
+      "functions": [
+        {
+          "line": 7,
+          "signature": "function rebase(uint256 profit_, uint256 epoch_) external returns (uint256)"
+        },
+        {
+          "line": 9,
+          "signature": "function circulatingSupply() external view returns (uint256)"
+        },
+        {
+          "line": 11,
+          "signature": "function gonsForBalance(uint256 amount) external view returns (uint256)"
+        },
+        {
+          "line": 13,
+          "signature": "function balanceForGons(uint256 gons) external view returns (uint256)"
+        },
+        {
+          "line": 15,
+          "signature": "function index() external view returns (uint256)"
+        },
+        {
+          "line": 17,
+          "signature": "function changeDebt(uint256 amount, address debtor, bool add) external"
+        },
+        {
+          "line": 19,
+          "signature": "function debtBalances(address debtor) external view returns (uint256)"
+        },
+        {
+          "line": 21,
+          "signature": "function decimals() external view returns (uint8)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/staking/AegisDistributor.sol",
+      "blob_sha": "b7ef95a1430341f4766117323897edb34ab67163",
+      "sha256": "0c853c345cee6b7ab3fae89e46bafc1423fb9b4b5cb6ee7f00e6dc2d88d370c6",
+      "functions": [
+        {
+          "line": 55,
+          "signature": "constructor()"
+        },
+        {
+          "line": 59,
+          "signature": "function initialize( address admin_, address treasury_, address ath_, address staking_ ) external initializer"
+        },
+        {
+          "line": 85,
+          "signature": "function distribute() external override"
+        },
+        {
+          "line": 98,
+          "signature": "function retrieveBounty() external override returns (uint256)"
+        },
+        {
+          "line": 106,
+          "signature": "function _adjust(uint256 index_) internal"
+        },
+        {
+          "line": 131,
+          "signature": "function nextRewardAt(uint256 _rate) public view override returns (uint256)"
+        },
+        {
+          "line": 135,
+          "signature": "function nextRewardFor(address _recipient) external view override returns (uint256)"
+        },
+        {
+          "line": 146,
+          "signature": "function infoLength() external view returns (uint256)"
+        },
+        {
+          "line": 152,
+          "signature": "function setStaking(address staking_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 158,
+          "signature": "function setBounty(uint256 _bounty) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 164,
+          "signature": "function addRecipient(address _recipient, uint256 _rewardRate) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 175,
+          "signature": "function removeRecipient(uint256 _index) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 183,
+          "signature": "function setAdjustment(uint256 _index, bool _add, uint256 _rate, uint256 _target) external override onlyRole(RATE_MANAGER_ROLE)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/staking/AegisDistributorV2.sol",
+      "blob_sha": "e45df3223f98e7c392f71156dde9082c676377de",
+      "sha256": "bf607fe1354e4f2974dcdee26bda5b059c57e6c52c04f3a939c85590c9ef7d41",
+      "functions": [
+        {
+          "line": 79,
+          "signature": "constructor()"
+        },
+        {
+          "line": 83,
+          "signature": "function initialize( address admin_, address treasury_, address ath_, address staking_ ) external initializer"
+        },
+        {
+          "line": 107,
+          "signature": "function distribute() external override"
+        },
+        {
+          "line": 122,
+          "signature": "function retrieveBounty() external override returns (uint256)"
+        },
+        {
+          "line": 130,
+          "signature": "function _adjust(uint256 index_) internal"
+        },
+        {
+          "line": 158,
+          "signature": "function nextRewardAt(uint256 _rate) public view override returns (uint256)"
+        },
+        {
+          "line": 163,
+          "signature": "function nextRewardFor(address _recipient) external view override returns (uint256)"
+        },
+        {
+          "line": 174,
+          "signature": "function infoLength() external view returns (uint256)"
+        },
+        {
+          "line": 180,
+          "signature": "function setStaking(address staking_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 189,
+          "signature": "function setSath(address sath_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 195,
+          "signature": "function setBounty(uint256 _bounty) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 201,
+          "signature": "function addRecipient(address _recipient, uint256 _rewardRate) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 212,
+          "signature": "function removeRecipient(uint256 _index) external override onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 220,
+          "signature": "function setAdjustment(uint256 _index, bool _add, uint256 _rate, uint256 _target) external override onlyRole(RATE_MANAGER_ROLE)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/staking/AegisStaking.sol",
+      "blob_sha": "5c0670a588cc148df77e54702e777cedfd63147a",
+      "sha256": "96ac4bba5b8cd233b35cbb5cea49c04dbfbe4bf79530493183e6d2f7a6f57b75",
+      "functions": [
+        {
+          "line": 77,
+          "signature": "constructor()"
+        },
+        {
+          "line": 81,
+          "signature": "function initialize( address admin_, address ath_, address sath_, uint256 epochLength_, uint256 firstEpochNumber_, uint256 firstEpochTime_ ) external initializer"
+        },
+        {
+          "line": 112,
+          "signature": "function stake(address to, uint256 amount, bool claim_) external override nonReentrant returns (uint256)"
+        },
+        {
+          "line": 129,
+          "signature": "function stakeWithGath(address to, uint256 gathAmount, bool claim_) external nonReentrant returns (uint256)"
+        },
+        {
+          "line": 151,
+          "signature": "function _stakeFromInternalBalance(address to, uint256 amount, bool claim_) internal returns (uint256)"
+        },
+        {
+          "line": 175,
+          "signature": "function claim(address to) public override returns (uint256)"
+        },
+        {
+          "line": 188,
+          "signature": "function forfeit() external override returns (uint256)"
+        },
+        {
+          "line": 196,
+          "signature": "function toggleLock() external"
+        },
+        {
+          "line": 200,
+          "signature": "function unstake(address to, uint256 amount, bool trigger_) external override nonReentrant returns (uint256 amount_)"
+        },
+        {
+          "line": 219,
+          "signature": "function rebase() public override returns (uint256 bounty)"
+        },
+        {
+          "line": 242,
+          "signature": "function _send(address to, uint256 amount) internal returns (uint256)"
+        },
+        {
+          "line": 249,
+          "signature": "function epoch() external view override returns (uint256 length, uint256 number, uint256 end, uint256 distribute)"
+        },
+        {
+          "line": 258,
+          "signature": "function index() external view override returns (uint256)"
+        },
+        {
+          "line": 262,
+          "signature": "function supplyInWarmup() external view override returns (uint256)"
+        },
+        {
+          "line": 266,
+          "signature": "function secondsToNextEpoch() external view override returns (uint256)"
+        },
+        {
+          "line": 273,
+          "signature": "function setDistributor(address distributor_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 278,
+          "signature": "function setWarmupLength(uint256 warmupPeriod_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 283,
+          "signature": "function setTreasury(address treasury_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 289,
+          "signature": "function setGath(address gath_) external onlyRole(ADMIN_ROLE)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/staking/AegisStakingV4.sol",
+      "blob_sha": "986ece9081b017262503c0b2ea6e7fed9b651b89",
+      "sha256": "074424af5235cf7137e4ad532186f738b6f751c2239902d2002eccfe1fea8c93",
+      "functions": [
+        {
+          "line": 116,
+          "signature": "constructor()"
+        },
+        {
+          "line": 120,
+          "signature": "function initialize( address admin_, address ath_, address sath_, uint256 epochLength_, uint256 firstEpochNumber_, uint256 firstEpochTime_ ) external initializer"
+        },
+        {
+          "line": 160,
+          "signature": "function reinitializeV4() external reinitializer(2) onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 166,
+          "signature": "function stake(address to, uint256 amount, bool claim_) external override nonReentrant whenNotPaused returns (uint256)"
+        },
+        {
+          "line": 177,
+          "signature": "function stakeWithGath(address to, uint256 gathAmount, bool claim_) external nonReentrant whenNotPaused returns (uint256)"
+        },
+        {
+          "line": 213,
+          "signature": "function stakeForBond(address to, uint256 amount) external nonReentrant whenNotPaused onlyRole(BOND_ROLE) returns (uint256)"
+        },
+        {
+          "line": 229,
+          "signature": "function _stakeFromInternalBalance(address to, uint256 amount, bool claim_) internal returns (uint256)"
+        },
+        {
+          "line": 253,
+          "signature": "function claim(address to) public override whenNotPaused returns (uint256)"
+        },
+        {
+          "line": 266,
+          "signature": "function forfeit() external override whenNotPaused returns (uint256)"
+        },
+        {
+          "line": 274,
+          "signature": "function toggleLock() external"
+        },
+        {
+          "line": 284,
+          "signature": "function unstake(address to, uint256 amount, bool trigger_) external override nonReentrant whenNotPaused returns (uint256 amount_)"
+        },
+        {
+          "line": 305,
+          "signature": "function _autoSettleWarmup(address user) internal"
+        },
+        {
+          "line": 322,
+          "signature": "function rebase() public override returns (uint256 bounty)"
+        },
+        {
+          "line": 352,
+          "signature": "function _send(address to, uint256 amount) internal returns (uint256)"
+        },
+        {
+          "line": 359,
+          "signature": "function epoch() external view override returns (uint256 length, uint256 number, uint256 end, uint256 distribute)"
+        },
+        {
+          "line": 368,
+          "signature": "function index() external view override returns (uint256)"
+        },
+        {
+          "line": 372,
+          "signature": "function supplyInWarmup() external view override returns (uint256)"
+        },
+        {
+          "line": 376,
+          "signature": "function secondsToNextEpoch() external view override returns (uint256)"
+        },
+        {
+          "line": 383,
+          "signature": "function setDistributor(address distributor_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 388,
+          "signature": "function setWarmupLength(uint256 warmupPeriod_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 393,
+          "signature": "function setTreasury(address treasury_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 399,
+          "signature": "function setGath(address gath_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 407,
+          "signature": "function setPaused(bool _p) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 412,
+          "signature": "function clearEpochDistribute() external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 418,
+          "signature": "function rescueATH(address to, uint256 amount) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 425,
+          "signature": "function setMaxRebaseBps(uint256 _bps) external onlyRole(ADMIN_ROLE)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/staking/sATH.sol",
+      "blob_sha": "90ac4a44e190f1830858c44cc7d28985379b14ec",
+      "sha256": "a157d749962c09062545d107ac891e59c97a693573b5ea7c8a340be3d58ba02e",
+      "functions": [
+        {
+          "line": 70,
+          "signature": "constructor()"
+        },
+        {
+          "line": 74,
+          "signature": "function initialize(address admin_, address treasury_, uint256 initialIndex_) external initializer"
+        },
+        {
+          "line": 98,
+          "signature": "function setStakingContract(address staking_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 107,
+          "signature": "function setTreasury(address treasury_) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 114,
+          "signature": "function rebase(uint256 profit_, uint256 epoch_) external override returns (uint256)"
+        },
+        {
+          "line": 141,
+          "signature": "function _storeRebase(uint256 previousCirculating_, uint256 profit_, uint256 epoch_) internal"
+        },
+        {
+          "line": 161,
+          "signature": "function name() public view returns (string memory)"
+        },
+        {
+          "line": 165,
+          "signature": "function symbol() public view returns (string memory)"
+        },
+        {
+          "line": 169,
+          "signature": "function decimals() public pure returns (uint8)"
+        },
+        {
+          "line": 173,
+          "signature": "function totalSupply() public view override returns (uint256)"
+        },
+        {
+          "line": 177,
+          "signature": "function balanceOf(address who) public view override returns (uint256)"
+        },
+        {
+          "line": 182,
+          "signature": "function transfer(address to, uint256 value) public override returns (bool)"
+        },
+        {
+          "line": 191,
+          "signature": "function transferFrom(address from, address to, uint256 value) public override returns (bool)"
+        },
+        {
+          "line": 208,
+          "signature": "function approve(address spender, uint256 value) public override returns (bool)"
+        },
+        {
+          "line": 213,
+          "signature": "function increaseAllowance(address spender, uint256 addedValue) public returns (bool)"
+        },
+        {
+          "line": 218,
+          "signature": "function decreaseAllowance(address spender, uint256 subtractedValue) public returns (bool)"
+        },
+        {
+          "line": 228,
+          "signature": "function allowance(address owner_, address spender) public view override returns (uint256)"
+        },
+        {
+          "line": 232,
+          "signature": "function _approve(address owner_, address spender, uint256 value) internal"
+        },
+        {
+          "line": 239,
+          "signature": "function permit( address owner_, address spender, uint256 value, uint256 deadline, uint8 v, bytes32 r, bytes32 s ) public override"
+        },
+        {
+          "line": 260,
+          "signature": "function nonces(address owner_) public view override returns (uint256)"
+        },
+        {
+          "line": 265,
+          "signature": "function DOMAIN_SEPARATOR() external view override returns (bytes32)"
+        },
+        {
+          "line": 271,
+          "signature": "function changeDebt(uint256 amount, address debtor, bool add) external override"
+        },
+        {
+          "line": 283,
+          "signature": "function gonsForBalance(uint256 amount) public view override returns (uint256)"
+        },
+        {
+          "line": 287,
+          "signature": "function balanceForGons(uint256 gons) public view override returns (uint256)"
+        },
+        {
+          "line": 292,
+          "signature": "function circulatingSupply() public view override returns (uint256)"
+        },
+        {
+          "line": 302,
+          "signature": "function index() public view override returns (uint256)"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/test/ContractCaller.sol",
+      "blob_sha": "ddeaf08240d284ca3c51ab16bf30417591fecf7f",
+      "sha256": "ca8c4b34fd78f8029d82f760c1e4ec4b4eb0e7eb4c2dddc5ec2ba899618e351e",
+      "functions": [
+        {
+          "line": 5,
+          "signature": "function join(address referrer) external"
+        },
+        {
+          "line": 9,
+          "signature": "function forwardJoin(address target, address referrer) external"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/test/MockUSDC.sol",
+      "blob_sha": "1d4cbba06b2c4b3c07111e19a85d3682d9c2a1b3",
+      "sha256": "985671add698a090ad2bc6dbe4f4516dd80cffcdf334593085fa1e31c7ad7b05",
+      "functions": [
+        {
+          "line": 7,
+          "signature": "constructor() ERC20(\"Mock USDC\", \"USDC\")"
+        },
+        {
+          "line": 9,
+          "signature": "function decimals() public pure override returns (uint8)"
+        },
+        {
+          "line": 13,
+          "signature": "function mint(address to, uint256 amount) external"
+        }
+      ],
+      "tested": false
+    },
+    {
+      "path": "contracts/treasury/AegisTreasury.sol",
+      "blob_sha": "20d4b1b7a1126dc35e0db83583d0bb2611f616da",
+      "sha256": "ddfe6bdae9995ef484eb6b1b2fdb161571fa2f702703b3f76556df558c59a653",
+      "functions": [
+        {
+          "line": 46,
+          "signature": "constructor()"
+        },
+        {
+          "line": 50,
+          "signature": "function initialize(address admin_, address ath_) external initializer"
+        },
+        {
+          "line": 68,
+          "signature": "function setReserveToken(address token, bool enabled) external onlyRole(ADMIN_ROLE)"
+        },
+        {
+          "line": 87,
+          "signature": "function deposit(uint256 amount, address token, uint256 profit) external override onlyRole(RESERVE_DEPOSITOR_ROLE) returns (uint256 send_)"
+        },
+        {
+          "line": 108,
+          "signature": "function mint(address recipient, uint256 amount) external override onlyRole(REWARD_MANAGER_ROLE)"
+        },
+        {
+          "line": 116,
+          "signature": "function withdraw(uint256 amount, address token) external override onlyRole(RESERVE_SPENDER_ROLE)"
+        },
+        {
+          "line": 135,
+          "signature": "function tokenValue(address token, uint256 amount) public view override returns (uint256)"
+        },
+        {
+          "line": 139,
+          "signature": "function baseSupply() external view override returns (uint256)"
+        },
+        {
+          "line": 143,
+          "signature": "function reserveTokenAt(uint256 i) external view returns (address)"
+        },
+        {
+          "line": 147,
+          "signature": "function reserveTokensLength() external view returns (uint256)"
+        }
+      ],
+      "tested": false
+    }
+  ]
+}

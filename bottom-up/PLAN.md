@@ -13,3 +13,14 @@
 
 원본 구현은 우선 보존한다. 새 하네스는 기존 Solidity 함수를 직접 호출한다.
 현재 검증은 로컬 EVM 검증이며 실배포 코드나 온체인 담보 검증을 의미하지 않는다.
+
+## 공식 소스 확보 후 진행 상태
+
+- [x] 공식 Aegis 저장소와 ZIP 814개 파일의 Git blob SHA 일치 확인
+- [x] Olympus → Aegis의 실제 부모 커밋 및 도달 가능한 3,966개 commit history 조회
+- [x] 공식 추가 Solidity 24개 확보 및 함수 선언 237개 목록화
+- [x] aegis-original 보존, aegis-upstream 추가 및 develop에 통합
+- [ ] 추가 24개 소스의 의존성·컴파일 설정을 확인하고 테스트 작성·실행
+- [ ] ATH/GATH/NFT/Membership/Treasury를 대역 대신 연결한 ILO 검증
+- [ ] 새 스테이킹·본드·보상 기능을 바텀업으로 검증
+- [ ] 별도 Origin 원격 주소 확인 후 코드·이력 비교
