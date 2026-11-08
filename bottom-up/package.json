@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node run-foundation.cjs && node run-ilo.cjs"
+  },
+  "devDependencies": {
+    "solc": "0.8.24",
+    "ethers": "6.13.5",
+    "ganache": "7.9.2",
+    "@openzeppelin/contracts": "4.9.6",
+    "@openzeppelin/contracts-upgradeable": "4.9.6"
+  }
+}

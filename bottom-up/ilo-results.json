@@ -1,0 +1,85 @@
+{
+  "compiler": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "openzeppelin": "4.9.6 (test environment selection; original ZIP has no upgradeable dependency pin)",
+  "scope": "Original ILOV1 behind ERC1967Proxy with test doubles; not production integration",
+  "passed": 19,
+  "failed": 0,
+  "results": [
+    {
+      "name": "initialize.implementationLocked",
+      "status": "PASS"
+    },
+    {
+      "name": "initialize.proxyCannotInitializeTwice",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.belowMinimum",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.noAllowance",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.minimumMints5GATH",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.cumulativeNFTThreshold",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.referrerGets10PercentExtra",
+      "status": "PASS"
+    },
+    {
+      "name": "getUserPosition.currentState",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.rootSentinelNoBonus",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.membershipFailureContinuesWithoutBonus",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.failedMintRollsBackUSDCAndAccounting",
+      "status": "PASS"
+    },
+    {
+      "name": "withdraw.unauthorized",
+      "status": "PASS"
+    },
+    {
+      "name": "withdraw.zeroTreasury",
+      "status": "PASS"
+    },
+    {
+      "name": "withdraw.adminCanWithdrawBelowSoftCap",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.personalCapRejectsExcess",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.personalCapExact",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.hardCapExact",
+      "status": "PASS"
+    },
+    {
+      "name": "subscribe.afterHardCapRejected",
+      "status": "PASS"
+    },
+    {
+      "name": "finalized.remainsFalseAtHardCap",
+      "status": "PASS"
+    }
+  ]
+}

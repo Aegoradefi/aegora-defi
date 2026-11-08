@@ -23,3 +23,9 @@ dependencies/
 !CLAUDE.md
 !.claude/
 .claude/settings.local.json
+
+# Aegora local test and operating-system outputs
+.DS_Store
+__pycache__/
+*.pyc
+.env.local

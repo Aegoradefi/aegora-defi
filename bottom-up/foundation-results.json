@@ -1,0 +1,501 @@
+{
+  "compiler": "0.8.24+commit.e11b9ed9.Emscripten.clang",
+  "evm": "Ganache 7.9.2 / Shanghai",
+  "scope": "7 original libraries; does not run existing Foundry tests",
+  "passed": 123,
+  "failed": 0,
+  "results": [
+    {
+      "name": "FullMath.mulDiv.vector0",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector0",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector1",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector1",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector2",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector2",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector3",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector3",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector4",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector4",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector5",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector5",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector6",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector6",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector7",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector7",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector8",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector8",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector9",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector9",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector10",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector10",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector11",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector11",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector12",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector12",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector13",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector13",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector14",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector14",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector15",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector15",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector16",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector16",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector17",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector17",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector18",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector18",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector19",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector19",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector20",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector20",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector21",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector21",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector22",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector22",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector23",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector23",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector24",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector24",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector25",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector25",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector26",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector26",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector27",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector27",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector28",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector28",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector29",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector29",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector30",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector30",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector31",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector31",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector32",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector32",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector33",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector33",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector34",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector34",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector35",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector35",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.vector36",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.vector36",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.zeroDenominator",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDiv.resultOverflow",
+      "status": "PASS"
+    },
+    {
+      "name": "FullMath.mulDivUp.roundingOverflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint8.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint8.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint8.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint16.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint16.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint16.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint32.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint32.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint32.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint48.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint48.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint48.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint96.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint96.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint96.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint112.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint112.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint112.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint128.zero",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint128.maximum",
+      "status": "PASS"
+    },
+    {
+      "name": "SafeCast.uint128.overflow",
+      "status": "PASS"
+    },
+    {
+      "name": "Uint2Str.0",
+      "status": "PASS"
+    },
+    {
+      "name": "Uint2Str.1",
+      "status": "PASS"
+    },
+    {
+      "name": "Uint2Str.10",
+      "status": "PASS"
+    },
+    {
+      "name": "Uint2Str.1000000000000000000",
+      "status": "PASS"
+    },
+    {
+      "name": "Uint2Str.115792089237316195423570985008687907853269984665640564039457584007913129639935",
+      "status": "PASS"
+    },
+    {
+      "name": "Timestamp.1970-01-01",
+      "status": "PASS"
+    },
+    {
+      "name": "Timestamp.2000-02-29",
+      "status": "PASS"
+    },
+    {
+      "name": "Timestamp.2026-11-08",
+      "status": "PASS"
+    },
+    {
+      "name": "Timestamp.2100-03-01",
+      "status": "PASS"
+    },
+    {
+      "name": "Timestamp.2345-12-31",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.0.6.2",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.1234567.6.2",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.1000000.6.2",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.123.6.4",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.42.0.2",
+      "status": "PASS"
+    },
+    {
+      "name": "DecimalString.999999.6.0",
+      "status": "PASS"
+    },
+    {
+      "name": "String.substring.range",
+      "status": "PASS"
+    },
+    {
+      "name": "String.substring.empty",
+      "status": "PASS"
+    },
+    {
+      "name": "String.substring.reversed",
+      "status": "PASS"
+    },
+    {
+      "name": "String.substring.outOfBounds",
+      "status": "PASS"
+    },
+    {
+      "name": "AddressStorageArray.remove.empty",
+      "status": "PASS"
+    },
+    {
+      "name": "AddressStorageArray.insert.outOfBounds",
+      "status": "PASS"
+    },
+    {
+      "name": "AddressStorageArray.insert.appendAndMiddle",
+      "status": "PASS"
+    },
+    {
+      "name": "AddressStorageArray.remove.middle",
+      "status": "PASS"
+    },
+    {
+      "name": "AddressStorageArray.remove.firstAndLast",
+      "status": "PASS"
+    }
+  ]
+}

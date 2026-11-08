@@ -1,0 +1,2113 @@
+{
+  "original_solidity_files_unchanged": 527,
+  "files": [
+    {
+      "path": "src/Kernel.sol",
+      "sha256": "144db42f93c4092ff88ac0046c575966f188e78f1f289d182ffe2c0f2f75d5b8"
+    },
+    {
+      "path": "contracts/ILOV1.sol",
+      "sha256": "9f4f766aa17ca2bb6a874a33ebddfb4c64a836da315c1db7da59be87a9daa0ae"
+    },
+    {
+      "path": "src/external/OlympusAuthority.sol",
+      "sha256": "0e71df9b820fa9c612ae3e9fbcd28d33ed03571287c8b501b31ffa7ad34ec95a"
+    },
+    {
+      "path": "src/external/OwnedERC20.sol",
+      "sha256": "c4a1dae9161375f2f0cfae7f2c6f41a1a73838390ea7bbe93aef2108212621b7"
+    },
+    {
+      "path": "src/external/ClaimTransfer.sol",
+      "sha256": "625f429cd750977c2a546a03599e5a7c754894cc22ebd0f517cde069084b132a"
+    },
+    {
+      "path": "src/external/OlympusERC20.sol",
+      "sha256": "a4dd1742edfe19b3bf4859db329523bc4e67fa9cd55bfa710f9f0f236c3bd22b"
+    },
+    {
+      "path": "src/interfaces/IgOHM.sol",
+      "sha256": "3e30cefa9e34453aa4f01edb8073eb17a6cdc6e94e9fca5bdf9409e5ab7e7288"
+    },
+    {
+      "path": "src/interfaces/IPeriodicTask.sol",
+      "sha256": "5b3586e16c78c64354d91ee06d0ef1f89ffe39fb9c47ddab86cc0fc158f63edb"
+    },
+    {
+      "path": "src/interfaces/IBondSDA.sol",
+      "sha256": "d56ca6a9608f461fc5e508b5ae16097fb0d8b78adf211dafc9198414db4b264f"
+    },
+    {
+      "path": "src/interfaces/IBondAuctioneer.sol",
+      "sha256": "ec53ab5d73a4b196bbda0fb06c015cd6dfd9b8f07a969d393c7d04c178a05744"
+    },
+    {
+      "path": "src/interfaces/IBondFixedExpiryTeller.sol",
+      "sha256": "9633cc33f7cbed790be9490df85d38675f4183d75b84e904ded0abde1fb8bf4e"
+    },
+    {
+      "path": "src/interfaces/AggregatorV2V3Interface.sol",
+      "sha256": "1bbfb75fe002431a1c23757eecc36a6fe60388a9afbfc65f1535075043946c71"
+    },
+    {
+      "path": "src/interfaces/IERC6909Wrappable.sol",
+      "sha256": "f5f7bf4bfd35634f839070b3433f677ccda5b276df869fd27814c0632a02c5cb"
+    },
+    {
+      "path": "src/interfaces/IERC20BurnableMintable.sol",
+      "sha256": "95a34a0555e336dc3790b2aa0333d4b85f92a9ba96f82e38076c445ef7b5d656"
+    },
+    {
+      "path": "src/interfaces/IBondTeller.sol",
+      "sha256": "e0847b92f16b9e2c9510cfad799512096f1fefb3c0c1eddcbf0ac15779cffcc1"
+    },
+    {
+      "path": "src/interfaces/IOlympusTokenMigrator.sol",
+      "sha256": "05674c6397e98a05ee9496b2f0788cb6812418e5fd03708f61ad11ce6ec8ae0a"
+    },
+    {
+      "path": "src/interfaces/IBondCallback.sol",
+      "sha256": "b4c405d769d85ddcd496bf336d6b53c37168d4897b878f41d7f0e5fbc5443e5b"
+    },
+    {
+      "path": "src/interfaces/IDelegate.sol",
+      "sha256": "e73a14c4583e93f9f1acdfeeba218468e4d5544e5f42fba9b17171e9ee0dc848"
+    },
+    {
+      "path": "src/interfaces/IStaking.sol",
+      "sha256": "e622c43f3b1f4331bff9252da808eb2a543e64dea5d8f0dac4148763450982c8"
+    },
+    {
+      "path": "src/interfaces/IVersioned.sol",
+      "sha256": "512bdce665fdd9c41774b242bcd2ef50e17fbc6dd8b6fee6cea00f98540e0492"
+    },
+    {
+      "path": "src/interfaces/IsOHM.sol",
+      "sha256": "f7e900c062fb6fc07ca7e3b01782b591b60a3fed61d2ba0cce05061eb9498ad5"
+    },
+    {
+      "path": "src/interfaces/IWETH9.sol",
+      "sha256": "9e5a9abeb046a3cfd1749534de69e64bb0025c2646df33eaebb9f15546bec11a"
+    },
+    {
+      "path": "src/interfaces/IOlympusTreasury.sol",
+      "sha256": "6312d679111dcee0bea82c6c81e98cbb1dbb5941a672a6317cdfb5315ef6abbf"
+    },
+    {
+      "path": "src/interfaces/IDepositReceiptToken.sol",
+      "sha256": "ff42bebd92f95faa55b934257712d3c8d5be30c3b02037b9c3c062439e74209b"
+    },
+    {
+      "path": "src/interfaces/IERC4626.sol",
+      "sha256": "145341b99f8c8ca89ab4f07598b53b348460750b364ddc90ab7e8149d4e9636e"
+    },
+    {
+      "path": "src/interfaces/IBondAggregator.sol",
+      "sha256": "33f7c0834c9fd1f7f055627eef039ccb72bdd8c808403bc0eea340ddaef32870"
+    },
+    {
+      "path": "src/interfaces/IEasyAuction.sol",
+      "sha256": "787db8ca27f53baee0a82ba1454f05cc43f4bbd20419107c024f454a3e39e446"
+    },
+    {
+      "path": "src/interfaces/IERC20.sol",
+      "sha256": "08f9c4b8171a80fbe736b5f16ac3db3037545f5a53bc6e8963373a261708bf82"
+    },
+    {
+      "path": "src/policies/Emergency.sol",
+      "sha256": "14391cfe8ac5bed38fe00a8b2af3ffdc128a5d908d02016c24b719081e7bd4dd"
+    },
+    {
+      "path": "src/policies/BondCallback.sol",
+      "sha256": "f44815407d4bbfaa88518e462722f8741a74efe8af07d540109331db6376f6aa"
+    },
+    {
+      "path": "src/policies/ReserveWrapper.sol",
+      "sha256": "7c573a7cf22f310294c6fd0a7fc045af1fe7f13489e162a8853d8943231f15a0"
+    },
+    {
+      "path": "src/policies/ReserveMigrator.sol",
+      "sha256": "dcc86a0ccb99b554329bf1d3eb4079ecb6d362655b953243ae786056b66f3f77"
+    },
+    {
+      "path": "src/policies/ContractRegistryAdmin.sol",
+      "sha256": "bb82a11660daa22619c43bd78b0d1fd271b7414cae227561b010c5f29bbe9f6e"
+    },
+    {
+      "path": "src/policies/Clearinghouse.sol",
+      "sha256": "0bc938a947e86481ac9afdf80d84ca347d7bccaf6be31ef660c6a706803e6aa7"
+    },
+    {
+      "path": "src/policies/RolesAdmin.sol",
+      "sha256": "673a4654c0512b4fe52784fa9e340321e64058d9812bfd977ff82273b742ac49"
+    },
+    {
+      "path": "src/policies/LoanConsolidator.sol",
+      "sha256": "2b39276b2db1194087c1f5fcf512a0034ffbe85289f06c783df69fc84d5c6c6b"
+    },
+    {
+      "path": "src/policies/VohmVault.sol",
+      "sha256": "284dafe8a6cfd829855e2585f23746ef961d25312b86e1e313b7cde85d506b0e"
+    },
+    {
+      "path": "src/policies/Burner.sol",
+      "sha256": "328c947c6935d7afb9562aa068a56f1eef91270a1aaa6df1d73c08e66c6b83a5"
+    },
+    {
+      "path": "src/policies/EmissionManager.sol",
+      "sha256": "4c8cd3e69bf80248dbe44874a2e88434d47b82147e7d067548edffdf9838a114"
+    },
+    {
+      "path": "src/policies/Minter.sol",
+      "sha256": "1e4c48a745662d83897a25a7d47d26f04073983fb73a59ad8f54b75f888065e7"
+    },
+    {
+      "path": "src/policies/Operator.sol",
+      "sha256": "3df3aa5c451661ff3c5e5cfb2b2ce020561c1d08e38e15dbb1c474b1151cf026"
+    },
+    {
+      "path": "src/policies/PriceConfig.sol",
+      "sha256": "0e1ef27bd48092dba73ef71b0290f1db057391cffa0d8b3b952f6b13228fa4a7"
+    },
+    {
+      "path": "src/policies/V1Migrator.sol",
+      "sha256": "4952c46bcdbde51930cbd65c4c9901a1f036a3cb96c385251aa79847775df998"
+    },
+    {
+      "path": "src/policies/CrossChainBridge.sol",
+      "sha256": "95dd153f17469632e9b8747f6e6f74cc3c3196be602c9b380324d4d04db574aa"
+    },
+    {
+      "path": "src/policies/LegacyBurner.sol",
+      "sha256": "cdee5762aa1bb4ebfe471d8c4f61961268b47be7afe2899b6967f454abbc52c4"
+    },
+    {
+      "path": "src/policies/TreasuryCustodian.sol",
+      "sha256": "288635c9280d1c06c31d2ce8b6033114cc599a3390a37492c19a3c0f3ea1e3d8"
+    },
+    {
+      "path": "src/policies/YieldRepurchaseFacility.sol",
+      "sha256": "aaad91b69696092de088dbbbf7077e7f7c204f85964ea39ccb27aaba7563635b"
+    },
+    {
+      "path": "src/policies/pOLY.sol",
+      "sha256": "091e5afa19264a43ea3328db5e99bc099078966758897719b08e7252eaf2e310"
+    },
+    {
+      "path": "src/policies/BondManager.sol",
+      "sha256": "6464994011c26b04b00cbc690ebdce3c5b8e5d78ca954a16ea718c6a67fb0571"
+    },
+    {
+      "path": "src/policies/Heart.sol",
+      "sha256": "bd7f9b182deeebbf985cea7e8cdea31497320d754f5d9064864f79c2dcb62863"
+    },
+    {
+      "path": "src/policies/Parthenon.sol",
+      "sha256": "cffa7e0d7f05057607d18df40cfb537897f0ca2833a80b92455d0e9293ee5b63"
+    },
+    {
+      "path": "src/periphery/CoolerV2Migrator.sol",
+      "sha256": "b890bf2517871f2ecbdea568a962b4d43145cae72cb3f8139a8067d45b5c7375"
+    },
+    {
+      "path": "src/periphery/PeripheryEnabler.sol",
+      "sha256": "4831d20838ce2540018544427ffe82b21ccf4d70673aa65d74de9aafd73f28f9"
+    },
+    {
+      "path": "src/periphery/CoolerComposites.sol",
+      "sha256": "e085ce09c4146d70b465087f9d7888ba884c86bdc4833dc7ed0316a909d28a67"
+    },
+    {
+      "path": "src/libraries/Uint2Str.sol",
+      "sha256": "91a6072a14d0bf778545c0ec65bf62865cb70e81199c11778f63218f7a86cf70"
+    },
+    {
+      "path": "src/libraries/FullMath.sol",
+      "sha256": "6d21f1fba6268bfdb756cf72d792c61eca711107630ce5a5058edeb6d959ec8e"
+    },
+    {
+      "path": "src/libraries/SafeCast.sol",
+      "sha256": "76976389131bfb214bf74a02e5e81f9c7b49b374647637d985a37188377c4fdd"
+    },
+    {
+      "path": "src/libraries/Timestamp.sol",
+      "sha256": "b3a4659981c51b765f575fa32b2613afcb30b3e496494b2127cb517572e82ec2"
+    },
+    {
+      "path": "src/libraries/String.sol",
+      "sha256": "7d00245533547a51475e9950300975b23d028a36b6beb804467587bd580a73ec"
+    },
+    {
+      "path": "src/libraries/TransferHelper.sol",
+      "sha256": "adc906cca6e9fb8936b6c3aa81f0ee537dcfaac3d6900c2d0f1b7378abce80f9"
+    },
+    {
+      "path": "src/libraries/TimestampLinkedList.sol",
+      "sha256": "436a0aef1e97836f5e53cbba6f4963de0e60b2ed10e1a890de7dc590ce564864"
+    },
+    {
+      "path": "src/libraries/CloneableReceiptToken.sol",
+      "sha256": "afbaf57f5a4beda05ae940be64056f3429c785dd091dc3922d8686c9bd83aae8"
+    },
+    {
+      "path": "src/libraries/AddressStorageArray.sol",
+      "sha256": "d5fc2b72144d74b2dfa0f5bd79b5076b95c30c082ad7321e57c03a08ae99e440"
+    },
+    {
+      "path": "src/libraries/DecimalString.sol",
+      "sha256": "da3a4d20a2fc10787e12205a2ea542ec1bf5eae5cfbbe13f58b9905a7b2dae2b"
+    },
+    {
+      "path": "src/libraries/CompoundedInterest.sol",
+      "sha256": "0a6d038adf731738d2f19684f2bd71f2998d67ca1222765380970204869d3f45"
+    },
+    {
+      "path": "src/libraries/ERC6909Wrappable.sol",
+      "sha256": "47b23449d24858c956a7409ee31a1d022988c3168661d9f764e573dac602f302"
+    },
+    {
+      "path": "src/scripts/WithEnvironment.s.sol",
+      "sha256": "2cab739c3d514a505bcea0edde0c0eb61e75b0bd18346ddb241d080825565c0a"
+    },
+    {
+      "path": "src/scripts/WithLayerZeroConstants.sol",
+      "sha256": "5dcefa1e4b5847da7f82834374afb121d89a0165a37999b85b23c826c1109a4b"
+    },
+    {
+      "path": "src/bases/BaseAssetManager.sol",
+      "sha256": "8c8a2052b85a5096ab86e540326fb89089f09c8b34cbff9bdce789a8f960772f"
+    },
+    {
+      "path": "src/bases/BasePeriodicTaskManager.sol",
+      "sha256": "a331709fcb85d966559d6fdbc3c3d3da68a4fb4629698a705fc529d44b4a630c"
+    },
+    {
+      "path": "src/test/Kernel.t.sol",
+      "sha256": "f674befe017204c5d4fddeb15c449e5bb88bf2fe74492d8f58eb3ee046c453d7"
+    },
+    {
+      "path": "src/proposals/ContractRegistryProposal.sol",
+      "sha256": "0710dc8ea55d469ad02837aa86ec62ea3483772d5905999094f14e43f72cf004"
+    },
+    {
+      "path": "src/proposals/MigrationProposalHelper.sol",
+      "sha256": "c267529cf7495d8cf874f9e82d4036e6472cc2e5b1a14557d7fad0d1ce127710"
+    },
+    {
+      "path": "src/proposals/CoolerV2Proposal.sol",
+      "sha256": "32a02d294fb638f2aa5fb5499abbeebaa503aedf9cb29ee3b6d03599215a90cd"
+    },
+    {
+      "path": "src/proposals/OIP_194A.sol",
+      "sha256": "2c02ee6e48d72f818e3494d3198ed80fb15a46d0a6c2d784abc9437361cb0980"
+    },
+    {
+      "path": "src/proposals/CCIPBridgeSolana.sol",
+      "sha256": "c55d0c5f0136a79dacf261232deb8906c395138d634025f9734738b2d186ee09"
+    },
+    {
+      "path": "src/proposals/EmissionManagerProposal.sol",
+      "sha256": "f54c39e68bc4c22b49fb10da1c84ced7ece73f4d1137b52b53d9f312c8d90a77"
+    },
+    {
+      "path": "src/proposals/LoanConsolidatorProposal.sol",
+      "sha256": "0c575becb66c17596028aa493afe09f9618ece67d450916444b2154dbc9d8864"
+    },
+    {
+      "path": "src/proposals/ConvertibleDepositActivator.sol",
+      "sha256": "357828d2d4bd36d61c504d931fe59ab8e0341a5efdae89ff1b924224872b1aa2"
+    },
+    {
+      "path": "src/proposals/MigrationProposal.sol",
+      "sha256": "45fe053a870bf87c317d03a7236722800dd427c6822510c120f43afb593626c4"
+    },
+    {
+      "path": "src/proposals/OIP_170.sol",
+      "sha256": "8b8e442f2d85b494de88f9b4614341fd86279c2142cf88dafaf9518931bcecd9"
+    },
+    {
+      "path": "src/proposals/CoolerV2DelegatesForHohmProposal.sol",
+      "sha256": "303c9cc1bb0db6efd0d7050914a2316ae8938ea150ee452551d28935eddbba0a"
+    },
+    {
+      "path": "src/proposals/ProposalScript.sol",
+      "sha256": "ff0f13673e38c4447f4d1d78d9621361ace29f5e373c9de7af546361c01d11d8"
+    },
+    {
+      "path": "src/proposals/OIP_XXX.sol",
+      "sha256": "cdd93f5952644c7ba702f38f96f68e32981087687a445d60dd10580b76346836"
+    },
+    {
+      "path": "src/proposals/OIP_168.sol",
+      "sha256": "5cba8c699e4078f2bfae7959ddd516dc3adc1848f0376057b8a6ce5b5da73f30"
+    },
+    {
+      "path": "src/proposals/ConvertibleDepositProposal.sol",
+      "sha256": "fee2a7c30d0e28fd233b0c8e4e9d01517494fb005efdf4a4bd07c2ff31ad6711"
+    },
+    {
+      "path": "src/proposals/OIP_166.sol",
+      "sha256": "5f6f008494e5b592783bd8e1d860837115f20d948388cde2f9e4982d5afc869d"
+    },
+    {
+      "path": "src/external/cooler/CoolerCallback.sol",
+      "sha256": "bae93fd09b9464c92fbc4497e9eac071ffb1777ef7d917f75025a53754670671"
+    },
+    {
+      "path": "src/external/cooler/DelegateEscrowFactory.sol",
+      "sha256": "389c9cd4a4a9cdf9e75e48b321fe735476492ec737b4fc97de484f05ecfc4ba3"
+    },
+    {
+      "path": "src/external/cooler/CoolerFactory.sol",
+      "sha256": "c109229cb35f25a27d333b4be04e94938c0224070587e8719e524b42039883c5"
+    },
+    {
+      "path": "src/external/cooler/DelegateEscrow.sol",
+      "sha256": "6ecfdf2c0c3114f25d256aae63d69cf0f6a224d8fe166e50d2ec373cb4f948be"
+    },
+    {
+      "path": "src/external/cooler/Cooler.sol",
+      "sha256": "7004744160be4c4be75cb06fe60049d2db43c44c68a67a6b1ebb8af6322f56e6"
+    },
+    {
+      "path": "src/external/clones/CloneERC20.sol",
+      "sha256": "b424dee922ab90de5630b8b146efe939f63883930da073a947e5f234769d1880"
+    },
+    {
+      "path": "src/external/bridge/ICCIPClient.sol",
+      "sha256": "58a5bf357cbe960cace9143ce0cd3a7ff597cdf48a18bfecdd719e27aacb22fa"
+    },
+    {
+      "path": "src/external/governance/GovernorBravoDelegator.sol",
+      "sha256": "072ba6742e2297f2e6f158fb933cd9434ffb7d7e1dd8f5b141302b8f1a819698"
+    },
+    {
+      "path": "src/external/governance/Timelock.sol",
+      "sha256": "fc0180c8cc1cf6e39069407ca19740acf0619606d18065086cf7d43c39b19083"
+    },
+    {
+      "path": "src/external/governance/GovernorBravoDelegate.sol",
+      "sha256": "a645ea265987e68f727a1c87d7fac879e54e0a975fc9da212674db6e9cd1daac"
+    },
+    {
+      "path": "src/external/cooler/interfaces/ICoolerFactory.sol",
+      "sha256": "fdb015d8152275c9df03d0f913b1706043f7aacf3ea3c5b96788b390af3e6190"
+    },
+    {
+      "path": "src/external/cooler/interfaces/ICooler.sol",
+      "sha256": "2aaf3727ab1fd6b1381093c5a2ed07d4bb287ee407cb429555eb515a3e413333"
+    },
+    {
+      "path": "src/external/governance/interfaces/ITimelock.sol",
+      "sha256": "0ae89a6ab03e2476687137ee40084163e47dec04783f4ceb6b565b19db3c6781"
+    },
+    {
+      "path": "src/external/governance/interfaces/IGovernorBravoEvents.sol",
+      "sha256": "bc7242f59bb3c8dee4fc51723001504a6fbb44f62cf349c39da8bd292dfa0b62"
+    },
+    {
+      "path": "src/external/governance/abstracts/GovernorBravoStorage.sol",
+      "sha256": "ae2564ce83c5b8fab2f3a5ad43ce5e5679c1906fbc71f3bf7ee12adef7c172ad"
+    },
+    {
+      "path": "src/external/governance/lib/ContractUtils.sol",
+      "sha256": "f25921e2779a1f45ceebbef62a4f00919ec8610545217aea04d418562567c4c3"
+    },
+    {
+      "path": "src/interfaces/maker-dao/IERC3156FlashBorrower.sol",
+      "sha256": "7e9ce575969369a41c4fa53550d22dc77b999a03e9e3b4bb4d76eb1211335ba8"
+    },
+    {
+      "path": "src/interfaces/maker-dao/IDaiUsdsMigrator.sol",
+      "sha256": "d7827521f6a35e086074391bde0a26cf98808f2bd58ff4ef135c1e7558315457"
+    },
+    {
+      "path": "src/interfaces/maker-dao/IERC3156FlashLender.sol",
+      "sha256": "89d5dd9df59c43a67ecb833074e68752c43952206a691f9051a36d8065744f6d"
+    },
+    {
+      "path": "src/interfaces/Uniswap/IUniswapV2Pair.sol",
+      "sha256": "55be91bd50905ab03976bd69c1ffe9fc36bef17e901f6fb2932fa714989becbe"
+    },
+    {
+      "path": "src/interfaces/Uniswap/IUniswapV2ERC20.sol",
+      "sha256": "27ad5879f7792f65d5be5e489182e303c95178ecc6f8150d7863537b72486182"
+    },
+    {
+      "path": "src/modules/RGSTY/RGSTY.v1.sol",
+      "sha256": "eaf34818f7cebf4548ea53d3196517e21a719fd4a9e811698f77550970bd4bd3"
+    },
+    {
+      "path": "src/modules/RGSTY/OlympusContractRegistry.sol",
+      "sha256": "4598fb764350f06c9b8c2707069796ffa5cd7ea28cabea7b97ddcadd9fd10cf8"
+    },
+    {
+      "path": "src/modules/INSTR/INSTR.v1.sol",
+      "sha256": "fe2e41fb6987b9a8a4eb24b1e59f28444a58bee988a8357d1e25dc0d30af2470"
+    },
+    {
+      "path": "src/modules/INSTR/OlympusInstructions.sol",
+      "sha256": "5b9aac0888935b66fef754fae862ff455732c091a43f135f6fc46b95aae071c3"
+    },
+    {
+      "path": "src/modules/VOTES/OlympusVotes.sol",
+      "sha256": "bb0f0c8ad4be50b7f6a7cc134d10e74432f5957c7fa0465c9fb3a20a3403f640"
+    },
+    {
+      "path": "src/modules/VOTES/VOTES.v1.sol",
+      "sha256": "852f57ed4196c74f4c5a91f84247dd856659e280dafcf02ced38bcc79cd784b4"
+    },
+    {
+      "path": "src/modules/PRICE/OlympusPrice.sol",
+      "sha256": "52c4466861ecc3dfa364193b76167428a47d1924b1f5a95c4f2f4ebf2079df16"
+    },
+    {
+      "path": "src/modules/PRICE/PRICE.v1.sol",
+      "sha256": "0436526d374eb648ea7067c7b22da5fa4a4d514fd864c225caa58b07d5b2fc1d"
+    },
+    {
+      "path": "src/modules/TRSRY/OlympusTreasury.sol",
+      "sha256": "8f6fc883d08ba0470607b0a0f088cf2c829ba803ba905b5d26eb25fd9182cb24"
+    },
+    {
+      "path": "src/modules/TRSRY/TRSRY.v1.sol",
+      "sha256": "803b4587cf4be5db9dcab47692894fca78016d90a3d26af27963ddc0fdd5f221"
+    },
+    {
+      "path": "src/modules/RANGE/OlympusRange.sol",
+      "sha256": "1b7332d20be419e72cf40d91ce796b6de2b3076fc77463afd63889f5d9e20c3a"
+    },
+    {
+      "path": "src/modules/RANGE/RANGE.v1.sol",
+      "sha256": "9afbbd04af52e2e336cedc79435674c38ba41a41ca9344e45ccf85d3671a6460"
+    },
+    {
+      "path": "src/modules/RANGE/RANGE.v2.sol",
+      "sha256": "bd27db002be3b5516a5fdd4f1a557bca076a6bd3cecb174e7f1ddbc430715ebf"
+    },
+    {
+      "path": "src/modules/DEPOS/IDepositPositionManager.sol",
+      "sha256": "3725de1b6be13fead250163365225f388a003c9cd50762592ecf6db36fe5ab41"
+    },
+    {
+      "path": "src/modules/DEPOS/IPositionTokenRenderer.sol",
+      "sha256": "ac48b74dc7158b3e6b19bab0832d4e0cf3a51bcdf2ae7a7f88135a288b3584f2"
+    },
+    {
+      "path": "src/modules/DEPOS/DEPOS.v1.sol",
+      "sha256": "1dfd222695012d6dee626e8a774f38941b5b2a9830ef9958e1e4bf542886eaf5"
+    },
+    {
+      "path": "src/modules/DEPOS/PositionTokenRenderer.sol",
+      "sha256": "635f9946bb18c06b0cee6e840aed2df19f1d69b5e116379277ee7a51f56515a6"
+    },
+    {
+      "path": "src/modules/DEPOS/OlympusDepositPositionManager.sol",
+      "sha256": "6caed78cc93916bc2a888b17db7584b3222e73221d41b5eab501548b5f269138"
+    },
+    {
+      "path": "src/modules/ROLES/ROLES.v1.sol",
+      "sha256": "0ace7a612dfc7e69529a5c33795c3ee4bcde69e4247a51da33e25764ce20513f"
+    },
+    {
+      "path": "src/modules/ROLES/OlympusRoles.sol",
+      "sha256": "d2c49311067c6548881b0476943e6b63b0d66e5b3409600da695d519901eb8d0"
+    },
+    {
+      "path": "src/modules/DLGTE/IDLGTE.v1.sol",
+      "sha256": "4b84ae20eaa692d1fd20d042a7639cf97f736a189f55f02f8439d7d512163e1c"
+    },
+    {
+      "path": "src/modules/DLGTE/OlympusGovDelegation.sol",
+      "sha256": "20e498e2f6899cc197d00870c8ef7941b14cb091a3af60cf767012cc5c3e66f4"
+    },
+    {
+      "path": "src/modules/DLGTE/DLGTE.v1.sol",
+      "sha256": "753a66b14b1674afca865e8aa093af906643892aaad633746746c5e1d8ddd086"
+    },
+    {
+      "path": "src/modules/CHREG/OlympusClearinghouseRegistry.sol",
+      "sha256": "1ec7b6eb786289443958f33435d62829909d8389a0bf2f302d8a3fc9dcd1cab7"
+    },
+    {
+      "path": "src/modules/CHREG/CHREG.v1.sol",
+      "sha256": "c643b218b4a4e8348eedf19c2d322d9bfefedfa9453428f9f9b29efbd56e5a89"
+    },
+    {
+      "path": "src/modules/MINTR/OlympusMinter.sol",
+      "sha256": "0d0af89a90c18e389e809ea114d1f0b4ddb968541dc60ac447607be59fa380bd"
+    },
+    {
+      "path": "src/modules/MINTR/MINTR.v1.sol",
+      "sha256": "2c0b73428871925576de9d624a1092cec8772bdfcd97791bac82d526eae828c0"
+    },
+    {
+      "path": "src/modules/BLREG/OlympusBoostedLiquidityRegistry.sol",
+      "sha256": "8ec3c4ea08f44c0996cc74fc843230c8cb0d6ab46ae12300c17bf9dc3696f9ef"
+    },
+    {
+      "path": "src/modules/BLREG/BLREG.v1.sol",
+      "sha256": "e9741afe67c4383e83822656c86c48efd58e51b5e800b7168f7f00a11ae08ac0"
+    },
+    {
+      "path": "src/policies/deposits/ReceiptTokenManager.sol",
+      "sha256": "2c191b62a279e8f27978ed7db5e08f422a6ac00810dd890f39b11179c738ab1d"
+    },
+    {
+      "path": "src/policies/deposits/ConvertibleDepositAuctioneer.sol",
+      "sha256": "d265b195d45bceda390dca2b8050460e5ac69359aaf78ef30c16a19505dd4a7c"
+    },
+    {
+      "path": "src/policies/deposits/ConvertibleDepositFacility.sol",
+      "sha256": "89ea5e6ce7e2fc55943a767a638bd71ee6bd3fdfef3c6bc7d349e60a399ed807"
+    },
+    {
+      "path": "src/policies/deposits/BaseDepositFacility.sol",
+      "sha256": "cf6cd114061f2ddcddacaf3510fccb51d3b7093272a2424fde0c35f69c8d512d"
+    },
+    {
+      "path": "src/policies/deposits/LimitOrders.sol",
+      "sha256": "3c59f925821229d53ba256e5897ac2b06a9c9cecb84a4c322f5cae7ecba3a1a7"
+    },
+    {
+      "path": "src/policies/deposits/DepositRedemptionVault.sol",
+      "sha256": "2bba289aa1e0bc2925bace1f34300b1e4cece367d4c7e31338f6ffe9222fd4da"
+    },
+    {
+      "path": "src/policies/deposits/DepositManager.sol",
+      "sha256": "4dd35fab9e4e6ebc15b5e6084c817117c17ebc0a2950c237c7b2819c8675dda3"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/BLVaultManagerLido.sol",
+      "sha256": "ef9699b9c62e997500909710ef094acd5725c29e6adc5c17508db5de281587dd"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/BLVaultLusd.sol",
+      "sha256": "065469cd0a0df6c9f80c6934d5ecbb3405c87bf57e927c2f09adfc8472697ead"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/BLVaultLido.sol",
+      "sha256": "ec8423a6b94b48010fc7f93fb9633da8498137d17cc317f45ea620c8c9bcd47c"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/BLVaultManagerLusd.sol",
+      "sha256": "16dc4787a17a0b8179c3ca86548cce62f37fd424a237179deac08a47f2a9868f"
+    },
+    {
+      "path": "src/policies/interfaces/IEmissionManager.sol",
+      "sha256": "7f68df9b7500e59afe703fc1a2ee44655949d51535941894c2a06b28f2a13937"
+    },
+    {
+      "path": "src/policies/interfaces/IV1Migrator.sol",
+      "sha256": "fa15a114b03bb5c00454575e5e6a585c50fee0c35cdb9e753b2e646b007ff334"
+    },
+    {
+      "path": "src/policies/interfaces/IGenericClearinghouse.sol",
+      "sha256": "50657288a79dd88a02364834409be8dc424ed1422c3daf6f45a7b21927bca029"
+    },
+    {
+      "path": "src/policies/interfaces/IEmissionManager_v1_1.sol",
+      "sha256": "b2f605bebc02f9b5cc3ffb7c8214596c7a3c9a98eb8c1e640471804af00ff6f3"
+    },
+    {
+      "path": "src/policies/interfaces/IHeart.sol",
+      "sha256": "78d1f1edd12a7782528ffd6c131e8caf96be071cacdc31e2fbaedc498a9a2d9d"
+    },
+    {
+      "path": "src/policies/interfaces/IReserveMigrator.sol",
+      "sha256": "7502fafa04264d9255be2a8aef0663986d352e2e2ab0771138adaf4e0d42bfd0"
+    },
+    {
+      "path": "src/policies/interfaces/IDistributor.sol",
+      "sha256": "3b0a5d0da8bd34573eace1214174f4308e719191415e989203edccebe2dad790"
+    },
+    {
+      "path": "src/policies/interfaces/IPOLY.sol",
+      "sha256": "7e8dbbd4d75286e7de613bb8fb836310b10da6b4ee01898375df5519288c6812"
+    },
+    {
+      "path": "src/policies/interfaces/ICCIPTokenPool.sol",
+      "sha256": "b8f7b83a55752a9e79df553136478aa9b95f1bddccc81f0c057ca2cea3f1d134"
+    },
+    {
+      "path": "src/policies/interfaces/IYieldRepo.sol",
+      "sha256": "d3d059fe06df2715ec89be52f96548253622a34e561beb86b3b867b20903e8b5"
+    },
+    {
+      "path": "src/policies/interfaces/IOperator.sol",
+      "sha256": "847fac1e5eb67d6cfc324f0edeaf604b0f8e125cef5590b61f369b362fa703ab"
+    },
+    {
+      "path": "src/policies/interfaces/IHeart_v1_6.sol",
+      "sha256": "f5c4ca4da02628f2ed931f4af739cc32be104493ad46ba331bda19a0a0c54f09"
+    },
+    {
+      "path": "src/policies/interfaces/IReserveWrapper.sol",
+      "sha256": "871b4af368d548a5c1bbd9275d3a2d9651cb776ad81790d795238c4faed20399"
+    },
+    {
+      "path": "src/policies/cooler/CoolerLtvOracle.sol",
+      "sha256": "189d8f47621be701d4c525c62e7e68be73bb491d845b1e99f97fb710e76a9155"
+    },
+    {
+      "path": "src/policies/cooler/CoolerTreasuryBorrower.sol",
+      "sha256": "217c840e0bba5e3a424a52ec04cb4d1c5b79615948cea56c2b51493e68084f4a"
+    },
+    {
+      "path": "src/policies/cooler/MonoCooler.sol",
+      "sha256": "e3d8fe7830ce5e69bc206a0d3981ad5eff57bd4b39043dbda6fde6fbff3a9224"
+    },
+    {
+      "path": "src/policies/utils/RoleDefinitions.sol",
+      "sha256": "83bb98bb93390ac8f2a1e18f08f000cd1bd467e7277e2872acda0e59d5ff3070"
+    },
+    {
+      "path": "src/policies/utils/PolicyEnabler.sol",
+      "sha256": "22355c18cfe661566b0e5c584cb14c0109efa1260629e50f2f7a84a6359add1f"
+    },
+    {
+      "path": "src/policies/utils/PolicyAdmin.sol",
+      "sha256": "91c59cf7216209ffd57bcdf8180e3999b81f5365a6d57255015824762788f741"
+    },
+    {
+      "path": "src/policies/bridge/CCIPBurnMintTokenPool.sol",
+      "sha256": "cfcb0ddc98bdf66460c6a3c7d9a932f8c57d32a972bc5bdd1dfbc5e7aede88b5"
+    },
+    {
+      "path": "src/policies/bridge/BurnMintTokenPoolBase.sol",
+      "sha256": "612383516daf8901e34882417e8c8d9a3712df982bdd2b02f12126745b40115d"
+    },
+    {
+      "path": "src/policies/Distributor/Distributor.sol",
+      "sha256": "bea279d1bddf1415e8ec118e3a6173c6693d331b1493871df4a5a1eaea257b86"
+    },
+    {
+      "path": "src/policies/Distributor/ZeroDistributor.sol",
+      "sha256": "4965ed95f61954349045cddf163762c48c933c03f8555d1cc5bf9f248b39190d"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IBalancer.sol",
+      "sha256": "ba3e263b97deeed34cea8eef167238d365871429e58bcaa84a309aed2efabf78"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IBLVaultManagerLido.sol",
+      "sha256": "cdfe2b5b8679056ff70e4335022be9fb18394d0326c86089883fb602886324aa"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IAura.sol",
+      "sha256": "8ba018b83eb431ac44cd19074d6b98c0f98fa95e73bdd3d1e287f804bad2f6a2"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IBLVault.sol",
+      "sha256": "58cda13cb8e554b1974cef05e62a782bba2fa549ed5dca51694ae48b6732b320"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IBLVaultManager.sol",
+      "sha256": "c53cff61b47591c3c4ecdfcd610b7fda6583b2dcd9398de17896dddd0d84be48"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/IBLVaultLido.sol",
+      "sha256": "6dcbf8f473b66c0a54255a5a6619784233410e68bbcd1b79aa6d4a41f92c6a55"
+    },
+    {
+      "path": "src/policies/BoostedLiquidity/interfaces/ILido.sol",
+      "sha256": "2382d66778c1ca5c81b2cfbfac225d80d55f9a6a2f0d2a7b8a23ae6d1c1c3357"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IConvertibleDepositAuctioneer.sol",
+      "sha256": "1f47761200f673ea9163ff3512802c6b91e0dc7f4b72a701df00710400c9bf3a"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IReceiptTokenManager.sol",
+      "sha256": "14857e0ab15d06e6b92cdf6540b518e2b17b576cc4d6801a8ec2fce39d3e7a1a"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IDepositFacility.sol",
+      "sha256": "d16b8fa422a5870c8876962af4f5555fcef633ddeb5c41606a38b95047b100ef"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IDepositRedemptionVault.sol",
+      "sha256": "770619505a2536d0ae58d765909aaf73ec5181743a4691b94c8d1bfb99732ea3"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IConvertibleDepositFacility.sol",
+      "sha256": "5a8c08e7e05934187d56005eb50a1c1153f86960e63cdbc3a13d22740d4a1944"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/IDepositManager.sol",
+      "sha256": "f53c053d57baecdfc6c88f2308a1711a3e8c273e604a343ad1909385c710343d"
+    },
+    {
+      "path": "src/policies/interfaces/deposits/ILimitOrders.sol",
+      "sha256": "9a3fd24a7cb1fab656b043578d8b53a47d8437932dee6392bea73891944e836f"
+    },
+    {
+      "path": "src/policies/interfaces/cooler/ICoolerLtvOracle.sol",
+      "sha256": "ea4b960a82fbd0419693d7f9b7803859fd110f8eb4b21503af22f279a4d5085b"
+    },
+    {
+      "path": "src/policies/interfaces/cooler/ICoolerTreasuryBorrower.sol",
+      "sha256": "1841a34bda71dcd0ac3115e61ae1032561955ca37f83b357db3fa34b0ff63d5a"
+    },
+    {
+      "path": "src/policies/interfaces/cooler/IMonoCooler.sol",
+      "sha256": "35b55740eadbabbb88dd1aca59e6c96d83c4d73d8e90a6ab37a9cca524157712"
+    },
+    {
+      "path": "src/policies/interfaces/utils/IPolicyAdmin.sol",
+      "sha256": "88c551a698903b25e9b8ec2287bde4cbe7cd2c145b22206164c7f75e530667dc"
+    },
+    {
+      "path": "src/periphery/interfaces/ICCIPCrossChainBridge.sol",
+      "sha256": "9d79feae4cad666f90bdd6903e721ca91840a04eacfe319d3806dfff14111d40"
+    },
+    {
+      "path": "src/periphery/interfaces/IEnabler.sol",
+      "sha256": "ea52dae1c45a3a9fc9286d2441303f7e96c3105f873eecf8100da83e15d90061"
+    },
+    {
+      "path": "src/periphery/interfaces/ICoolerV2Migrator.sol",
+      "sha256": "6f65e2a63f5a5e2da5c08e3119c056a0fcd61e7a33ffe78cceb1536defdc7e65"
+    },
+    {
+      "path": "src/periphery/interfaces/ICoolerComposites.sol",
+      "sha256": "2391ad878f75d7579b53d3384fecc361a9460f2e0e6b8de1316a741a5f389c03"
+    },
+    {
+      "path": "src/periphery/bridge/CCIPCrossChainBridge.sol",
+      "sha256": "109d9bd0c5d850c702e8eaa74b67a27cfecf8eb1850ab6dce00b57f85d6cd458"
+    },
+    {
+      "path": "src/scripts/ops/Roles.s.sol",
+      "sha256": "5a36e7eb50747d899403ad24cceb2d7ac1bb904424ab4f347858324d8e8667fd"
+    },
+    {
+      "path": "src/scripts/ops/SetCoolerTreasuryBorrower.s.sol",
+      "sha256": "cfb96cdb27eb94bca7db03edb8f7870f1af48b618c6115ed75c79d12a412277d"
+    },
+    {
+      "path": "src/scripts/ops/Bridge.s.sol",
+      "sha256": "5677e5e08b21cd07628705b076e9db0fd1d35d6a2d3517c1460eeb2878ba630d"
+    },
+    {
+      "path": "src/scripts/ops/Kernel.s.sol",
+      "sha256": "4051acb8a35dcf0e35d6ca34ecff5bc9bee9f0418a8795781e0ddde13479a1d5"
+    },
+    {
+      "path": "src/scripts/ops/ChangeKernelExecutor.s.sol",
+      "sha256": "1a16fbab52ac96532cf6b51719bb62ca18edc3ed632e4724b7631d16085cb8e7"
+    },
+    {
+      "path": "src/scripts/ops/BridgeCCIP.s.sol",
+      "sha256": "fa45ab7b145f01c3e9296fa9dbef2a3fb32e0bdb6424b322b7b826568cd08b95"
+    },
+    {
+      "path": "src/scripts/ops/LoanConsolidator.s.sol",
+      "sha256": "6150dd30b399736e2a03d137196752bab5e951838cadb184c3593d3968340137"
+    },
+    {
+      "path": "src/scripts/ops/ConvertibleDepositBid.s.sol",
+      "sha256": "8cff15f0b280ec675408497ba4b81cd94fbac0495ec5e2581c080ea4c790c51a"
+    },
+    {
+      "path": "src/scripts/ops/OlyBatch.sol",
+      "sha256": "73b9736ea9a57b3c9a07613796c22421eaa798496f5655eb5c95634f08ddb728"
+    },
+    {
+      "path": "src/scripts/ops/StakeOhm.s.sol",
+      "sha256": "028ae0a03f262a7b9a1ceda54d3d70e4838fde4f94fa5ba0984c509b8d777af8"
+    },
+    {
+      "path": "src/scripts/ops/CalculateCoolerLtvUpdate.s.sol",
+      "sha256": "429c805d2dc1fc88e7806a9feae463c3bb6a6eb40775f7cb5817f55753345d85"
+    },
+    {
+      "path": "src/scripts/ops/ClaimTransfer.s.sol",
+      "sha256": "5a6723749287b3e5c31bd1f2ed41376d85df2d0d314bda5ff9e4359aaa8a4900"
+    },
+    {
+      "path": "src/scripts/ops/ReplaceStaking.s.sol",
+      "sha256": "9fa45eacbe9b20931880a359d42120841621ac83a0aea2e5eebd3056d933ba6b"
+    },
+    {
+      "path": "src/scripts/ops/VerifyLegacyStaking.s.sol",
+      "sha256": "877409bd9d9047493e5954b03ddf75f6e8f2c8287cbb3da22dc27fe68e0f0fb3"
+    },
+    {
+      "path": "src/scripts/ops/Minter.s.sol",
+      "sha256": "75332c7ae7575a6ff96cc2ece34a42849a57c7a08e1b7d82d3575d3a9f2a4084"
+    },
+    {
+      "path": "src/scripts/ops/MaxMigratableOHM.s.sol",
+      "sha256": "6f370f274d136ebf3fb550482b1ecb098a7fa5e9110981031f7e6ca74fe44fe4"
+    },
+    {
+      "path": "src/scripts/deploy/L2Deploy.s.sol",
+      "sha256": "4dde9e27bf51e7a6f7de53f464ac1933ad0fb29b352875d250ff42bbdb856e2a"
+    },
+    {
+      "path": "src/scripts/deploy/DeployUsdsMocks.sol",
+      "sha256": "23d1779b2471c9476e12c859509b6874f47237514414222fa2e50929072b9664"
+    },
+    {
+      "path": "src/scripts/deploy/DeployV3.s.sol",
+      "sha256": "6552338fe720d9f9956c0a38b3d1269d0da7d8cd2faabcab870a3d1561513bd9"
+    },
+    {
+      "path": "src/scripts/deploy/LegacyBurnerDeps.s.sol",
+      "sha256": "a62f67938d5b4a6b94d20b2ef9feae593fd9297bc8022c81c9c608c0b0f205fa"
+    },
+    {
+      "path": "src/scripts/deploy/DeployV2.sol",
+      "sha256": "9964be621011429da51f5e43516dfd518fd5fd3c9f3733b2d6f512cbae43cb62"
+    },
+    {
+      "path": "src/scripts/deploy/GovernanceDeploy.sol",
+      "sha256": "bbf1b0915cc82ea1c1da242eeaf9e1a4a5cd167b6dcf5e4bdbaae920d8360a56"
+    },
+    {
+      "path": "src/scripts/ops/batches/MigrationProposalSetup.sol",
+      "sha256": "2c61e34180948c783edeb70d61e98f6974bf377809a8eb5fcd37d4e70a081731"
+    },
+    {
+      "path": "src/scripts/ops/batches/CoolerV2.sol",
+      "sha256": "99837ec3e002e7313edfba73aa13924b2007d4260daff4f91e3ad4cc2b7a9698"
+    },
+    {
+      "path": "src/scripts/ops/batches/YieldRepoInstall.sol",
+      "sha256": "4a95e3a9124b1902b687591c27e0039b54e99d3a6d24dab73de502c9d1dd8f70"
+    },
+    {
+      "path": "src/scripts/ops/batches/MockPriceFeedConfig.sol",
+      "sha256": "a6d5cc754a860667334e83270295e6cdb96f2519b077d6631f58010481dcf0ad"
+    },
+    {
+      "path": "src/scripts/ops/batches/PeripheryEnable.sol",
+      "sha256": "a2a0aeff7b4cb56ef85fb20659327e7ef5297e80ae16c8838242f5f5012f3d57"
+    },
+    {
+      "path": "src/scripts/ops/batches/USDSMigration.sol",
+      "sha256": "4f787cb015fd2135d4537a5e4a92401ca71e7af98d1b831007e4c6617fee52bd"
+    },
+    {
+      "path": "src/scripts/ops/batches/LoanConsolidatorInstall.sol",
+      "sha256": "e5282c656fc391f5f7704f0773a04e0afca74c4ba20b7831e603469eb16373ef"
+    },
+    {
+      "path": "src/scripts/ops/batches/TrustBerachainBridge.sol",
+      "sha256": "2724184e5f276bddac4ab9e7c070d8cdd61038fe8b60270752fef406743eba1a"
+    },
+    {
+      "path": "src/scripts/ops/batches/OCGPermissions.sol",
+      "sha256": "2e7332fd08472c98c38435cef58173af468540d614112280de0f5428deb8950a"
+    },
+    {
+      "path": "src/scripts/ops/batches/ContractRegistryInstall.sol",
+      "sha256": "2734248de8eaad8e7183be27abb03a5954cc48425f06da94d5b78eaec5dac337"
+    },
+    {
+      "path": "src/scripts/ops/batches/CoolerV2Periphery.sol",
+      "sha256": "cb3fa63df759fd18379d9890e4bf6186fe388b3766877fa63bf7a47a55f032e6"
+    },
+    {
+      "path": "src/scripts/ops/batches/ConvertibleDepositInstall.sol",
+      "sha256": "a391ebf80c20076199099cb9de3058bc1b7a0fc8b9a4003f470421d55b3a6b12"
+    },
+    {
+      "path": "src/scripts/ops/batches/CCIPBridge.sol",
+      "sha256": "8b7b295f27a6901afebf759aef95f06963433c0bc04811a93e2957b37c3bddda"
+    },
+    {
+      "path": "src/scripts/ops/batches/CoolerV2Tweaks.sol",
+      "sha256": "4e9f231ddcfdeb176ca231897a065597581fb5a99ba81ffa44fbf9ddb6981fd9"
+    },
+    {
+      "path": "src/scripts/ops/batches/HeartPeriodicTasksConfig.sol",
+      "sha256": "e10dbedae598e9db0cfadb8d60adb7f1698209c4f9a04f99cf9fc4e711705da3"
+    },
+    {
+      "path": "src/scripts/ops/batches/EmissionManagerCallbackAuthStatus.sol",
+      "sha256": "56f792c4a979c1c258d17c7b72fd442b34c05ce7cfdcbba4fb3a72168450edd4"
+    },
+    {
+      "path": "src/scripts/ops/batches/PullRolesAdmin.sol",
+      "sha256": "04e80ba1cf5e642416500ef37afcf8c04b0431ccb36afb161d6f40602746dc64"
+    },
+    {
+      "path": "src/scripts/ops/batches/CCIPTokenPool.sol",
+      "sha256": "7ef9133da4d457446a84398a43640de37890dccb2000c62a4e00b62e32c72086"
+    },
+    {
+      "path": "src/scripts/ops/batches/V1MigratorConfig.sol",
+      "sha256": "407dae58fec9ea4108f30c89c82f11430f99a68cc1eef191d71f687af3b6ce50"
+    },
+    {
+      "path": "src/scripts/ops/batches/L2TreasuryEmergencyInstall.sol",
+      "sha256": "c2d0a774f59e7dfe49d5ab9dc2cd5e286e3d66026196e3fd65f527eb68b5753b"
+    },
+    {
+      "path": "src/scripts/ops/lib/ArrayUtils.sol",
+      "sha256": "486634de46171b559c26cc0876d93b948ad046517b860fd71289509a804db3df"
+    },
+    {
+      "path": "src/scripts/ops/lib/BatchScriptV2.sol",
+      "sha256": "a2eed66cbc7d0da45375fc2b217d35af454520e0e9bda95b307be13ac190a151"
+    },
+    {
+      "path": "src/scripts/ops/lib/BatchScript.sol",
+      "sha256": "7bf203dd604078245d45e4b0a80983cf9fac0322e300dd20d53a2725147ac762"
+    },
+    {
+      "path": "src/scripts/ops/lib/ChainUtils.sol",
+      "sha256": "f9b24d7d18cc657d41a86bad98600f11fb41160062ad930e06085f6827391956"
+    },
+    {
+      "path": "src/bases/interfaces/IAssetManager.sol",
+      "sha256": "399352d78366deabe25c2e3c305e31894a11722265a2b3b4639005e056f2d5d3"
+    },
+    {
+      "path": "src/bases/interfaces/IPeriodicTaskManager.sol",
+      "sha256": "9bb59b95dd8cf48facaad41fc782d155915ba833b88abb62c274e1b851a11681"
+    },
+    {
+      "path": "src/test/external/ClaimTransfer.t.sol",
+      "sha256": "dd4bc22fa3b1bc69ab7a7d804746ee8d91c7bf9e7c7e7c3f4fb039807c43d176"
+    },
+    {
+      "path": "src/test/modules/BLREG.t.sol",
+      "sha256": "9dc99556c5c3d5a5f1a9a8c7cbeddaa9d74e7b1d7b06f7e6d4b0183829f11eab"
+    },
+    {
+      "path": "src/test/modules/RGSTY.t.sol",
+      "sha256": "48dfebe508286e4ec3c10709172f6a48e157cdc09be2d5a3d144d32e82b6ad4c"
+    },
+    {
+      "path": "src/test/modules/CHREG.t.sol",
+      "sha256": "d0ac85576634c609dcaa1c88c1d776728d863353d55e9d4362f42b7f8e145cbe"
+    },
+    {
+      "path": "src/test/modules/MINTR.t.sol",
+      "sha256": "7f30e895ff81614e11d11d33879d976c08f7f51a4dd07dcd4cdf47d3a2aace98"
+    },
+    {
+      "path": "src/test/modules/PRICE.t.sol",
+      "sha256": "0e9168509b5806c037375e32595ee93b68998eaf1f6784db91b6586d0dfe205a"
+    },
+    {
+      "path": "src/test/modules/DLGTE.t.sol",
+      "sha256": "fa70a3ca81515234f3f3f29f1d59c198018daec6d06b85982c98af73bdc78b42"
+    },
+    {
+      "path": "src/test/modules/VOTES.t.sol",
+      "sha256": "233a72009fe3c5bd69c25a73fc5f4c2d385fa1bc10903500bf15205f542252ac"
+    },
+    {
+      "path": "src/test/modules/ROLES.t.sol",
+      "sha256": "51b671d6921b7ff547042cd01f40ca9e28a523152e62d5bba9d81916f9c8c27d"
+    },
+    {
+      "path": "src/test/modules/INSTR.t.sol",
+      "sha256": "d45b19b9d17ebb41bd38b44740d3a121cc219c294951d7babb067146dc03f216"
+    },
+    {
+      "path": "src/test/modules/TRSRY.t.sol",
+      "sha256": "3f9a4a9877df6acfd8b2c2f9412607939a0a37782d01af55dfd7bb374037b9f3"
+    },
+    {
+      "path": "src/test/modules/RANGE.t.sol",
+      "sha256": "d5605086f946c95caa9fab10174718bf2d591a111d3bb28168b33267b4370bec"
+    },
+    {
+      "path": "src/test/policies/pOLY.t.sol",
+      "sha256": "af9ad0638d79d01fc10a4f1eaf51ca4b06e985b71650f4655b68b1812355694e"
+    },
+    {
+      "path": "src/test/policies/BondCallback.t.sol",
+      "sha256": "e789c05c57d896605c4b759c8e318f4497cec77d6338a1fa5f313476cf580ac1"
+    },
+    {
+      "path": "src/test/policies/VohmVault.t.sol",
+      "sha256": "84514c45284cbc0f7d9aebedef7d2f9a6de003858be0cee70c4cb41071f4d6f3"
+    },
+    {
+      "path": "src/test/policies/Parthenon.t.sol",
+      "sha256": "aed5b6222f820a3c5f09172abccc134cbeb57a59a707ce03e0f22e70c9184930"
+    },
+    {
+      "path": "src/test/policies/BondManager.t.sol",
+      "sha256": "625a9c1187d75c029a04addc3c67ac39534cdeb8a578d7cc006bc1e2e2433b25"
+    },
+    {
+      "path": "src/test/policies/PriceConfig.t.sol",
+      "sha256": "06f2f6dbb1020e766565dfb1e502e42bc478a4da47969dc46cd19656cba9e47e"
+    },
+    {
+      "path": "src/test/policies/LegacyBurner.t.sol",
+      "sha256": "4138933d9e27fee1addb9ae413abd1a9e9737a6b4b6f5728ab24efd660c01f34"
+    },
+    {
+      "path": "src/test/policies/ReserveMigrator.t.sol",
+      "sha256": "a7b26960dad593bf072b1bb3b07558cdfc952cab5fb706b897c95a0e3517e12d"
+    },
+    {
+      "path": "src/test/policies/LoanConsolidatorFork.t.sol",
+      "sha256": "bd9694f0320ba125e6ca77a36526529cf5d4eba912b83ec4565da207b3ba7171"
+    },
+    {
+      "path": "src/test/policies/Distributor.t.sol",
+      "sha256": "ea65ccf46a940a4263163c12a137a523f591d0980252efe484a58901bae8c9e3"
+    },
+    {
+      "path": "src/test/policies/CrossChainBridge.t.sol",
+      "sha256": "39c936c56222fae71ffe594b67ab096fb9a6f15938689194fca5dd97c590f890"
+    },
+    {
+      "path": "src/test/policies/Heart.t.sol",
+      "sha256": "41b56f61b1d2a86815bc75457547f3bf1cc38a2ac946b3e33592a315622b9830"
+    },
+    {
+      "path": "src/test/policies/Burner.t.sol",
+      "sha256": "5e8255c1332b4bc5c3d3cc724393fe2abf94d5543ae8ea6655d9055a0f99f0e4"
+    },
+    {
+      "path": "src/test/policies/Emergency.t.sol",
+      "sha256": "ec13a20bb9a9287cd51c4293ac8e0d88e4ad34069020335805c3599b8a0f62ce"
+    },
+    {
+      "path": "src/test/policies/EmissionManager.t.sol",
+      "sha256": "fc58cb281b8d8c8252c9b234a9028bb25e87577886cb7059e3ef71341419edec"
+    },
+    {
+      "path": "src/test/policies/ContractRegistryAdmin.t.sol",
+      "sha256": "a6e0a7015e20fec5953e221a87c72cc66f163af3cced97ff0b9fee145074de2c"
+    },
+    {
+      "path": "src/test/policies/TreasuryCustodian.t.sol",
+      "sha256": "3401708b59fce7994cd305bb0b06087febabe4ebfb381584aa8b33ac0df1cc52"
+    },
+    {
+      "path": "src/test/policies/CrossChainBridgeFork.t.sol",
+      "sha256": "1e83ba3d840a9c41b00ad29c97876b9806ccc6e8785ee14f7439c9390e016944"
+    },
+    {
+      "path": "src/test/policies/Minter.t.sol",
+      "sha256": "3b15eef09f3f87d6dd9abbab3710ebe0df16bd35ec55e1b6a55cf2932325c6f4"
+    },
+    {
+      "path": "src/test/policies/Clearinghouse.t.sol",
+      "sha256": "fb9aac107dcfc4e254b76d8192e8f2bf8ffe837a16d84622ef9c2eff3f1118ec"
+    },
+    {
+      "path": "src/test/policies/ReserveWrapper.t.sol",
+      "sha256": "4d464db35f3d0e0c224f2c1dcd91f53ef645c59d77854243409cb2b53ef1223d"
+    },
+    {
+      "path": "src/test/policies/RolesAdmin.t.sol",
+      "sha256": "4c3c02040ffe9a1e7e583cef8ce3501e51a2ddba53d38669c175ba1926fc3e10"
+    },
+    {
+      "path": "src/test/policies/YieldRepurchaseFacility.t.sol",
+      "sha256": "6e843b93c317f8a673a419fb74ac1c5dcc2e2032c7d335c97a19621cb9710c1d"
+    },
+    {
+      "path": "src/test/policies/Operator.t.sol",
+      "sha256": "98f239826f43524000d2a4349789d18eb7682d70c3f36148bf2507f612a266b1"
+    },
+    {
+      "path": "src/test/periphery/CoolerComposites.t.sol",
+      "sha256": "6d03d5aa247ae6204d61eb355337413d3329db2f7dbad0a2f7c9448fee2f03a1"
+    },
+    {
+      "path": "src/test/periphery/CCIPCrossChainBridge.t.sol",
+      "sha256": "71048055c9a95d121ff53ff6207fbb40c292e7c96deb7371b00be1735681c87e"
+    },
+    {
+      "path": "src/test/periphery/CCIPLockReleaseTokenPool.t.sol",
+      "sha256": "9399157620a9f29b05b031ef1564b38158af0beb3fdf9d94b33ab805285f7105"
+    },
+    {
+      "path": "src/test/periphery/CoolerV2Migrator.t.sol",
+      "sha256": "3d44c77a8b6c2f00fb7e96b498837be192d5b3d151a3a68a4b9d7b82899e6ee0"
+    },
+    {
+      "path": "src/test/libraries/BytesLib.sol",
+      "sha256": "1af664d5776dad00f4328bbde9359606caf47093de2a43d51415a06dff66a621"
+    },
+    {
+      "path": "src/test/libraries/CompoundedInterest.t.sol",
+      "sha256": "59527c761637bd86bef0dde28ce54f998532ac255f9ea8720ffe2e91719d2722"
+    },
+    {
+      "path": "src/test/libraries/ERC6909Wrappable.t.sol",
+      "sha256": "43a31be0e6ee6abd1350ec6b85981ba4e1c1ebe8df27e82e5e5afb60931cf08a"
+    },
+    {
+      "path": "src/test/libraries/AddressStorageArray.t.sol",
+      "sha256": "b189f72f9a9a84e52a3551bfd359e08a76f88dc097c14b9e8078bcc86fc15f28"
+    },
+    {
+      "path": "src/test/libraries/SafeCast.t.sol",
+      "sha256": "69c8ab2cedd0328f5313031683fa2f8b145f69600d7e3e8440a2aa2a82ead853"
+    },
+    {
+      "path": "src/test/libraries/TimestampLinkedList.t.sol",
+      "sha256": "5d6712ceeb8d10308d97d70d02bab8f8cdbb7ba245a7c867019083a2369bde74"
+    },
+    {
+      "path": "src/test/libraries/CloneableReceiptToken.t.sol",
+      "sha256": "0304baa9c5573e0fe849fea6f8c592bbfdb1a04badc07338303ff8a38c30c927"
+    },
+    {
+      "path": "src/test/sim/RangeSim.sol",
+      "sha256": "214da4a83c1ec4e1ef37db461f581325690fcc4192cdc9b840863d082a459c42"
+    },
+    {
+      "path": "src/test/lib/ClearinghouseLowerLTC.sol",
+      "sha256": "b10682eb1f456c8f8f1d1b297a0802069600a69ff7402e9872b3bdf3d1bc33bd"
+    },
+    {
+      "path": "src/test/lib/ModuleTestFixtureGenerator.sol",
+      "sha256": "cd6b187d5e6f125b8a04cf3b8144732de9a80de5b6e828b5902800cc27323c9f"
+    },
+    {
+      "path": "src/test/lib/larping.sol",
+      "sha256": "1cdb38ed4b5acaa386d0897ef91017f087abda621b89768eeeb90a4a59dd1355"
+    },
+    {
+      "path": "src/test/lib/ERC165.sol",
+      "sha256": "f4505cd95ed523b0924403c183896f92e7e545c2641dbc2c1f98558b2664422b"
+    },
+    {
+      "path": "src/test/lib/UserFactory.sol",
+      "sha256": "6aafc2477061a599a4b52e2696cf9f29e2e9d1a3c711b8c91c145cf64210b533"
+    },
+    {
+      "path": "src/test/lib/ClearinghouseHigherLTC.sol",
+      "sha256": "a1ab7910fbfaef0be245550f12f6c00cd9e61a0ee1f9aaae3d6abe20526d6480"
+    },
+    {
+      "path": "src/test/lib/DecimalString.t.sol",
+      "sha256": "97cbe0e97873308f4e111ad831658023bf1844a01a1ad90a2cb7fb79cb91340d"
+    },
+    {
+      "path": "src/test/mocks/MockClearinghouse.sol",
+      "sha256": "787583f34a87eb39b196993a538478831bff55597e865f998fed43e2bc1a2cd9"
+    },
+    {
+      "path": "src/test/mocks/MockUniV2Pair.sol",
+      "sha256": "655aae5c03d5cfdcdb32015ccb531166e6598c0fff15efdf834c2c5ab77d4c2a"
+    },
+    {
+      "path": "src/test/mocks/MockPriceFeed.sol",
+      "sha256": "90c924872e57ee5027b99f7aedae79d11cd194f46538a8503f806849fd97fbf2"
+    },
+    {
+      "path": "src/test/mocks/MockContractRegistryPolicy.sol",
+      "sha256": "92cf53c2d8ab033a393891efd82e968aa2b689ac3c8b3bd73ff0675ea409be74"
+    },
+    {
+      "path": "src/test/mocks/MockPrice.sol",
+      "sha256": "69f97ccb886bea7b096ebb57c201b11320fc5ccc2fe0c0e1fed1f18209e930e6"
+    },
+    {
+      "path": "src/test/mocks/MockFlashloanLender.sol",
+      "sha256": "a68a1143a63e2b7a39ed28f8425091de3ae4f7d84eb45ea2e99c1249da72ed04"
+    },
+    {
+      "path": "src/test/mocks/MockModuleWriter.sol",
+      "sha256": "3ff77f5feb94cf43b6152993bfe03db4b066e76bf993ba986be1b04296e0ba7e"
+    },
+    {
+      "path": "src/test/mocks/OlympusMocks.sol",
+      "sha256": "54c9d011354f724585ae37284862e980ea380bf9791497e5348aff2d04f0f079"
+    },
+    {
+      "path": "src/test/mocks/MockAggregator.sol",
+      "sha256": "1557cf24b4719394f73d0cd087c73e8c749f087d13bf769f0860c6628e65df1f"
+    },
+    {
+      "path": "src/test/mocks/MockLegacyInverseBondDepo.sol",
+      "sha256": "760a2f44db439ee7e04c555f95ad4dc582e807eaf285fd8f666c34191d0c1152"
+    },
+    {
+      "path": "src/test/mocks/MockStakingForZD.sol",
+      "sha256": "04e01396611c62aef46754002b1c60786120397d652a5c1f95f78ac22a273067"
+    },
+    {
+      "path": "src/test/mocks/MockEasyAuction.sol",
+      "sha256": "04db35750d8d9b865da6aa35573ca9431cc475fdc1044d99a52c011e53285463"
+    },
+    {
+      "path": "src/test/mocks/MockValidUpgradedModule.sol",
+      "sha256": "b23a0cbb5be9cafea063442abd0ac2350201100a140e219404a4ff860019e49d"
+    },
+    {
+      "path": "src/test/mocks/MockGohm.sol",
+      "sha256": "c77e9c19901c3fa051a605c180ae5fd5dbb6f40ea63b88023283623cdc140541"
+    },
+    {
+      "path": "src/test/mocks/MockPriceFeedOwned.sol",
+      "sha256": "ca949580154568b8ae298d43d7e1ed2c460bb046651c0771e896909aaa70e788"
+    },
+    {
+      "path": "src/test/mocks/MockReserveMigrator.sol",
+      "sha256": "59921279a3f970e486b2de4d563b1dd77832aa3e43d2f870830b15aa629b4439"
+    },
+    {
+      "path": "src/test/mocks/MockGenesisClaim.sol",
+      "sha256": "656d4ffbcbfe74a6d92e762ced51cfa9a35270b17fb9d23a1f1d6623ca6ac3b1"
+    },
+    {
+      "path": "src/test/mocks/MockConvertibleDepositAuctioneer.sol",
+      "sha256": "6f32872ff9e8fcb2a7870ea0c39903f8b2b3d4ebffedfdebfbf5ab74430a3fc2"
+    },
+    {
+      "path": "src/test/mocks/MockOperator.sol",
+      "sha256": "7ad60032311483d0c51dd9c9f538d2694049cd833462699aef78753bb21e8460"
+    },
+    {
+      "path": "src/test/mocks/MockERC20FeeOnTransfer.sol",
+      "sha256": "3ca8b57e259f3120e435c502d304dd80cd0f2f8be2695ad208dc64a9565ef751"
+    },
+    {
+      "path": "src/test/mocks/AuraMocks.sol",
+      "sha256": "0f6e9e07cc67d65b0031bd897b015efb1d304eda84869ce5679ba6b95ea62176"
+    },
+    {
+      "path": "src/test/mocks/MockFixedExpiryTeller.sol",
+      "sha256": "45c419e789c49074af0b653f1c74ce8f9c7d56835cc232de1d7070f2ab9f849d"
+    },
+    {
+      "path": "src/test/mocks/KernelTestMocks.sol",
+      "sha256": "0630abbc4ac202c89130c777965b3768b9b414e8b87a0282a0a236d51542b32f"
+    },
+    {
+      "path": "src/test/mocks/MockLegacyAuthority.sol",
+      "sha256": "11d23c8aad8fac04f467c2772f8721b6877b787de958b743d1803f04f5fceb69"
+    },
+    {
+      "path": "src/test/mocks/MockERC6909Wrappable.sol",
+      "sha256": "c4a918fdb6c3d3d90c3435ca3e9232e77b773284a63c9a934daf4106b27d6e38"
+    },
+    {
+      "path": "src/test/mocks/MockYieldRepo.sol",
+      "sha256": "239ffea99dad3dee2d304e477e7a90520caeff9b4ed0d87344577cd12e5e81d5"
+    },
+    {
+      "path": "src/test/mocks/MockEmissionManager.sol",
+      "sha256": "100f3ecdf4360e050e7ebb6823968685432a36bed4d9a4f36839332e7bf232ec"
+    },
+    {
+      "path": "src/test/mocks/MockFixedExpirySDA.sol",
+      "sha256": "3e95dd71db4e57bf6c74895dd1a425bdbbc7b7ccb104375d61f90ea9f1676cd3"
+    },
+    {
+      "path": "src/test/mocks/MockOhm.sol",
+      "sha256": "c5b1b84fd3ab431a7fc7ad245ebb044ef9c03193ba5390a99bb51096178ac153"
+    },
+    {
+      "path": "src/test/mocks/MockStaking.sol",
+      "sha256": "f86c845b5e518bc570893db6a7bc0226ecdac099dbb886d47f0bc2427dc4db95"
+    },
+    {
+      "path": "src/test/mocks/MockStakingReal.sol",
+      "sha256": "901b212f80de7580206a4d01a08fc35638df2acf911724fcc250b7fba9ba64a7"
+    },
+    {
+      "path": "src/test/mocks/MockDepositManager.sol",
+      "sha256": "12dfb3f502b8f03d3622acc6a0f0047fde08a29373a5c2187299e758d4e0c101"
+    },
+    {
+      "path": "src/test/mocks/MockValidModule.sol",
+      "sha256": "c9ff2a0d7d0afb3e6a2f0add0325d2dae164f6cadd30d0bcf5df676285abe355"
+    },
+    {
+      "path": "src/test/mocks/MockInvalidModule.sol",
+      "sha256": "4dcd62669dd44f9aa24932029e96bb869a41a84a86a38776c6a1c57864c59938"
+    },
+    {
+      "path": "src/test/mocks/MockDaiUsds.sol",
+      "sha256": "f4ede45efe6f5f79c376338fc848887361cb3b47459b4805f829b9ccfad780b5"
+    },
+    {
+      "path": "src/test/mocks/Faucet.sol",
+      "sha256": "825e39fd011daa7bfacd4d233e2a444c03cb1a27b10a215dc212960f5afb19d1"
+    },
+    {
+      "path": "src/test/mocks/BalancerMocks.sol",
+      "sha256": "f91fda1ae84197f070c1db342887987a728858842a414077888573c95e947074"
+    },
+    {
+      "path": "src/test/mocks/MockCallbackLender.sol",
+      "sha256": "0c688ecddd494d2ca9e510869dca41f27156fd4bfa5cd3027d5196293ec6079a"
+    },
+    {
+      "path": "src/test/proposals/CoolerV2Proposal.t.sol",
+      "sha256": "78cd65c3df3697c68a5a74c9d0a1681c43b984e694576218b5286e6b9ebb6f1d"
+    },
+    {
+      "path": "src/test/proposals/CCIPBridgeSolanaProposal.t.sol",
+      "sha256": "505b45d85fb1dd3025f53b73e1527dfd3f885d3d73786433030daf0fe7efbd45"
+    },
+    {
+      "path": "src/test/proposals/ConvertibleDepositActivatorFork.t.sol",
+      "sha256": "bdd2bbe4a6e546fb6ef14f92cb768ccb1cf768b3f6dfac3800a281717ed096fe"
+    },
+    {
+      "path": "src/test/proposals/MigrationProposalHelperFork.t.sol",
+      "sha256": "5b910746db8de5d65119c32431f73c510ba3b64d503c9594ffd99c1fe5f11f40"
+    },
+    {
+      "path": "src/test/proposals/ProposalTest.sol",
+      "sha256": "7a12a9f6f585ed21667540c88792f8dc95e2d32f478c206b02db7fb0ea425c75"
+    },
+    {
+      "path": "src/test/proposals/OIP_166.t.sol",
+      "sha256": "da759293b4e2f359743cdb573efbf4ad7521cc1e46ebd320d104785f2f2a9331"
+    },
+    {
+      "path": "src/test/proposals/LoanConsolidatorProposal.t.sol",
+      "sha256": "a2222fcc0c81debe183019d2b3575f5f67dcbb4b1f98d4bc63164924720eb0ea"
+    },
+    {
+      "path": "src/test/proposals/OIP_170.t.sol",
+      "sha256": "0c8b82fcc1eda3bc9a7c1bd1a104e4c459853b6f75e7964e08bb9db982c96032"
+    },
+    {
+      "path": "src/test/proposals/EmissionManagerProposal.t.sol",
+      "sha256": "d39142184adaa95fda0f4d200394b786ac87c69f8961e1ca312505025d170e0f"
+    },
+    {
+      "path": "src/test/proposals/CoolerV2DelegatesForHohmProposal.t.sol",
+      "sha256": "fa47fba30c7c4b1fb55bf97e67e34c281246749c83af8cb629a5deb6111021d6"
+    },
+    {
+      "path": "src/test/proposals/ConvertibleDepositProposal.t.sol",
+      "sha256": "2caddd8a9033913176241386bb1fd8526e4a3551549ddb953aca9883eb437417"
+    },
+    {
+      "path": "src/test/proposals/ContractRegistryProposal.t.sol",
+      "sha256": "987828e0b44a4c75e64e35e55f0dd38248be38d89106352b73982947181805a0"
+    },
+    {
+      "path": "src/test/proposals/OIP_168.t.sol",
+      "sha256": "61c4280ee3ee3194bc0d72b90f473e00f44de670e354d0480f59ae210b9323a8"
+    },
+    {
+      "path": "src/test/proposals/MigrationProposal.t.sol",
+      "sha256": "940564c1ab0bfe64e3100726585594c5d0c78ed28767e4027de905ec873f6467"
+    },
+    {
+      "path": "src/test/proposals/OIP_194A.t.sol",
+      "sha256": "e22bf4fc703e36233d4d8319112ebf12b2c5b498cab78786d93cfe90bd6171ee"
+    },
+    {
+      "path": "src/test/proposals/OIP_XXX.t.sol",
+      "sha256": "68f7142be4f6be95d78f56a1ad045255f882b0cc8c669d22afb9cee07ba2bb46"
+    },
+    {
+      "path": "src/test/external/cooler/CoolerFactory.t.sol",
+      "sha256": "7e878a4495e2bef3ad57ee325b1f459a40ff69e99925e6154ab0f9531d36a3d6"
+    },
+    {
+      "path": "src/test/external/cooler/Cooler.t.sol",
+      "sha256": "41df00203339535b7b2b7a5bc5bc2c503c225834b7a1764d810ce6834d2af132"
+    },
+    {
+      "path": "src/test/external/cooler/DelegateEscrowFactory.t.sol",
+      "sha256": "907295d1bd109d8af9bbdcb74d301784945fc6f75402cd5d20a1eacce328e464"
+    },
+    {
+      "path": "src/test/external/governance/GovernorBravoDelegate.t.sol",
+      "sha256": "ef2f295f8551202f8753342637ff3e7a9397acec4bf1715e4c664d09c7334664"
+    },
+    {
+      "path": "src/test/modules/DEPOS/previewConvert.t.sol",
+      "sha256": "ffb3f18933094f0ba9a68b8b78e566bb2deac0f01514c87dec538cb44402a1b5"
+    },
+    {
+      "path": "src/test/modules/DEPOS/setTokenRenderer.t.sol",
+      "sha256": "a5ef49b8a91f0b721b302bd325a5966505f951297a9dc1c7c7d866a9cd58d0ab"
+    },
+    {
+      "path": "src/test/modules/DEPOS/supportsInterface.t.sol",
+      "sha256": "d71d4b3a9a6079ffd1157613b97b67a17fc4150a8052a9d820d1e8e116dc9367"
+    },
+    {
+      "path": "src/test/modules/DEPOS/unwrap.t.sol",
+      "sha256": "386d07e8ae51ee196723ff693186a64f9b7bdd1d368190a360e258b4cccf73d5"
+    },
+    {
+      "path": "src/test/modules/DEPOS/wrap.t.sol",
+      "sha256": "2256358a253652c1b5331fdcf5dd699e16e1d314d139b9bf6ecebba2ce103f11"
+    },
+    {
+      "path": "src/test/modules/DEPOS/setAdditionalData.t.sol",
+      "sha256": "55e6abe36776ab25030fbdf5b000ab50a5f86cfef1559ff0310d2eefcb20d10b"
+    },
+    {
+      "path": "src/test/modules/DEPOS/positionTokenRenderer.t.sol",
+      "sha256": "8923dcab21335f6f49fb1f8548f22539965939c8dc7257158ed8582ba6088bc5"
+    },
+    {
+      "path": "src/test/modules/DEPOS/DEPOSTest.sol",
+      "sha256": "c489e93901064f422fa9afd4886409b30d492d232706f53ebb0f683330464e0b"
+    },
+    {
+      "path": "src/test/modules/DEPOS/split.t.sol",
+      "sha256": "f3e20ff18fb562629c0c11a1647a29b6ace3c96b3979706e3f3498140428396d"
+    },
+    {
+      "path": "src/test/modules/DEPOS/transferFrom.t.sol",
+      "sha256": "77cd4c16cb9d89130508166a175b2dd300c44403770b099edf1ffbf072b3cee5"
+    },
+    {
+      "path": "src/test/modules/DEPOS/mint.t.sol",
+      "sha256": "4ea9cdaebc812f6c05e7b18781eba8ef6317d0b77ed2aaa997440973b50ba31c"
+    },
+    {
+      "path": "src/test/modules/DEPOS/tokenURI.t.sol",
+      "sha256": "c8de6ef6834758312c77d63825ac1d9d268e32cde024f564df540bc0b0a2a723"
+    },
+    {
+      "path": "src/test/modules/DEPOS/setRemainingDeposit.t.sol",
+      "sha256": "98ebb4ce511d78b2132fd96c49da2c57c0628e59c47a27cfe7704d956302f0db"
+    },
+    {
+      "path": "src/test/modules/DEPOS/PositionTokenRenderer/supportsInterface.t.sol",
+      "sha256": "b9aa0e3d94cffbbf318fe9438f0e89f8fc0526f933747889ed2c0bedb36c3aba"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultManagerLidoFork.t.sol",
+      "sha256": "10c21555e96fcc72bc2405d20b15997b6ae097a9e530d173ca17fb85aeb49c8d"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultManagerLusdMocks.t.sol",
+      "sha256": "9a30ad80145ff3a902fbc3279d21a6f24a3a63ba1b8b3d758cdb4f099292e76e"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultManagerLidoMocks.t.sol",
+      "sha256": "20f20dae711ba79058b321f6c5bd4300fe2a262d8400c8277eddc2d4d46f4c68"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultLusdMocks.t.sol",
+      "sha256": "17a99ee2f6ada160ee8c283092a370300aa7b9f16a3943bee4332ae823659344"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultLidoMocks.t.sol",
+      "sha256": "a761b8bc33e1646c8ff3d9336e4a60cb70461190aa88bd88e626ac43c6f3fec7"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultLusdFork.t.sol",
+      "sha256": "43e22fcbc9d4b5ce0ee378f33e3c54d5290d45f8fb5c9ecce5d6c5749ec6f492"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultManagerLusdFork.t.sol",
+      "sha256": "25b811ff48c56b239e9a906768d0bb9315bfade9aa93835d5ade90406ed1eea9"
+    },
+    {
+      "path": "src/test/policies/BoostedLiquidity/BLVaultLidoFork.t.sol",
+      "sha256": "e6a6fdcd065410652c8dc59f38a407b904ac34af3e68ca955be646b41903b516"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerRepay.t.sol",
+      "sha256": "75adfa2b85844c1a1f4e7fd836d95b85f836f8c25d860e7b7c84dd5a11aace45"
+    },
+    {
+      "path": "src/test/policies/cooler/TestException.t.sol",
+      "sha256": "9b0816d4a0524db2b944b780cba04b023bc236dd596841187c95cede3e4728c4"
+    },
+    {
+      "path": "src/test/policies/cooler/CoolerTreasuryBorrower.t.sol",
+      "sha256": "1e26c2372f2dc251526e95f1b90fcf3532b9889641f53c3f69a04f46036717c0"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerAdmin.t.sol",
+      "sha256": "ff9bfec1691a1064809319c0d786f7dd07dfeaccfea3a07f329b3f6c93b02bc3"
+    },
+    {
+      "path": "src/test/policies/cooler/CoolerLtvOracle.t.sol",
+      "sha256": "46eba06d53b231d37ed1329f77f07f6d9a652031574988728b3b83b119efee1b"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerBase.t.sol",
+      "sha256": "a2a7a49a9808d64d61f1f2954f563d0aaba4632e0cd6c8161ded17ebfa0f3234"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerAuthorization.t.sol",
+      "sha256": "6aa952d4afe40e449cbbc5049a25026c7083760e4db991858fdb0788c4848972"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerAccess.t.sol",
+      "sha256": "928a90f96ef7b9c37d59ac8be2d11acd3cf83e572c67fd82425c05c22954ffa9"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerBorrow.t.sol",
+      "sha256": "73d03247150a0a68f5872f2a1f73f4e8e8c777ce3b5d1fce0d2502e1112582a0"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerCollateral.t.sol",
+      "sha256": "c8c68848440c875adebb38ea84509dbaca3c480fb9a3ba7358c45e843bef2be7"
+    },
+    {
+      "path": "src/test/policies/cooler/MockCoolerTreasuryBorrower.m.sol",
+      "sha256": "3ac65c88123268e97505f984734fbfec1baf163214addfaf773c090a9bbd0663"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerChangedDebt.t.sol",
+      "sha256": "42fc9dadecc1b3e25d4ded93bafb4ce47d145702fd3ffd30f3e4f42ff77bf947"
+    },
+    {
+      "path": "src/test/policies/cooler/MonoCoolerLiquidations.t.sol",
+      "sha256": "a694d2daa1da3ffcef90fc43a9e2ae783fbc10dd102064f563e98ec18cef4c69"
+    },
+    {
+      "path": "src/test/policies/DepositManager/setAssetDepositCap.t.sol",
+      "sha256": "7ddc1906d0a23e0385930cf1443710888ca47dad9a853b0675db18a6993f00c7"
+    },
+    {
+      "path": "src/test/policies/DepositManager/addAssetPeriod.t.sol",
+      "sha256": "17138c41896f363edadfce8fb46367ab2dcf0747c8b84029f106d2bd9022f9ad"
+    },
+    {
+      "path": "src/test/policies/DepositManager/deposit.t.sol",
+      "sha256": "870dc126e4a699c85f1a6ed0f14202fdd9f82639f246b76f90e64a9f273bcd96"
+    },
+    {
+      "path": "src/test/policies/DepositManager/setOperatorName.t.sol",
+      "sha256": "bbf404c9b32eb33ea6ddf6e90c21405d4259e3c127105d4316d3324409e436a0"
+    },
+    {
+      "path": "src/test/policies/DepositManager/supportsInterface.t.sol",
+      "sha256": "46c8814e3fde977aa2fb0b6a8394ebf8f9a6d47d5ca1cf4a24cfd606ad511577"
+    },
+    {
+      "path": "src/test/policies/DepositManager/DepositManagerTest.sol",
+      "sha256": "b4ca2363ac604ae2123cce6993883e328287095fe6ce49b4c9c06052dd704c1f"
+    },
+    {
+      "path": "src/test/policies/DepositManager/addAsset.t.sol",
+      "sha256": "906e0d619e4f713ad7c0bde8600408baec34422bbf2997911e2ab8af694b6b7b"
+    },
+    {
+      "path": "src/test/policies/DepositManager/rescue.t.sol",
+      "sha256": "6f25366d49d9588bcd532cd4e9aa3c626c71b89b65e834a4cccaacad1c1437a3"
+    },
+    {
+      "path": "src/test/policies/DepositManager/claimYield.t.sol",
+      "sha256": "63c304de240cfaedc3b6defb4d3ab1a0f027db27f9a8bcd2ba72025b823b146f"
+    },
+    {
+      "path": "src/test/policies/DepositManager/setAssetMinimumDeposit.t.sol",
+      "sha256": "cd32e62bed080a4b93c9d0babd7b1e1083618f61b778796fd18b79870d65ade0"
+    },
+    {
+      "path": "src/test/policies/DepositManager/withdraw.t.sol",
+      "sha256": "af32af106c3ac93f4cd61179e0101060abb218d03753c49c0832d2d5db85bac2"
+    },
+    {
+      "path": "src/test/policies/DepositManager/disableAssetPeriod.sol",
+      "sha256": "5ec86f99588158c167d4ac9c9b01a1d1928396857667d348021e9cc5bbddf728"
+    },
+    {
+      "path": "src/test/policies/DepositManager/borrowingRepay.t.sol",
+      "sha256": "8da1bf43f423883b51af7c9e5fe22b77e4efd435453fe90f240eadacaa39a0f6"
+    },
+    {
+      "path": "src/test/policies/DepositManager/borrowingDefault.t.sol",
+      "sha256": "02817164797c40e4857a77fbfb4baf0d56525fcd18bd65582d3618258d745d1d"
+    },
+    {
+      "path": "src/test/policies/DepositManager/borrowingWithdraw.t.sol",
+      "sha256": "40274b32394a932b02d68024932aab6a14ef03cc3957ab547dcb84e7a53e2401"
+    },
+    {
+      "path": "src/test/policies/DepositManager/maxClaimYield.t.sol",
+      "sha256": "13ec9ac78d2b1250fe0f38cffc048a23dcdcdb157537ff4f19e0e65830bd49c1"
+    },
+    {
+      "path": "src/test/policies/DepositManager/enableAssetPeriod.sol",
+      "sha256": "568c533de7f8fab3b392ed499a6cfa55216b17096f83c0b1afd1be0ef038e91a"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/createToken.t.sol",
+      "sha256": "a19da2c6fabc8b6189c0990694567393f57f854bcbf3c42efccd10a8c5ee0466"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/supportsInterface.t.sol",
+      "sha256": "c792b11f5d03eea97d406041f80d6681a99af4bc870592ba3ed6d7926c9a0074"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/ReceiptTokenManagerTest.sol",
+      "sha256": "51efbe11ca35b69498d203b4b41517fcb3bfd1d120d08763b6c567664b58ffc1"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/burn.t.sol",
+      "sha256": "d81894bb22b118c6a15481c8855ab7580f81248c6be435d4a5f7e14c817a3485"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/mint.t.sol",
+      "sha256": "8749c09bcd775abfff2acb6acf157c1071e77b60cd2956b2f56f50cc845bb89b"
+    },
+    {
+      "path": "src/test/policies/ReceiptTokenManager/transfer.t.sol",
+      "sha256": "eed3e3f46a056c7065eb1b623f4e9c12321614be0e8af75ba99da281733bd6c7"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/setTickSizeBase.t.sol",
+      "sha256": "44ccff39dce6644e25df0383eef1d25568aee6cff567494d9d9b0c0dbd88ed05"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/enableDepositPeriod.t.sol",
+      "sha256": "b4141397e6a1fdad531e0bc243eb485861216abfd36085601291f856a43722ec"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/getCurrentTick.t.sol",
+      "sha256": "89369e8eeb058af2a0a56a35e0bd5a92551da19999e51d515cd9a5e1a79d5976"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/setAuctionParameters.t.sol",
+      "sha256": "fc360911d2298185b5e145fb67873066df9cb6d84321d1dabfb8ade3d94fc41c"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/ConvertibleDepositAuctioneerTest.sol",
+      "sha256": "881b7de261d96c0d4d62a27c1be02da442ac56cd4687bbe7e5977ccb2db7f557"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/bid.t.sol",
+      "sha256": "ebc6030727f010f5dd76cc4bdbf87242448a15f0f6c29f1849a9c43631adb673"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/enable.t.sol",
+      "sha256": "ff5b2c7ddf6cfd43107ef82c2867860eee526a47d79cd849da1565e020ca3caa"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/disableDepositPeriod.t.sol",
+      "sha256": "7999bbecbbe516779c92f077bd2413c9413ff82bcb425141c09a8b296f13097b"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/LimitOrdersFork.t.sol",
+      "sha256": "a41df0b6bc5384ac5d99cba6154f499feeb1a74e45b5c22a4a125afa62593b80"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/setTickStep.t.sol",
+      "sha256": "039f46ac5e17e45a5c5fa28883daccd7f1dcf152698962a4e4a29325b410f322"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/setMinimumBid.t.sol",
+      "sha256": "fa320f11d1e3d20e9c68f8014fb84ec2003bea9bc95c432a9c630204f770c031"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/LimitOrders.t.sol",
+      "sha256": "60bec0462932444c78c514c92d4e095c7a822c7c935b0415c91043421255d9dd"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/disable.t.sol",
+      "sha256": "521b9a24b10f7be6f79e9da393a292b8e4f03440cbb56ac32b199ae600d6108b"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositAuctioneer/setAuctionTrackingPeriod.t.sol",
+      "sha256": "c2227c4f28256c30335240b724181c7b967af6b5184f587c109928e94c16b6dd"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/claimDefaultedLoan.t.sol",
+      "sha256": "590461fcaef9224396016e54d945b5fdb61dd27be448980c20cb0e661c6d4b80"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/supportsInterface.t.sol",
+      "sha256": "6cb06b4fd50f2427795bedc68863c5555bde8b570408299e17b522a449a85705"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/deauthorizeFacility.t.sol",
+      "sha256": "685f39368fa6d1a8d8b98681af97783566b0ce501ed332ab29ede5f48e1c505a"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/setMaxBorrowPercentage.t.sol",
+      "sha256": "1bfbd81832fba99bf2338bbd32a5fe383caeaa05bb9c47d1130f9e37c0830dc1"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/borrowAgainstRedemption.t.sol",
+      "sha256": "b21269a6e30a8bf4ed6dd5b55752a3ac1009e412f3bdc51e9eab687166f9e3ff"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/extendLoan.t.sol",
+      "sha256": "a94f78c96ea1f679a363f00cd7975b1a8c3c9bca10edcafea35e5773d3a29fde"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/authorizeFacility.t.sol",
+      "sha256": "333b2eaeb23253e3a2c655b8fae00efa29644208f0c083deab8acd4b3f99b7a7"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/DepositRedemptionVaultTest.sol",
+      "sha256": "f5dcf8285585086bad9f4b9815d833e4d78f13f7722a719ee8b4e244c1ff4b1b"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/setClaimDefaultRewardPercentage.t.sol",
+      "sha256": "ce56b84dd535006049ed61c77059c330381eeb384413e3b68d8f17e2daff8026"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/repayLoan.t.sol",
+      "sha256": "3f1554f0b7e59120ce27d67261735463d9aee5655e1b484bb8bc2296498956cd"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/startRedemption.t.sol",
+      "sha256": "147073c0af4bf2615e93f9517518b3a50061a8283367ae609f9be790832a5b49"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/setAnnualInterestRate.t.sol",
+      "sha256": "6d58826db43fad244c75c6c2416b84450b6d3e43f2a76f28a2e497b519b3cdf9"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/finishRedemption.t.sol",
+      "sha256": "4286ff8d5c47d66493c8c9db24965a39b9e5df3b699101f77f250c1954510107"
+    },
+    {
+      "path": "src/test/policies/DepositRedemptionVault/cancelRedemption.t.sol",
+      "sha256": "3453918e857b097618d430289af7641a97b41e66363e885d3b6c6c14bf944e2e"
+    },
+    {
+      "path": "src/test/policies/bridge/CCIPBurnMintTokenPoolFork.t.sol",
+      "sha256": "03e118157446279e6b87b3ad6635b12685d11e4559140a91c23986f7cc156c0e"
+    },
+    {
+      "path": "src/test/policies/bridge/CCIPBurnMintTokenPool.t.sol",
+      "sha256": "1b6254a97365bffbbe1863602328b69a3ba622d16cf5431c4efafbec11957f93"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/execute.t.sol",
+      "sha256": "386a95d34b42fe2adaf1b87cf13ab62e0d0f9a68e703722ea22ac36f75e93d4f"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/previewConvert.t.sol",
+      "sha256": "8431bb460cb7db152cfc86b4b0a5419703c48643a4f3fc643220f44183497a65"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/deposit.t.sol",
+      "sha256": "2bf86ca9f7e97929e42e591aa8bb530ccde22c71147427e959a3702f36b2be17"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/supportsInterface.t.sol",
+      "sha256": "e31fc9b7342908d92dd1e8cc8f380a8dd71d485bdbcb6e7abeb7e9fbb177d1e5"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleLoanDefault.t.sol",
+      "sha256": "2840fa640a75d808b0abab9118a5ef6f067fa73289a0ae30228885bd2760479c"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/claimAllYield.t.sol",
+      "sha256": "059b4d71310dcd887da4811b130110be96fe840ef95f51480ce4c33f6fd98b28"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/deauthorizeOperator.t.sol",
+      "sha256": "3f56606f0b74e84765894705b5f43f58fec1f1074b8d683e4e0c4b36ebd8bdf2"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleLoanRepay.t.sol",
+      "sha256": "66b2395dd5710cdaf0e4788a3fe44b965856f7a5c2694f152a319b295bbdf24a"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleCommitWithdraw.t.sol",
+      "sha256": "c0583c5508ada64af84cd0deb644d42b2597595d4dbeac33cf364e84e373ca99"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/claimYield.t.sol",
+      "sha256": "50ea539ee577e333de44d35fad9d37ada0cc17de68f3fa5f90eb709364537b24"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/enable.t.sol",
+      "sha256": "ec5317b293da166145f3ef75f86adb1c83805b3876139ae2b650e19787729ec5"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleCommitCancel.t.sol",
+      "sha256": "a97eabcd04b00d37d9788d1196762dee15f647d657a5313ff606cb7a04b525cf"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/split.t.sol",
+      "sha256": "b418f08166f8cf579b050278bc919346e0aa69e17c994f8d952f5f5881e91705"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/ConvertibleDepositFacilityTest.sol",
+      "sha256": "f1c5187139ba92f9a0ca77c0446e3951f2eaa5fdc9bf9699c0c2f3b59165b690"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/authorizeOperator.t.sol",
+      "sha256": "c309c1865c195a66ea96aacc682b0dd2dc426d36a072790aadf8260ce8a77269"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleCommit.t.sol",
+      "sha256": "d289e2439eeef07be8084f288cf89294d0d27ef47c4c62de381f34dc8d212e1e"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/createPosition.sol",
+      "sha256": "578ca41ff9636b042ee898ea799504c60a87eff6092b7b5d3a1d88d4967c4176"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/reclaim.t.sol",
+      "sha256": "df623f76b611e6c9a445f6f14c11c98db67367af6020c5cfa1d6d221094b2981"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/setAssetPeriodReclaimRate.t.sol",
+      "sha256": "a7be19e3bd6d9f02359f6810e11daf83695eb430c1ccef2d86146b5fbde9364b"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/constructor.t.sol",
+      "sha256": "16a4eb25e663a9a8cbfd87e41b27f172954980c98b4b47006906357e16750534"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/handleBorrow.t.sol",
+      "sha256": "e3f8840f4645e8bfd534040203ff23ac283a1e0a7edd281a3aaa4b11a96e901d"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/disable.t.sol",
+      "sha256": "5cb2384bd911958cfe40c39ee856745e8bb51db2c453fd37481dbc662b9b7134"
+    },
+    {
+      "path": "src/test/policies/ConvertibleDepositFacility/convert.t.sol",
+      "sha256": "b7b6983fb71f34aac51e5cfbc7d166be1b4afd05c5f43d67a7f3619f01ca006f"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/V1MigratorFork.t.sol",
+      "sha256": "3dc86e6da2f60ea2caa2f6d80286ce9f02a76b05de4fd4deb0148fb939ddba7c"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/requestPermissions.t.sol",
+      "sha256": "0815be9626e1158f711c3d00c673356566cf8ac53d7e741cc9570545577cf5ef"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/supportsInterface.t.sol",
+      "sha256": "5953f255a05bffaa15d4dbe71e69ceda8254641d7ec34c06789a85573c096474"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/migrate.t.sol",
+      "sha256": "8e67496481b150fa4eb5f340a0e06185335a70ed1527a050a7bea93eceffeec3"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/setMerkleRoot.t.sol",
+      "sha256": "ee5ae503f790a4a15789a881fe021e1e8d1496a5903484a8b858c4aadd75b56c"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/verifyClaim.t.sol",
+      "sha256": "ae15aa5c7c4bb738f8b440a12b1545b29a25b1206537cdb9e8d301f491af5658"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/rescue.t.sol",
+      "sha256": "20cf814bcdf7fb08a09245865668cda38a20182a200ea380fec373eb9b36fc26"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/enable.t.sol",
+      "sha256": "c0788365bfccb1b1f1a7dfe329603274af8e7b8d0750b25dd3928db128ea9bec"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/configureDependencies.t.sol",
+      "sha256": "00a6f5351e962570a0defe4b8297bb827ebb6803104d63120785b7cffc8e7924"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/setRemainingMintApproval.t.sol",
+      "sha256": "fe471786308b42c4d7e604edd7e0ea9a60fbadb2d8070f397ae92cf2e5b1774f"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/V1MigratorTest.sol",
+      "sha256": "9a572f13e8ecd50f3d2ad135332ee9083433f6a7ad51681ec0959b9fff896bf6"
+    },
+    {
+      "path": "src/test/policies/V1Migrator/disable.t.sol",
+      "sha256": "d5e0c9ab9c7e5ac86f0db01662850c2896fa1f9125ab47c545056ae5f70ebefd"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyAdmin/onlyEmergencyRole.t.sol",
+      "sha256": "df2b61d5d51a05c4c9c1b7f7e9c40a02306f2947b06b8659dcbc0dc122c34883"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyAdmin/PolicyAdminTest.sol",
+      "sha256": "25b9ed2d87a4ecdf12aed321b9a7b16d4b4de209aa2f79e9bb48d9d9db801675"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyAdmin/onlyEmergencyOrAdminRole.t.sol",
+      "sha256": "a2a447da36f83cba14741928f53798bacc0002e86c233d702359b2d169ad02a9"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyAdmin/MockPolicyAdmin.sol",
+      "sha256": "b2dcb904b2569782c7ebd86c1d697d72db201b166532467332eeef0eeb21ab83"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyAdmin/onlyAdminRole.t.sol",
+      "sha256": "b25de85d802118f5b4a97b681e5668d205aa545097b16619d04bf3f0f29ae8e2"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/supportsInterface.t.sol",
+      "sha256": "b0dbed37379f556c26354f8a78e805cb8f7ac1de268784de39dadd351166f9d9"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/enable.t.sol",
+      "sha256": "598acbab9525a94202434f16edd4fe8314cf801e8429c26e7494ba98260f169a"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/MockPolicyEnabler.sol",
+      "sha256": "af158f3ebb5e6d2490c68c4dd887397bba79eba8d21caed9d147a70031b7d8e0"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/onlyEnabled.t.sol",
+      "sha256": "d9673259683152ace98ac000d6ca24825bf795988a209e26959df2ea52232b06"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/PolicyEnablerTest.sol",
+      "sha256": "0fdff2d6ba13876428ff02b68674a7d7cfe5908db3fa9c0af9e265b1d1148259"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/onlyDisabled.t.sol",
+      "sha256": "71d632db8912af6b0c05d772d25faca54f66271905e99f68f3ab1fdf5f576509"
+    },
+    {
+      "path": "src/test/policies/utils/PolicyEnabler/disable.t.sol",
+      "sha256": "713ad4a62dfddf3464c6512732d3bfe3a815f1e495052977b22aea396c71484f"
+    },
+    {
+      "path": "src/test/policies/bridge/mocks/MockRMNProxy.sol",
+      "sha256": "fe47432140bb850bc05805a2c0e7f393248d55434a546f66003eb8a908b8f21b"
+    },
+    {
+      "path": "src/test/policies/bridge/mocks/MockCCIPRouter.sol",
+      "sha256": "479585df0d49599de5f6e4079724b05a633dd97e1b4dc87f12a9e770a9110fc8"
+    },
+    {
+      "path": "src/test/lib/solady/DynamicBufferLib.sol",
+      "sha256": "1e5208b06a7a38fe5c7025f143170c825da1eff9cb6cfff0593c3a32d9931aa6"
+    },
+    {
+      "path": "src/test/lib/quabi/Quabi.sol",
+      "sha256": "8ee06c564ce926f690ebac6800ecc7d9a4cada3e37017b23db88a0a3fbd7a7a1"
+    },
+    {
+      "path": "src/test/lib/bonds/BondFixedTermTeller.sol",
+      "sha256": "81a05c328b9370010190bdaa2eff3ff2e3c5bf908ef24dec31ccf0f6aef9bb17"
+    },
+    {
+      "path": "src/test/lib/bonds/BondAggregator.sol",
+      "sha256": "de372c062e1491fd7a69d6939c3ad0ca42a541afbf4ddb781bb394786b1b17a8"
+    },
+    {
+      "path": "src/test/lib/bonds/BondFixedTermSDA.sol",
+      "sha256": "60dfc64566357e17438ccd7ba7f13d13dbff292de838e19b563dd2a7f72801ab"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/ZuniswapV2Factory.sol",
+      "sha256": "7946c0a27c96b41f8f514080b0ce3a4829ae923a96e2b449143bca91d5b3e740"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/ZuniswapV2Router.sol",
+      "sha256": "b150d5a926a8daf37907a2b2d06844a1acab5ef91a9356db2d40e3bf4bb123e0"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/ZuniswapV2Pair.sol",
+      "sha256": "d6fcd226301ffa3b5a8164717c04b66ddc7b206b05da801b35bbe9b8d3d8efa5"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/ZuniswapV2Library.sol",
+      "sha256": "992e14649108bf91d5bebc620d87fff323cc5fbcfaffcb6cfd84fd5434bb8bd4"
+    },
+    {
+      "path": "src/test/lib/pigeon/layerzero/LayerZeroHelper.sol",
+      "sha256": "7754c41a4bb7538fa42a08015fc4dbc120fed32bbbf6faea26a0df3f78e3b54e"
+    },
+    {
+      "path": "src/test/lib/pigeon/layerzero/lib/Buffer.sol",
+      "sha256": "d513a8f4aa8a733e7b385d7a00ec4c6ede15e861872c1ee80110c90fd3f3e770"
+    },
+    {
+      "path": "src/test/lib/pigeon/layerzero/lib/LZPacket.sol",
+      "sha256": "a02dcc8b899d42cf6219e102817bc01af98062d798369786ee3ae4c6947f7013"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondSDA.sol",
+      "sha256": "d56ca6a9608f461fc5e508b5ae16097fb0d8b78adf211dafc9198414db4b264f"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondAuctioneer.sol",
+      "sha256": "e66dcb5169da55e46da0199c2a0fc96fafd595d101481b49c6d7c41f4acef224"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondTeller.sol",
+      "sha256": "e0847b92f16b9e2c9510cfad799512096f1fefb3c0c1eddcbf0ac15779cffcc1"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondCallback.sol",
+      "sha256": "a3f4fc32fb8d7a188814c04f51c0b1453e0f7a07d03fd819dc51381f0d7fcdc7"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondFixedTermTeller.sol",
+      "sha256": "f922932f3f17b6cbdcbfd283fb74a7b8025611d0c5e0d2088706d11e1cd8292b"
+    },
+    {
+      "path": "src/test/lib/bonds/interfaces/IBondAggregator.sol",
+      "sha256": "33f7c0834c9fd1f7f055627eef039ccb72bdd8c808403bc0eea340ddaef32870"
+    },
+    {
+      "path": "src/test/lib/bonds/lib/ERC1155.sol",
+      "sha256": "7846899df9581ce35a015b52791d3f159cda5317159b00f396070f56045e6957"
+    },
+    {
+      "path": "src/test/lib/bonds/bases/BondBaseSDA.sol",
+      "sha256": "65df5901d181f00215eb0fad7b53c379a415643fdfcd7570e741f75fc3f46b50"
+    },
+    {
+      "path": "src/test/lib/bonds/bases/BondBaseTeller.sol",
+      "sha256": "08d13ad087cf8f26fc54f191749db03cdc6175654a041f7d5d3408915261a56c"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/interfaces/IZuniswapV2Callee.sol",
+      "sha256": "ee68cb7fd7ba7bd626113290ed8f36c568d74777a91c45cc345a75010e0b15ec"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/interfaces/IZuniswapV2Pair.sol",
+      "sha256": "b53acd4d07a7bc3d8abea7a162c9145d12f3dda52d9df3d1e161a45e23b82d80"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/interfaces/IZuniswapV2Factory.sol",
+      "sha256": "e6454fb1aa29855aa4ee959c89c5ce7145ff2ac92d28e557e886d236eb91a319"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/libraries/Math.sol",
+      "sha256": "f712bf7ea6e0b6832e813ce52e95102b34ba8e0ef91d2986bc8d5d22e21bdb41"
+    },
+    {
+      "path": "src/test/lib/zuniswapv2/libraries/UQ112x112.sol",
+      "sha256": "68f0913a6f464ecdc4d5390d879670acec409dbc666dd9c23041af2cc09fc4af"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/execute.t.sol",
+      "sha256": "6330f03a13a752d322471bed8696eb03d87d187d31c93ed195c59577b3ffc8ac"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/removePeriodicTask.t.sol",
+      "sha256": "69bab4d755c8b5e160c82465d6dd72a5b06bacd8be04c583d12a47ff38e0ee66"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/PeriodicTaskManagerTest.sol",
+      "sha256": "828499f918d529837572fb73704e384b2baf5140d0f0f8383e419f983d6bab53"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/MockCustomPeriodicTask.sol",
+      "sha256": "172c062f4bfc4b29a503b0bac024de3550a2cfd42dd8c64e336eb9ebaf2073e5"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/MockPeriodicTaskManager.sol",
+      "sha256": "6988240a9404816cee76ea0f8f02f1bd677d48e4829c58e3b4c3deb347664723"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/removePeriodicTaskAtIndex.t.sol",
+      "sha256": "9f5ed8a70e2f006a0d7825146289dd230e3b4bbc2ebb13cad48a1c5f4b07bcfa"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/MockPeriodicTask.sol",
+      "sha256": "5e80f24753fe22d0c4e58317d356ff359d936f1dcf5a14abe18c1de683f38259"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/addPeriodicTask.t.sol",
+      "sha256": "7eb43ff2f94b1d55b7aae456443539ee2b5120880c31712479da152df5e37a00"
+    },
+    {
+      "path": "src/test/bases/PeriodicTaskManager/addPeriodicTaskAtIndex.t.sol",
+      "sha256": "ce2235edb6eab55acf2ea20dfe3331792a8c975c9043aeb97ecd0a459f13a7cf"
+    }
+  ]
+}

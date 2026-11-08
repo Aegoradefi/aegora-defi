@@ -1,0 +1,31 @@
+{
+  "files": 808,
+  "chunks": 49,
+  "omitted": [
+    {
+      "path": "audit/2024-10_loan-consolidator/solidity-metrics.html",
+      "size": 12699347
+    },
+    {
+      "path": "audit/2025-05_ccip/solidity-metrics.html",
+      "size": 12613764
+    },
+    {
+      "path": "audit/2025-07_convertible-deposits/solidity-metrics.html",
+      "size": 12675219
+    },
+    {
+      "path": "audit/2025-09_convertible-deposits/solidity-metrics.html",
+      "size": 12662689
+    },
+    {
+      "path": "audit/2026-01_v1-migrator/solidity-metrics.html",
+      "size": 12615914
+    },
+    {
+      "path": "src/.DS_Store",
+      "size": 6148
+    }
+  ],
+  "source_archive_sha256": "551e788421dc8003e611756ef8edb2902d92b675448a2c276d3e13d7686f612f"
+}
