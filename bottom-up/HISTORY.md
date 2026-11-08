@@ -2,17 +2,23 @@
 
 확인일: 2026-11-08. 직접 확인한 기준과 추정 또는 미확인 사항을 구분한다.
 
+## 계승의 의미
+
+Olympus의 자산·권한 관리 기반, Aegis의 토큰·예치·보상 및 회원 관계, Aegora가 목표로 하는 공동 저축·상호부조 규칙을 순서대로 설명한다. [계승과 발전의 이야기](STORY.md)에 서술한 Aegora 조합 기능은 개발 목표이며 현재 완료된 구현으로 표시하지 않는다. 이 계보는 운영팀의 제휴나 공식 승계를 뜻하지 않는다.
+
+Aegis 저장소는 Olympus V3의 fork이지만, Aegis 전용 스테이킹·sATH에는 Olympus V1 유래 구현도 있으므로 저장소 계보와 개별 기능의 유래를 구분한다.
+
 ## 확인한 저장소 계보
 
-GitHub 저장소 메타데이터의 parent/source는 Aegis가 OlympusDAO/olympus-v3의 fork임을 표시한다. 이 계보는 Origin 프로젝트와의 코드 관계를 증명하지 않는다.
+GitHub 저장소 메타데이터의 parent/source는 Aegis가 OlympusDAO/olympus-v3의 fork임을 표시한다. 이 문서는 Olympus → Aegis → Aegora의 코드 계보를 다룬다.
 
-| 단계 | 기준 커밋 | 확인한 변경 |
-|---|---|---|
-| [OlympusDAO/olympus-v3](https://github.com/OlympusDAO/olympus-v3) | [ab021c3ce817c6c26c566d5fde1d29c1b271f131](https://github.com/OlympusDAO/olympus-v3/commit/ab021c3ce817c6c26c566d5fde1d29c1b271f131) | Aegis 초기 변경 직전 부모. Olympus에서 동일 SHA 조회 확인 |
-| [Aegis](https://github.com/aegis-defi/aegis-defi-v3) | [97f47992a68630da2238d3daec713002baad09f2](https://github.com/aegis-defi/aegis-defi-v3/commit/97f47992a68630da2238d3daec713002baad09f2) | README 변경 |
-| Aegis / 제공 ZIP | [b02cad4911fd2914a2298ad97fd20053994e03e3](https://github.com/aegis-defi/aegis-defi-v3/commit/b02cad4911fd2914a2298ad97fd20053994e03e3) | ILOV1.sol 추가. ZIP 814개 파일 모두 원격 Git blob SHA 일치 |
-| Aegis / 공식 추가 소스 | [7a938cb9b54bdc21b9734518335c0a6e33839602](https://github.com/aegis-defi/aegis-defi-v3/commit/7a938cb9b54bdc21b9734518335c0a6e33839602) | 2026-10-11 UTC. Solidity 24개 추가, 기존 파일 수정·삭제 없음 |
-| [Aegora](https://github.com/Aegoradefi/aegora-defi/tree/develop) | develop | 원본 보존, 기능 분해, 개별 테스트 후 통합 |
+| 단계                                                              | 기준 커밋                                                                                                                               | 확인한 변경                                                  |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [OlympusDAO/olympus-v3](https://github.com/OlympusDAO/olympus-v3) | [ab021c3ce817c6c26c566d5fde1d29c1b271f131](https://github.com/OlympusDAO/olympus-v3/commit/ab021c3ce817c6c26c566d5fde1d29c1b271f131)    | Aegis 초기 변경 직전 부모. Olympus에서 동일 SHA 조회 확인    |
+| [Aegis](https://github.com/aegis-defi/aegis-defi-v3)              | [97f47992a68630da2238d3daec713002baad09f2](https://github.com/aegis-defi/aegis-defi-v3/commit/97f47992a68630da2238d3daec713002baad09f2) | README 변경                                                  |
+| Aegis / 제공 ZIP                                                  | [b02cad4911fd2914a2298ad97fd20053994e03e3](https://github.com/aegis-defi/aegis-defi-v3/commit/b02cad4911fd2914a2298ad97fd20053994e03e3) | ILOV1.sol 추가. ZIP 814개 파일 모두 원격 Git blob SHA 일치   |
+| Aegis / 공식 추가 소스                                            | [7a938cb9b54bdc21b9734518335c0a6e33839602](https://github.com/aegis-defi/aegis-defi-v3/commit/7a938cb9b54bdc21b9734518335c0a6e33839602) | 2026-10-11 UTC. Solidity 24개 추가, 기존 파일 수정·삭제 없음 |
+| [Aegora](https://github.com/Aegoradefi/aegora-defi/tree/develop)    | develop                                                                                                                                 | 원본 보존, 기능 분해, 개별 테스트 후 통합                    |
 
 공식 Aegis HEAD의 도달 가능한 Git 커밋은 3,966개이며 로컬 전체 commit history를 가져와 확인했다. 이 개수의 대부분은 fork 이전 Olympus 이력으로, 전부 Aegis 팀이 작성한 변경이라는 뜻이 아니다. 현재 clone은 blob 필터를 사용하므로 모든 과거 파일 본문까지 다운로드한 상태는 아니다.
 
@@ -32,10 +38,6 @@ README에만 적혔던 모듈의 일부를 이제 실제 코드로 검토할 수
 - main: 초안 PR에서 검토한다. 자동 병합하지 않는다.
 
 Aegora의 import 커밋은 새로 만든 커밋이다. 공식 upstream 과거 이력을 Aegora의 과거 Git 부모로 재작성하거나 복구한 것으로 표시하지 않는다. 원격 공식 커밋 링크와 파일 해시를 provenance 근거로 사용한다.
-
-## Origin 구분 및 남은 확인
-
-사용자가 참고하라고 한 별도 Origin 프로젝트의 정확한 원격 소스 주소는 아직 확정하지 못했다. 이를 OlympusDAO, Git의 remote 이름 origin, 동명 Origin Protocol(OUSD/OETH)과 동일시하지 않는다. 정확한 GitHub 또는 공식 소스 링크가 확보되면 별도 기준 저장소로 추가하고 공통 코드와 변경 이력을 대조한다. 팀의 이전 경력 주장만으로 Git 계보를 확정하지 않는다.
 
 ## 검증 범위
 

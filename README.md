@@ -4,7 +4,17 @@
 
 A decentralized savings cooperative focused on transparent reserves, member participation, and verifiable asset controls.
 
-Aegora는 이지스의 수호 개념을 계승하고, 공동 저축·상호부조·구성원 참여를 결합하는 탈중앙화 금융 시스템을 목표로 하는 개발 프로젝트입니다.
+Aegora는 Olympus의 자산 관리 기반과 Aegis의 참여 구조를 계승해, 공동 저축·상호부조·구성원 참여를 결합하는 탈중앙화 금융 시스템을 목표로 하는 개발 프로젝트입니다.
+
+## Olympus → Aegis → Aegora
+
+**프로토콜의 준비금에서, 참여자의 연결로, 함께 쌓고 지키는 금융으로.**
+
+Olympus는 Treasury와 토큰 발행, 본드와 스테이킹 등 온체인 금융의 토대를 발전시켰습니다. Aegis는 Olympus V3 저장소를 기반으로 자체 토큰·예치·보상 계약과 Membership·초기 모금 기능을 공개하며 참여자의 관계를 더했습니다.
+
+Aegora는 이 계보를 바탕으로 공동 저축과 상호부조를 위한 탈중앙화 조합을 만들고자 합니다. 구성원이 함께 적립하고 자산과 지급 의무를 확인하며, 명확한 이용·탈퇴·환불 규칙에 따라 운영되는 시스템이 목표입니다. 작은 기능부터 구현·테스트하고 하나로 통합하는 바텀업 개발로 계승을 구체화합니다.
+
+[계승과 발전의 이야기](bottom-up/STORY.md) · [코드로 확인한 계보](bottom-up/HISTORY.md)
 
 ## 개발 원칙
 
