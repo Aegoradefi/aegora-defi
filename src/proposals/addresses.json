@@ -1,0 +1,277 @@
+[
+    {
+        "addr": "0x245cc372C84B3645Bf0Ffe6538620B04a217988B",
+        "chainId": 1,
+        "name": "proposer"
+    },
+    {
+        "addr": "0x0941233c964e7d7Efeb05D253176E5E634cEFfcD",
+        "chainId": 1,
+        "name": "olympus-governor"
+    },
+    {
+        "addr": "0xdE3F82D378c3b4E3F3f848b8DF501914b3317E96",
+        "chainId": 1,
+        "name": "olympus-governor-delegate-v2"
+    },
+    {
+        "addr": "0x953EA3223d2dd3c1A91E9D6cca1bf7Af162C9c39",
+        "chainId": 1,
+        "name": "olympus-timelock"
+    },
+    {
+        "addr": "0x245cc372C84B3645Bf0Ffe6538620B04a217988B",
+        "chainId": 1,
+        "name": "olympus-multisig-dao"
+    },
+    {
+        "addr": "0xa8A6ff2606b24F61AFA986381D8991DFcCCd2D55",
+        "chainId": 1,
+        "name": "olympus-multisig-emergency"
+    },
+    {
+        "addr": "0x2286d7f9639e8158FaD1169e76d1FbC38247f54b",
+        "chainId": 1,
+        "name": "olympus-kernel"
+    },
+    {
+        "addr": "0xb216d714d91eeC4F7120a732c11428857C659eC8",
+        "chainId": 1,
+        "name": "olympus-policy-roles-admin"
+    },
+    {
+        "addr": "0xB63cac384247597756545b500253ff8E607a8020",
+        "chainId": 1,
+        "name": "olympus-legacy-staking"
+    },
+    {
+        "addr": "0x64aa3364F17a4D01c6f1751Fd97C2BD3D7e7f1D5",
+        "chainId": 1,
+        "name": "olympus-legacy-ohm"
+    },
+    {
+        "addr": "0x0ab87046fBb341D058F17CBC4c1133F25a20a52f",
+        "chainId": 1,
+        "name": "olympus-legacy-gohm"
+    },
+    {
+        "addr": "0x04906695D6D12CF5459975d7C3C03356E4Ccd460",
+        "chainId": 1,
+        "name": "olympus-legacy-sohm"
+    },
+    {
+        "addr": "0x6b175474e89094c44da98b954eedeac495271d0f",
+        "chainId": 1,
+        "name": "external-tokens-dai"
+    },
+    {
+        "addr": "0x83F20F44975D03b1b09e64809B757c47f942BEeA",
+        "chainId": 1,
+        "name": "external-tokens-sdai"
+    },
+    {
+        "addr": "0x30Ce56e80aA96EbbA1E1a74bC5c0FEB5B0dB4216",
+        "chainId": 1,
+        "name": "external-coolers-factory"
+    },
+    {
+        "addr": "0xE6343ad0675C9b8D3f32679ae6aDbA0766A2ab4c",
+        "chainId": 1,
+        "name": "olympus-policy-clearinghouse"
+    },
+    {
+        "addr": "0x6CAfd730Dc199Df73C16420C4fCAb18E3afbfA59",
+        "chainId": 1,
+        "name": "olympus-module-roles"
+    },
+    {
+        "addr": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+        "chainId": 1,
+        "name": "external-tokens-usds"
+    },
+    {
+        "addr": "0xa3931d71877C0E7a3148CB7Eb4463524FEc27fbD",
+        "chainId": 1,
+        "name": "external-tokens-susds"
+    },
+    {
+        "addr": "0x73df08CE9dcC8d74d22F23282c4d49F13b4c795E",
+        "chainId": 1,
+        "name": "olympus-policy-bondcallback"
+    },
+    {
+        "addr": "0x39F6AA3d445e6Dd8eC232c6Bd589889A88E3034d",
+        "chainId": 1,
+        "name": "olympus-policy-heart-1_5"
+    },
+    {
+        "addr": "0x0AE561226896dA978EaDA0Bec4a7d3CfAE04f506",
+        "chainId": 1,
+        "name": "olympus-policy-operator-1_4"
+    },
+    {
+        "addr": "0xf7602C0421c283A2fc113172EBDf64C30F21654D",
+        "chainId": 1,
+        "name": "olympus-policy-heart-1_6"
+    },
+    {
+        "addr": "0x6417F206a0a6628Da136C0Faa39026d0134D2b52",
+        "chainId": 1,
+        "name": "olympus-policy-operator-1_5"
+    },
+    {
+        "addr": "0x1e094fE00E13Fd06D64EeA4FB3cD912893606fE0",
+        "chainId": 1,
+        "name": "olympus-policy-clearinghouse-1_2"
+    },
+    {
+        "addr": "0xcaA3d3E653A626e2656d2E799564fE952D39d855",
+        "chainId": 1,
+        "name": "olympus-policy-yieldrepurchasefacility"
+    },
+    {
+        "addr": "0x271e35a8555a62F6bA76508E85dfD76D580B0692",
+        "chainId": 1,
+        "name": "olympus-policy-yieldrepurchasefacility-1_2"
+    },
+    {
+        "addr": "0x50f441a3387625bDA8B8081cE3fd6C04CC48C0A2",
+        "chainId": 1,
+        "name": "olympus-policy-emissionmanager"
+    },
+    {
+        "addr": "0x784cA0C006b8651BAB183829A99fA46BeCe50dBc",
+        "chainId": 1,
+        "name": "olympus-policy-loan-consolidator"
+    },
+    {
+        "addr": "0x89631595649Cc6dEBa249A8012a5b2d88C8ddE48",
+        "chainId": 1,
+        "name": "olympus-module-rgsty"
+    },
+    {
+        "addr": "0xBA05d48Fb94dC76820EB7ea1B360fd6DfDEabdc5",
+        "chainId": 1,
+        "name": "olympus-policy-contract-registry-admin"
+    },
+    {
+        "addr": "0xD3204Ae00d6599Ba6e182c6D640A79d76CdAad74",
+        "chainId": 1,
+        "name": "olympus-module-dlgte"
+    },
+    {
+        "addr": "0xdb591Ea2e5Db886dA872654D58f6cc584b68e7cC",
+        "chainId": 1,
+        "name": "olympus-policy-cooler-v2"
+    },
+    {
+        "addr": "0xD58d7406E9CE34c90cf849Fc3eed3764EB3779B0",
+        "chainId": 1,
+        "name": "olympus-policy-cooler-v2-treasury-borrower"
+    },
+    {
+        "addr": "0x9ee9f0c2e91E4f6B195B988a9e6e19efcf91e8dc",
+        "chainId": 1,
+        "name": "olympus-policy-cooler-v2-ltv-oracle"
+    },
+    {
+        "addr": "0xe6C5dc8508939B1c417f83B7fed3149ef22cF3Ff",
+        "chainId": 1,
+        "name": "origami-finance-hohm-manager"
+    },
+    {
+        "addr": "0xF35193DA8C10e44aF10853Ba5a3a1a6F7529E39a",
+        "chainId": 1,
+        "name": "olympus-policy-convertible-deposit-auctioneer-1_0"
+    },
+    {
+        "addr": "0xEBDe552D851DD6Dfd3D360C596D3F4aF6e5F9678",
+        "chainId": 1,
+        "name": "olympus-policy-convertible-deposit-facility-1_0"
+    },
+    {
+        "addr": "0xA61b846D5D8b757e3d541E0e4F80390E28f0B6Ff",
+        "chainId": 1,
+        "name": "olympus-policy-emissionmanager-1_2"
+    },
+    {
+        "addr": "0x5824850D8A6E46a473445a5AF214C7EbD46c5ECB",
+        "chainId": 1,
+        "name": "olympus-policy-heart-1_7"
+    },
+    {
+        "addr": "0xcb4E21Eb404d80F3e1dB781aAd9AD6A1217fbbf2",
+        "chainId": 1,
+        "name": "olympus-policy-deposit-manager-1_0"
+    },
+    {
+        "addr": "0x20a3d8510f2e1176E8Db4CeA9883a8287a9029Db",
+        "chainId": 1,
+        "name": "olympus-policy-deposit-redemption-vault-1_0"
+    },
+    {
+        "addr": "0xcA6cd4F0a0033f8C20cF68d6dF277E7001a386f9",
+        "chainId": 1,
+        "name": "olympus-policy-reserve-wrapper-1_0"
+    },
+    {
+        "addr": "0x986b99579BEc7B990331474b66CcDB94Fa2419F5",
+        "chainId": 1,
+        "name": "olympus-policy-reserve-migrator-1_0"
+    },
+    {
+        "addr": "0xdC035D45d973E3EC169d2276DDab16f1e407384F",
+        "chainId": 1,
+        "name": "external-tokens-USDS"
+    },
+    {
+        "addr": "0xa3931d71877C0E7a3148CB7Eb4463524FEc27fbD",
+        "chainId": 1,
+        "name": "external-tokens-sUSDS"
+    },
+    {
+        "addr": "0xA0ca0F496B6295f949EddA2DF5FcD3877d5a253E",
+        "chainId": 1,
+        "name": "olympus-periphery-convertible-deposit-activator"
+    },
+    {
+        "addr": "0x31F8Cc382c9898b273eff4e0b7626a6987C846E8",
+        "chainId": 1,
+        "name": "olympus-legacy-treasury"
+    },
+    {
+        "addr": "0x184f3FAd8618a6F458C16bae63F70C426fE784B3",
+        "chainId": 1,
+        "name": "olympus-ohm-v1-migrator"
+    },
+    {
+        "addr": "0x383518188C0C6d7730D91b2c03a03C837814a899",
+        "chainId": 1,
+        "name": "olympus-legacy-ohm-v1"
+    },
+    {
+        "addr": "0x64aa3364F17a4D01c6f1751Fd97C2BD3D7e7f1D5",
+        "chainId": 1,
+        "name": "olympus-legacy-ohm-v2"
+    },
+    {
+        "addr": "0x9f08c2603e919a46d6D98289C9ADA5250b310558",
+        "chainId": 1,
+        "name": "olympus-policy-burner"
+    },
+    {
+        "addr": "0x5131654eFCd63f7b797e00118792e0d0dD90B8B0",
+        "chainId": 1,
+        "name": "olympus-policy-v1-migrator"
+    },
+    {
+        "addr": "0x62633B567ED4FC4078Db75A5cb4B896B3d44A5D4",
+        "chainId": 1,
+        "name": "olympus-periphery-migration-proposal-helper"
+    },
+    {
+        "addr": "0x6D94B3745B0eCF908B3B467907b947b43Fba5f15",
+        "chainId": 1,
+        "name": "external-tokens-tempohm"
+    }
+]

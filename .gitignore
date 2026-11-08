@@ -1,0 +1,25 @@
+/out/
+cache/
+node_modules/
+.pnpm-store/
+.env
+.env.*
+remappings.txt
+broadcast/
+src/test/sim/in/*.json
+src/test/sim/out/*.json
+src/test/sim/sims/*.t.sol
+# deployments/* idea is that deployments should be saved for each chain, you can manually delete them from sims
+.env_deploy*
+docs/
+coverage/
+/solidity-metrics.html
+dependencies/
+
+.idea
+
+# Override any global ignore rules for LLM tools
+!AGENTS.md
+!CLAUDE.md
+!.claude/
+.claude/settings.local.json
