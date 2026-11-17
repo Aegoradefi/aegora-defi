@@ -23,3 +23,5 @@
 ```bash
 node --test bottom-up/quote-exit.test.cjs
 ```
+
+[거버넌스 투표와 권한 범위](AGR-GOVERNANCE-DESIGN.md)
