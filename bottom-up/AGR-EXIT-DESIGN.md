@@ -25,3 +25,5 @@ node --test bottom-up/quote-exit.test.cjs
 ```
 
 [거버넌스 투표와 권한 범위](AGR-GOVERNANCE-DESIGN.md)
+
+[gsAGR 전용 상환 및 금리 투표](AGR-GSAGR-RATE-VOTE.md)
