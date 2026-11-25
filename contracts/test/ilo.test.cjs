@@ -8,7 +8,9 @@ const solc = require('solc');
 
 const root = path.resolve(__dirname, '../..');
 const names = ['BotGsAGRILO', 'ILOGsAGR'];
-const contracts = require('../../public/evm/bot-artifacts.json');
+const production = require('../../closed-beta/operator/deploy-artifacts.json');
+assert.deepEqual(production,require('../operator/compile.cjs').compile());
+const contracts = {...require('../../public/evm/bot-artifacts.json'),...production};
 const sources = Object.fromEntries(names.map(name => {
   const file = 'contracts/' + name + '.sol';
   return [file, {content: fs.readFileSync(path.join(root, file), 'utf8')}];
@@ -28,11 +30,11 @@ for (const name of names) {
 }
 
 test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
-  const rpc = ganache.provider({chain:{chainId:677,hardfork:'shanghai'},
+  const rpc = ganache.provider({chain:{chainId:677,hardfork:'shanghai',time:new Date('2026-11-26T00:00:00Z')},
     miner:{timestampIncrement:0}, wallet:{deterministic:true}, logging:{quiet:true}});
   const provider = new ethers.BrowserProvider(rpc,undefined,{cacheTimeout:-1,pollingInterval:20});
   t.after(async () => { provider.destroy(); await rpc.disconnect(); });
-  const [admin,alice,bob,vault] = await Promise.all([0,1,2,3].map(i=>provider.getSigner(i)));
+  const [admin,alice,bob] = await Promise.all([0,1,2].map(i=>provider.getSigner(i)));
   const mined = async tx => (await tx).wait();
   const deploy = async (name,...args) => {
     const a=contracts[name];
@@ -44,28 +46,44 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   const usdt=new ethers.Contract(usdtAddress,contracts.SettlementTestToken.abi,admin);
   const u=n=>ethers.parseUnits(n,6), g=n=>ethers.parseUnits(n,9);
   await mined(usdt.setDecimals(6));
-  const gate=await deploy('BotSettlement',vault.address,g('2'));
+  globalThis.ethers=ethers;
+  const ops=await import('../../closed-beta/operator/transactions.mjs');
+  const gate=await deploy('BotSettlement');
+  assert.equal(await gate.treasury(),ops.treasury);
+  assert.equal(await gate.quote(u('12')),g('1'));
   const agr=new ethers.Contract(await gate.agr(),contracts.AGR.abi,admin);
-  const factory=await deploy('Factory',admin.address);
-  const nft=await deploy('SenatorNFT');
-  const stakeSource = await deploy('SettlementTestToken');
-  const now=(await provider.getBlock('latest')).timestamp;
-  const nonce=await provider.getTransactionCount(admin.address);
-  const predicted=ethers.getCreateAddress({from:admin.address,nonce:nonce+1});
-  const receipt=await deploy('ILOGsAGR',stakeSource.target,stakeSource.target,agr.target,[],predicted);
-  const ilo=await deploy('BotGsAGRILO',gate.target,factory.target,receipt.target,g('0.8'),nft.target,
-    ethers.ZeroAddress,5000,now+100,now+200,now+300);
-  assert.equal(ilo.target,predicted);
+  const factoryFixture=await deploy('Factory',admin.address);
+  await rpc.request({method:'evm_setAccountCode',params:[ops.FACTORY,await provider.getCode(factoryFixture.target)]});
+  const factory=factoryFixture.attach(ops.FACTORY);
+  await ops.network(provider);
+  const start=1796050800,end=1801407600,deadline=end+86400;
+  const launch=await deploy('ClosedBetaLaunch',gate.target,...ops.terms({pool:'50',grace:'1'},start-1));
+  const receipt=new ethers.Contract(await launch.gsAGR(),contracts.ILOGsAGR.abi,admin);
+  const ilo=new ethers.Contract(await launch.sale(),contracts.BotGsAGRILO.abi,admin);
+  const nft=new ethers.Contract(await launch.nft(),contracts.SenatorNFT.abi,admin);
+  assert.equal(await nft.hasRole(await nft.MINTER_ROLE(),ilo.target),true);
+  assert.equal(await receipt.issuer(),ilo.target);
+  assert.equal(await receipt.ballotAuthority(),ops.treasury);
+  assert.equal(await ilo.quoteReward(u('12')),g('2'));
+  assert.equal(await ilo.quoteReward(u('120')),g('20'));
+  assert.equal(await ilo.startsAt(),BigInt(start));assert.equal(await ilo.endsAt(),BigInt(end));
+  assert.equal((await ops.deployed(provider,launch.deploymentTransaction().hash,production.ClosedBetaLaunch)).target,launch.target);
+  await assert.rejects(ops.deployed(provider,launch.deploymentTransaction().hash,production.BotSettlement));
   async function jump(at) {
     await rpc.request({method:'evm_setTime',params:[at*1000]});
     await rpc.request({method:'evm_mine',params:[]});
   }
-  const sponsorAmount = u('100000');
+  assert.equal(await ilo.rewardBudget(),33333333333333n);
+  const sponsorAmount=u('400000');
   await mined(usdt.mint(admin.address,sponsorAmount));
-  await mined(usdt.approve(gate.target,sponsorAmount));
-  await mined(gate.depositDirect(ethers.id('treasury backing'),sponsorAmount));
-  await mined(agr.approve(ilo.target,await ilo.rewardBudget()));
-  await mined(ilo.fundRewards());
+  const labels=[];
+  for(let i=0;i<4;i++){
+    const plan=await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1));
+    labels.push(plan.label); assert.ok(plan.tx); await mined(admin.sendTransaction(plan.tx));
+  }
+  assert.equal(await ilo.sponsor(),admin.address);
+  assert.equal(await agr.balanceOf(ilo.target),await ilo.rewardBudget());
+  assert.equal(await usdt.balanceOf(ops.treasury),sponsorAmount);
   await mined(usdt.mint(alice.address,u('50000')));
   await mined(usdt.connect(alice).approve(ilo.target,u('50000')));
   await mined(usdt.mint(bob.address,u('100')));
@@ -80,7 +98,9 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   await assert.rejects(readSale(provider,cfg,{...chain,id:137n},alice.address));
   const order=ethers.id('alice first');
   await assert.rejects(sale.subscribe.staticCall(order,u('100')));
-  await jump(now+101);
+  await jump(start-1);
+  await assert.rejects(sale.subscribe.staticCall(order,u('100')));
+  await jump(start);
   const open=await view();
   assert.equal(phase(open),'모집 중');
   assert.equal(decision(open,u('100'))[0],'subscribe');
@@ -89,12 +109,13 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   assert.equal(decision({...open,allowance:1n},u('100'))[0],'reset');
   await mined(sale.subscribe(order,u('100')));
   assert.equal(await receipt.balanceOf(alice.address),0n);
-  assert.equal(await ilo.rewardCredit(alice.address),g('80'));
+  assert.equal(await ilo.rewardCredit(alice.address),await ilo.quoteReward(u('100')));
   await assert.rejects(sale.subscribe.staticCall(order,u('100')));
   await assert.rejects(sale.claimRewards.staticCall());
   await assert.rejects(receipt.connect(alice).issueBacked.staticCall(alice.address,1));
   const snapshot=await rpc.request({method:'evm_snapshot',params:[]});
-  await jump(now+201);
+  await jump(end);
+  await assert.rejects(ilo.connect(bob).subscribe.staticCall(ethers.id('closed'),u('100')));
   assert.equal(decision(await view(),0n)[0],'refund');
   await mined(sale.refund());
   assert.equal(await usdt.balanceOf(alice.address),u('50000'));
@@ -103,28 +124,32 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   await rpc.request({method:'evm_revert',params:[snapshot]});
   await mined(sale.subscribe(ethers.id('alice remaining'),u('49900')));
   await mined(ilo.connect(bob).subscribe(ethers.id('bob'),u('100')));
-  await jump(now+201);
+  await jump(end);
+  await assert.rejects(ilo.connect(bob).subscribe.staticCall(ethers.id('closed'),u('100')));
   const late=await rpc.request({method:'evm_snapshot',params:[]});
-  await jump(now+301);
+  await jump(deadline);
   assert.equal(decision(await view(),0n)[0],'refund');
   await mined(sale.refund());
   await assert.rejects(ilo.finalize.staticCall());
   await rpc.request({method:'evm_revert',params:[late]});
-  await mined(ilo.finalize({gasLimit:7500000}));
+  const settlementTx=await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(end));
+  assert.ok(settlementTx.tx);await mined(admin.sendTransaction({...settlementTx.tx,gasLimit:7500000}));
   assert.notEqual(await factory.getPair(usdt.target,agr.target),ethers.ZeroAddress);
   await assert.rejects(sale.refund.staticCall());
   assert.equal(decision(await view(),0n)[0],'claimRewards');
   await mined(sale.claimRewards());
   assert.equal(decision(await view(),0n)[0],null);
   await mined(ilo.connect(bob).claimRewards());
-  assert.equal(await receipt.balanceOf(alice.address),g('40000'));
-  assert.equal(await receipt.balanceOf(bob.address),g('80'));
+  assert.equal(await receipt.balanceOf(alice.address),(await ilo.quoteReward(u('100')))+(await ilo.quoteReward(u('49900'))));
+  assert.equal(await receipt.balanceOf(bob.address),await ilo.quoteReward(u('100')));
   assert.equal(await agr.balanceOf(receipt.target),await receipt.totalSupply());
   await assert.rejects(sale.claimRewards.staticCall());
   await assert.rejects(receipt.connect(alice).transfer.staticCall(bob.address,1n));
-  await mined(receipt.connect(bob).redeem(g('80')));
-  assert.equal(await agr.balanceOf(bob.address),g('76'));
+  await mined(receipt.connect(bob).redeem(await ilo.quoteReward(u('100'))));
+  assert.equal(await agr.balanceOf(bob.address),(await ilo.quoteReward(u('100')))-(await ilo.quoteReward(u('100')))/20n);
   assert.equal(await agr.balanceOf(receipt.target),await receipt.totalSupply());
+  await mined(sale.claimNFT({gasLimit:6500000}));
+  assert.equal(await nft.balanceOf(alice.address),50n);
   await mined(ilo.releaseUnusedRewards());
   assert.equal(await agr.balanceOf(ilo.target),0n);
 });

@@ -6,6 +6,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import {DecemberOffering} from "./DecemberOffering.sol";
 import {BotNetwork} from "./BotNetwork.sol";
 import {IBotILO} from "./IBotILO.sol";
 
@@ -59,7 +60,8 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
     ISenatorNFTMintable public immutable nft;
     IMembershipReferrer public immutable membership;
     address public immutable treasury;
-    uint256 public immutable gsAgrPerUsdt;
+    uint256 public constant usdtPerLot = DecemberOffering.USDT_PER_AGR;
+    uint256 public constant gsAgrPerLot = DecemberOffering.GSAGR_PER_LOT;
     uint256 public immutable poolBps;
     uint64 public immutable startsAt;
     uint64 public immutable endsAt;
@@ -81,12 +83,9 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         IBotSettlement settlement_,
         IILOV2Factory factory_,
         IILOGsAGR receipt_,
-        uint112 gsAgrPerUsdt_,
         ISenatorNFTMintable nft_,
         IMembershipReferrer membership_,
         uint16 poolBps_,
-        uint64 start_,
-        uint64 end_,
         uint64 settleBy_
     ) {
         BotNetwork.requireBot();
@@ -96,12 +95,12 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
             address(receipt_).code.length == 0 ||
             address(nft_).code.length == 0 ||
             (address(membership_) != address(0) && address(membership_).code.length == 0) ||
-            gsAgrPerUsdt_ == 0 ||
+            settlement_.treasury() != DecemberOffering.TREASURY ||
+            settlement_.quote(usdtPerLot) != 1e9 ||
             poolBps_ == 0 ||
             poolBps_ >= _BPS ||
-            start_ >= end_ ||
-            end_ >= settleBy_ ||
-            block.timestamp >= end_
+            DecemberOffering.END >= settleBy_ ||
+            block.timestamp >= DecemberOffering.END
         ) revert InvalidConfiguration();
         if (
             settlement_.USDT() != address(USDT) || receipt_.issuer() != address(this) ||
@@ -114,23 +113,22 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         agr = IERC20(settlement_.agr());
         factory = factory_;
         gsAGR = receipt_;
-        gsAgrPerUsdt = gsAgrPerUsdt_;
         nft = nft_;
         membership = membership_;
         poolBps = poolBps_;
-        startsAt = start_;
-        endsAt = end_;
+        startsAt = DecemberOffering.START;
+        endsAt = DecemberOffering.END;
         settleBy = settleBy_;
     }
 
     /// @notice gsAGR base units owed for a USDT contribution (rounded down).
     function quoteReward(uint256 usdt_) public view returns (uint256) {
-        return Math.mulDiv(usdt_, gsAgrPerUsdt, 1e6);
+        return Math.mulDiv(usdt_, gsAgrPerLot, usdtPerLot);
     }
 
     function rewardBudget() public view returns (uint256) {
         uint256 base = quoteReward(HARD_CAP);
-        return base + base / 10;
+        return address(membership) == address(0) ? base : base + base / 10;
     }
 
     /// @inheritdoc IBotILO

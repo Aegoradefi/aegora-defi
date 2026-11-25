@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const chain = AegoraChains.bot;
 const amount = el('amount'), action = el('action'), connect = el('connect');
 const fmt = (value,places) => ethers.formatUnits(value,places).replace(/\.0$/,'');
-const date = value => new Date(Number(value)*1000).toLocaleString('ko-KR');
+const date = value => new Date(Number(value)*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST';
 let cfg,reader,account,loaded,busy=false,serial=0,timer;
 function quantity() {
   const value=amount.value.trim();
@@ -25,15 +25,18 @@ function showTerms(rows) {
 }
 function paint() {
   const s=loaded, n=quantity();
-  if (!s) return;
+  if (!s) {
+    el('quote').textContent=n ? fmt(n*2000000000n/12000000n,9) : '—';
+    return;
+  }
   const p=phase(s);
   el('phase').textContent=p;
-  amount.disabled=busy || p!=='모집 중';
-  el('quote').textContent=n ? fmt(n*s.gsAgrPerUsdt/1000000n,9) : '—';
+  amount.disabled=busy;
+  el('quote').textContent=n ? fmt(n*s.gsAgrPerLot/s.usdtPerLot,9) : '—';
   const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],['정산 기한',date(s.settleBy)],
     ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' USDT'],
     ['최소 참여 / 지갑 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' USDT'],
-    ['1 USDT당 발행량',fmt(s.gsAgrPerUsdt,9)+' gsAGR']];
+    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' USDT = '+fmt(s.gsAgrPerLot,9)+' gsAGR']];
   if (account) rows.push(['참여 지갑',account],['누적 참여액',fmt(s.contributed,6)+' USDT'],
     ['보유 gsAGR',fmt(s.receipts,9)],['정산 후 청구할 gsAGR',p==='환불 가능'?'0':fmt(s.credit,9)]);
   rows.push(['ILO 계약',cfg.sale],['gsAGR 계약',cfg.gsAGR]); showTerms(rows);

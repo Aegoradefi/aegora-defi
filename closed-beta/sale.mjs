@@ -4,7 +4,7 @@ export const saleABI = [
   'function startsAt() view returns(uint64)', 'function endsAt() view returns(uint64)', 'function settleBy() view returns(uint64)',
   'function MIN_PER_CALL() view returns(uint256)', 'function MAX_PER_ADDRESS() view returns(uint256)',
   'function SOFT_CAP() view returns(uint256)', 'function HARD_CAP() view returns(uint256)',
-  'function gsAgrPerUsdt() view returns(uint256)', 'function totalRaised() view returns(uint256)',
+  'function usdtPerLot() view returns(uint256)', 'function gsAgrPerLot() view returns(uint256)', 'function treasury() view returns(address)', 'function totalRaised() view returns(uint256)',
   'function contributed(address) view returns(uint256)', 'function rewardCredit(address) view returns(uint256)',
   'function refunded(address) view returns(bool)', 'function usedOrder(address,bytes32) view returns(bool)',
   'function subscribe(bytes32,uint256)', 'function refund()', 'function claimRewards()'
@@ -30,9 +30,12 @@ export async function readSale(provider, cfg, chain, account) {
   if (usdt !== token.target || gsAGR !== receipt.target || issuer !== sale.target || agr !== backing ||
       usdtDecimals !== 6n || receiptDecimals !== 9n) throw Error('ILO·USDT·gsAGR 계약 연결을 확인할 수 없습니다.');
   const names = ['sponsor','finalized','startsAt','endsAt','settleBy','MIN_PER_CALL','MAX_PER_ADDRESS',
-    'SOFT_CAP','HARD_CAP','gsAgrPerUsdt','totalRaised'];
+    'SOFT_CAP','HARD_CAP','usdtPerLot','gsAgrPerLot','treasury','totalRaised'];
   const values = await Promise.all(names.map(name=>sale[name](options)));
   const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), now:BigInt(block.timestamp),sale,token,receipt};
+  if(s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n ||
+     s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4' ||
+     s.startsAt!==1796050800n || s.endsAt!==1801407600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
       sale.contributed(account,options), sale.rewardCredit(account,options), sale.refunded(account,options),

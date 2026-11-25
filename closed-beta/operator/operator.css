@@ -1,0 +1,4 @@
+.ops{max-width:790px;padding-bottom:40px}.ops>h1{letter-spacing:-.05em;margin:24px 0 4px}.ops section{padding:18px 20px;background:white;border:1px solid var(--border);border-radius:14px;margin-top:14px}.ops h2{font-size:1.2rem;margin:0 0 10px}.ops .inputs{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ops input{display:block;background:var(--canvas);border:1px solid var(--input-border);border-radius:6px;padding:9px 10px;margin-top:4px}.ops input:focus-visible{outline:2px solid var(--focus)}.ops pre,.ops output{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.ops .actions{margin:0}.ops details input{margin-bottom:8px}.ops dd{font-size:.87rem}.ops button:disabled{cursor:default}.ops section:has(#addresses:empty) dl{display:none}
+@media(max-width:560px){.ops .inputs{grid-template-columns:1fr}}
+
+.ops code{overflow-wrap:anywhere}

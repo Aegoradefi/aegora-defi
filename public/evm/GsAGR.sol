@@ -15,7 +15,7 @@ interface IBurnableAGR is IERC20 {
 
 /// @notice Local single-ballot integration contract. Each eligible wallet starts
 /// with newly staked principal. This version has no rate governor or rebase engine.
-contract GsAGR is ERC20 {
+abstract contract BackedGsAGR is ERC20 {
     using SafeERC20 for IERC20;
     error IneligiblePrincipal();
     error NonTransferable();
@@ -26,18 +26,21 @@ contract GsAGR is ERC20 {
     event Converted(address indexed voter, uint256 amount);
     event Redeemed(address indexed holder, uint256 gross, uint256 paid, uint256 burned);
 
-    IERC20 public immutable sagr;
-    IReceiptStaking public immutable staking;
+    IERC20 public sagr;
+    IReceiptStaking public staking;
     IBurnableAGR public immutable agr;
-    uint256 public immutable voteEndsAt;
+    uint256 public voteEndsAt;
     mapping(address => uint256) public remainingPrincipal;
 
-    constructor(address receipt, address stakingContract, address asset, address[] memory voters)
+    constructor(address asset)
         ERC20("Aegora Governance Staking Receipt", "gsAGR")
     {
+        agr = IBurnableAGR(asset);
+    }
+
+    function _openBallot(address receipt, address stakingContract, address[] memory voters) internal {
         sagr = IERC20(receipt);
         staking = IReceiptStaking(stakingContract);
-        agr = IBurnableAGR(asset);
         voteEndsAt = block.timestamp + 8 hours;
         for (uint256 i; i < voters.length; ++i) {
             remainingPrincipal[voters[i]] = sagr.balanceOf(voters[i]);
@@ -71,5 +74,13 @@ contract GsAGR is ERC20 {
     function _beforeTokenTransfer(address from, address to, uint256 amount) internal override {
         if (from != address(0) && to != address(0)) revert NonTransferable();
         super._beforeTokenTransfer(from, to, amount);
+    }
+}
+
+contract GsAGR is BackedGsAGR {
+    constructor(address receipt, address stakingContract, address asset, address[] memory voters)
+        BackedGsAGR(asset)
+    {
+        _openBallot(receipt, stakingContract, voters);
     }
 }
