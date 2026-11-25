@@ -3,7 +3,7 @@ import {network, deployed, terms, fundingPlan, saleABI, chainId, treasury} from 
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();
 const explorer=AegoraChains.bot.explorer;
-let artifacts, provider, who, draft, busy=false, record;
+let session, artifacts, provider, who, draft, busy=false, record;
 function message(s){ el('status').textContent=s; }
 function key(){return 'aegora.bot-launch.v1:'+who;}
 function save(){localStorage.setItem(key(),JSON.stringify(record));}
@@ -18,8 +18,8 @@ function addresses(pairs) {
   }
 }
 async function current(){
-  if(BigInt(await window.ethereum.request({method:'eth_chainId'}))!==chainId ||
-    ethers.getAddress((await window.ethereum.request({method:'eth_accounts'}))[0])!==who)
+  const proof=await session?.check();
+  if(!proof || BigInt(proof.chainId)!==chainId || proof.address!==who)
     throw Error('운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.');
 }
 async function run(fn){
@@ -34,19 +34,21 @@ function invalidate(){who=null;provider=null;record=null;clearReview();addresses
 el('connect').onclick=()=>run(async()=>{
   invalidate();const wallet=window.ethereum;
   if(!wallet)throw Error('TokenPocket DApp 브라우저에서 열어 주세요.');
-  const p=new ethers.BrowserProvider(wallet,undefined,{cacheTimeout:-1});
+  session?.dispose();
+  session=new AegoraWalletSession(wallet,invalidate);
+  const p=new ethers.BrowserProvider(session.transport,undefined,{cacheTimeout:-1});
   await network(p);
-  const accounts=await p.send('eth_requestAccounts',[]);
+  const proof=await session.sign();
   const raw=await fetch('/operator/deploy-artifacts.json',{cache:'no-store'});
   if(!raw.ok)throw Error('배포 코드를 읽을 수 없습니다.');
-  artifacts=await raw.json();who=ethers.getAddress(accounts[0]);provider=p;
+  artifacts=await raw.json();
+  if(await session.check()!==proof)throw session.invalid();
+  who=proof.address;provider=p;
   record=JSON.parse(localStorage.getItem(key())||'{}');save();
   el('wallet').textContent=who;
   el('recoverFirst').value=record.first||'';el('recoverSecond').value=record.second||'';
   message('운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.');
 });
-window.ethereum?.on?.('chainChanged',invalidate);
-window.ethereum?.on?.('accountsChanged',invalidate);
 document.querySelectorAll('input').forEach(node=>node.addEventListener('input',clearReview));
 
 async function restore(state) {

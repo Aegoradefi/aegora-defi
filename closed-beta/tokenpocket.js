@@ -2,18 +2,17 @@
 
 window.AegoraAccount = (() => {
   const chain = AegoraChains.bot;
-  const sessionKey = 'aegora.tokenpocket.connected';
+  const sessionKey = 'aegora.tokenpocket.signed.v1';
   const balanceOf = new ethers.Interface(['function balanceOf(address) view returns (uint256)']);
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let selected, announced, account = null, network = null, balance = '—';
-  let revision = 0, balanceRead = 0, requesting = false, restoring = false, message = '';
-  let wanted = false;
-  try { wanted = sessionStorage.getItem(sessionKey) === '1'; } catch {}
-  function remember(value) {
-    wanted = value;
+  let session, saved = null, balanceRead = 0, requesting = false, restoring = false, message = '';
+  try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
+  function remember(proof) {
+    saved = proof;
     try {
-      if (value) sessionStorage.setItem(sessionKey, '1');
+      if (proof) sessionStorage.setItem(sessionKey,JSON.stringify(proof));
       else sessionStorage.removeItem(sessionKey);
     } catch {}
   }
@@ -64,43 +63,31 @@ window.AegoraAccount = (() => {
     } catch { if (tag === balanceRead) balance = '조회 실패'; }
     if (tag === balanceRead) paint();
   }
-  async function sync(provider, tag) {
-    const [accounts, id] = await Promise.all([
-      provider.request({method:'eth_accounts'}), provider.request({method:'eth_chainId'})
-    ]);
-    if (tag !== revision || selected !== provider) return;
-    const who = accounts?.length ? ethers.getAddress(accounts[0]) : null;
-    remember(Boolean(who));
-    setSession(who,who ? BigInt(id) : null);
-    if (who) await readBalance();
-  }
-  function disconnected() {
-    revision++;
-    remember(false);
-    setSession(null,null);
-  }
-  function changed() {
-    if (!wanted && !requesting) return;
-    const tag = ++revision;
-    setSession(null,null);
-    sync(selected,tag).catch(() => { if (tag === revision) disconnected(); });
-  }
   function bind(provider) {
     if (selected === provider) return;
-    for (const [event,handler] of [['accountsChanged',changed],['chainChanged',changed],['disconnect',disconnected]]) {
-      selected?.removeListener?.(event,handler);
-      provider.on?.(event,handler);
-    }
+    session?.dispose();
     selected = provider;
+    session = new AegoraWalletSession(provider, () => {
+      remember(null);
+      setSession(null,null);
+    });
+  }
+  function showProof(proof) {
+    remember(proof);
+    setSession(proof.address,BigInt(proof.chainId));
+    void readBalance();
   }
   async function restore() {
     const provider = detect();
-    if (!wanted || requesting || restoring || account || !provider?.request) return;
+    if (!saved || requesting || restoring || account || !provider?.request) return;
     restoring = true;
-    const tag = ++revision;
-    try { bind(provider); await sync(provider,tag); }
-    catch { if (tag === revision) disconnected(); }
-    finally { restoring = false; }
+    const candidate = saved;
+    try {
+      bind(provider);
+      const proof = await session.restore(candidate);
+      if (session.proof === proof) showProof(proof);
+    } catch { session?.invalidate(); }
+    finally { restoring = false; paint(); }
   }
   const dialog = document.createElement('dialog');
   dialog.className = 'tp-dialog';
@@ -118,7 +105,7 @@ window.AegoraAccount = (() => {
     if (!dialog.open) dialog.showModal();
   }
   async function connect() {
-    if (requesting) return;
+    if (requesting || restoring) return;
     if (account) { details('토큰포켓에서 선택한 계정입니다.'); readBalance(); return; }
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     const provider = detect();
@@ -132,19 +119,18 @@ window.AegoraAccount = (() => {
       return;
     }
     bind(provider);
-    const tag = ++revision;
     requesting = true;
-    message = '';
     paint();
     try {
-      await provider.request({method:'eth_requestAccounts'});
-      if (tag === revision) await sync(provider,tag);
+      const pending = session.sign();
+      message = '토큰포켓에서 연결 메시지에 서명해 주세요.';
+      paint();
+      const proof = await pending;
+      if (session.proof === proof) showProof(proof);
     } catch (err) {
-      if (tag === revision) {
-        disconnected();
-        message = err?.code === 4001 ? '연결 요청을 취소했습니다.' : '토큰포켓 연결을 확인한 뒤 다시 시도해 주세요.';
-        details('');
-      }
+      session.invalidate();
+      message = err?.code === 4001 ? '연결 요청을 취소했습니다.' : '연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
+      details('');
     } finally { requesting = false; paint(); }
   }
   window.addEventListener('eip6963:announceProvider', e => {
@@ -158,9 +144,8 @@ window.AegoraAccount = (() => {
   window.addEventListener('ethereum#initialized',restore);
   function resume() {
     if (requesting || restoring) return;
-    if (!wanted || !selected) { restore(); return; }
-    const tag = ++revision;
-    sync(selected,tag).catch(() => { if (tag === revision) disconnected(); });
+    if (!session?.proof) { restore(); return; }
+    session.check().then(() => readBalance()).catch(() => {});
   }
   window.addEventListener('pageshow',resume);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
@@ -169,5 +154,5 @@ window.AegoraAccount = (() => {
     dialog.querySelector('[data-tp-detail]').hidden = !account;
   });
   restore();
-  return {paint,get address(){return account;},get chainId(){return network;},get provider(){return selected;}};
+  return {paint,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
 })();

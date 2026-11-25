@@ -31,7 +31,7 @@
     $('gas-balance').textContent='';
   }
   let mode='unit', index=0, busy=false, revision=0, pending=null, account='', liveProvider=null;
-  let records=0;
+  let session,records=0;
   const locals=new Map();
   const isLive=()=>$('network').value!=='local';
   const status=(msg,type='')=>{$('status').textContent=msg;$('light').className='light '+type;};
@@ -114,9 +114,12 @@
     if(!globalThis.ethereum)throw Error('TokenPocket 또는 MetaMask의 DApp 브라우저에서 이 페이지를 열어 주세요.');
     const eth=globalThis.ethereum;
     await B.switchNetwork(eth,profile());
-    const accounts=await eth.request({method:'eth_requestAccounts'});
-    if(!accounts[0])throw Error('지갑 계정을 선택하세요.');
-    liveProvider=new ethers.BrowserProvider(eth,'any',{cacheTimeout:-1});account=ethers.getAddress(accounts[0]);await liveGuard();
+    session?.dispose();
+    session=new AegoraWalletSession(eth,resetConnection);
+    const proof=await session.sign();
+    if(BigInt(proof.chainId)!==profile().id)throw session.invalid();
+    liveProvider=new ethers.BrowserProvider(session.transport,'any',{cacheTimeout:-1});
+    account=proof.address;await liveGuard();
     $('connected').textContent='서명 계정 · '+account;
     if(!slotAddress(false))status('연결됨 · 선택한 지갑에 공개 주소를 지정하세요.');else await refresh();
   }
@@ -124,7 +127,6 @@
     invalidate();account='';liveProvider=null;$('gas-balance').textContent='';$('connected').textContent='지갑 연결 전';
     if(isLive()){drawBalances();status('지갑 또는 네트워크가 변경됐습니다. 다시 연결하세요.');}
   }
-  globalThis.ethereum?.on?.('accountsChanged',resetConnection);globalThis.ethereum?.on?.('chainChanged',resetConnection);
   function record(label,info,hash,live){
     $('empty')?.remove();const row=document.createElement('li'),detail=document.createElement('small');
     row.textContent=label;detail.textContent=info;

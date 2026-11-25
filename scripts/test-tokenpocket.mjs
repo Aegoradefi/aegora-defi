@@ -7,10 +7,15 @@ import vm from 'node:vm';
 
 const ethers = createRequire(import.meta.url)('../dist/evm/ethers.umd.min.js');
 const source = await readFile(new URL('../dist/l/ko/tokenpocket.js',import.meta.url),'utf8');
-const first = '0x'+'1'.repeat(40), second = '0x'+'2'.repeat(40), token = '0x'+'3'.repeat(40);
+const helper=await readFile(new URL('../dist/l/ko/evm/wallet-session.js',import.meta.url),'utf8');
+const signers=[ethers.Wallet.createRandom(),ethers.Wallet.createRandom()];
+const [first,second]=signers.map(key=>key.address);
+const token='0x'+'3'.repeat(40);
+const savedKey='aegora.tokenpocket.signed.v1';
+const valid1271=new ethers.Interface(['function isValidSignature(bytes32,bytes) view returns(bytes4)']);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({mobile=false,saved=false,injected=true}={}) {
+function fixture({mobile=false,storage=new Map(),injected=true,origin='https://aegora-defi.com',offset=0}={}) {
   const calls=[], elements=new Map(), rpc=new EventEmitter(), events=new EventTarget(), document=new EventTarget();
   function element(key) {
     if (!elements.has(key)) elements.set(key,{textContent:'',setAttribute(){},querySelector:element,showModal(){this.open=true;}});
@@ -25,9 +30,28 @@ function fixture({mobile=false,saved=false,injected=true}={}) {
         return [state.address];
       case 'eth_accounts': return state.address?[state.address]:[];
       case 'eth_chainId': return state.chain;
+      case 'eth_getCode': return state.code || '0x';
+      case 'personal_sign': {
+        const [data,address]=params;
+        assert.equal(address,state.address);
+        state.lastMessage=ethers.toUtf8String(data);
+        if (state.rejectSignature)throw Object.assign(Error('declined'),{code:4001});
+        const signer=state.wrongSigner?signers[1]:signers.find(s=>s.address===address);
+        return state.pendingSignature || (signer?signer.signMessage(ethers.getBytes(data)):'0x1234');
+      }
+      case 'eth_sendTransaction':
+        state.sent=params[0];
+        if(state.rejectTransaction)throw Object.assign(Error('declined'),{code:4001});
+        return '0x'+'a'.repeat(64);
       case 'eth_call':
+        if(params[0].to!==token){
+          if(!state.contractApproved)return '0x';
+          assert.deepEqual([...valid1271.decodeFunctionData('isValidSignature',params[0].data)],
+            [ethers.hashMessage(state.lastMessage),'0x1234']);
+          return valid1271.encodeFunctionResult('isValidSignature',['0x1626ba7e']);
+        }
         assert.equal(params[0].to,token);
-        assert.equal(params[0].data,'0x70a08231'+state.address.slice(2).padStart(64,'0'));
+        assert.equal(params[0].data,'0x70a08231'+state.address.toLowerCase().slice(2).padStart(64,'0'));
         assert.equal(params[1],'latest');
         return state.pendingBalance || ethers.toBeHex(state.balance,32);
       default: assert.fail('Unexpected method '+method);
@@ -36,61 +60,95 @@ function fixture({mobile=false,saved=false,injected=true}={}) {
   document.createElement=()=>element('dialog');
   document.body={append(){}};
   document.querySelectorAll=selector=>[element(selector)];
-  const storage=new Map(saved?[['aegora.tokenpocket.connected','1']]:[]);
-  const location={href:'https://aegora-defi.com/fr/ilo/?src=app#terms'};
-  const context={window:events,Event,URL,document,location,ethers,navigator:{userAgent:mobile?'Android':'desktop'},
+  const location={href:origin+'/fr/ilo/?src=app#terms'};
+  const clock={now:Date.now()+offset};
+  class Clock extends Date { static now(){return clock.now;} }
+  const context={window:events,Event,URL,document,location,ethers,crypto:globalThis.crypto,Uint8Array,Date:Clock,
+    clearTimeout,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),navigator:{userAgent:mobile?'Android':'desktop'},
     AegoraChains:{bot:{id:677n,assets:[{address:token,decimals:6}]}},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
   events.ethereum={request(){assert.fail('Unrelated extension was selected');}};
   if (injected) events.addEventListener('eip6963:requestProvider',()=>{
     events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}}));
   });
-  vm.runInNewContext(source,context);
+  vm.createContext(context);vm.runInContext(helper,context);vm.runInContext(source,context);
   function click() {
     const event=new Event('click');
     Object.defineProperty(event,'target',{value:{closest:()=>element('button')}});
     document.dispatchEvent(event);
     return settle();
   }
-  return {calls,rpc,state,account:events.AegoraAccount,element,storage,location,click};
+  return {clock,calls,rpc,state,account:events.AegoraAccount,element,storage,location,click};
 }
 
-test('only an explicit connection prompts; account and BOT balance follow the selected provider',async()=>{
+test('connection requires a fresh domain-, account- and chain-bound signature before reading the balance',async()=>{
   const t=fixture();
   assert.deepEqual(t.calls,[]);
   await t.click();
-  assert.equal(t.account.provider,t.rpc);
   assert.equal(t.account.address,first);
   assert.equal(t.element('[data-tp-balance]').textContent,'12.345678');
-  let finish;
-  t.state.pendingBalance=new Promise(r=>{finish=r;});
-  t.rpc.emit('accountsChanged');await settle();
-  t.state.address=second;t.state.balance=0n;delete t.state.pendingBalance;
-  t.rpc.emit('accountsChanged');await settle();
-  finish(ethers.toBeHex(500_000_000n,32));await settle();
-  assert.equal(t.account.address,second);
-  assert.equal(t.element('[data-tp-balance]').textContent,'0');
-  const reads=t.calls.filter(x=>x==='eth_call').length;
-  t.state.chain='0x1';t.rpc.emit('chainChanged');await settle();
-  assert.equal(t.calls.filter(x=>x==='eth_call').length,reads);
-  assert.equal(t.element('[data-tp-balance]').textContent,'—');
-  assert.match(t.element('[data-tp-status]').textContent,/BOT/);
-  t.state.address=null;t.rpc.emit('accountsChanged');await settle();
+  assert.match(t.state.lastMessage,/^aegora-defi\.com wants you to sign in/);
+  assert.ok(t.state.lastMessage.includes(first));
+  assert.match(t.state.lastMessage,/URI: https:\/\/aegora-defi\.com\nVersion: 1\nChain ID: 677\nNonce: [a-f0-9]{32}\nIssued At: [^\n]+\nExpiration Time: /);
+  assert.equal(t.calls.filter(x=>x==='personal_sign').length,1);
+  assert.ok(t.calls.indexOf('personal_sign') < t.calls.indexOf('eth_call'));
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+  const tx={from:first,to:token,data:'0x1234',value:'0x0'};
+  const verified=t.account.provider;
+  await verified.request({method:'eth_sendTransaction',params:[tx]});
+  assert.equal(t.state.sent.chainId,'0x2a5');
+  await assert.rejects(verified.request({method:'eth_sendTransaction',params:[{...tx,from:second}]}));
+  await assert.rejects(verified.request({method:'eth_sendTransaction',params:[{...tx,chainId:'0x1'}]}));
+  t.state.rejectTransaction=true;
+  await assert.rejects(verified.request({method:'eth_sendTransaction',params:[tx]}),{code:4001});
+  t.state.address=second;t.rpc.emit('accountsChanged',[second]);
   assert.equal(t.account.address,null);
-  assert.equal(t.storage.size,0);
+  await assert.rejects(verified.request({method:'eth_sendTransaction',params:[tx]}));
+  assert.equal(t.calls.filter(x=>x==='eth_sendTransaction').length,2);
+  const prior=t.state.lastMessage;
+  await t.click();assert.equal(t.account.address,second);
+  assert.notEqual(prior.match(/Nonce: (.+)/)[1],t.state.lastMessage.match(/Nonce: (.+)/)[1]);
+  t.state.chain='0x1';t.rpc.emit('chainChanged','0x1');
+  assert.equal(t.account.address,null);
+  await t.click();assert.equal(t.account.chainId,1n);assert.match(t.element('[data-tp-status]').textContent,/BOT/);
+  t.rpc.emit('disconnect');assert.equal(t.storage.size,0);
 });
-test('existing authorization restores without prompting; cancelling leaves the account disconnected',async()=>{
-  const restored=fixture({saved:true});await settle();
+test('restoration verifies the proof and rejects unsigned, altered, expired and foreign-origin sessions',async()=>{
+  const t=fixture();await t.click();const restored=fixture({storage:new Map(t.storage)});await settle();
   assert.equal(restored.account.address,first);
-  assert.ok(!restored.calls.includes('eth_requestAccounts'));
-  restored.rpc.emit('disconnect');
-  assert.equal(restored.account.address,null);
-  const t=fixture();t.state.reject=true;await t.click();
-  assert.deepEqual(t.calls,['eth_requestAccounts']);
+  assert.ok(!restored.calls.includes('eth_requestAccounts') && !restored.calls.includes('personal_sign'));
+  const proof=JSON.parse(t.storage.get(savedKey));
+  for(const opt of [
+    {storage:new Map([['aegora.tokenpocket.connected','1']])},
+    {storage:new Map([[savedKey,JSON.stringify({...proof,nonce:'0'.repeat(32)})]])},
+    {storage:new Map(t.storage),offset:31*60*1000},
+    {storage:new Map(t.storage),origin:'https://another.example'}]){
+    const invalid=fixture(opt);await settle();assert.equal(invalid.account.address,null);
+    assert.ok(!invalid.calls.includes('personal_sign'));
+  }
+  const transport=t.account.provider;t.clock.now=proof.issued+30*60*1000;
+  await assert.rejects(transport.request({method:'eth_sendTransaction',params:[{from:first,to:token}]}));
+  assert.equal(t.account.address,null);assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+test('rejection, a wrong signer, or changing accounts during a signature never connects',async()=>{
+  for(const flag of ['reject','rejectSignature','wrongSigner']){
+    const t=fixture();t.state[flag]=true;await t.click();
+    assert.equal(t.account.address,null);assert.equal(t.account.provider,null);
+    assert.equal(t.storage.size,0);assert.ok(!t.calls.includes('eth_sendTransaction'));
+    t.state[flag]=false;await t.click();assert.equal(t.account.address,first);
+  }
+  const t=fixture();let finish;t.state.pendingSignature=new Promise(r=>{finish=r;});await t.click();
   assert.equal(t.account.address,null);
-  assert.match(t.element('[data-tp-status]').textContent,/취소/);
-  t.state.reject=false;await t.click();
-  assert.equal(t.account.address,first);
+  const sig=await signers[0].signMessage(t.state.lastMessage);
+  t.state.address=second;t.rpc.emit('accountsChanged',[second]);finish(sig);await settle();
+  assert.equal(t.account.address,null);assert.equal(t.storage.size,0);
+});
+test('contract accounts must return the ERC-1271 magic value, including before a transaction',async()=>{
+  const t=fixture();t.state.address=ethers.getAddress('0x'+'4'.repeat(40));t.state.code='0x6000';t.state.contractApproved=true;
+  await t.click();assert.equal(t.account.address,t.state.address);
+  t.state.contractApproved=false;
+  await assert.rejects(t.account.provider.request({method:'eth_sendTransaction',params:[{from:t.state.address,to:token}]}));
+  assert.equal(t.account.address,null);assert.ok(!t.calls.includes('eth_sendTransaction'));
 });
 test('mobile without TokenPocket opens the same route; desktop provides installation help',async()=>{
   const m=fixture({mobile:true,injected:false});await m.click();

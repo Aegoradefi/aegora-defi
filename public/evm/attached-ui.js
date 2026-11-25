@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id);
   let bound, busy=false, approvalNeeded=false, generation=0;
-  let walletProvider;
+  let session;
   function controls(){
     const swap=['buy','sell'].includes($('attached-action').value);
     $('attached-swap-addresses').hidden=!swap;$('attached-gs-address').hidden=swap;
@@ -27,21 +27,18 @@
   }
   $('attached-bind').onclick=()=>work(async()=>{
     reset();
-    const revision=generation;
     const transport=window.ethereum;
     if(!transport)throw Error('테스트넷 지갑의 DApp 브라우저에서 이 페이지를 열어 주세요.');
-    if(walletProvider!==transport){
-      walletProvider=transport;
-      transport.on?.('chainChanged',reset);transport.on?.('accountsChanged',reset);
-    }
-    await transport.request({method:'eth_requestAccounts'});
-    const provider=new ethers.BrowserProvider(transport,undefined,{cacheTimeout:-1});
-    const signer=await provider.getSigner();
+    session?.dispose();
+    session=new AegoraWalletSession(transport,reset);
+    const proof=await session.sign();
+    const revision=generation;
+    const provider=new ethers.BrowserProvider(session.transport,undefined,{cacheTimeout:-1});
+    const signer=await provider.getSigner(proof.address);
     const handle=await AegoraAttached.bind(provider,signer,$('attached-action').value,
       {router:$('attached-router').value,pair:$('attached-pair').value,gs:$('attached-gs').value},$('attached-amount').value.trim());
     const needed=await handle.needsApproval();
-    // The initial wallet connection can emit accountsChanged. Check the selected signer again.
-    if(revision!==generation && (await transport.request({method:'eth_accounts'}))[0]?.toLowerCase()!==handle.wallet.toLowerCase())throw Error('연결 지갑이 변경됐습니다.');
+    if(revision!==generation || await session.check()!==proof)throw Error('연결 지갑이 변경됐습니다.');
     bound=handle;approvalNeeded=needed;
     $('attached-quote').textContent='체인 '+bound.chainId+' · 지갑 '+bound.wallet+' · 계약 '+bound.spender+' · 입력 '+bound.input+' '+bound.from+' · 예상 '+bound.estimate+' '+bound.to+' · 최소 '+bound.minimum+' '+bound.to;
   });

@@ -512,5 +512,10 @@
   "토큰포켓 계정을 다시 확인해 주세요.": "Vérifiez le compte TokenPocket sélectionné.",
   "연결 상태가 변경됐습니다. 다시 확인해 주세요.": "La connexion a changé. Vérifiez à nouveau.",
   "토큰포켓 연결을 다시 확인해 주세요.": "Vérifiez la connexion à TokenPocket.",
-  "참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.": "Souscription confirmée. Après le règlement, réclamez vos gsAGR depuis le compte utilisé."
+  "참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.": "Souscription confirmée. Après le règlement, réclamez vos gsAGR depuis le compte utilisé.",
+  "토큰포켓에서 연결 메시지에 서명해 주세요.": "Signez le message de connexion dans TokenPocket.",
+  "연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.": "La signature de connexion n’a pas pu être vérifiée. Reconnectez-vous.",
+  "서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.": "La signature a expiré ou le compte a changé. Reconnectez-vous.",
+  "토큰 사용 승인이 필요한 거래는 승인과 실행에 각각 서명합니다.": "Si une autorisation du jeton est nécessaire, signez-la séparément de la transaction.",
+  "USDT 사용 승인이 필요한 경우, 승인과 ILO 참여 거래에 각각 서명합니다.": "Si une autorisation USDT est nécessaire, signez séparément cette autorisation et la souscription à l’ILO."
 }
