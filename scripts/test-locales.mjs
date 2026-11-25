@@ -19,6 +19,9 @@ for (const [lang,tag] of Object.entries(languages)) {
       assert.ok(html.includes('lang="'+tag+'"'));
       assert.match(html,new RegExp('value="'+lang+'"[^>]+selected'));
       assert.equal((html.match(/<option /g)||[]).length,5);
+      assert.match(html,/<span class="locale-switch"[^>]+><svg aria-hidden="true"/);
+      assert.match(html,/<select [^>]*data-language aria-label="[^"]+"/);
+      if (page.includes('/')) assert.match(html,/<a class="brand"[^>]*aria-label="[^"]+"[^>]*><img [^>]+><\/a>/);
       for (const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)) {
         await file(path.slice(1)+(path.endsWith('/')?'index.html':''));
       }
@@ -41,6 +44,8 @@ for (const [lang,tag] of Object.entries(languages)) {
       vm.runInContext('render()',ctx);
       assert.match(node('#main').innerHTML,/<h1>[^<]+<\/h1>/);
       assert.ok(node('#top').innerHTML.includes('href="/'+lang+'/ilo/"'));
+      assert.match(node('#rail').innerHTML,/<a class="brand"[^>]+><img [^>]+><\/a>/);
+      if (view==='dashboard') assert.match(node('#main').innerHTML,/<img class="art" src="\/aegora-hex\.png/);
       if (lang!=='ko') assert.doesNotMatch(node('#main').innerHTML,/[가-힣]/);
     }
     const failed = vm.runInContext('Scenarios.cases.map((_,i)=>Scenarios.run(i)).filter(r=>!r.passed)',ctx);

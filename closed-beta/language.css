@@ -1,5 +1,18 @@
-.locale-choice{font:inherit;font-size:.86rem;color:var(--navy,#102951);background:white;border:1px solid var(--input-border,#c4cedf);border-radius:7px;padding:6px 3px;min-height:38px;max-width:9em}
-.locale-choice:focus-visible{outline:2px solid var(--focus,#1464dc);outline-offset:2px}
+.locale-switch{
+  position:relative;display:inline-grid;place-items:center;vertical-align:middle;
+  width:44px;height:44px;flex:none;color:var(--navy,#102951);
+}
+.locale-switch svg{pointer-events:none}
+.locale-switch::before{
+  content:"";position:absolute;inset:6px;border:1px solid var(--input-border,#c4cedf);
+  border-radius:50%;pointer-events:none;
+}
+.locale-switch:hover{color:var(--blue-ink,#1455ae)}
+.locale-switch:hover::before{border-color:currentColor}
+.locale-switch:focus-within::before{outline:2px solid var(--focus,#1464dc);outline-offset:2px}
+.locale-switch .locale-choice{
+  position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;font:inherit;
+}
 .bar{gap:12px;height:auto;min-height:64px;flex-wrap:wrap;padding-block:8px}
 .bar .brand{margin-inline-end:auto}
 .nav,.sumrow,.heading,.actions,.toptools,.crumb{min-width:0}

@@ -36,7 +36,11 @@ export async function buildLocales(stage) {
     const prefix = '/'+code+'/';
     const choices = Object.entries(languages).map(([value,[lang,label]]) =>
       '<option value="'+value+'" lang="'+lang+'"'+(code===value?' selected':'')+'>'+label+'</option>').join('');
-    const select = '<select class="locale-choice" data-language aria-label="'+(messages?.['언어 선택'] || '언어 선택')+'">'+choices+'</select>';
+    const languageLabel = messages?.['언어 선택'] || '언어 선택';
+    const select = '<span class="locale-switch" title="'+languageLabel+'">'+
+      '<svg aria-hidden="true" focusable="false" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">'+
+      '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>'+
+      '<select class="locale-choice" data-language aria-label="'+languageLabel+'">'+choices+'</select></span>';
     for (const name of scripts) {
       const text = routes(translate(sources.get(name),false),prefix);
       if (code!=='ko' && /[가-힣]/u.test(text)) throw Error('Missing '+code+' translation in '+name+': '+text.match(/.{0,32}[가-힣].{0,32}/u)[0]);
