@@ -4,7 +4,7 @@ The full pre-ILO dashboard is preserved at beta/pre-ilo-2026-11-26. The public s
 
 ## Contract terms
 
-DecemberOffering.sol fixes treasury 0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4, 12 USDT per AGR, and 2 gsAGR per 12 USDT. The contract uses integer ratios and rounds once per order to nine decimals. The opening is December 1, 2026 at midnight in Seoul (November 30, 15:00 UTC). Contributions end just before February 1, 2027 at midnight in Seoul (January 31, 15:00 UTC). Hitting the 200,000 USDT cap closes subscriptions early. The 50,000 USDT soft cap, 100 USDT minimum order and 50,000 USDT wallet limit are inherited. Pool allocation and the settlement grace period must be set by the operator before signing transaction two. The treasury receives the LP and the non-pool share of the USDT. When the pool fraction is 50%, the initial supplied liquidity ratio equals the settlement price.
+DecemberOffering.sol fixes treasury 0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4, 12 USDT per AGR, and 2 gsAGR per 12 USDT. The contract uses integer ratios and rounds once per order to nine decimals. The opening is December 5, 2026 at 00:00 UTC. Contributions close at February 5, 2027 at 00:00 UTC (exclusive). Hitting the 200,000 USDT cap closes subscriptions early. The 50,000 USDT soft cap, 100 USDT minimum order and 50,000 USDT wallet limit are inherited. Pool allocation and the settlement grace period must be set by the operator before signing transaction two. The treasury receives the LP and the non-pool share of the USDT. When the pool fraction is 50%, the initial supplied liquidity ratio equals the settlement price.
 
 ## Deploy with TokenPocket
 

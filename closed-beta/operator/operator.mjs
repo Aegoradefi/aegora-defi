@@ -51,7 +51,9 @@ document.querySelectorAll('input').forEach(node=>node.addEventListener('input',c
 
 async function restore(state) {
   let settle,launch, sale, gsAGR;
-  if(state.first)settle=await deployed(provider,state.first,artifacts.BotSettlement);
+  // Moving the sale dates changed Solidity metadata for the otherwise identical settlement.
+  if(state.first)settle=await deployed(provider,state.first,artifacts.BotSettlement,
+    '0x7db1b09f9c81690da6a4589f64a6d760402e2dda165deaf85f951cae73dd817f');
   if(state.second){
     if(!settle)throw Error('정산 계약 배포 거래도 입력해 주세요.');
     launch=await deployed(provider,state.second,artifacts.ClosedBetaLaunch);

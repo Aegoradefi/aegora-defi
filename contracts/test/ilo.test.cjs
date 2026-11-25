@@ -56,7 +56,9 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   await rpc.request({method:'evm_setAccountCode',params:[ops.FACTORY,await provider.getCode(factoryFixture.target)]});
   const factory=factoryFixture.attach(ops.FACTORY);
   await ops.network(provider);
-  const start=1796050800,end=1801407600,deadline=end+86400;
+  const start=Date.parse('2026-12-05T00:00:00Z')/1000;
+  const end=Date.parse('2027-02-05T00:00:00Z')/1000,deadline=end+86400;
+  assert.equal(ops.saleEnd,end);
   const launch=await deploy('ClosedBetaLaunch',gate.target,...ops.terms({pool:'50',grace:'1'},start-1));
   const receipt=new ethers.Contract(await launch.gsAGR(),contracts.ILOGsAGR.abi,admin);
   const ilo=new ethers.Contract(await launch.sale(),contracts.BotGsAGRILO.abi,admin);
@@ -114,6 +116,8 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   await assert.rejects(sale.claimRewards.staticCall());
   await assert.rejects(receipt.connect(alice).issueBacked.staticCall(alice.address,1));
   const snapshot=await rpc.request({method:'evm_snapshot',params:[]});
+  await jump(end-1);
+  assert.equal(phase(await view()),'모집 중');
   await jump(end);
   await assert.rejects(ilo.connect(bob).subscribe.staticCall(ethers.id('closed'),u('100')));
   assert.equal(decision(await view(),0n)[0],'refund');

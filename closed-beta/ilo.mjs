@@ -4,7 +4,7 @@ const el = id => document.getElementById(id);
 const chain = AegoraChains.bot;
 const amount = el('amount'), action = el('action'), connect = el('connect');
 const fmt = (value,places) => ethers.formatUnits(value,places).replace(/\.0$/,'');
-const date = value => new Date(Number(value)*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' KST';
+const date = value => new Date(Number(value)*1000).toLocaleString('ko-KR',{timeZone:'UTC',hourCycle:'h23'})+' UTC';
 let cfg,reader,account,loaded,busy=false,serial=0,timer;
 function quantity() {
   const value=amount.value.trim();

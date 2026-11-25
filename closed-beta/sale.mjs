@@ -35,7 +35,7 @@ export async function readSale(provider, cfg, chain, account) {
   const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), now:BigInt(block.timestamp),sale,token,receipt};
   if(s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n ||
      s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4' ||
-     s.startsAt!==1796050800n || s.endsAt!==1801407600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
+     s.startsAt!==1796428800n || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
       sale.contributed(account,options), sale.rewardCredit(account,options), sale.refunded(account,options),
