@@ -1,7 +1,11 @@
 {
   "name": "aegora-defi",
   "compatibility_date": "2026-01-01",
+  "build": {
+    "command": "node scripts/build-closed-beta.mjs"
+  },
   "assets": {
-    "directory": "./public"
+    "directory": "./dist",
+    "not_found_handling": "404-page"
   }
 }

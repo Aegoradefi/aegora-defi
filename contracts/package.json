@@ -1,0 +1,11 @@
+{
+  "name": "aegora-ilo-contracts",
+  "private": true,
+  "scripts": { "test": "node --test test/*.test.cjs" },
+  "devDependencies": {
+    "@openzeppelin/contracts": "4.9.6",
+    "ethers": "6.13.5",
+    "ganache": "7.9.2",
+    "solc": "0.8.24"
+  }
+}
