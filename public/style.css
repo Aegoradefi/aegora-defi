@@ -29,8 +29,12 @@
 .nav.on { box-shadow: inset 3px 0 var(--blue); }
 .wallet:hover { border-color: var(--focus); }
 .heading h1 { letter-spacing: -.045em; }
-.hero .art, .labart { filter: grayscale(1) contrast(1.55); mix-blend-mode: screen; opacity: .45; pointer-events: none; }
-.hero .art { width: 52%; height: 106%; max-width: 540px; right: 1.5%; top: -3%; object-fit: contain; mask-image: linear-gradient(90deg, transparent, #000 30%, #000 95%, transparent); }
+.labart { filter: grayscale(1) contrast(1.55); mix-blend-mode: screen; opacity: .45; pointer-events: none; }
+.hero .art {
+  width: 34%; height: 84%; max-width: 340px; right: 5%; top: 8%;
+  object-fit: contain; object-position: center; mask-image: none;
+  mix-blend-mode: screen; opacity: .94; pointer-events: none;
+}
 .heroactions .prime:hover, .labrun:hover { background: var(--on-hero); }
 .heroactions .outline:hover { background: #264e84; }
 .metric .miniicon, .actionicon { color: var(--blue-ink); }
@@ -40,8 +44,8 @@
 @media (max-width: 600px) {
   .inner { padding: 22px 16px 28px; }
   .hero { padding: 24px 18px; }
-  .hero .art, .labart { opacity: .22; }
-  .hero .art { width: 49%; right: -2%; }
+  .labart { opacity: .22; }
+  .hero .art { width: 26%; max-width: 110px; height: 68px; right: 12px; top: 8px; }
   .hero .amount { flex-wrap: wrap; gap: 4px 8px; }
   .hero .amount b { font-size: clamp(2rem, 9vw, 2.65rem); overflow-wrap: anywhere; white-space: normal; }
   .heroactions button, .hamb, .wallet { min-height: 42px; }
