@@ -20,7 +20,7 @@ try {
   }
   const shell = await readFile(join(root,'public','index.html'),'utf8');
   const browseShell = shell.replace('<script defer src="app.js"></script>',
-    '<link rel="stylesheet" href="/browse.css"><script defer src="/browse.js"></script><script defer src="app.js"></script>');
+    '<link rel="stylesheet" href="/browse.css"><link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/tokenpocket.js"></script><script defer src="/browse.js"></script><script defer src="app.js"></script>');
   if (browseShell === shell) throw new Error('Dashboard script entry point missing.');
   await writeFile(join(stage,'index.html'),browseShell);
   const views = {contract:'console',regression:'regression',intake:'intake','bot-test':'bottest'};

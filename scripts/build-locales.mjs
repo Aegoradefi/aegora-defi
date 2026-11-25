@@ -2,7 +2,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {join, dirname} from 'node:path';
 
 const languages = {ko:['ko','한국어'], zh:['zh-Hans','简体中文'], ja:['ja','日本語'], fr:['fr','Français'], ru:['ru','Русский']};
-const scripts = ['app.js','simulator.js','lab.js','scenarios.js','browse.js','ilo.mjs','sale.mjs','operator/operator.mjs','operator/transactions.mjs'];
+const scripts = ['app.js','simulator.js','lab.js','scenarios.js','browse.js','tokenpocket.js','ilo.mjs','sale.mjs','operator/operator.mjs','operator/transactions.mjs'];
 const documents = ['index.html','ilo/index.html','operator/index.html','404.html'];
 const legacyViews = {'contract':'console','regression':'regression','intake':'intake','bot-test':'bottest'};
 

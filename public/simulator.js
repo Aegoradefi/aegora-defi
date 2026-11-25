@@ -23,7 +23,7 @@ const Simulator = (() => {
     return {version:2,active:'A',time:start,nextEpoch:start+EPOCH,epoch:populated?3:0,vault:0,burned:0,requestId:1,wallets:{A:a,B:b}};
   }
   function validate(s){
-    requireTrue(s.version===2 && keys.includes(s.active),'지갑 상태를 읽을 수 없습니다.');
+    requireTrue(s.version===2 && keys.includes(s.active),'계정 상태를 읽을 수 없습니다.');
     for (const k of keys) {
       const w=s.wallets[k];
       for(const field of amounts)assertMoney(w[field]);
@@ -38,7 +38,7 @@ const Simulator = (() => {
   function apply(original,op){
     const s=JSON.parse(JSON.stringify(original));
     const from=op.from??s.active;
-    requireTrue(keys.includes(from),'모의 지갑을 선택하세요.');
+    requireTrue(keys.includes(from),'연습 계정을 선택하세요.');
     const w=s.wallets[from],v=op.amount, day=op.days;
     if(['deposit','exit','transfer','claim','buy','sell'].includes(op.kind)){
       assertMoney(v);requireTrue(v>0,'수량은 0보다 커야 합니다.');
@@ -49,13 +49,13 @@ const Simulator = (() => {
     }
     const log=(type,title,amount,unit)=>record(w,type,title,format(amount)+' '+unit,s.time);
     switch(op.kind) {
-      case 'select':requireTrue(keys.includes(op.to),'모의 지갑을 선택하세요.');s.active=op.to;break;
+      case 'select':requireTrue(keys.includes(op.to),'연습 계정을 선택하세요.');s.active=op.to;break;
       case 'deposit':spend('agr',v);w.principal+=v;log('stake','AGR 예치',v,'AGR');break;
       case 'transfer':{
-        requireTrue(keys.includes(op.to)&&op.to!==from,'서로 다른 모의 지갑을 선택하세요.');
+        requireTrue(keys.includes(op.to)&&op.to!==from,'서로 다른 연습 계정을 선택하세요.');
         spend('principal',v);const dest=s.wallets[op.to];dest.principal+=v;
-        log('stake','지갑 '+op.to+'로 원금 전송',v,'sAGR');
-        record(dest,'stake','지갑 '+from+'에서 원금 수신',format(v)+' sAGR',s.time);break;
+        log('stake','계정 '+op.to+'로 원금 전송',v,'sAGR');
+        record(dest,'stake','계정 '+from+'에서 원금 수신',format(v)+' sAGR',s.time);break;
       }
       case 'exit':{
         spend('principal',v);const fee=charge(v,5);s.vault+=fee;w.agr+=v-fee;

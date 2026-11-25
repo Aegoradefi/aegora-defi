@@ -62,7 +62,7 @@ export async function fundingPlan(who,provider,settle,saleAddr,now) {
   if(balance<budget) {
     const price=await settle.usdtPerAgr();
     const amount=((budget-balance)*price+999999999n)/1000000000n;
-    if(who===await settle.treasury())return {done:'금고와 다른 스폰서 지갑에서 담보 AGR를 마련하세요. 필요 AGR '+ethers.formatUnits(budget,9)+' · 금고가 자신에게 USDT를 보내는 방식으로는 AGR를 발행할 수 없습니다.'};
+    if(who===await settle.treasury())return {done:'금고와 다른 스폰서 계정에서 담보 AGR를 마련하세요. 필요 AGR '+ethers.formatUnits(budget,9)+' · 금고가 자신에게 USDT를 보내는 방식으로는 AGR를 발행할 수 없습니다.'};
     if(await usdt.balanceOf(who)<amount)return {done:'스폰서 담보가 부족합니다. 필요 AGR '+ethers.formatUnits(budget,9)+' · 현재 보유분에서 추가 취득 시 '+ethers.formatUnits(amount,6)+' USDT가 필요합니다.'};
     const approval=await allowanceStep(usdt,settle.target,amount,'USDT',6);
     if(approval)return approval;

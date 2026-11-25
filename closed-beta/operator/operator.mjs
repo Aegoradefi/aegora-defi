@@ -20,7 +20,7 @@ function addresses(pairs) {
 async function current(){
   if(BigInt(await window.ethereum.request({method:'eth_chainId'}))!==chainId ||
     ethers.getAddress((await window.ethereum.request({method:'eth_accounts'}))[0])!==who)
-    throw Error('운영 지갑 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.');
+    throw Error('운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.');
 }
 async function run(fn){
   if(busy)return;
@@ -30,7 +30,7 @@ async function run(fn){
   finally{busy=false;el('connect').disabled=false;el('review').disabled=el('recover').disabled=!who;el('sign').disabled=!draft;}
 }
 function invalidate(){who=null;provider=null;record=null;clearReview();addresses([]);link(null);el('wallet').textContent='';
-  el('review').disabled=el('recover').disabled=true;message('운영 지갑을 다시 연결해 주세요.');}
+  el('review').disabled=el('recover').disabled=true;message('운영 계정을 다시 연결해 주세요.');}
 el('connect').onclick=()=>run(async()=>{
   invalidate();const wallet=window.ethereum;
   if(!wallet)throw Error('TokenPocket DApp 브라우저에서 열어 주세요.');
@@ -103,7 +103,7 @@ el('review').onclick=()=>run(async()=>{
   const gas=await provider.estimateGas({...p.tx,from:who}), fees=await provider.getFeeData();
   draft={...p,who};el('plan').textContent=[p.label,p.details,'네트워크 BOT (677) · 예상 가스 '+gas,
     fees.gasPrice!==null?'현재 가스 가격 기준 약 '+ethers.formatEther(gas*fees.gasPrice)+' BOT':''].filter(Boolean).join('\n');
-  message('수취처와 금액을 확인한 후 지갑에서 서명하세요.');
+  message('수취처와 금액을 확인한 후 계정에서 서명하세요.');
 });
 el('sign').onclick=()=>run(async()=>{
   const approved=draft;clearReview();if(!approved) return;

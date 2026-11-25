@@ -33,7 +33,12 @@ for (const [lang,tag] of Object.entries(languages)) {
     }
     node('language-menu').innerHTML = shell.match(/<template id="language-menu">(.+?)<\/template>/)[1];
     const location = {hash:''};
-    const sandbox = {location,document:{documentElement:{lang:tag},querySelector:node,getElementById:node,addEventListener(){}},addEventListener(){}};
+    const sandbox = {
+      location, navigator:{userAgent:'test'}, Event,
+      document:{documentElement:{lang:tag},body:{append(){}},createElement:()=>({setAttribute(){}}),
+        querySelectorAll:()=>[],querySelector:node,getElementById:node,addEventListener(){}},
+      addEventListener(){},dispatchEvent(){}
+    };
     sandbox.window = sandbox;
     const ctx = vm.createContext(sandbox);
     for (const [,src] of shell.matchAll(/<script defer src="([^"]+)"/g)) {
@@ -62,7 +67,7 @@ for (const [lang,tag] of Object.entries(languages)) {
       return nodes.get(id);
     };
     const document={documentElement:{lang:tag},getElementById};
-    const ctx=vm.createContext({document,AegoraChains:{bot:{}},ethers,
+    const ctx=vm.createContext({document,window:{AegoraAccount:{address:null,chainId:null,paint(){}},addEventListener(){}},AegoraChains:{bot:{}},ethers,
       fetch:async path=>{
         assert.equal(path,'/ilo-config.json');
         return {ok:true,json:async()=>({sale:null,gsAGR:null})};
