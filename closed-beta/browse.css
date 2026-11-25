@@ -3,3 +3,18 @@
 button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:800px){.hamb{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}.toptools .mode{display:none}.beta-ilo{padding:6px 10px}.toptools .wallet{display:inline-flex;white-space:nowrap}}
 @media(max-width:640px){.beta-cards{grid-template-columns:1fr}.beta-notice{margin-bottom:12px}}
+
+.toptools .ilo-short { display: none; }
+@media (max-width: 800px) {
+  #shell #top { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: clamp(3px,1vw,8px); }
+  #top .toptools { justify-content: flex-end; flex-wrap: nowrap; gap: clamp(2px,1vw,8px); }
+  #top .beta-ilo { min-height: 44px; min-width: 44px; padding-inline: clamp(6px,1.5vw,12px); line-height: 1.15; }
+}
+@media (max-width: 520px) {
+  :is(:lang(fr),:lang(ru)) .toptools .ilo-label { display: none; }
+  :is(:lang(fr),:lang(ru)) .toptools .ilo-short { display: inline; }
+}
+@media (max-width: 379px) {
+  .toptools .ilo-label { display: none; }
+  .toptools .ilo-short { display: inline; }
+}

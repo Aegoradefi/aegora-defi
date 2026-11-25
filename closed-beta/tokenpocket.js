@@ -28,11 +28,14 @@ window.AegoraAccount = (() => {
   }
   function paint() {
     const label = account ? account.slice(0,6)+'…'+account.slice(-4) :
-      requesting ? '연결 중…' : '토큰포켓 연결';
+      requesting ? '연결 중…' : '연결';
     for (const el of document.querySelectorAll('[data-tp-connect]')) {
-      el.textContent = label;
+      const caption = el.querySelector('[data-tp-label]') || el;
+      caption.textContent = label;
       el.disabled = requesting;
-      el.title = account ? '연결한 계정 보기' : '토큰포켓 연결';
+      el.setAttribute('data-tp-state',account ? 'connected' : requesting ? 'pending' : 'idle');
+      el.title = account ? '연결한 계정 보기'+' · '+account : requesting ? label : '토큰포켓 연결';
+      el.setAttribute('aria-label',el.title);
     }
     setAll('[data-tp-address]',account || '연결 전');
     setAll('[data-tp-balance]',balance);
@@ -122,7 +125,7 @@ window.AegoraAccount = (() => {
     if (!provider?.request) {
       message = '';
       if (mobile) {
-        details('앱이 열리면 토큰포켓 연결을 눌러 주세요. 앱이 열리지 않으면 토큰포켓의 DApp 브라우저에서 이 사이트를 여세요.',true);
+        details('앱이 열리면 연결 버튼을 눌러 주세요. 앱이 열리지 않으면 토큰포켓의 DApp 브라우저에서 이 사이트를 여세요.',true);
         const url = location.href;
         location.href = 'tpdapp://open?params='+encodeURIComponent(JSON.stringify({url,source:'Aegora'}));
       } else details('토큰포켓 브라우저 확장 프로그램을 활성화한 뒤 다시 연결해 주세요. 휴대폰에서는 토큰포켓 앱으로 접속할 수 있습니다.',true);

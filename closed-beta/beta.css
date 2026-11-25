@@ -34,3 +34,11 @@ nav a,.back-home{color:var(--blue-ink);text-decoration:none;font-weight:650}nav 
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+
+.ilo-bar.bar { grid-template-columns: max-content minmax(44px,1fr) max-content max-content; }
+.ilo-bar .back-home { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 44px; }
+@media (max-width: 640px) {
+  .ilo-bar .back-home { width: 44px; padding: 0; border-color: transparent; }
+  .ilo-bar .back-home span { display: none; }
+  .ilo-bar.bar { padding-inline: clamp(8px,2.5vw,16px); column-gap: clamp(2px,1vw,6px); }
+}
