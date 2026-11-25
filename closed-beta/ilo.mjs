@@ -3,11 +3,12 @@ import {readSale, phase, decision} from './sale.mjs';
 const el = id => document.getElementById(id);
 const chain = AegoraChains.bot;
 const amount = el('amount'), action = el('action'), connect = el('connect');
-const fmt = (value,places) => ethers.formatUnits(value,places).replace(/\.0$/,'');
-const date = value => new Date(Number(value)*1000).toLocaleString('ko-KR',{timeZone:'UTC',hourCycle:'h23'})+' UTC';
+const fmt = (value,places) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:places}).format(ethers.formatUnits(value,places));
+const date = value => new Date(Number(value)*1000).toLocaleString(document.documentElement.lang,{timeZone:'UTC',hourCycle:'h23'})+' UTC';
 let cfg,reader,account,loaded,busy=false,serial=0,timer;
 function quantity() {
-  const value=amount.value.trim();
+  const raw=amount.value.trim();
+  const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
   return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
 }
 function status(message) { el('status').textContent=message; }
@@ -120,7 +121,7 @@ function disconnect() {
   account=null; serial++;showTx(null);connect.hidden=false;refresh();
 }
 async function init() {
-  const response=await fetch('./ilo-config.json',{cache:'no-store'});
+  const response=await fetch('/ilo-config.json',{cache:'no-store'});
   if (!response.ok) throw Error('모집 설정을 확인할 수 없습니다.');
   cfg=await response.json();
   if (cfg.sale===null && cfg.gsAGR===null) return;

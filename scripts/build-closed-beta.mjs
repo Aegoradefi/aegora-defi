@@ -2,6 +2,8 @@ import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/pro
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { buildLocales } from './build-locales.mjs';
+
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, 'dist');
 const stage = await mkdtemp(join(root, '.beta-build-'));
@@ -26,6 +28,7 @@ try {
     ['/'+path, '/'+path+'.html', '/'+path+'/'].map(url => url+' /#'+view+' 302'));
   await writeFile(join(stage,'_redirects'),redirects.join('\n')+'\n');
   await writeFile(join(stage,'404.html'),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>Aegora</title><p>페이지를 찾을 수 없습니다. <a href="/">대시보드로 이동</a></p></html>');
+  await buildLocales(stage);
   const cfg = JSON.parse(await readFile(join(stage,'ilo-config.json'),'utf8'));
   const valid = x => /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0{40}$/i.test(x);
   if (!((cfg.sale === null && cfg.gsAGR === null) || (valid(cfg.sale) && valid(cfg.gsAGR) && cfg.sale.toLowerCase()!==cfg.gsAGR.toLowerCase()))) {

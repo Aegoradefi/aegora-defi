@@ -45,7 +45,7 @@ window.AegoraBeta = (() => {
     for (const button of root.querySelectorAll('button')) {
       if (!canUse(button)) {
         button.disabled = true;
-        button.title = '1차 사전참여 기간에는 이 기능을 실행할 수 없습니다.';
+        button.title = '사전 참여 단계에서는 이 기능을 실행할 수 없습니다.';
       }
     }
   }

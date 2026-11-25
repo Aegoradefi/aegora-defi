@@ -1,0 +1,12 @@
+.locale-choice{font:inherit;font-size:.86rem;color:var(--navy,#102951);background:white;border:1px solid var(--input-border,#c4cedf);border-radius:7px;padding:6px 3px;min-height:38px;max-width:9em}
+.locale-choice:focus-visible{outline:2px solid var(--focus,#1464dc);outline-offset:2px}
+.bar{gap:12px;height:auto;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.bar .brand{margin-inline-end:auto}
+.nav,.sumrow,.heading,.actions,.toptools,.crumb{min-width:0}
+.nav,.sumrow span,.metric,.actiontext,.beta-notice{overflow-wrap:break-word}
+@media(max-width:800px){
+  #top{height:auto;min-height:58px;flex-wrap:wrap;gap:6px 10px;padding-block:6px}
+  .toptools{margin-inline-start:auto;flex-wrap:wrap}
+  .toptools .beta-ilo{font-size:.82rem;white-space:normal;text-align:center}
+  .bar .back-home{font-size:.85rem}
+}

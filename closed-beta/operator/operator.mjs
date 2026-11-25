@@ -91,7 +91,7 @@ async function nextPlan() {
       tx:await factory('BotSettlement').getDeployTransaction()};
   }
   if(!launch){
-    const args=terms({pool:input('pool'),grace:input('grace')},block.timestamp);
+    const args=terms({pool:['fr','ru'].includes(document.documentElement.lang) ? input('pool').replace(',','.') : input('pool'),grace:input('grace')},block.timestamp);
     return {stage:'second',label:'ILO·gsAGR·Senator NFT 신규 배포',details:'정산 계약 '+settle.target+' · 금고 '+await settle.treasury()+
       '\n12 USDT = 2 gsAGR · 풀 '+ethers.formatUnits(args[0],2)+'% · 마감 후 '+input('grace')+'일 동안 정산',
       tx:await factory('ClosedBetaLaunch').getDeployTransaction(settle.target,...args)};

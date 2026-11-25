@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+
+const ethers=createRequire(import.meta.url)('../dist/evm/ethers.umd.min.js');
+
+const file = path => readFile(new URL('../dist/'+path,import.meta.url),'utf8');
+const languages = {ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
+const views = ['dashboard','stake','swap','reward','gov','activity','lab','intake','console','regression','bottest'];
+
+for (const [lang,tag] of Object.entries(languages)) {
+  test(lang+' documents, dashboard views, and simulator', async () => {
+    const base = lang+'/';
+    const shell = await file(base+'index.html');
+    for (const page of ['index.html','ilo/index.html','operator/index.html','404.html']) {
+      const html = await file(base+page);
+      assert.ok(html.includes('lang="'+tag+'"'));
+      assert.match(html,new RegExp('value="'+lang+'"[^>]+selected'));
+      assert.equal((html.match(/<option /g)||[]).length,5);
+      for (const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)) {
+        await file(path.slice(1)+(path.endsWith('/')?'index.html':''));
+      }
+    }
+    const nodes = new Map();
+    function node(id) {
+      if (!nodes.has(id)) nodes.set(id,{innerHTML:'',style:{},querySelectorAll:()=>[],addEventListener(){}});
+      return nodes.get(id);
+    }
+    node('language-menu').innerHTML = shell.match(/<template id="language-menu">(.+?)<\/template>/)[1];
+    const location = {hash:''};
+    const sandbox = {location,document:{documentElement:{lang:tag},querySelector:node,getElementById:node,addEventListener(){}},addEventListener(){}};
+    sandbox.window = sandbox;
+    const ctx = vm.createContext(sandbox);
+    for (const [,src] of shell.matchAll(/<script defer src="([^"]+)"/g)) {
+      vm.runInContext(await file(src.slice(1)),ctx,{filename:src});
+    }
+    for (const view of views) {
+      location.hash='#'+view;
+      vm.runInContext('render()',ctx);
+      assert.match(node('#main').innerHTML,/<h1>[^<]+<\/h1>/);
+      assert.ok(node('#top').innerHTML.includes('href="/'+lang+'/ilo/"'));
+      if (lang!=='ko') assert.doesNotMatch(node('#main').innerHTML,/[가-힣]/);
+    }
+    const failed = vm.runInContext('Scenarios.cases.map((_,i)=>Scenarios.run(i)).filter(r=>!r.passed)',ctx);
+    assert.equal(failed.length,0,JSON.stringify(failed));
+    const example = lang==='fr'||lang==='ru'?'12,5':'12.5';
+    assert.equal(vm.runInContext('readAmount('+JSON.stringify(example)+')',ctx),12_500_000_000);
+  });
+  test(lang+' ILO estimate before contract activation',async () => {
+    const nodes=new Map();
+    const getElementById=id=>{
+      if (!nodes.has(id)) nodes.set(id,{value:'',textContent:'',addEventListener(_,fn){this.paint=fn;}});
+      return nodes.get(id);
+    };
+    const document={documentElement:{lang:tag},getElementById};
+    const ctx=vm.createContext({document,AegoraChains:{bot:{}},ethers,
+      fetch:async path=>{
+        assert.equal(path,'/ilo-config.json');
+        return {ok:true,json:async()=>({sale:null,gsAGR:null})};
+      }});
+    const code=await file('l/'+lang+'/ilo.mjs');
+    vm.runInContext(code.replace(/^import [^;]+;/,''),ctx);
+    const amount=getElementById('amount');
+    amount.value=lang==='fr'||lang==='ru'?'12,6':'12.6';
+    amount.paint();
+    assert.equal(getElementById('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
+    amount.value='12.3.4';amount.paint();
+    assert.equal(getElementById('quote').textContent,'—');
+  });
+  test(lang+' ILO conditions and status',async () => {
+    const {decision} = await import('../dist/l/'+lang+'/sale.mjs');
+    const s = {finalized:false,now:2n,startsAt:1n,endsAt:4n,settleBy:5n,sponsor:'sponsor',totalRaised:0n,SOFT_CAP:2n,HARD_CAP:100n,
+      MIN_PER_CALL:1n,MAX_PER_ADDRESS:10n,contributed:0n,allowance:0n,balance:10n,credit:2n};
+    globalThis.ethers=ethers;
+    assert.equal(decision(s,2n)[0],'approve');
+    assert.equal(decision({...s,allowance:2n},2n)[0],'subscribe');
+    assert.equal(decision({...s,finalized:true},0n)[0],'claimRewards');
+    assert.equal(decision({...s,now:4n,contributed:1n},0n)[0],'refund');
+    assert.equal(decision({...s,now:0n},2n)[0],null);
+  });
+}
+
+test('switch and revisit preserve the route, query and selected language',async () => {
+  const source=await file('language.js');
+  let current,change,redirect;
+  const location={pathname:'/fr/ilo/',search:'?from=wallet',hash:'#terms',assign:v=>redirect=v,replace:v=>redirect=v};
+  const localStorage={getItem:()=>current,setItem:(_,value)=>current=value};
+  const document={addEventListener:(_,fn)=>change=fn};
+  const run=()=>vm.runInNewContext(source,{location,localStorage,document});
+  run();
+  assert.equal(current,'fr');
+  change({target:{value:'ja',matches:()=>true}});
+  assert.equal(redirect,'/ja/ilo/?from=wallet#terms');
+  location.pathname='/ja/ilo/';run();assert.equal(current,'ja');
+  location.pathname='/';location.hash='#stake';run();
+  assert.equal(redirect,'/ja/?from=wallet#stake');
+  location.pathname='/ko/';run();assert.equal(current,'ko');
+});
