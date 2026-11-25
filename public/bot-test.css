@@ -1,0 +1,19 @@
+body{font-family:var(--ui-font);color:var(--navy)}
+header,main,footer{max-width:1040px}
+.page-heading{padding:8px 0 24px}.page-heading p,#scenario-note,#run-state,#empty,.checks li span{color:var(--slate);line-height:1.65}
+.page-heading p{max-width:48rem;margin-top:10px;font-size:1rem}
+.workspace{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.1fr);gap:16px}
+.workspace .panel{padding:22px}.workspace h2,.checks h2{font-size:1.18rem}
+fieldset{border:0;margin:16px 0;padding:0}legend,.amount{font-size:.94rem;font-weight:650}
+.choices{display:grid;gap:6px;margin:8px 0 14px}.choices label{padding:7px 10px;border:1px solid var(--border);border-radius:7px;display:flex;align-items:center;gap:9px;min-height:40px;cursor:pointer}
+.choices label:has(input:checked){background:var(--blue-soft);border-color:var(--focus)}.choices input{accent-color:var(--blue)}
+.amount{display:flex;justify-content:space-between}.amount span{color:var(--slate)}#amount{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--input-border);border-radius:7px;margin:6px 0;font-size:1.1rem}#scenario-note,#run-state{font-size:.94rem}
+#run-bot{background:var(--blue);color:var(--surface);width:100%;margin:14px 0 8px;min-height:44px}
+#run-bot:hover:enabled{background:var(--blue-hover)}#run-state[data-error]{color:var(--error-ink)}
+.result{min-height:210px;align-self:start}#empty{margin-top:10px}#tx-list{padding-left:1.45rem;line-height:1.5}#tx-list li{padding-bottom:10px}#tx-list code{display:block;font:.76rem ui-monospace,monospace;color:var(--slate);overflow-wrap:anywhere}
+#outcomes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}#outcomes div{padding:9px;background:var(--surface-soft);border-radius:6px}#outcomes dt{font-size:.88rem;color:var(--slate)}#outcomes dd{margin:4px 0 0;font-size:1.15rem;font-weight:700;overflow-wrap:anywhere}
+.checks{margin-top:28px}.checks ul{list-style:none;padding:0}.checks li{display:grid;grid-template-columns:minmax(12rem,1fr) 3fr;border-top:1px solid var(--border);gap:12px;padding:12px 0}.checks li span{font-size:.94rem}.finding b{color:var(--warning-ink)}
+@media(max-width:700px){.workspace,.checks li{grid-template-columns:1fr}.checks li{gap:3px}.page-heading{padding-bottom:16px}.workspace .panel{padding:16px}.result{min-height:130px}}
+
+.workspace .result { display: block; font-weight: 400; }
+.workspace .result h2 { margin-bottom: 8px; }

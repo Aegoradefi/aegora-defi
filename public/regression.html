@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f7fb">
+<title>Aegora · 계약 테스트</title><link rel="icon" href="aegora-hex.png"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="evm/regression.css"></head>
+<body><header><div class="frame bar"><div class="brand"><img src="aegora-hex.png" width="32" height="32" alt=""><a href="index.html#dashboard" aria-label="Aegora 대시보드">Aegora</a><a class="home-link" href="index.html#dashboard">대시보드</a></div><span class="network">로컬 EVM <b>31337</b></span></div></header>
+<main class="frame"><section class="cover"><div><p class="eyebrow">Aegora Protocol / Contract Lab</p><h1>컨트랙트 테스트</h1><p class="intro">예치와 리베이스, USDC·AGR 양방향 스왑, gsAGR 상환을 실행하세요.<br>브라우저의 로컬 체인에 Solidity 계약을 배포하고 지갑과 계약의 잔액을 비교합니다.</p><div class="actions"><button class="bright" id="run" disabled>전체 시나리오 실행</button><button class="outline" id="start" disabled>수동 테스트 시작</button></div></div><img src="treasury.webp" class="art" alt=""></section>
+<div class="status"><div><span class="dot" id="light"></span><strong id="phase" role="status">실행 환경 불러오는 중</strong></div><span id="block">블록 —</span></div>
+<noscript>브라우저에서 JavaScript를 활성화해 주세요.</noscript><p id="error" role="alert" hidden></p>
+<section aria-labelledby="payouts-title" class="payouts">
+<h2 id="payouts-title">스왑·gsAGR 컨트랙트 테스트</h2>
+<p class="hint">각 검사는 거래를 로컬 체인에 제출하고, 채굴된 영수증과 ERC-20 잔액을 확인합니다.</p>
+<div class="casegrid">
+<article id="swap" class="card testcase"><div class="head"><h3>USDC ↔ AGR 양방향 스왑</h3><span id="swap-state">실행 전</span></div>
+<p>200 testUSDC로 AGR를 매수한 뒤, 받은 AGR 전량을 같은 풀에서 testUSDC로 매도합니다.</p>
+<p class="hint">초기 유동성 20,000 testUSDC · 10,000 AGR. 풀의 거래당 수수료는 0.3%입니다.</p>
+<p id="swap-out" class="caseout" hidden></p><div class="actions"><button id="case-swap" disabled>양방향 스왑 테스트</button></div></article>
+<article id="gsagr" class="card testcase"><div class="head"><h3>gsAGR 컨트랙트</h3><span id="gsagr-state">실행 전</span></div>
+<p>배포된 gsAGR 주소에 연결해 두 지갑의 1:1 전환, 전송 제한, 부분 상환과 소각 이벤트를 확인합니다.</p>
+<p class="hint">최종 수령액과 5% 소각량을 지갑과 AGR 총공급량에서 직접 읽습니다. 금리 표결 결과와 우대 리베이스는 이 검사의 범위 밖입니다.</p>
+<p id="gsagr-out" class="caseout" hidden></p><div class="actions"><button id="case-gsagr" disabled>gsAGR 컨트랙트 테스트</button></div></article>
+</div></section>
+<section class="card"><div class="head"><h2>직접 스왑</h2><span>같은 로컬 풀 · 수동 테스트 지갑</span></div>
+<div class="controlrow"><div class="field"><label for="swap-side">교환 방향</label><select id="swap-side"><option value="buy">testUSDC → AGR</option><option value="sell">AGR → testUSDC</option></select></div>
+<div class="field"><label id="swap-unit" for="swap-amount">입력 수량 (testUSDC)</label><input id="swap-amount" type="text" inputmode="decimal" value="10" autocomplete="off"></div></div>
+<div class="actions"><button class="secondary" id="swap-quote" disabled>계약 견적 조회</button><button id="swap-send" disabled>스왑 실행</button></div>
+<p class="hint" id="swap-balance">수동 지갑의 시작 잔액은 1,000 testUSDC와 500 AGR입니다.</p><p id="swap-detail" class="caseout" aria-live="polite" hidden></p></section>
+<section class="card compact"><details id="deployed"><summary>기존 테스트넷 배포 주소로 실행</summary>
+<p class="hint">Amoy·Sepolia 또는 로컬 체인(31337)의 지갑으로 연결합니다. 스왑은 이 페이지와 동일한 4인자 ZuniswapV2Router 및 AGR·USDC 풀 ABI를 사용합니다. gsAGR는 이 페이지의 GsAGR ABI를 사용합니다. 사용 승인과 거래는 지갑에서 각각 서명합니다.</p>
+<div class="controlrow"><div class="field"><label for="attached-action">검사할 거래</label><select id="attached-action"><option value="buy">USDC로 AGR 매수</option><option value="sell">AGR로 USDC 매도</option><option value="convert">sAGR를 gsAGR로 전환</option><option value="redeem">gsAGR를 AGR로 상환</option></select></div><div class="field"><label for="attached-amount">입력 토큰 수량</label><input id="attached-amount" inputmode="decimal" value="1" autocomplete="off"></div></div>
+<div id="attached-swap-addresses" class="address-fields"><label>라우터 주소<input id="attached-router" placeholder="0x…" spellcheck="false"></label><label>AGR·USDC 풀 주소<input id="attached-pair" placeholder="0x…" spellcheck="false"></label></div>
+<div id="attached-gs-address" class="address-fields" hidden><label>gsAGR 계약 주소<input id="attached-gs" placeholder="0x…" spellcheck="false"></label></div>
+<div class="actions"><button id="attached-bind" class="secondary">지갑 연결 및 견적</button><button id="attached-approve" class="secondary" disabled>입력 수량 승인</button><button id="attached-submit" disabled>거래 서명 및 검사</button></div>
+<p id="attached-quote" class="hint" role="status"></p><p id="attached-error" role="alert"></p><ol id="attached-log"></ol></details></section>
+<section class="grid"><div class="card"><div class="head"><h2>테스트 지갑</h2><span>계약 잔액 조회</span></div><table><thead><tr><th>지갑</th><th>AGR</th><th>sAGR</th></tr></thead><tbody><tr><th>지갑 A</th><td id="a-agr">—</td><td id="a-sagr">—</td></tr><tr><th>지갑 B</th><td id="b-agr">—</td><td id="b-sagr">—</td></tr></tbody></table><p class="hint">배포 시 지갑 A에 테스트용 10,000 AGR를 발행합니다.</p></div>
+<div class="card"><div class="head"><h2>에포크</h2><span id="epoch"># —</span></div><div class="facts"><div><span>에포크 간격</span><b id="interval">—</b></div><div><span>테스트 이율</span><b id="rate">—</b></div><div><span>다음 분배량</span><b id="queued">—</b></div></div><p class="hint"><span id="time">로컬 체인 시각 · 배포 전</span><br><span id="next"></span></p></div></section>
+<section class="card"><div class="head"><h2>직접 거래</h2><span>두 지갑 간 테스트</span></div><div class="controlrow"><div class="field"><label for="wallet">실행 지갑</label><select id="wallet"><option value="A">지갑 A</option><option value="B">지갑 B</option></select></div><div class="field"><label for="amount">토큰 수량</label><input id="amount" type="text" inputmode="decimal" value="10000" autocomplete="off"></div></div><div class="actions"><button id="stake" disabled>AGR 예치</button><button class="secondary" id="unstake" disabled>sAGR를 AGR로 출금</button><button class="secondary" id="transfer" disabled>지갑 B로 sAGR 전송</button><button class="secondary" id="settle" disabled>다음 에포크 정산</button></div><p class="hint">첫 정산에서 다음 보상을 준비합니다. 이후 버튼을 누를 때마다 체인 시각을 8시간 이동하고 rebase()를 호출합니다.</p><p id="withdraw" class="note" hidden></p></section>
+<section class="card"><div class="head"><h2>자동 검사 결과</h2><strong class="stat" id="score">실행 전</strong></div><div id="checks"><p class="hint">실행한 검사의 기대값과 계약 실측값이 여기에 표시됩니다.</p></div></section>
+<section class="card"><div class="head"><h2>거래 영수증</h2><span id="count">0건</span></div><div id="latest"><p class="hint">계약 배포부터 모든 거래의 해시, 블록 번호와 가스 사용량을 기록합니다.</p></div><details><summary>전체 영수증 보기</summary><ol id="receipts"></ol></details></section>
+<section class="card compact"><details><summary>배포 주소 및 소스 버전</summary><div id="addresses"></div><p class="hint">기존 AGR·sAGR·스테이킹·금고 소스 · Aegoradefi/aegora-defi · test/aegora/static-reward-release<br>커밋 <code>f1aab5de2244e91d32c31250cc1323db613dad8a</code><br>Solidity 0.8.24 · OpenZeppelin 4.9.6 · Shanghai</p><p class="hint">스왑은 위 커밋의 ZuniswapV2 라우터와 풀을 배포해 실행합니다. testUSDC는 6자리 테스트 토큰이고, gsAGR는 단일 투표 기간의 전환·상환 검증용 구현입니다. 기존 sAGR는 언스테이킹으로 유통 청구권을 회수합니다. gsAGR 상환 시 AGR는 burn()으로 소각합니다. <a href="evm/PayoutLab.sol" download="PayoutLab.sol">testUSDC 소스</a> · <a href="evm/GsAGR.sol" download="GsAGR.sol">gsAGR 소스</a> · <a href="evm/swap-sources.zip" download="swap-sources.zip">스왑 계약 소스</a></p></details></section>
+<div class="tail"><div><b>테스트 기록</b><p class="hint">새로고침하면 로컬 체인이 초기화됩니다. 현재 결과와 영수증은 JSON으로 저장할 수 있습니다.</p></div><div class="actions"><button class="secondary" id="export" disabled>JSON 저장</button><button class="secondary" id="reset" disabled>초기화</button></div></div>
+</main><footer class="frame"><a href="contract.html">테스트 콘솔로 돌아가기</a> <span>독립 테스트 체인 · 테스트 토큰 전용</span></footer>
+<script src="evm/ganache.min.js"></script><script src="evm/ethers.umd.min.js"></script><script src="evm/artifacts.js"></script><script src="evm/payout-build.js"></script><script src="evm/swap.js"></script><script src="evm/payout-tests.js"></script><script src="evm/engine.js"></script><script src="evm/ui.js"></script><script src="evm/attached.js"></script><script src="evm/attached-ui.js"></script></body></html>

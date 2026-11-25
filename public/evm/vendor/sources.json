@@ -1,0 +1,13 @@
+{
+  "dex/ZuniswapV2Router.sol": "3ffc9483197e09bc1b59f9fb0fd78d2ffefae873",
+  "dex/ZuniswapV2Library.sol": "9ca85dc31ec05d25ff799178e51c59af11cb28fa",
+  "dex/ZuniswapV2Factory.sol": "fc59f642c063dfe44b37692ad42438bf706441ff",
+  "dex/ZuniswapV2Pair.sol": "314cefd77270a32b92b7f524f8c027aba2a954c6",
+  "dex/interfaces/IZuniswapV2Callee.sol": "c58883771f2bbfb0522c28eacb1d7ce18cadb6fe",
+  "dex/interfaces/IZuniswapV2Factory.sol": "3069416c2cd2ba6b92f91661267d4bd8e40e180a",
+  "dex/interfaces/IZuniswapV2Pair.sol": "494eeb5f35affb718cb8ead261b029e6f8aa3568",
+  "dex/libraries/Math.sol": "b406f07044166fca8bcbfc065c7028addf498973",
+  "dex/libraries/UQ112x112.sol": "56386170405c2ae75b28b52e976d335d367778bb",
+  "solmate/tokens/ERC20.sol": "965704466c0dbd8038d77a72482d82d21413625a",
+  "solmate/LICENSE": "29ebfa545f5580919a4e884d7014d7a3eb2df762"
+}

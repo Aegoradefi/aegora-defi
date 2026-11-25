@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f5f7fb">
+<title>Aegora · 계약 테스트</title><link rel="icon" href="aegora-hex.png"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="evm/contract.css"></head>
+<body><header><div class="site-identity"><a class="brand" href="index.html#dashboard" aria-label="Aegora 대시보드"><img src="aegora-hex.png" width="27" height="27" alt="">Aegora</a><a class="home-link" href="index.html#dashboard">대시보드</a></div>
+<label class="network"><i></i><span class="sr">네트워크</span><select id="network"><option value="local">로컬 EVM</option><option value="polygon">Polygon 메인넷</option><option value="bot">BOT 메인넷</option><option value="bnb">BNB 메인넷</option></select></label></header>
+<main><div class="title"><h1>계약 테스트</h1><div class="segments" aria-label="테스트 모드"><button data-mode="unit" aria-pressed="true">단위 테스트</button><button data-mode="flow" aria-pressed="false">기능 테스트</button></div></div>
+<p><a class="console-link" href="bot-test.html">BOT 발행·ILO 테스트 열기</a></p>
+<p class="hint modehint" id="mode-note">매번 동일한 초기 잔액에서 한 동작을 검사합니다.</p>
+<section class="panel" aria-label="테스트 콘솔">
+<div class="wallet-head"><h2>테스트 지갑</h2><div class="wallets" aria-label="지갑 선택"><button data-wallet="0" aria-label="지갑 A" aria-pressed="true">A</button><button data-wallet="1" aria-label="지갑 B" aria-pressed="false">B</button><button data-wallet="2" aria-label="지갑 C" aria-pressed="false">C</button><button data-wallet="3" aria-label="지갑 D" aria-pressed="false">D</button></div></div>
+<div class="balances"><div><small id="usdc-label">USDC</small><b id="bal-usdc">—</b></div><div><small>AGR</small><b id="bal-agr">—</b></div><div><small>sAGR</small><b id="bal-sagr">—</b></div><div><small>gsAGR</small><b id="bal-gs">—</b></div></div>
+<details id="live-settings" hidden><summary>메인넷 지갑 및 계약 설정</summary>
+<p class="hint" id="network-note"></p><p class="hint" id="gas-balance"></p>
+<div class="settings-grid" id="slot-inputs"><label>지갑 A<input id="slot-0" placeholder="0x…" spellcheck="false"></label><label>지갑 B<input id="slot-1" placeholder="0x…" spellcheck="false"></label><label>지갑 C<input id="slot-2" placeholder="0x…" spellcheck="false"></label><label>지갑 D<input id="slot-3" placeholder="0x…" spellcheck="false"></label></div>
+<details id="contract-settings"><summary>배포 계약 주소</summary><p class="hint" id="trading-address-note">스왑에는 AGR·Aegora 라우터·USDC/AGR 풀이, 스테이킹에는 AGR·sAGR·스테이킹 주소가 필요합니다. gsAGR 전환 시에는 gsAGR 주소도 입력하세요.</p><div class="settings-grid" id="contracts"></div></details><div class="connect-row"><button id="connect">지갑 연결</button><button id="bind">연결 계정을 선택 지갑에 지정</button><button id="refresh">잔액 조회</button></div><p class="hint" id="connected">지갑 연결 전</p></details>
+<div class="amount-row"><label for="amount">거래 수량</label><input id="amount" value="10" inputmode="decimal" autocomplete="off" aria-describedby="amount-note"><span id="amount-note">보내는 토큰 기준</span></div>
+<div class="operations" aria-label="거래 선택">
+<div id="deposit"><h3>USDC 입금</h3><button data-op="deposit" class="deposit">지갑 A에 입금</button></div>
+<div id="swap"><h3>AGR 매매</h3><button data-op="buy">USDC → AGR</button><button data-op="sell">AGR → USDC</button></div>
+<div id="staking"><h3>스테이킹</h3><button data-op="stake">AGR → sAGR</button><button data-op="unstake">sAGR → AGR</button></div>
+<div id="gsagr"><h3>gsAGR 전환</h3><button data-op="convert">sAGR → gsAGR</button><button data-op="reverse">gsAGR → sAGR</button></div></div>
+<p class="hint path-note">gsAGR → sAGR는 5% 소각 후 받은 AGR를 재예치합니다.</p></section>
+<section id="review" class="review" hidden><h2>메인넷 거래 확인</h2><p id="review-copy"></p><ol id="steps"></ol><div class="connect-row"><button id="confirm">지갑에서 서명</button><button id="cancel">취소</button></div></section>
+<div class="result" role="status"><span class="light" id="light"></span><span id="status">로컬 계약을 준비하고 있습니다.</span></div>
+<details class="history"><summary>실행 기록 <span id="count">0</span></summary><p class="hint" id="wallet-address"></p><ol id="history"><li id="empty">아직 실행한 거래가 없습니다.</li></ol></details>
+<noscript>계약 테스트를 실행하려면 JavaScript를 활성화해 주세요.</noscript>
+</main><footer><span>Aegora Protocol</span><nav aria-label="추가 테스트"><a href="intake.html">멀티체인 입금</a><a href="index.html#lab">동작 시뮬레이터</a><a href="regression.html" id="regression-link">상세 회귀 검사</a></nav></footer>
+<script src="evm/ganache.min.js"></script><script src="evm/ethers.umd.min.js"></script><script src="evm/artifacts.js"></script><script src="evm/payout-build.js"></script><script src="evm/swap.js"></script><script src="evm/payout-tests.js"></script><script src="evm/engine.js"></script><script src="chains.js"></script><script src="evm/bench.js"></script><script src="evm/bench-ui.js"></script></body></html>

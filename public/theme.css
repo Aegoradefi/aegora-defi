@@ -1,0 +1,26 @@
+/* Shared palette for the dashboard, intake and contract tools. */
+:root {
+  color-scheme: light;
+  --canvas: #f5f7fb;
+  --surface: #fff;
+  --surface-soft: #f0f4fa;
+  --navy: #142846;
+  --slate: #53647b;
+  --border: #dce4ef;
+  --input-border: #abbcd1;
+  --blue: #2056c6;
+  --blue-hover: #18439e;
+  --blue-ink: #17449e;
+  --blue-soft: #eaf1ff;
+  --focus: #3472e0;
+  --hero-bg: linear-gradient(112deg, #102951 5%, #163e77 60%, #1e5293 100%);
+  --on-hero: #deebff;
+  --success-ink: #166247;
+  --success-bg: #e3f4eb;
+  --error-ink: #9a352c;
+  --error-bg: #fcebe8;
+  --warning-ink: #815013;
+  --warning-bg: #fff5e5;
+  --ui-font: Inter, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  accent-color: var(--blue);
+}

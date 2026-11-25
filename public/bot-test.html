@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f7fb"><title>BOT 발행·ILO 테스트 · Aegora</title>
+<link rel="icon" href="aegora-hex.png"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="evm/contract.css"><link rel="stylesheet" href="bot-test.css">
+<script defer src="evm/ganache.min.js"></script><script defer src="evm/ethers.umd.min.js"></script>
+<script defer src="evm/bot-lab.js"></script><script defer src="evm/bot-ui.js"></script>
+</head><body>
+<header><a class="brand" href="index.html#dashboard"><img src="aegora-hex.png" alt="" width="28" height="28">Aegora</a><nav aria-label="이동"><a href="contract.html">테스트 콘솔</a></nav></header>
+<main><div class="page-heading"><h1>BOT 발행·ILO 테스트</h1><p>연습용 USDT로 직접 발행과 ILO 정산을 실행하세요. 브라우저에 독립된 BOT 테스트 체인(677)을 만들며, 실제 지갑 연결이나 입금은 필요하지 않습니다.</p></div>
+<div class="workspace"><form id="bot-form" class="panel"><h2>테스트 설정</h2>
+<fieldset><legend>시나리오</legend><div class="choices">
+<label><input type="radio" name="mode" value="mint" checked><span>USDT → AGR 발행</span></label>
+<label><input type="radio" name="mode" value="pool"><span>ILO 모금 성공</span></label>
+<label><input type="radio" name="mode" value="refund"><span>ILO 원금 환불</span></label>
+</div></fieldset>
+<label class="amount" for="amount">참여 금액 <span>USDT</span></label>
+<input id="amount" name="amount" type="text" inputmode="decimal" maxlength="25" value="30" required aria-describedby="scenario-note">
+<p id="scenario-note"></p><button id="run-bot" type="submit" disabled>시나리오 실행</button><p id="run-state" role="status" aria-live="polite">계약 코드 불러오는 중…</p>
+</form>
+<section class="panel result" aria-labelledby="result-title"><h2 id="result-title">실행 결과</h2><p id="empty">실행하면 단계별 거래와 실제 계약 잔액이 표시됩니다.</p><ol id="tx-list"></ol><dl id="outcomes"></dl></section>
+</div>
+<section class="checks" aria-labelledby="checks-title"><h2 id="checks-title">시스템 점검</h2>
+<ul><li><b>BOT 발행·ILO</b><span>계약 회귀 검사 19개 통과 · 중복 발행, 풀 가격 조건, 환불, 보상 청구 포함</span></li>
+<li><b>스테이킹 · 스왑</b><span>8시간 에포크 정산, 지갑 간 전송, 양방향 스왑과 gsAGR 상환을 로컬에서 재검증</span></li>
+<li class="finding"><b>원금 출금 수수료 불일치</b><span>기존 스테이킹 계약에서 4,000 sAGR 출금 시 기대 수령액은 3,800 AGR, 실제 수령액은 4,000 AGR입니다. <a href="regression.html">상세 회귀 검사</a></span></li></ul></section>
+</main><footer><span>Aegora Protocol</span><nav aria-label="추가 검사"><a href="index.html#dashboard">대시보드</a><a href="intake.html">멀티체인 입금</a><a href="evm/uniswap-v2-core-1.0.1-source.zip" download>V2 소스·라이선스</a></nav></footer>
+<noscript>테스트를 실행하려면 JavaScript를 켜 주세요.</noscript></body></html>
