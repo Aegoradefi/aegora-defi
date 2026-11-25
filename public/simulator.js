@@ -9,7 +9,7 @@ const Simulator = (() => {
   const fraction = (value, num, den) => Number(BigInt(value)*BigInt(num)/BigInt(den));
   const charge = (value, rate) => fraction(value,rate,100);
   function requireTrue(test, message){ if (!test) throw new Error(message); }
-  function assertMoney(value){requireTrue(Number.isSafeInteger(value)&&value>=0,'데모 수량의 정밀도 범위를 초과했습니다.');}
+  function assertMoney(value){requireTrue(Number.isSafeInteger(value)&&value>=0,'입력 수량의 정밀도 범위를 초과했습니다.');}
   function wallet(agr=0,usdc=0){return {agr,usdc,principal:0,reward:0,vote:null,queue:[],logs:[]};}
   function record(w,type,name,value,time){w.logs.unshift({type,name,value,time});}
   function fresh(start=Date.now(), populated=true){
@@ -32,13 +32,13 @@ const Simulator = (() => {
       for(const q of w.queue){assertMoney(q.amount);requireTrue(Number.isSafeInteger(q.unlock)&&Number.isSafeInteger(q.id),'청구 정보 오류');}
     }
     assertMoney(s.vault);assertMoney(s.burned);
-    requireTrue(Number.isSafeInteger(s.time)&&Number.isSafeInteger(s.nextEpoch)&&s.time<s.nextEpoch,'데모 시계 오류');
+    requireTrue(Number.isSafeInteger(s.time)&&Number.isSafeInteger(s.nextEpoch)&&s.time<s.nextEpoch,'가상 시계 오류');
     return s;
   }
   function apply(original,op){
     const s=JSON.parse(JSON.stringify(original));
     const from=op.from??s.active;
-    requireTrue(keys.includes(from),'데모 지갑을 선택하세요.');
+    requireTrue(keys.includes(from),'모의 지갑을 선택하세요.');
     const w=s.wallets[from],v=op.amount, day=op.days;
     if(['deposit','exit','transfer','claim','buy','sell'].includes(op.kind)){
       assertMoney(v);requireTrue(v>0,'수량은 0보다 커야 합니다.');
@@ -49,10 +49,10 @@ const Simulator = (() => {
     }
     const log=(type,title,amount,unit)=>record(w,type,title,format(amount)+' '+unit,s.time);
     switch(op.kind) {
-      case 'select':requireTrue(keys.includes(op.to),'데모 지갑을 선택하세요.');s.active=op.to;break;
+      case 'select':requireTrue(keys.includes(op.to),'모의 지갑을 선택하세요.');s.active=op.to;break;
       case 'deposit':spend('agr',v);w.principal+=v;log('stake','AGR 예치',v,'AGR');break;
       case 'transfer':{
-        requireTrue(keys.includes(op.to)&&op.to!==from,'서로 다른 데모 지갑을 선택하세요.');
+        requireTrue(keys.includes(op.to)&&op.to!==from,'서로 다른 모의 지갑을 선택하세요.');
         spend('principal',v);const dest=s.wallets[op.to];dest.principal+=v;
         log('stake','지갑 '+op.to+'로 원금 전송',v,'sAGR');
         record(dest,'stake','지갑 '+from+'에서 원금 수신',format(v)+' sAGR',s.time);break;
@@ -89,7 +89,7 @@ const Simulator = (() => {
       }
       case 'sell':spend('agr',v);w.usdc+=v*2;log('swap','AGR → USDC',v*2,'USDC');break;
       case 'vote':requireTrue(w.vote===null,'이미 이 제안에 투표했습니다.');requireTrue(['찬성','반대','기권'].includes(op.choice),'선택을 확인하세요.');w.vote=op.choice;record(w,'gov','예산 제안 투표',op.choice,s.time);break;
-      default:throw new Error('지원하지 않는 데모 작업입니다.');
+      default:throw new Error('지원하지 않는 모의 거래입니다.');
     }
     return validate(s);
   }
