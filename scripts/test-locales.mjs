@@ -21,7 +21,8 @@ for (const [lang,tag] of Object.entries(languages)) {
       assert.equal((html.match(/<option /g)||[]).length,5);
       assert.match(html,/<span class="locale-switch"[^>]+><svg aria-hidden="true"/);
       assert.match(html,/<select [^>]*data-language aria-label="[^"]+"/);
-      if (page.includes('/')) assert.match(html,/<a class="brand"[^>]*aria-label="[^"]+"[^>]*><img [^>]+><\/a>/);
+      if (page==='ilo/index.html') assert.match(html,/<a class="brand"[^>]*aria-label="[^"]+"[^>]*><img [^>]+><span class="ilo-wordmark">AEGORA<\/span><\/a>/);
+      if (page==='operator/index.html') assert.match(html,/<a class="brand"[^>]*aria-label="[^"]+"[^>]*><img [^>]+><\/a>/);
       for (const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)) {
         await file(path.slice(1)+(path.endsWith('/')?'index.html':''));
       }
