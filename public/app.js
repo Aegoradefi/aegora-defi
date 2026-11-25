@@ -75,7 +75,7 @@ function setMenu(open){
 }
 function header(k){const nav=(key)=>'<a href="#'+key+'" class="nav '+(k===key?'on':'')+'" '+(k===key?'aria-current="page"':'')+'>'+icon(key)+pages[key]+'</a>';
 $('#rail').innerHTML=[
-  '<a class="brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" alt=""></a>',
+  '<a class="brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" alt=""><b>Aegora</b></a>',
   '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
   ['dashboard','stake','swap','reward'].map(nav).join(''),
   beta ? nav('intake')+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
@@ -86,7 +86,8 @@ $('#rail').innerHTML=[
   '<a href="bot-test.html" class="nav">'+icon('lab')+'BOT 발행·ILO 테스트</a>', '</nav>',
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
 ].join('');
-$('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+(beta?'<span class="menu-text">메뉴</span>':'')+'</button><a class="mobile-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a><span class="deskcrumb">'+(['gov','activity'].includes(k)?'프로토콜':k==='lab'?'개발 도구':'워크스페이스')+'</span><span class="deskcrumb">'+icon('right')+'</span><strong>'+pages[k]+'</strong></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/">1차 ILO 모집</a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span><button class="wallet" data-action="wallet">'+icon('wallet')+'지갑 '+ledger.active+'</button></div>'}
+$('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
+  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/">1차 ILO 모집</a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span><button class="wallet" data-action="wallet">'+icon('wallet')+'지갑 '+ledger.active+'</button></div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function action(k,title,sub,act,color=''){return '<button class="actionrow" data-action="'+act+'"><span class="actionicon '+color+'">'+icon(k)+'</span><span class="actiontext"><strong>'+title+'</strong><small>'+sub+'</small></span>'+icon('right')+'</button>'}

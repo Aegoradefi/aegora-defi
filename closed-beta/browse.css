@@ -1,5 +1,5 @@
 .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:7px 14px;color:white;background:var(--blue);border-radius:8px;text-decoration:none;font-size:.94rem;font-weight:700;white-space:nowrap}
 .beta-ilo:hover{background:var(--blue-hover)}.beta-notice{margin:0 0 18px;color:var(--slate);font-size:.94rem;line-height:1.5}.beta-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.beta-more{display:inline-block;margin:18px 0;color:var(--blue-ink)}
-button:disabled{opacity:.55;cursor:not-allowed}.menu-text{font-size:.9rem;font-weight:700}
-@media(max-width:800px){.hamb{display:inline-flex;align-items:center;gap:4px}.toptools .mode{display:none}.beta-ilo{padding:6px 10px}.toptools .wallet{display:none}}
+button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:800px){.hamb{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}.toptools .mode{display:none}.beta-ilo{padding:6px 10px}.toptools .wallet{display:none}}
 @media(max-width:640px){.beta-cards{grid-template-columns:1fr}.beta-notice{margin-bottom:12px}}

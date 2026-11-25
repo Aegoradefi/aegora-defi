@@ -44,7 +44,9 @@ for (const [lang,tag] of Object.entries(languages)) {
       vm.runInContext('render()',ctx);
       assert.match(node('#main').innerHTML,/<h1>[^<]+<\/h1>/);
       assert.ok(node('#top').innerHTML.includes('href="/'+lang+'/ilo/"'));
-      assert.match(node('#rail').innerHTML,/<a class="brand"[^>]+><img [^>]+><\/a>/);
+      assert.match(node('#rail').innerHTML,/<a class="brand"[^>]+><img [^>]+><b>Aegora<\/b><\/a>/);
+      assert.match(node('#top').innerHTML,/<a class="top-brand"[^>]+><img [^>]+><\/a>/);
+      assert.doesNotMatch(node('#top').innerHTML, /deskcrumb|<strong>/);
       if (view==='dashboard') assert.match(node('#main').innerHTML,/<img class="art" src="\/aegora-hex\.png/);
       if (lang!=='ko') assert.doesNotMatch(node('#main').innerHTML,/[가-힣]/);
     }

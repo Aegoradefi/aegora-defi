@@ -13,11 +13,8 @@
 #rail { overflow-y: auto; }
 #rail > * { flex-shrink: 0; }
 .brand img { width: 30px; height: 30px; }
-.mobile-brand { display: none; }
-@media (max-width: 800px) {
-  .mobile-brand { display: inline-flex; align-items: center; justify-content: center; }
-  .mobile-brand img { display: block; }
-}
+.top-brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+.top-brand img { display: block; }
 @media (max-width: 800px) {
   #rail { visibility: hidden; }
   body.menu #rail { visibility: visible; }
@@ -40,7 +37,7 @@
 .metric .miniicon, .actionicon { color: var(--blue-ink); }
 .card, .metric { border-radius: 14px; }
 .chart text { font-family: var(--ui-font); }
-.brand:focus-visible, .hamb:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.brand:focus-visible, .top-brand:focus-visible, .hamb:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 @media (max-width: 600px) {
   .inner { padding: 22px 16px 28px; }
   .hero { padding: 24px 18px; }
