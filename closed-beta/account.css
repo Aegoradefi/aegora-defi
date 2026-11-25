@@ -20,7 +20,7 @@ button[data-tp-connect] {
   padding: .5rem clamp(.75rem, 2.2vw, 1.15rem);
   border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--blue);
+  background: linear-gradient(105deg,#176bc6,#253fba);
   color: white;
   font: 650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);
   white-space: nowrap;
@@ -42,11 +42,7 @@ button[data-tp-connect]:disabled { opacity: .66; cursor: wait; }
   button[data-tp-connect] { border-color: ButtonText; }
   button[data-tp-connect]::before { background: ButtonText; forced-color-adjust: none; }
 }
-@media (max-width: 400px) {
-  button[data-tp-connect] { padding-inline: .65rem; }
-  [data-tp-connect]:is([data-tp-state="connected"],[data-tp-state="pending"],:lang(ru)) [data-tp-label] { display: none; }
-}
-@media (max-width: 359px) {
-  button[data-tp-connect] { padding-inline: 0; }
-  [data-tp-label] { display: none; }
+@media (max-width:400px) {
+  button[data-tp-connect] { padding-inline:.7rem; }
+  button[data-tp-connect]::before { display:none; }
 }

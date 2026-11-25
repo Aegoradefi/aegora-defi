@@ -56,7 +56,7 @@ globalThis.AegoraWalletSession = class {
 
   validTime(p) {
     const age = Date.now() - p.issued;
-    return Number.isSafeInteger(p.issued) && age >= 0 && age < AegoraWalletSession.duration;
+    return Number.isSafeInteger(p.issued) && age >= -90000 && age < AegoraWalletSession.duration;
   }
 
   async confirm(p, tag) {
@@ -93,14 +93,16 @@ globalThis.AegoraWalletSession = class {
     return this.proof;
   }
 
-  async sign() {
+  async sign(issueChallenge) {
     this.invalidate();
     const tag = this.generation;
     const granted = await this.raw.request({method:'eth_requestAccounts'});
     const identity = await this.identity();
     if (tag !== this.generation || !granted?.[0] || ethers.getAddress(granted[0]) !== identity.address) throw this.invalid();
-    const p = {...identity,origin:new URL(location.href).origin,issued:Date.now(),
+    const p = issueChallenge ? await issueChallenge(identity) : {...identity,origin:new URL(location.href).origin,issued:Date.now(),
       nonce:ethers.hexlify(crypto.getRandomValues(new Uint8Array(16))).slice(2)};
+    if (tag !== this.generation || p.address !== identity.address || p.chainId !== identity.chainId ||
+        p.origin !== new URL(location.href).origin || !this.validTime(p) || !/^[0-9a-f]{32}$/.test(p.nonce)) throw this.invalid();
     this.expected = p;
     const result = await this.raw.request({method:'personal_sign',params:[
       ethers.hexlify(ethers.toUtf8Bytes(this.message(p))),p.address

@@ -2,8 +2,8 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {join, dirname} from 'node:path';
 
 const languages = {ko:['ko','한국어'], zh:['zh-Hans','简体中文'], ja:['ja','日本語'], fr:['fr','Français'], ru:['ru','Русский']};
-const scripts = ['app.js','simulator.js','lab.js','scenarios.js','browse.js','tokenpocket.js','evm/wallet-session.js','ilo.mjs','sale.mjs','operator/operator.mjs','operator/transactions.mjs'];
-const documents = ['index.html','ilo/index.html','operator/index.html','404.html'];
+const scripts = ['app.js','simulator.js','lab.js','scenarios.js','browse.js','developer.js','tokenpocket.js','evm/wallet-session.js','ilo.mjs','sale.mjs','operator/operator.mjs','operator/transactions.mjs'];
+const documents = ['index.html','ilo/index.html','operator/index.html','signin/index.html','404.html'];
 const legacyViews = {'contract':'console','regression':'regression','intake':'intake','bot-test':'bottest'};
 
 function translator(messages) {
@@ -52,7 +52,7 @@ export async function buildLocales(stage) {
       for (const script of scripts) {
         html = html.replace(new RegExp('src="/?'+script.replaceAll('.','\\.')+'"','g'),'src="/l/'+code+'/'+script+'"');
       }
-      const imports = '<link rel="stylesheet" href="/language.css"><script src="/language.js"></script>';
+      const imports = '<link rel="stylesheet" href="/access.css"><script src="/access.js"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script>';
       if (name==='404.html') html = html.replace('<p>',imports+select+'<p>');
       else {
         html = html.replace('</head>',imports+'</head>');

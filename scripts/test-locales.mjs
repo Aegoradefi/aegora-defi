@@ -36,13 +36,13 @@ for (const [lang,tag] of Object.entries(languages)) {
     const location = {hash:''};
     const sandbox = {
       location, navigator:{userAgent:'test'}, Event,
-      document:{documentElement:{lang:tag},body:{append(){}},createElement:()=>({setAttribute(){}}),
+      document:{documentElement:{lang:tag,dataset:{access:"developer"}},body:{append(){}},createElement:()=>({setAttribute(){}}),
         querySelectorAll:()=>[],querySelector:node,getElementById:node,addEventListener(){}},
       addEventListener(){},dispatchEvent(){}
     };
     sandbox.window = sandbox;
     const ctx = vm.createContext(sandbox);
-    for (const [,src] of shell.matchAll(/<script defer src="([^"]+)"/g)) {
+    for (const [,src] of shell.matchAll(/<script (?:data-developer )?defer src="([^"]+)"/g)) {
       vm.runInContext(await file(src.slice(1)),ctx,{filename:src});
     }
     for (const view of views) {
@@ -60,6 +60,30 @@ for (const [lang,tag] of Object.entries(languages)) {
     assert.equal(failed.length,0,JSON.stringify(failed));
     const example = lang==='fr'||lang==='ru'?'12,5':'12.5';
     assert.equal(vm.runInContext('readAmount('+JSON.stringify(example)+')',ctx),12_500_000_000);
+  });
+  test(lang+' signed regular account sees only member routes',async()=>{
+    const shell=await file(lang+'/index.html');
+    const nodes=new Map();
+    function element(k){
+      if(!nodes.has(k))nodes.set(k,{innerHTML:'',style:{},addEventListener(){},querySelectorAll:()=>[]});
+      return nodes.get(k);
+    }
+    const location={hash:'#stake',replace(hash){this.hash=hash;}};
+    const ctx=vm.createContext({location,Event,navigator:{userAgent:'test'},
+      document:{documentElement:{lang:tag,dataset:{access:'member'}},body:{append(){}},createElement:()=>({setAttribute(){}}),
+        querySelector:element,getElementById:element,querySelectorAll:()=>[],addEventListener(){}},
+      addEventListener(){},dispatchEvent(){}});
+    ctx.window=ctx;
+    for(const [,src] of shell.matchAll(/<script defer src="([^"]+)"/g))
+      vm.runInContext(await file(src.slice(1)),ctx,{filename:src});
+    for(const view of ['stake','swap','reward','intake','gov','activity','dashboard']){
+      location.hash='#'+view;vm.runInContext('render()',ctx);
+      assert.match(element('#main').innerHTML,/<h1>[^<]+<\/h1>/);
+      assert.doesNotMatch(element('#rail').innerHTML,/href="#(?:lab|regression|console|bottest)"/);
+    }
+    for(const view of ['lab','regression','console','bottest']){
+      location.hash='#'+view;vm.runInContext('render()',ctx);assert.equal(location.hash,'#dashboard');
+    }
   });
   test(lang+' ILO estimate before contract activation',async () => {
     const nodes=new Map();

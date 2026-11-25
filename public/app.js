@@ -22,6 +22,8 @@ function icon(k){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true
 glyphs.lab=glyphs.sliders;
 const pages={lab:'동작 테스트',dashboard:'대시보드',stake:'스테이킹',swap:'스왑',reward:'보상 센터',gov:'거버넌스',activity:'활동 내역'};
 const beta = window.AegoraBeta;
+const developerView = !beta || document.documentElement.dataset?.access==='developer';
+if (!developerView) delete pages.lab;
 if (beta) {
   for (const [key, panel] of Object.entries(beta.panels)) {
     pages[key] = panel.title;
@@ -59,6 +61,8 @@ function loadLedger(){
 let ledger=beta ? Simulator.fresh() : loadLedger(),state=ledger.wallets[ledger.active];
 const now=()=>ledger.time;
 const summed=()=>state.principal+state.reward;
+function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function datetime(ms){return new Intl.DateTimeFormat(document.documentElement.lang,{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(ms)}
 function fmt(v,dp=2){return (v/PREC).toLocaleString(document.documentElement.lang,{minimumFractionDigits:dp,maximumFractionDigits:dp})}
 function qty(v){return (v/PREC).toLocaleString(document.documentElement.lang,{maximumFractionDigits:9})}
 function readAmount(s){if(['fr','ru'].includes(document.documentElement.lang))s=s.replace(',','.');if(!/^\d{1,7}(?:\.\d{1,9})?$/.test(s))return 0;const [integer,dec='']=s.split('.');const val=Number(BigInt(integer)*BigInt(PREC)+BigInt(dec.padEnd(9,'0')));return Number.isSafeInteger(val)?val:0}
@@ -81,13 +85,13 @@ $('#rail').innerHTML=[
   beta ? nav('intake')+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
   '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
   ['gov','activity'].map(nav).join(''), beta ? '<a href="/ilo/" class="nav">'+icon('coins')+'1차 ILO 모집</a>' : '', '</nav>',
-  '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">',
-  beta ? ['lab','console','bottest'].map(nav).join('') : '<a href="contract.html" class="nav">'+icon('lab')+'테스트 콘솔</a>'+
-  '<a href="bot-test.html" class="nav">'+icon('lab')+'BOT 발행·ILO 테스트</a>', '</nav>',
+  developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
+  !developerView ? '' : beta ? ['lab','console','bottest'].map(nav).join('') : '<a href="contract.html" class="nav">'+icon('lab')+'테스트 콘솔</a>'+
+  '<a href="bot-test.html" class="nav">'+icon('lab')+'BOT 발행·ILO 테스트</a>', developerView ? '</nav>' : '',
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
 ].join('');
 $('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
-  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"><span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span></a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="토큰포켓 연결"><span data-tp-label>연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+'</div>'}
+  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"><span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span></a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+'</div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function action(k,title,sub,act,color=''){return '<button class="actionrow" data-action="'+act+'"><span class="actionicon '+color+'">'+icon(k)+'</span><span class="actiontext"><strong>'+title+'</strong><small>'+sub+'</small></span>'+icon('right')+'</button>'}
@@ -139,10 +143,15 @@ return '<div class="pagegrid"><section class="card">'+tabs({static:'정적 보�
 function govern(){const budget=govMode==='budget';return '<div class="pagegrid"><section class="card">'+tabs({budget:'예산 투표',rate:'금리 투표'},govMode,'gov')+'<span class="pill">'+(budget?'모의 제안':'설계 미리보기')+'</span><h2 style="margin-top:13px">'+(budget?'생태계 개발 예산 배정':'에포크 보상률 0.01%p 인상')+'</h2><p class="detailp">'+(budget?'별도 예산 금고에서 개발 도구 개선에 1,000 AGR를 배정하는 모의 안건입니다. 계정당 한 표를 기준으로 합니다.':'활성 sAGR 지분을 기준으로 금리 변경에 참여하는 전용 투표입니다. 설계안은 1:1 gsAGR 전환과 다음 에포크 적용을 포함합니다. <a href="contract.html#gsagr">gsAGR 컨트랙트 테스트</a>')+'</p><div class="flowform">'+(budget?(state.vote?sums([['내 모의 투표',state.vote]]):'<div class="chips">'+['찬성','반대','기권'].map(v=>'<button data-vote="'+v+'">'+v+'</button>').join('')+'</div>'):sums([['전환 비율','1 sAGR = 1 gsAGR'],['gsAGR 상환 소각','5%'],['우대율 적용','다음 에포크']]))+'</div></section>'+info(budget?'예산 제안 규칙':'금리 투표 기준','<div class="flowform">'+sums(budget?[['제안 기준','1%'],['투표 기간','5일'],['정족수','10%'],['가결 후 실행 대기','48시간']]:[['가결 기준','활성 지분 10%'],['일반 금리 상한','0.27% / 에포크'],['gsAGR 금리 상한','0.28% / 에포크']])+'</div>')+'</div>'}
 function activity(){if(beta)return info('BOT 거래 내역',explorerActivity());const opts={all:'전체',stake:'스테이킹',reward:'보상',swap:'스왑',gov:'투표'};return '<section class="card">'+tabs(opts,filter,'filter')+logRows(state.logs.filter(l=>filter==='all'||l.type===filter))+'</section>'}
 function render(){
+if (!developerView && ['#lab','#console','#regression','#bottest'].includes(location.hash)) {
+  location.replace('#dashboard'); return;
+}
 if (beta && location.hash === '#ilo') { location.replace('/ilo/'); return; }
 let k=page();header(k);document.title=pageTitles[k]+' · Aegora';const date=new Intl.DateTimeFormat(document.documentElement.lang,{year:'numeric',month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Bangkok'}).format(now());$('#main').innerHTML='<div class="inner"><div class="heading"><div><h1>'+pageTitles[k]+'</h1><p>'+descriptions[k]+'</p></div><span class="date">'+icon('calendar')+date+'</span></div>'+(beta && (k==='dashboard'||k==='intake')?accountLine('입금 출처 · 출금 수령 주소'):'')+(beta?'<p class="tp-line" data-tp-status role="status"></p>':'')+
-(beta && Object.hasOwn(beta.panels,k) ? beta.screen(k) : ({lab,dashboard,stake:staking,swap:swapPage,reward:rewards,gov:govern,activity}[k])())+'</div>';
-if(beta) {beta.lockControls($('#main'));window.AegoraAccount.paint();}
+(beta && Object.hasOwn(beta.panels,k) ? beta.screen(k) : (k==='lab' && developerView ? lab() : ({dashboard,stake:staking,swap:swapPage,reward:rewards,gov:govern,activity}[k])()))+'</div>';
+if(beta) {
+  if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
+  beta.lockControls($('#main'));window.AegoraAccount.paint();}
 tick()}
 let pending=null;
 function modal(title,body,action,label){pending=action;$('#modal').innerHTML='<div class="titleline"><h2 id="dialog-title">'+title+'</h2>'+button(icon('x'),'close','ghost')+'</div>'+body+button(label||'확인',action?'confirm':'close');$('#dlg').setAttribute('aria-labelledby','dialog-title');$('#modal .ghost').setAttribute('aria-label','닫기');if(beta) beta.lockControls($('#modal'));if(!$('#dlg').open)$('#dlg').showModal()}
@@ -154,7 +163,7 @@ modal('모의 거래 확인','<p>계정 '+ledger.active+'의 모의 잔액에 �
 document.addEventListener('click',e=>{const b=e.target.closest('button,a.nav,a.brand');if(!b)return;if(b.matches('a.nav,a.brand')){setMenu(false);return}if(beta&&!beta.canUse(b))return;const d=b.dataset;
 if(d.switch){close();applyOp({kind:'select',to:d.switch},'계정 '+d.switch+'를 선택했습니다.');return}
 if(d.case!==undefined){runChecks([Number(d.case)]);return}
-if(d.action&&labAction(d.action))return;
+if(developerView&&d.action&&labAction(d.action))return;
 if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake')stakeMode=d.value;if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
 if(d.vote&&!state.vote){modal('모의 투표 확인','<p>예산 제안에 '+d.vote+'를 선택합니다.</p>',()=>applyOp({kind:'vote',choice:d.vote},'모의 투표를 기록했습니다.'),'투표 기록');return}
 switch(d.action){case 'menu':setMenu(!document.body.classList.contains('menu'));break;case 'deposit':case 'exit':case 'transfer':go('stake',d.action);break;case 'swap':case 'activity':go(d.action);break;case 'rewards':go('reward','static');break;case 'max':$('#amount').value=(ctx().limit/PREC).toLocaleString(document.documentElement.lang,{useGrouping:false,maximumFractionDigits:9});$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break;case 'wallet':modal('연습 계정','<p>화면에서 사용하는 모의 잔액입니다.</p>'+sums([['사용 가능 AGR',qty(state.agr)+' AGR'],['사용 가능 USDC',qty(state.usdc)+' USDC'],['활성 스테이킹',qty(summed())+' sAGR']])+'<div class="labcontrols"><button class="secondary" data-switch="'+(ledger.active==='A'?'B':'A')+'">다른 연습 계정으로 전환</button></div>'+button('연습 계정 초기화','reset','soft'));break;case 'reset':modal('연습 계정 초기화','<p>이 브라우저에서 추가한 모의 거래와 투표를 지우고 초기 설정 잔액으로 되돌립니다.</p>',()=>{ledger=Simulator.fresh();state=ledger.wallets.A;lastAction='';save();render();notify('연습 계정을 초기화했습니다.')},'초기화');break;case 'guide':modal('이용 가이드',beta?'<p>메뉴에서 스테이킹, 스왑, 보상과 거버넌스 화면을 살펴보세요. 수량을 입력하면 참고 견적을 확인할 수 있습니다.</p><p>모집 조건과 참여 상태는 <a href="/ilo/">1차 ILO 모집</a>에서 확인하세요.</p>':'<p>대시보드에서 활성 sAGR와 원금을 확인하세요. 스테이킹에서는 예치·전송·출금 견적을, 보상 센터에서는 기간별 상환액을 체험할 수 있습니다.</p><p>이 기능은 모의 잔액을 사용합니다. 모든 처리는 이 브라우저에 저장됩니다.</p>');break;case 'close':close();break;case 'confirm':{const f=pending;close();if(f)f();break}}});

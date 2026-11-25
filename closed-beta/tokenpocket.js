@@ -1,6 +1,7 @@
 'use strict';
 
 window.AegoraAccount = (() => {
+  const access = window.AegoraAccess;
   const chain = AegoraChains.bot;
   const sessionKey = 'aegora.tokenpocket.signed.v1';
   const balanceOf = new ethers.Interface(['function balanceOf(address) view returns (uint256)']);
@@ -27,13 +28,13 @@ window.AegoraAccount = (() => {
   }
   function paint() {
     const label = account ? account.slice(0,6)+'…'+account.slice(-4) :
-      requesting ? '연결 중…' : '연결';
+      requesting ? '연결 중…' : '지갑 연결';
     for (const el of document.querySelectorAll('[data-tp-connect]')) {
       const caption = el.querySelector('[data-tp-label]') || el;
       caption.textContent = label;
       el.disabled = requesting;
       el.setAttribute('data-tp-state',account ? 'connected' : requesting ? 'pending' : 'idle');
-      el.title = account ? '연결한 계정 보기'+' · '+account : requesting ? label : '토큰포켓 연결';
+      el.title = account ? '연결한 계정 보기'+' · '+account : requesting ? label : '지갑 연결';
       el.setAttribute('aria-label',el.title);
     }
     setAll('[data-tp-address]',account || '연결 전');
@@ -68,6 +69,7 @@ window.AegoraAccount = (() => {
     session?.dispose();
     selected = provider;
     session = new AegoraWalletSession(provider, () => {
+      if (account) void access?.lock();
       remember(null);
       setSession(null,null);
     });
@@ -75,24 +77,25 @@ window.AegoraAccount = (() => {
   function showProof(proof) {
     remember(proof);
     setSession(proof.address,BigInt(proof.chainId));
+    access?.ready(proof);
     void readBalance();
   }
   async function restore() {
     const provider = detect();
-    if (!saved || requesting || restoring || account || !provider?.request) return;
+    if (access?.gate || !saved || requesting || restoring || account || !provider?.request) return;
     restoring = true;
     const candidate = saved;
     try {
       bind(provider);
       const proof = await session.restore(candidate);
       if (session.proof === proof) showProof(proof);
-    } catch { session?.invalidate(); }
+    } catch { session?.invalidate();void access?.lock(); }
     finally { restoring = false; paint(); }
   }
   const dialog = document.createElement('dialog');
   dialog.className = 'tp-dialog';
   dialog.setAttribute('aria-labelledby','tp-dialog-title');
-  dialog.innerHTML = '<h2 id="tp-dialog-title">토큰포켓 연결</h2><p data-tp-help></p>'+
+  dialog.innerHTML = '<h2 id="tp-dialog-title">지갑 연결</h2><p data-tp-help></p>'+
     '<p data-tp-detail hidden>입금 출처 · 출금 수령 주소<br><b data-tp-address></b><br><span data-tp-network></span></p>'+
     '<p data-tp-status role="status"></p><a data-tp-install href="https://www.tokenpocket.pro/" target="_blank" rel="noopener noreferrer">토큰포켓 설치 안내</a>'+
     '<form method="dialog"><button type="submit">닫기</button></form>';
@@ -122,11 +125,14 @@ window.AegoraAccount = (() => {
     requesting = true;
     paint();
     try {
-      const pending = session.sign();
+      const pending = session.sign(access?.challenge);
       message = '토큰포켓에서 연결 메시지에 서명해 주세요.';
       paint();
       const proof = await pending;
-      if (session.proof === proof) showProof(proof);
+      if (session.proof !== proof) throw session.invalid();
+      if(access) await access.verify(proof);
+      if (session.proof !== proof) throw session.invalid();
+      showProof(proof);
     } catch (err) {
       session.invalidate();
       message = err?.code === 4001 ? '연결 요청을 취소했습니다.' : '연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
@@ -154,5 +160,14 @@ window.AegoraAccount = (() => {
     dialog.querySelector('[data-tp-detail]').hidden = !account;
   });
   restore();
-  return {paint,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
+  // Providers can arrive after deferred scripts in mobile DApp browsers.
+  if(access?.protectedPage) setTimeout(()=>{
+    if (!saved || !detect()) void access.lock();
+    else void restore();
+  },1800);
+  async function resumeAccess(){
+    if (!session?.proof) {await restore();return;}
+    access?.ready(await session.check());
+  }
+  return {paint,resumeAccess,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
 })();

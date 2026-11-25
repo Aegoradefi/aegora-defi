@@ -3,8 +3,6 @@ const reportKey='aegora.demo.test-results.v2';
 let results={};
 try{const saved=JSON.parse(localStorage.getItem(reportKey));if(saved && !Array.isArray(saved))results=saved}catch{}
 const money=n=>Simulator.format(n)+' AGR';
-function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
-function datetime(ms){return new Intl.DateTimeFormat(document.documentElement.lang,{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(ms)}
 function currentResults(){return Scenarios.cases.map((c,i)=>results[i]&&results[i].name===c.name?results[i]:null)}
 function lab(){
   const rn=currentResults(),ran=rn.filter(Boolean).length,passed=rn.filter(r=>r?.passed).length;

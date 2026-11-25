@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ethers from '../public/evm/ethers.umd.min.js';
+import worker,{WalletAccess} from '../worker/access.mjs';
+
+const origin='https://aegora-defi.com';
+const developer='0x585f1Cb1b07e76Cb012Fe36E9f75c96467005AaC';
+const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
+function fixture(){
+  const objects=new Map(), calls=[];
+  const binding={idFromName:id=>id,get(id){
+    if(!objects.has(id)){
+      const data=new Map();
+      const storage={get:k=>data.get(k),put:(k,v)=>data.set(k,v),delete:k=>data.delete(k),
+        setAlarm(){},transaction:fn=>fn(storage),deleteAll:()=>data.clear()};
+      const obj=new WalletAccess({storage});objects.set(id,{fetch:(url,init)=>obj.fetch(new Request(url,init))});
+    }
+    return objects.get(id);
+  }};
+  const env={WALLET_ACCESS:binding,ASSETS:{async fetch(req){
+    const path=new URL(req.url).pathname;calls.push(path);
+    return new Response(await file(path.slice(1)+(path.endsWith('/')?'index.html':'')),{headers:{'Content-Type':path.endsWith('/')?'text/html':'application/javascript'}});
+  }}};
+  const request=(path,init)=>worker.fetch(new Request(origin+path,init),env);
+  const api=(route,body,cookie='',from=origin)=>request('/auth/'+route,{method:'POST',headers:{
+    Origin:from,'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)});
+  return {binding,calls,request,api};
+}
+const firstCookie=res=>res.headers.getSetCookie()[0].split(';')[0];
+const message=p=>new URL(p.origin).host+' wants you to sign in with your Ethereum account:\n'+p.address+
+  '\n\nConfirm this account connection to Aegora.\n\nURI: '+p.origin+'\nVersion: 1\nChain ID: '+p.chainId+
+  '\nNonce: '+p.nonce+'\nIssued At: '+new Date(p.issued).toISOString()+
+  '\nExpiration Time: '+new Date(p.issued+1800000).toISOString();
+async function challenge(t,w){
+  const r=await t.api('challenge',{address:w.address,chainId:'677'}),cookie=firstCookie(r),p=await r.json();
+  return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
+}
+
+test('every direct visit before login returns only the localized sign-in screen',async()=>{
+  const t=fixture();
+  for(const path of ['/','/fr/ilo/','/ru/operator/','/contract.html','/ko/']){
+    const resp=await t.request(path),text=await resp.text();
+    assert.match(text,/data-signin/);assert.doesNotMatch(text,/id="ilo"|id="rail"|deploy-artifacts/);
+    assert.match(resp.headers.get('Cache-Control'),/no-store/);
+  }
+  for(const path of ['/l/ko/app.js','/operator/deploy-artifacts.json','/l/fr/developer.js'])
+    assert.equal((await t.request(path)).status,401);
+});
+test('domain-bound challenge, real wallet signature, session expiry and logout',async()=>{
+  const t=fixture(),w=ethers.Wallet.createRandom(),c=await challenge(t,w);
+  assert.equal((await t.api('verify',c.body,'')).status,401);
+  assert.equal((await t.api('verify',c.body,c.cookie,'https://other.example')).status,403);
+  const login=await t.api('verify',c.body,c.cookie);assert.equal(login.status,200);
+  const cookie=firstCookie(login);
+  assert.match(login.headers.getSetCookie()[0],/Secure; HttpOnly; SameSite=Lax/);
+  assert.equal((await (await t.api('status',{},cookie)).json()).address,w.address);
+  assert.equal((await t.api('verify',c.body,c.cookie)).status,401);
+  assert.equal((await t.request('/ilo-config.json',{headers:{Cookie:cookie}})).status,200);
+  for(const path of ['/operator/','/ja/operator/index.html','/operator/deploy-artifacts.json','/l/ko/lab.js','/l/fr/developer.js','/scenarios.js','/contract.html','/regression'])
+    assert.equal((await t.request(path,{headers:{Cookie:cookie}})).status,403);
+  await t.api('logout',{},cookie);assert.equal((await t.api('status',{},cookie)).status,401);
+  const expired='0'.repeat(64);
+  await t.binding.get(expired).fetch('https://internal/put',{method:'POST',body:JSON.stringify({kind:'session',origin,address:developer,chainId:'677',expiry:Date.now()-1})});
+  assert.equal((await t.api('status',{},'__Host-aegora_session='+expired)).status,401);
+});
+test('an invalid signature never grants access; developer resources use only the verified server address',async()=>{
+  const t=fixture(),w=ethers.Wallet.createRandom(),c=await challenge(t,w);
+  assert.equal((await t.api('verify',{...c.body,signature:null,address:developer},c.cookie)).status,401);
+  const challengeOther=await t.api('challenge',{address:developer,chainId:'9999999'});
+  const other=await challengeOther.json();
+  assert.equal((await t.api('verify',{nonce:other.nonce,signature:await w.signMessage(message(other))},firstCookie(challengeOther))).status,401);
+  const key='b'.repeat(64); // Seed a verified role fixture without using the production wallet.
+  await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({kind:'session',origin,address:developer,chainId:'677',expiry:Date.now()+10000})});
+  const path='/l/ja/developer.js';
+  assert.equal((await t.request(path,{headers:{Cookie:'__Host-aegora_session='+key}})).status,200);
+  assert.equal((await t.request(path,{headers:{'X-Wallet-Address':developer}})).status,401);
+});

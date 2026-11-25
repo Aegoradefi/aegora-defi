@@ -39,6 +39,8 @@ el('connect').onclick=()=>run(async()=>{
   const p=new ethers.BrowserProvider(session.transport,undefined,{cacheTimeout:-1});
   await network(p);
   const proof=await session.sign();
+  if(proof.address!==document.documentElement.dataset.account || document.documentElement.dataset.access!=='developer')
+    throw session.invalid();
   const raw=await fetch('/operator/deploy-artifacts.json',{cache:'no-store'});
   if(!raw.ok)throw Error('배포 코드를 읽을 수 없습니다.');
   artifacts=await raw.json();
