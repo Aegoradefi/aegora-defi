@@ -88,11 +88,11 @@ for (const [lang,tag] of Object.entries(languages)) {
   });
   test(lang+' paid program routes and separate signed actions',async()=>{
     const page=await file(lang+'/ilo/index.html'), operator=await file(lang+'/operator/index.html');
-    assert.ok(page.includes('src="/l/'+lang+'/program.mjs"'));
-    assert.ok(operator.includes('src="/l/'+lang+'/operator/program.mjs"'));
-    assert.match(page,/<select id="mode"><option value="ilo">.*?<option value="buy">.*?<option value="stake">/);
+    assert.ok(page.includes('src="/l/'+lang+'/ags.mjs"'));
+    assert.ok(operator.includes('src="/l/'+lang+'/operator/ags.mjs"'));
+    assert.match(page,/<select id="mode">\s*<option value="ilo">.*?<option value="buy">.*?<option value="stake">/);
     assert.match(page,/id="action" disabled/);
-    assert.match(await file(lang+'/index.html'),/data-program="2"/);
+    assert.match(await file(lang+'/index.html'),/data-program="3"/);
     assert.ok((await file('l/'+lang+'/app.js')).includes('/'+lang+'/ilo/#stake'));
   });
   test(lang+' ILO estimate before contract activation',async () => {

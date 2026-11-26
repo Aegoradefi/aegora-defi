@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102951">
+  <title>ILO · 스테이킹 · Aegora</title>
+  <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
+  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css">
+  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/ags.mjs"></script>
+</head>
+<body>
+<header><div class="bar ilo-bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"><span class="ilo-wordmark">AEGORA</span></a><a class="back-home" href="/#dashboard" aria-label="대시보드 둘러보기" title="대시보드 둘러보기"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>대시보드 둘러보기</span></a><button id="connect" type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button></div></header>
+<main>
+  <div class="layout">
+    <aside>
+      <nav aria-label="서비스 메뉴">
+        <h2>워크스페이스</h2>
+        <a href="/#dashboard">대시보드</a><a href="/#stake">스테이킹</a><a href="/#swap">스왑</a>
+        <a href="/#reward">보상 센터</a><a href="/#intake">멀티체인 입금</a>
+        <h2>프로토콜</h2><a class="active" href="/ilo/" aria-current="page">ILO</a>
+        <a href="/#gov">거버넌스</a><a href="/#activity">활동 내역</a>
+        <h2 data-developer>개발 도구</h2><a data-developer href="/#lab">동작 테스트</a><a data-developer href="/#console">테스트 콘솔</a>
+        <a data-developer href="/#bottest">BOT 발행·ILO 테스트</a>
+      </nav>
+    </aside>
+    <div class="content">
+      <section id="ilo" aria-labelledby="ilo-title">
+        <small>BOT Chain · USDT</small><h1 id="ilo-title">AGS · ILO</h1>
+        <p>추천인 없이 가입하면 독립 프로젝트의 설립자가 됩니다. ILO 납입액의 3%는 직접 추천인, 2%는 그 상위 추천인에게 적립됩니다. 남은 USDT는 해당 AGS의 담보로 보관합니다.</p>
+        <details><summary>참여 조건</summary>
+          <p>프로젝트별로 6개월씩 10단계입니다. 12 USDT당 10~1 AGS를 발행하고 각 납입의 5년 만기에 현재 보유자가 AGR로 1:1 교환합니다. 마지막 단계 참여자는 NFT와 2배 투표권을 받습니다. USDT 환매권은 없습니다.</p>
+          <p>누적 60,000 USDT 또는 3단계부터 스테이킹이 열립니다. 30일 기본 보상 4~32%에 프로젝트 AGS 보유율에 따라 최대 2%p를 더합니다. 가산을 선택하면 산정에 사용한 수량을 만기까지 유지해야 합니다. 출금 시 원금의 5%를 차감합니다.</p>
+          <p>공식 P2P 매매의 최저 총액은 거래 수량에 해당하는 실담보입니다. 매도가 상한은 없으며 외부 거래 가격은 달라질 수 있습니다.</p>
+        </details>
+        <p id="summary"></p>
+        <div id="registration" hidden><label for="ref">추천인 주소 · 선택</label><div class="amount"><input id="ref" autocomplete="off" placeholder="0x…"></div>
+        <div class="actions"><button id="join" type="button">프로젝트 가입</button></div></div>
+        <section id="panel" hidden>
+        <label for="mode">참여 방식</label><select id="mode">
+          <option value="ilo">ILO · USDT</option><option value="buy">스테이킹 · USDT</option><option value="stake">스테이킹 · AGR</option>
+          <option value="transfer">AGS 전송</option><option value="list">P2P 판매 등록</option><option value="purchase">P2P 구매</option>
+          <option value="cancel">판매 취소</option><option value="claim">만기 수령</option><option value="withdraw">스테이킹 출금</option>
+          <option value="referral">추천수당 수령</option><option value="fund">보상 재원 예치</option><option value="link">프로젝트 연결</option><option value="unlink">연결 해제</option></select>
+        <div class="fields">
+          <label id="amountRow">참여 금액 <span id="unit"></span><span class="amount"><input id="amount" inputmode="decimal" autocomplete="off"></span></label>
+          <label id="idRow">번호 <span class="amount"><input id="series" inputmode="numeric" autocomplete="off"></span></label>
+          <label id="addrRow"><span id="addrLabel"></span><span class="amount"><input id="other" placeholder="0x…" autocomplete="off"></span></label>
+          <label id="priceRow">판매 총액 · USDT<span class="amount"><input id="price" inputmode="decimal"></span></label>
+        </div><label id="boostRow"><input type="checkbox" id="boost" checked> AGS 가산 적용</label>
+        <p id="quote" role="status"></p><div class="actions"><button id="action" disabled>계약 확인 중</button></div>
+        <details><summary>내 참여 내역</summary><p id="holdings"></p><ul id="list"></ul>
+        <div class="actions"><button id="prev" aria-label="이전">←</button><button id="next" aria-label="다음">→</button></div></details>
+        <p><a id="shareProject">프로젝트 링크</a></p></section>
+        <p id="status" role="status">메인넷 모집 계약 연결을 기다리고 있습니다.</p><a id="tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>
+      </section>
+    </div>
+  </div>
+</main><footer>Aegora Protocol</footer>
+</body></html>

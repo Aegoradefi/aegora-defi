@@ -22,7 +22,7 @@ function icon(k){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true
 glyphs.lab=glyphs.sliders;
 const pages={lab:'동작 테스트',dashboard:'대시보드',stake:'스테이킹',swap:'스왑',reward:'보상 센터',gov:'거버넌스',activity:'활동 내역'};
 const beta = window.AegoraBeta;
-const revenueEdition = beta && document.documentElement.dataset?.program === '2';
+const revenueEdition = beta && ['2','3'].includes(document.documentElement.dataset?.program);
 const developerView = !beta || document.documentElement.dataset?.access==='developer';
 if (!developerView) delete pages.lab;
 if (beta) {

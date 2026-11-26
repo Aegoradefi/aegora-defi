@@ -18,9 +18,11 @@ function compile(selected = entries) {
   }));
 }
 const program = {RevenueProgram:'contracts/program/RevenueProgram.sol'};
+const ags = {AgsHub:'contracts/ags/AgsHub.sol',AgsProject:'contracts/ags/AgsProject.sol'};
 if (require.main === module) {
   const revenue = process.argv[2] === 'program';
-  const file = revenue ? 'program-artifact.json' : 'deploy-artifacts.json';
-  fs.writeFileSync(path.join(root,'closed-beta/operator',file), JSON.stringify(compile(revenue ? program : entries))+'\n');
+  const projectShares = process.argv[2] === 'ags';
+  const file = projectShares ? 'ags-artifacts.json' : revenue ? 'program-artifact.json' : 'deploy-artifacts.json';
+  fs.writeFileSync(path.join(root,'closed-beta/operator',file), JSON.stringify(compile(projectShares ? ags : revenue ? program : entries))+'\n');
 }
-module.exports={compile,program};
+module.exports={compile,program,ags};

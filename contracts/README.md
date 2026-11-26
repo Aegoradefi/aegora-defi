@@ -1,8 +1,32 @@
 # BOT participation programs
 
+## Edition 3 · independent projects and transferable AGS
+
+The default site uses `{"edition":3,"hub":null}`. A connected wallet can choose to create an independent project or join through an existing member. Membership and the referral parent are permanent for that wallet in this hub. A founder controls the project's consent to links. Each root has its own ILO calendar, 60,000 USDT staking threshold, AGS supply, collateral, referral ledger, voting NFT, participation statistics and AGR reward inventory. All projects use the same hub-issued AGR. The first stage starts at the later of project creation and 5 December 2026 at 00:00 UTC. Ten six-calendar-month stages and a personal five-calendar-year maturity apply. Month ends clamp to the last valid day in UTC.
+
+| For a 1,000 USDT ILO payment | Direct referrer | Second referrer | AGS collateral |
+| --- | ---: | ---: | ---: |
+| Founder without a referrer | 0 | 0 | 1,000 |
+| One upstream member | 30 | 0 | 970 |
+| Two upstream members | 30 | 20 | 950 |
+
+The project accrues each commission once on a paid ILO subscription, rounding down to micro-USDT. Each recipient can withdraw it. Other operations generate no referral commissions. Project USDT liabilities are outstanding series collateral plus unclaimed commissions. Direct donations, if any, do not count as sales or alter the price floor. Staking rewards use separately funded AGR.
+
+**Transferable participation.** Each subscription creates a divisible AGS series (ERC-1155, nine decimals) with its own maturity and backing. The 10× to 1× schedule determines its quantity. A holder can transfer some or all units and can exchange the units held for the same quantity of AGR after maturity. At conversion, the corresponding proportion of USDT collateral is released to the designated treasury. Remaining rounding dust stays with the series until the last unit is converted. There is no USDT redemption. The final-stage NFT and original ILO voting power stay with the original participant.
+
+**P2P settlement.** The official order book accepts seller orders above or at `ceil(remaining series USDT × units sold / remaining series units)`, with no protocol maximum price. One order specifies an entire quantity and **total** USDT price. On-chain buyers match a seller, series, order nonce and maximum spend. Sellers can cancel; any positive outgoing transfer in the series cancels its order. Payment and delivery are atomic. The UI's orders expire after seven days and active sell orders have shareable links in the seller's holdings. A free wallet transfer or off-platform sale can occur at a different price.
+
+**30-day staking.** An ordinary stake keeps the existing 4–32% gross rate, opens on the project's own amount or time threshold, and charges 5% of principal at withdrawal. Holders may opt into an additional `2 percentage points × their AGS units / that project's outstanding AGS units`. The denominator spans all series of that project. At 0%, 25%, 50% and 100% ownership the addition is 0, 0.5, 1 and 2 percentage points. The quote fixes both components at entry. The contract reserves the entire AGR payout before accepting the stake. A credited bonus pledges that wallet's then-current AGS quantity until stake maturity; incoming AGS above it can move. A later boosted term re-pledges the then-current balance to the latest maturity. An unboosted term creates no lock. The founder receives the same proportional treatment as any holder. Anyone with project AGS can use that project's staking after it opens, including a P2P buyer who is a member of another project.
+
+**Linked projects.** Each founder can enable or revoke a link to another registered project. After both founders consent, `AgsHub.linkedShare(source,target,holder)` returns the holder's current source-project share as a fraction scaled by 1e18. Integrations can use that fraction for their own benefits. No cash distribution or legal equity is created by linking projects.
+
+**Release.** The signed operator page deploys the AgsProject implementation and AgsHub in separate transactions. Configure the verified **hub** address only. Each root registration atomically creates and initializes a project clone and its assets. Older edition 1 and 2 configurations remain available for their original deployments. On the participant page the wallet can register, subscribe, inspect and trade series, claim matured AGR and referral USDT, fund rewards, stake with or without the bonus, and manage reciprocal links. A shared project URL selects that project independently of the viewer's membership.
+
+Rebuild the operator artifact with `node operator/compile.cjs ags` from `contracts/`. Run `npm test` there. From the repository root, run `node scripts/build-closed-beta.mjs` followed by `node --test scripts/test-*.mjs`.
+
 ## Edition 2 · paid issuance and 30-day staking
 
-The participant entry is `/ilo/`. The dashboard staking menu links to `/ilo/#stake`. Both paths use the signed BOT wallet session. The default edition 2 configuration has no mainnet address. It displays the terms and enables transactions only after a program address is configured and its parameters are verified.
+The participant entry is `/ilo/`. The dashboard staking menu links to `/ilo/#stake`. Both paths use the signed BOT wallet session. An edition 2 configuration with a null program has no mainnet address. It displays the terms and enables transactions only after a program address is configured and its parameters are verified.
 
 ### ILO receipts
 

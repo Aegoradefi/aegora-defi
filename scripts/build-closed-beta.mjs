@@ -15,7 +15,12 @@ try {
   const cfg = JSON.parse(await readFile(join(stage,'ilo-config.json'),'utf8'));
   const valid = x => /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0{40}$/i.test(x);
   const revenue = cfg.edition === 2;
-  if (revenue) {
+  const projects = cfg.edition === 3;
+  if (projects) {
+    if ((cfg.hub !== null && !valid(cfg.hub)) || cfg.program || cfg.sale || cfg.gsAGR) throw Error('Invalid AGS registry configuration.');
+    await cp(join(root,'scripts/templates/ags.html'),join(stage,'ilo/index.html'));
+    await cp(join(root,'scripts/templates/ags-operator.html'),join(stage,'operator/index.html'));
+  } else if (revenue) {
     if ((cfg.program !== null && !valid(cfg.program)) || cfg.sale || cfg.gsAGR) throw Error('Invalid program address or mixed editions.');
     await cp(join(root,'scripts/templates/program.html'),join(stage,'ilo/index.html'));
     await cp(join(root,'scripts/templates/program-operator.html'),join(stage,'operator/index.html'));
@@ -35,7 +40,7 @@ try {
     .replace('<script defer src="lab.js">','<script data-developer defer src="lab.js">').replace('<script defer src="app.js"></script>',
     '<link rel="stylesheet" href="/browse.css"><link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><script defer src="/tokenpocket.js"></script><script data-developer defer src="/developer.js"></script><script defer src="/browse.js"></script><script defer src="app.js"></script>');
   if (browseShell === shell) throw new Error('Dashboard script entry point missing.');
-  await writeFile(join(stage,'index.html'),revenue ? browseShell.replace('<html lang="ko"','<html data-program="2" lang="ko"') : browseShell);
+  await writeFile(join(stage,'index.html'),(projects || revenue) ? browseShell.replace('<html lang="ko"','<html data-program="'+cfg.edition+'" lang="ko"') : browseShell);
   const views = {contract:'console',regression:'regression',intake:'intake','bot-test':'bottest'};
   const redirects = Object.entries(views).flatMap(([path,view]) =>
     ['/'+path, '/'+path+'.html', '/'+path+'/'].map(url => url+' /#'+view+' 302'));
