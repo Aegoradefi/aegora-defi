@@ -42,3 +42,5 @@ nav a,.back-home{color:var(--blue-ink);text-decoration:none;font-weight:650}nav 
   .ilo-bar .back-home span { display: none; }
   .ilo-bar.bar { padding-inline: clamp(8px,2.5vw,16px); column-gap: clamp(2px,1vw,6px); }
 }
+#mode{display:block;min-height:44px;max-width:100%;padding:.4rem .7rem;color:inherit;background:var(--canvas);border:1px solid var(--border);border-radius:8px;font:inherit}
+#positions ul{list-style:none;padding:0}#positions li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:.6rem 0;border-top:1px solid var(--border)}#positions button{min-height:40px}#positions h2{font-size:1.1rem}#metrics{overflow-wrap:anywhere}

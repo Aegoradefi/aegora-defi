@@ -18,7 +18,8 @@ for (const [lang,tag] of Object.entries(languages)) {
       const html = await file(base+page);
       assert.ok(html.includes('lang="'+tag+'"'));
       assert.match(html,new RegExp('value="'+lang+'"[^>]+selected'));
-      assert.equal((html.match(/<option /g)||[]).length,5);
+      const languageMenu=html.match(/<select [^>]*data-language[^>]*>([\s\S]*?)<\/select>/)?.[1];
+      assert.equal((languageMenu?.match(/<option /g)||[]).length,5);
       assert.match(html,/<span class="locale-switch"[^>]+><svg aria-hidden="true"/);
       assert.match(html,/<select [^>]*data-language aria-label="[^"]+"/);
       if (page==='ilo/index.html') assert.match(html,/<a class="brand"[^>]*aria-label="[^"]+"[^>]*><img [^>]+><span class="ilo-wordmark">AEGORA<\/span><\/a>/);
@@ -84,6 +85,15 @@ for (const [lang,tag] of Object.entries(languages)) {
     for(const view of ['lab','regression','console','bottest']){
       location.hash='#'+view;vm.runInContext('render()',ctx);assert.equal(location.hash,'#dashboard');
     }
+  });
+  test(lang+' paid program routes and separate signed actions',async()=>{
+    const page=await file(lang+'/ilo/index.html'), operator=await file(lang+'/operator/index.html');
+    assert.ok(page.includes('src="/l/'+lang+'/program.mjs"'));
+    assert.ok(operator.includes('src="/l/'+lang+'/operator/program.mjs"'));
+    assert.match(page,/<select id="mode"><option value="ilo">.*?<option value="buy">.*?<option value="stake">/);
+    assert.match(page,/id="action" disabled/);
+    assert.match(await file(lang+'/index.html'),/data-program="2"/);
+    assert.ok((await file('l/'+lang+'/app.js')).includes('/'+lang+'/ilo/#stake'));
   });
   test(lang+' ILO estimate before contract activation',async () => {
     const nodes=new Map();

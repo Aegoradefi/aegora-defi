@@ -1,4 +1,34 @@
-# December 2026 BOT offering
+# BOT participation programs
+
+## Edition 2 · paid issuance and 30-day staking
+
+The participant entry is `/ilo/`. The dashboard staking menu links to `/ilo/#stake`. Both paths use the signed BOT wallet session. The default edition 2 configuration has no mainnet address. It displays the terms and enables transactions only after a program address is configured and its parameters are verified.
+
+### ILO receipts
+
+The campaign opens 2026-12-05 00:00 UTC. Ten calendar half-years start every December 5 and June 5, and the final stage closes 2031-12-05 00:00 UTC (exclusive). Multipliers are 10, 9, 8, 7, 6, 5, 4, 3, 2, 1. The minimum order is 100 BOT USDT. The 120,000 USDT business target is not a cap. There is no initial inventory requirement and no seed contribution is counted automatically.
+
+Each successful subscription moves the exact USDT amount to the configured project treasury and records an independent lot. It issues non-transferable gsAGR at `floor(paidMicroUSDT × stageMultiplier × 10^9 / 12,000,000)` in base units. On the fifth UTC anniversary of that payment, the owner may burn the receipt for equal AGR units, once per lot, with no conversion fee. February 29 matures on February 28 in a non-leap year. A 120 USDT purchase receives 100 gsAGR in stage 1 and 10 gsAGR in stage 10. These are token quantities. The treasury controls funds upon receipt. This edition offers no USDT refund, price floor, or dollar redemption. Cumulative ILO receipts measure sales and do not attest to the treasury's remaining reserves.
+
+Voting uses OpenZeppelin IVotes checkpoints and delegation by block number. Each paid USDT confers one vote (six decimal places). Stage 10 confers two votes per USDT paid **in that stage** and one non-transferable ERC-721 badge per wallet. Voting units default to self-delegation. Splitting the same amount across wallets does not increase total voting units. The badge carries no equity or claim on treasury assets. Governance integrations can read `voting().getPastVotes(holder, blockNumber)`.
+
+### Regular staking
+
+`stakingOpen()` becomes true when cumulative ILO purchases reach 60,000 USDT **or** from 2027-12-05 00:00 UTC (stage 3). The first eligible transaction can stake immediately. ILO continues independently through stage 10. Users stake existing AGR or pay USDT and buy AGR at 12 USDT per AGR in the staking transaction. Each order is a separate 30-day term with a fixed AGR reward.
+
+The participation factor is active staked AGR including the proposed order, capped at 10,000 AGR. The market factor is paid BOT USDT volume in `subscribe` and `buyAndStake` over the preceding 30 complete UTC days, capped at 120,000 USDT. The model measures on-program demand. Exchange prices, the current UTC day, ordinary settlement transfers and reward funding are excluded. Each factor is expressed in basis points of its cap. The gross term rate is 400 bps plus 2,800 bps times the lower factor, divided by 10,000 and rounded down. The thresholds are design parameters fixed in the bytecode. For example, 5,000 AGR exposure with 120,000 USDT of measured demand quotes 18%.
+
+Anyone can deposit existing AGR through `fundRewards`. A stake locks its entire 30-day reward from the free reserve before acceptance. Principal and outstanding rewards are accounted separately. Insufficient rewards revert the entire transaction, including a USDT purchase. At maturity a single withdrawal sends 5% of principal to the treasury and returns the remainder plus the reserved reward to the staker. A 100 AGR stake at the 4% gross rate returns 99 AGR net. There is no automatic reinvestment. The ILO conversion is independent of the staking reserve.
+
+### Release and verification
+
+Use the edition 2 operator page at `/operator/` with the authorized wallet on BOT (677). One signed deployment creates a **new settlement with its own AGR**, receipt, and voting contracts. This is a separate asset deployment. Existing edition 1 assets and balances have no automatic migration. Verify the mined creation transaction and addresses, then set the public `program` field in `closed-beta/ilo-config.json` to the verified settlement address. The operator page then offers an exact-amount AGR approval followed by a separate reward funding transaction. The previous sale/gsAGR configuration schema continues to build the legacy participant and operator pages for existing deployments.
+
+With Node and the pinned dependencies in `contracts/package.json`, run `npm install` in `contracts/`, then `npm test`. Regenerate the operator artifact with `node operator/compile.cjs program` from the same directory. From the repository root, run `node scripts/build-closed-beta.mjs` and `node --test scripts/test-*.mjs`. Contract tests compile production bytecode and exercise a local EVM configured with BOT's chain ID and a fixture at the USDT address.
+
+---
+
+## Edition 1 · December 2026 BOT offering
 
 The full pre-ILO dashboard is preserved at beta/pre-ilo-2026-11-26. The public site builds with `node scripts/build-closed-beta.mjs`. Operator tools are at `/operator/` and do not appear in investor navigation.
 
