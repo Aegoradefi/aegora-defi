@@ -1,5 +1,7 @@
 import {registry,openProject,parseInput,spendPlan} from './ags-api.mjs';
 
+import {readInvite,routeUrl} from './core/invite.mjs';
+
 const el=id=>document.getElementById(id), account=window.AegoraAccount, chain=AegoraChains.bot;
 const url=new URL(location.href), zero=ethers.ZeroAddress;
 const units=(n,d)=>ethers.formatUnits(n,d).replace(/\.0$/,'');
@@ -9,6 +11,8 @@ const modes={
   ilo:['amount'],buy:['amount','boost'],stake:['amount','boost'],transfer:['amount','id','addr'],list:['amount','id','price'],
   purchase:['id','addr'],cancel:['id'],claim:['id','amount'],withdraw:['id'],referral:[],fund:['amount'],link:['addr'],unlink:['addr']
 };
+let invite;
+try { invite=readInvite(url); } catch { invite=null; }
 let cfg,reg,transport,project,provider,plan,version=0,busy=false,page=0,timer;
 const mode=()=>el('mode').value;
 function fields(){
@@ -108,7 +112,10 @@ async function rows(x,who,block,tag){
 }
 async function refresh(message){
   invalidate();const tag=version;fields();
+  el('community-box').hidden=true;
+  el('shareProject').href='';el('project-metrics').hidden=true;
   if(!project){el('panel').hidden=true;el('registration').hidden=true;el('summary').textContent='';el('holdings').textContent='';}
+  if(!invite){status('초대 주소를 확인하세요. 새 초대 링크를 요청해 주세요.');return;}
   if(!cfg?.hub){status('메인넷 모집 계약 연결을 기다리고 있습니다.');return;}
   const who=account.address;
   if(!who||!account.provider||account.chainId!==chain.id){status('BOT 메인넷을 선택해 주세요.');return;}
@@ -119,21 +126,40 @@ async function refresh(message){
       reg=registry(provider,cfg.hub,chain);project=null;
     }
     const r=await reg,block=await provider.getBlock('latest'),opt={blockTag:block.number};
-    const mine=await r.hub.projectOf(who,opt),requested=url.searchParams.get('project');
-    const target=requested?ethers.getAddress(requested):mine;
+    const mine=await r.hub.projectOf(who,opt),requested=invite.project;
+    const input=el('ref').value.trim();
+    let refProject=zero;
+    if(mine===zero && input && ethers.isAddress(input) && ethers.getAddress(input)!==who && ethers.getAddress(input)!==zero)
+      refProject=await r.hub.projectOf(input,opt);
+    const target=requested?ethers.getAddress(requested):mine!==zero?mine:refProject;
     if(tag!==version)return;
-    el('registration').hidden=mine!==zero;el('join').disabled=busy;el('join').textContent=el('ref').value.trim()?'프로젝트 가입':'독립 프로젝트 만들기';
+    const needsRef = !input && Boolean(invite.ref || requested);
+    const invalidRef = Boolean(input) && (refProject===zero || (requested && refProject!==target));
+    el('registration').hidden=mine!==zero;
+    el('join').disabled=busy || needsRef || invalidRef;
+    el('join').textContent=input?'프로젝트 가입':'독립 프로젝트 만들기';
+    if (mine===zero && (invalidRef || (needsRef && !requested))) {
+      report('추천인 주소를 확인하세요.');return;
+    }
     if(target===zero){report(message||'프로젝트 가입');return;}
     const x=project?.p.target===target?project:await openProject(r,target);
     const [total,net,s,held,share,credit,nft,votes,lock]=await Promise.all([x.p.totalILO(opt),x.p.collateral(opt),x.p.stage(opt),
       x.ags.unitsOf(who,opt),x.ags.shareWad(who,opt),x.p.referrals(who,opt),x.voting.balanceOf(who,opt),x.voting.getVotes(who,opt),x.ags.locks(who,opt)]);
     if(tag!==version)return;
     project=x;el('panel').hidden=false;
-    el('summary').textContent='설립자'+' '+x.founder+' · ILO #'+s+' · '+units(total,6)+' USDT · '+'담보'+' '+units(net,6)+' USDT';
+    el('project-metrics').hidden=false;
+    el('stage-value').textContent=s>0n?String(s)+' / 10':'—';
+    el('gross-value').textContent=units(total,6)+' USDT';
+    el('net-value').textContent=units(net,6)+' USDT';
+    el('summary').textContent='설립자'+' '+x.founder;
     el('holdings').textContent=units(held,9)+' AGS ('+units(share*100n,18)+'%) · '+units(credit,6)+' USDT · '+nft+' NFT · '+'투표권'+' '+units(votes,6)+(lock.until>BigInt(block.timestamp)?' · 🔒 '+units(lock.units,9)+' AGS · '+date(lock.until):'');
-    const link=new URL(location.href);link.search='';link.searchParams.set('project',target);
-    if(mine===target)link.searchParams.set('ref',who);
-    el('shareProject').href=link.href;
+    if(mine===target){
+      const link=routeUrl(url,'core',{project:target,ref:who});
+      el('earned-credit').textContent=units(credit,6)+' USDT';
+      el('shareProject').href=link.href;el('shareProject').textContent=link.href;
+      el('community-box').hidden=false;
+      el('send-invite').hidden=typeof globalThis.navigator?.share!=='function';
+    }
     const [,next]=await Promise.all([rows(x,who,block,tag),prepare(x,who,mine,block)]);
     if(tag!==version)return;
     plan=next;el('quote').textContent=next.detail||'';el('action').textContent=next.label||next.reason;
@@ -149,8 +175,11 @@ async function transact(registration){
     if(registration){
       const input=el('ref').value.trim(),ref=input?ethers.getAddress(input):zero;
       const r=await reg;
-      if(ref===who || (ref!==zero && await r.hub.projectOf(ref)===zero))throw Error('추천인 주소를 확인하세요.');
-      if(url.searchParams.has('project') && ref!==zero && ethers.getAddress(url.searchParams.get('project'))!==await r.hub.projectOf(ref))throw Error('추천인 주소를 확인하세요.');
+      if (!invite || (input && ref===zero) || ref===who || (!input && (invite.ref || invite.project))) throw Error('추천인 주소를 확인하세요.');
+      if(ref!==zero){
+        const referred=await r.hub.projectOf(ref);
+        if(referred===zero || (invite.project && ethers.getAddress(invite.project)!==referred))throw Error('추천인 주소를 확인하세요.');
+      }
       next=planFor(r.hub,'join',[ref]);
     }
     if(!next?.method)return;
@@ -160,7 +189,8 @@ async function transact(registration){
     const tx=await call(...next.args,{chainId:chain.id});el('tx').href=chain.explorer+'/tx/'+tx.hash;el('tx').hidden=false;
     status('거래 확인을 기다리고 있습니다.');await tx.wait();msg='거래가 확인되었습니다.';
     if(registration && tag===version){
-      const own=await (await reg).hub.projectOf(who);url.searchParams.set('project',own);url.searchParams.delete('ref');
+      const own=await (await reg).hub.projectOf(who);url.searchParams.set('project',own);url.searchParams.delete('ref');url.searchParams.delete('recommId');
+      invite=readInvite(url);el('ref').value='';
       history.replaceState(null,'',url.href);
     }
   }catch(err){msg=err.shortMessage||err.message;}
@@ -171,9 +201,25 @@ for(const id of ['amount','series','price','other','ref'])el(id).oninput=changed
 el('mode').onchange=()=>{page=0;changed();};el('boost').onchange=changed;
 el('prev').onclick=()=>{if(page>0){page--;void refresh();}};el('next').onclick=()=>{page++;void refresh();};
 el('join').onclick=()=>transact(true);el('action').onclick=()=>transact(false);
-window.addEventListener('aegora:account',()=>{page=0;project=null;reg=null;el('tx').hidden=true;void refresh();});
-el('ref').value=url.searchParams.get('ref')||'';
-const initialMode=()=>location.hash==='#p2p'?'purchase':location.hash==='#stake'?'buy':'ilo';
+window.addEventListener('aegora:account',()=>{page=0;project=null;reg=null;el('share-status').textContent='';el('tx').hidden=true;void refresh();});
+el('ref').value=invite?.ref||'';
+el('copy-invite').onclick=async()=>{
+  if(el('community-box').hidden)return;
+  try {
+    await navigator.clipboard.writeText(el('shareProject').href);
+    el('share-status').textContent='링크를 복사했습니다.';
+  } catch {
+    const range=document.createRange();range.selectNodeContents(el('shareProject'));
+    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+    el('share-status').textContent='선택된 링크를 복사하세요.';
+  }
+};
+el('send-invite').onclick=async()=>{
+  if(el('community-box').hidden)return;
+  try { await navigator.share({title:'Aegora',url:el('shareProject').href}); }
+  catch(err){ if(err.name!=='AbortError')el('share-status').textContent='링크 복사를 이용하세요.'; }
+};
+const initialMode=()=>location.hash==='#p2p'?'purchase':location.hash==='#stake'?'buy':location.hash==='#community'?'referral':'ilo';
 el('mode').value=initialMode();el('other').value=url.searchParams.get('seller')||'';el('series').value=url.searchParams.get('id')||'';
 window.addEventListener('hashchange',()=>{el('mode').value=initialMode();page=0;void refresh();});
 fetch('/ilo-config.json',{cache:'no-store'}).then(r=>r.json()).then(value=>{cfg=value;void refresh();

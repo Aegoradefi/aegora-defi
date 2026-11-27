@@ -37,7 +37,7 @@ async function challenge(t,w){
   return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
 }
 
-test('every direct visit before login returns only the localized sign-in screen',async()=>{
+test('protected pages before login return only the localized sign-in screen',async()=>{
   const t=fixture();
   for(const path of ['/','/fr/ilo/','/ru/operator/','/contract.html','/ko/']){
     const resp=await t.request(path),text=await resp.text();
@@ -75,4 +75,12 @@ test('an invalid signature never grants access; developer resources use only the
   const path='/l/ja/developer.js';
   assert.equal((await t.request(path,{headers:{Cookie:'__Host-aegora_session='+key}})).status,200);
   assert.equal((await t.request(path,{headers:{'X-Wallet-Address':developer}})).status,401);
+});
+
+test('the public guide preserves invitation queries and keeps member resources gated',async()=>{
+  const t=fixture(),req='/fr/core?ref=example';
+  assert.equal((await t.request(req)).headers.get('Location'),origin+'/fr/core/?ref=example');
+  assert.match(await (await t.request('/fr/core/')).text(),/id="invite-state"/);
+  assert.equal((await t.request('/l/fr/core/guide.mjs')).status,200);
+  assert.equal((await t.request('/l/fr/ags.mjs')).status,401);
 });

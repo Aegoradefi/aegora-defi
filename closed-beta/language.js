@@ -9,7 +9,7 @@
   try {
     const saved = localStorage.getItem(key);
     if (current) localStorage.setItem(key, current);
-    else if (languages.includes(saved) && saved !== 'ko' && /^\/(?:ilo\/|operator\/)?$/.test(pathname)) {
+    else if (languages.includes(saved) && saved !== 'ko' && /^\/(?:ilo\/|core\/|operator\/)?$/.test(pathname)) {
       location.replace(target(saved));
       return;
     }

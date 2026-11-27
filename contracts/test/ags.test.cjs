@@ -145,7 +145,7 @@ test('independent AGS projects on BOT',async t=>{
     }
     const el=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
     globalThis.document={getElementById:el,createElement:()=>new Element()};
-    globalThis.location=new URL('https://example.test/ko/ilo/?project='+p.target+'&ref='+b.address);
+    globalThis.location=new URL('https://example.test/ko/ilo/?project='+p.target+'&recommId='+b.address);
     globalThis.history={replaceState(){}};
     globalThis.window={addEventListener:(name,fn)=>{handlers[name]=fn;},AegoraAccount:{provider:rpc,address:e.address,chainId:677n}};
     globalThis.AegoraChains={bot:{id:677n,assets:[{address:stable}],explorer:'https://example.test'}};
@@ -161,6 +161,12 @@ test('independent AGS projects on BOT',async t=>{
       await until(()=>el('join').textContent==='프로젝트 가입' && !el('join').disabled);
       await el('join').onclick();
       assert.equal(await hub.referrerOf(e.address),b.address);
+      const share=new URL(el('shareProject').href);
+      assert.equal(share.pathname,'/ko/core/');
+      assert.equal(share.searchParams.get('ref'),e.address);
+      assert.equal(share.searchParams.get('project'),p.target);
+      assert.equal(share.searchParams.has('recommId'),false);
+      assert.equal(el('community-box').hidden,false);
       el('amount').value='120';el('amount').oninput();
       await until(()=>el('action').textContent==='입력 금액 승인'&&!el('action').disabled);
       await el('action').onclick();await until(()=>el('action').textContent==='ilo'&&!el('action').disabled);

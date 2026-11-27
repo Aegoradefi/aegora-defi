@@ -1,0 +1,9 @@
+.member-hero{background:radial-gradient(ellipse at 90% 55%,#12526c,transparent 55%),#091c32;color:white;border-radius:16px;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:clamp(1.2rem,4vw,2.1rem)}
+.member-hero small{color:#77e5eb;letter-spacing:.12em;font-weight:700}.member-hero h1{margin:.15rem 0 .4rem;line-height:1.2;font-size:clamp(1.8rem,4vw,2.7rem)}
+.member-hero a{color:#c7f7ff}.member-hero img{border-radius:22%;transform:rotate(-6deg);max-width:22%;height:auto}
+#ilo h2{margin:.15rem 0 .65rem;font-size:1.35rem}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.6rem;margin:1rem 0}
+.metrics div,.community{background:#f1f7fa;border:1px solid #d5e5ec;border-radius:.7rem;padding:.85rem}
+.metrics strong,.metrics small{display:block;overflow-wrap:anywhere}.community{margin:1.1rem 0}.community p{color:var(--slate);margin:.4rem 0}
+.invite-url{padding:.7rem;background:white;border:1px solid var(--border);border-radius:.5rem;overflow-wrap:anywhere;user-select:all}
+.community .actions{margin-top:.6rem}#share-status:empty{display:none}
+@media(max-width:42rem){#panel .fields{grid-template-columns:minmax(0,1fr)}#mode{width:100%}.community button{flex:1}}

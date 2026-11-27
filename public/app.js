@@ -89,14 +89,14 @@ $('#rail').innerHTML=[
   ['dashboard','stake','swap','reward'].map(nav).join(''),
   beta ? nav('intake')+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
   '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
-  ['gov','activity'].map(nav).join(''), beta ? '<a href="/ilo/" class="nav">'+icon('coins')+'1차 ILO 모집</a>' : '', '</nav>',
+  ['gov','activity'].map(nav).join(''), document.documentElement.dataset.program==='3' ? '<a href="/core/" class="nav">'+icon('book')+'참여 센터</a>' : '', beta ? '<a href="/ilo/" class="nav">'+icon('coins')+'1차 ILO 모집</a>' : '', '</nav>',
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
   !developerView ? '' : beta ? ['lab','console','bottest'].map(nav).join('') : '<a href="contract.html" class="nav">'+icon('lab')+'테스트 콘솔</a>'+
   '<a href="bot-test.html" class="nav">'+icon('lab')+'BOT 발행·ILO 테스트</a>', developerView ? '</nav>' : '',
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
 ].join('');
 $('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
-  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"><span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span></a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+'</div>'}
+  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(document.documentElement.dataset.program==='3'?'<a class="beta-ilo" href="/core/">참여 센터</a>':beta?'<a class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"><span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span></a>':'')+'<span class="mode">'+(beta?'1차 사전 참여':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+'</div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function action(k,title,sub,act,color=''){return '<button class="actionrow" data-action="'+act+'"><span class="actionicon '+color+'">'+icon(k)+'</span><span class="actiontext"><strong>'+title+'</strong><small>'+sub+'</small></span>'+icon('right')+'</button>'}

@@ -119,6 +119,11 @@ export default {async fetch(req,env) {
   if(path.includes('%')||path.includes('//')||path.includes('\\'))return json(null,404);
   if(path.startsWith('/auth/'))return auth(req,env,url);
   if(!['GET','HEAD'].includes(req.method))return json(null,405);
+  if(/^\/(?:ko\/|zh\/|ja\/|fr\/|ru\/)?core\/?$/.test(path)) {
+    if(!path.endsWith('/')) { url.pathname += '/'; return Response.redirect(url.href,302); }
+    return env.ASSETS.fetch(req);
+  }
+  if(path==='/core/core.css' || /^\/l\/(ko|zh|ja|fr|ru)\/core\/(guide|invite)\.mjs$/.test(path)) return env.ASSETS.fetch(req);
   if(publicFile(path))return env.ASSETS.fetch(req);
   const locale=path.match(/^\/(ko|zh|ja|fr|ru)(?:\/|$)/)?.[1]||'ko';
   const session=await readSession(req,env);

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#091b31"><title>참여 센터 · Aegora</title>
+  <link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/core/core.css">
+  <script type="module" src="/core/guide.mjs"></script>
+</head>
+<body>
+<header class="mast"><div class="wrap top"><a class="brand" href="/"><img src="/aegora-hex.png" width="38" height="38" alt="">AEGORA</a><a class="home" href="/#dashboard">대시보드</a></div></header>
+<main class="wrap">
+  <section class="banner">
+    <div><span class="network">BOT CHAIN</span><h1>참여 센터</h1><p>초대 정보를 확인하고 나에게 맞는 참여 방식을 선택하세요.</p></div>
+    <div class="orbit" aria-hidden="true"><img src="/aegora-hex.png" alt="" width="120" height="120"></div>
+  </section>
+  <nav class="steps" aria-label="참여 순서">
+    <button type="button" data-step="invite" aria-controls="invite" aria-current="step"><b>01</b> 초대 확인</button>
+    <button type="button" data-step="choose" aria-controls="choose"><b>02</b> 참여 선택</button>
+    <button type="button" data-step="share" aria-controls="share"><b>03</b> 초대 공유</button>
+  </nav>
+  <section class="sheet" id="invite" aria-labelledby="invite-title">
+    <h2 id="invite-title">가입 경로</h2>
+    <div class="route"><span class="dot"></span><div><strong id="invite-state">추천인 없이 시작</strong><p id="invite-copy">추천인 없이 가입하면 내 지갑이 독립 프로젝트의 설립자가 됩니다.</p><code id="invite-address" hidden></code></div></div>
+    <p id="invalid" class="error" role="alert" hidden>초대 주소를 확인하세요. 새 초대 링크를 요청해 주세요.</p>
+    <button id="choose-next" class="primary" type="button">참여 방식 보기</button>
+  </section>
+  <section class="sheet" id="choose" aria-labelledby="choose-title" hidden>
+    <h2 id="choose-title">참여 방식</h2>
+    <div class="choices">
+      <label><input type="radio" name="method" value="ilo" checked><span><strong>ILO 참여</strong><small>USDT 납입 · AGS 발행</small></span></label>
+      <label><input type="radio" name="method" value="stake"><span><strong>일반 스테이킹</strong><small>USDT 또는 AGR 예치</small></span></label>
+    </div>
+    <dl id="ilo-terms"><div><dt>최소 참여 금액</dt><dd>100 USDT</dd></div><div><dt>모집 단계</dt><dd>10단계 · 각 6개월</dd></div><div><dt>교환 시점</dt><dd>납입 후 5년 · AGS → AGR</dd></div></dl>
+    <fieldset id="estimate"><legend>단계별 AGS 계산</legend>
+      <label>모집 단계<select id="estimate-stage"><option value="1">1 / 10</option><option value="2">2 / 10</option><option value="3">3 / 10</option><option value="4">4 / 10</option><option value="5">5 / 10</option><option value="6">6 / 10</option><option value="7">7 / 10</option><option value="8">8 / 10</option><option value="9">9 / 10</option><option value="10">10 / 10</option></select></label>
+      <label>납입액 · USDT<input id="estimate-paid" inputmode="decimal" value="120" autocomplete="off" maxlength="22"></label>
+      <div><small>예상 발행량</small><output id="estimate-units" for="estimate-stage estimate-paid" aria-live="polite"></output></div>
+    </fieldset>
+    <dl id="stake-terms" hidden><div><dt>개방 조건</dt><dd>누적 60,000 USDT 또는 3단계</dd></div><div><dt>예치 기간</dt><dd>30일</dd></div><div><dt>출금 수수료</dt><dd>원금의 5%</dd></div></dl>
+    <p class="subtle">지갑에서 사용 한도 승인과 참여 거래를 각각 확인합니다.</p>
+    <a id="participate" hidden class="primary" href="/ilo/">참여 화면 열기</a>
+    <p class="availability" data-pending hidden>메인넷 모집 계약 연결 대기</p>
+  </section>
+  <section class="sheet" id="share" aria-labelledby="share-title" hidden>
+    <h2 id="share-title">내 초대 링크</h2>
+    <p>가입한 지갑으로 참여 화면을 열면 내 프로젝트의 초대 링크를 복사하거나 공유할 수 있습니다.</p>
+    <dl><div><dt>직접 추천</dt><dd>3%</dd></div><div><dt>2대 추천</dt><dd>2%</dd></div></dl>
+    <p class="subtle">추천수당은 해당 프로젝트의 ILO 납입액을 기준으로 적립됩니다.</p>
+    <a id="member" hidden class="primary" href="/ilo/">내 참여 화면 열기</a>
+    <p class="availability" data-pending hidden>메인넷 모집 계약 연결 대기</p>
+  </section>
+</main>
+<footer class="wrap">Aegora Protocol</footer>
+</body></html>

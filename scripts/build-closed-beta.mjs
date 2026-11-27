@@ -46,7 +46,14 @@ try {
     ['/'+path, '/'+path+'.html', '/'+path+'/'].map(url => url+' /#'+view+' 302'));
   await writeFile(join(stage,'_redirects'),redirects.join('\n')+'\n');
   await writeFile(join(stage,'404.html'),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>Aegora</title><p>페이지를 찾을 수 없습니다. <a href="/">대시보드로 이동</a></p></html>');
+  if (projects && !cfg.hub) {
+    const guide=join(stage,'core/index.html');
+    await writeFile(guide,(await readFile(guide,'utf8')).replace('<html lang="ko"','<html data-pending lang="ko"'));
+  }
   await buildLocales(stage);
+  if (!projects) {
+    for (const locale of ['', 'ko/', 'fr/', 'ja/', 'ru/', 'zh/']) await rm(join(stage,locale,'core'),{recursive:true,force:true});
+  }
   await rm(output,{recursive:true,force:true});
   await rename(stage,output);
 } finally { await rm(stage,{recursive:true,force:true}); }
