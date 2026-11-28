@@ -1,12 +1,16 @@
 import {readSale, phase, decision} from './sale.mjs';
 
 const el = id => document.getElementById(id);
-const chain = AegoraChains.bot;
+const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
+const routes = {'bot-usdt':AegoraChains.bot,'pol-usdc':AegoraChains.polygon};
+let selected, chain, symbol, config, cfg, reader, account, loaded;
+let busy=false, serial=0, sessionVersion=0;
+const pending = new URL(location.href).searchParams.get('asset');
 const amount = el('amount'), action = el('action');
 const fmt = (value,places) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:places}).format(ethers.formatUnits(value,places));
 const date = value => new Date(Number(value)*1000).toLocaleString(document.documentElement.lang,{timeZone:'UTC',hourCycle:'h23'})+' UTC';
 const connection=window.AegoraAccount;
-let cfg,reader,account,loaded,busy=false,serial=0,timer;
+
 function quantity() {
   const raw=amount.value.trim();
   const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
@@ -28,6 +32,7 @@ function showTerms(rows) {
 function paint() {
   const s=loaded, n=quantity();
   if (!s) {
+    if (!chain) return;
     el('quote').textContent=n ? fmt(n*2000000000n/12000000n,9) : '—';
     return;
   }
@@ -36,14 +41,16 @@ function paint() {
   amount.disabled=busy;
   el('quote').textContent=n ? fmt(n*s.gsAgrPerLot/s.usdtPerLot,9) : '—';
   const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],['정산 기한',date(s.settleBy)],
-    ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' USDT'],
-    ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' USDT'],
-    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' USDT = '+fmt(s.gsAgrPerLot,9)+' gsAGR']];
-  if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' USDT'],
+    ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol],
+    ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' '+symbol],
+    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' gsAGR']];
+  if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' '+symbol],
     ['보유 gsAGR',fmt(s.receipts,9)],['정산 후 청구할 gsAGR',p==='환불 가능'?'0':fmt(s.credit,9)]);
   rows.push(['ILO 계약',cfg.sale],['gsAGR 계약',cfg.gsAGR]); showTerms(rows);
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
-  action.textContent=label; action.disabled=busy || !op;
+  const needsNetwork = connection.address && !account;
+  action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
+  action.disabled = busy || (!!account && !op);
 }
 function clear(message) {
   loaded=null; action.disabled=true;amount.disabled=true;el('terms').hidden=true;
@@ -56,7 +63,7 @@ async function refresh(message) {
   try {
     const s=await readSale(reader,cfg,chain,who);
     if (tag!==serial) return;
-    loaded=s; paint();status(message || (who?'연결한 주소의 참여 내역입니다.':'참여하려면 토큰포켓을 연결하고 BOT 메인넷을 선택해 주세요.'));
+    loaded=s; paint();status(message || (who?'연결한 주소의 참여 내역입니다.':chain.name+' · '+ '지갑 연결'));
   } catch (err) {
     if (tag===serial) { clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요'; }
   }
@@ -64,18 +71,25 @@ async function refresh(message) {
 async function wallet() {
   const injected=connection.provider;
   if (!injected || connection.address!==account) throw Error('토큰포켓 계정을 다시 확인해 주세요.');
-  if (BigInt(await injected.request({method:'eth_chainId'}))!==chain.id) throw Error('토큰포켓에서 BOT 메인넷을 선택해 주세요.');
+  if (BigInt(await injected.request({method:'eth_chainId'}))!==chain.id) throw Error('참여 네트워크를 확인해 주세요.');
   return new ethers.BrowserProvider(injected,undefined,{cacheTimeout:-1});
 }
 function assertSession(who,tag) {
-  if (account!==who || tag!==serial) throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
+  if (account!==who || tag!==sessionVersion) throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
 }
 action.onclick=async()=>{
-  if (busy || !account || !loaded) return;
-  const who=account, tag=serial, n=quantity();
+  if (busy || !loaded || !chain) return;
+  if (!connection.address) { await connection.connect(); return; }
+  if (!account) {
+    try { await connection.switchNetwork(chain.id); }
+    catch { status(chain.name+' · '+'참여 네트워크를 확인해 주세요.'); }
+    return;
+  }
+  const who=account, tag=sessionVersion, n=quantity();
   const expected=decision(loaded,n)[0];
   if (!expected) return;
-  busy=true; paint();showTx(null);
+  busy=true; serial++; paint(); showTx(null);
+  for (const tab of tabs) tab.disabled=true;
   let result;
   try {
     const provider=await wallet(), signer=await provider.getSigner(who);
@@ -96,34 +110,68 @@ action.onclick=async()=>{
     if (BigInt(await provider.send('eth_chainId',[]))!==chain.id ||
         ethers.getAddress((await provider.send('eth_accounts',[]))[0])!==who) throw Error('토큰포켓 연결을 다시 확인해 주세요.');
     assertSession(who,tag);
-    const tx=await method(...args,{chainId:chain.id}); showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');
+    const tx=await method(...args,{chainId:chain.id});
+    if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={approve:'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
       subscribe:'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',claimRewards:'gsAGR 발행이 확인됐습니다.',
-      refund:'USDT 환불이 확인됐습니다.'}[expected];
+      refund:symbol+ ' ' + '환불이 확인됐습니다.'}[expected];
   } catch(err) { result=err.shortMessage || err.message; }
-  finally { busy=false; await refresh(account===who?result:undefined); }
+  finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
 };
 amount.addEventListener('input',paint);
 function accountChanged() {
-  account=connection.chainId===chain.id ? connection.address : null;
-  serial++;
+  account=chain && connection.chainId===chain.id ? connection.address : null;
+  sessionVersion++; serial++;
   showTx(null);
-  if (reader) refresh();
+  if (reader && !busy) void refresh();
+}
+function select(id, updateUrl=false) {
+  if (busy || !tabs.some(tab=>tab.id===id)) return;
+  if (reader) reader.destroy();
+  if (selected!==id) amount.value='';
+  selected=id; chain=routes[id]; symbol=id==='bot-usdt'?'USDT':id==='pol-usdc'?'USDC':'ATH';
+  cfg=config?.[id]; reader=null; loaded=null; amount.disabled=false;
+  accountChanged();
+  for (const tab of tabs) {
+    const active=tab.id===id;
+    tab.setAttribute('aria-selected',String(active)); tab.tabIndex=active?0:-1;
+  }
+  el('asset-panel').setAttribute('aria-labelledby',id);
+  el('network-name').textContent=(chain?.name || 'Polygon PoS')+' · '+symbol;
+  for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
+  el('stable-form').hidden=!chain; el('ath-note').hidden=!!chain;
+  el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
+  if (updateUrl) {
+    const url=new URL(location.href); url.searchParams.set('asset',id); history.replaceState(null,'',url);
+  }
+  if (!chain) { el('phase').textContent='준비 중'; return; }
+  el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
+  action.textContent='납입 계약 미연결';
+  status('납입 계약이 연결되면 이 화면에서 참여할 수 있습니다.');
+  paint();
+  if (cfg?.sale && cfg?.gsAGR) {
+    reader=new ethers.JsonRpcProvider(chain.rpc);
+    void refresh();
+  }
+}
+for (const [index,tab] of tabs.entries()) {
+  tab.onclick=()=>select(tab.id,true);
+  tab.onkeydown=event=>{
+    const next={ArrowRight:(index+1)%3,ArrowLeft:(index+2)%3,Home:0,End:2}[event.key];
+    if (next===undefined || busy) return;
+    event.preventDefault();tabs[next].focus();select(tabs[next].id,true);
+  };
 }
 window.addEventListener('aegora:account',accountChanged);
-accountChanged();
+select(tabs.some(tab=>tab.id===pending)?pending:'bot-usdt');
 connection.paint();
 async function init() {
   const response=await fetch('/ilo-config.json',{cache:'no-store'});
   if (!response.ok) throw Error('모집 설정을 확인할 수 없습니다.');
-  cfg=await response.json();
-  if (cfg.sale===null && cfg.gsAGR===null) return;
-  cfg={sale:ethers.getAddress(cfg.sale),gsAGR:ethers.getAddress(cfg.gsAGR)};
-  reader=new ethers.JsonRpcProvider(chain.rpc);
-  await refresh();
-  timer=setInterval(()=>{if(!busy && !document.hidden) refresh();},30000);
-  window.addEventListener('pagehide',()=>clearInterval(timer),{once:true});
+  config=await response.json();
+  select(selected);
 }
-init().catch(err=>{clear(err.message);el('phase').textContent='연결 확인 필요';});
+init().catch(err=>{if (chain) {clear(err.message);el('phase').textContent='연결 확인 필요';}});
+setInterval(()=>{if(reader && !busy && !document.hidden) void refresh();},30000);

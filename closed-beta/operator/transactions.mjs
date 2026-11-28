@@ -28,13 +28,15 @@ export async function network(provider) {
   const [u,f,d]=await Promise.all([provider.getCode(USDT),provider.getCode(FACTORY),new ethers.Contract(USDT,tokenABI,provider).decimals()]);
   if(u==='0x'||f==='0x'||d!==6n)throw Error('BOT USDT 또는 BDEX V2 팩토리를 확인할 수 없습니다.');
 }
-export async function deployed(provider,hash,artifact,previousInitHash) {
+export async function deployed(provider,hash,artifact,previousInitHashes=[],constructorBytes=0) {
   if(!ethers.isHexString(hash,32))throw Error('배포 거래 해시를 확인해 주세요.');
   const [tx,r]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)]);
   if(!r)throw Error('배포 거래의 블록 확인을 기다리고 있습니다. 이전 거래를 확인한 뒤 다시 검토하세요.');
+  const originalInit=tx && tx.data.length>2+2*constructorBytes
+    ? tx.data.slice(0,tx.data.length-2*constructorBytes) : null;
   if(!tx || tx.chainId!==chainId || tx.to!==null ||
      (!tx.data.toLowerCase().startsWith(artifact.bytecode.toLowerCase()) &&
-      !(previousInitHash && ethers.keccak256(tx.data)===previousInitHash)))throw Error('해당 버전의 BOT 계약 배포 거래인지 확인해 주세요.');
+      !(originalInit && previousInitHashes.includes(ethers.keccak256(originalInit)))))throw Error('해당 버전의 BOT 계약 배포 거래인지 확인해 주세요.');
   if(r.status!==1)throw Object.assign(Error('이 배포 거래는 실패했습니다.'),{failedReceipt:true});
   if(!r.contractAddress || await provider.getCode(r.contractAddress)==='0x')throw Error('배포된 계약 코드를 찾을 수 없습니다.');
   return new ethers.Contract(r.contractAddress,artifact.abi,provider);

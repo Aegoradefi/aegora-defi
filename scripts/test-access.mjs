@@ -37,15 +37,20 @@ async function challenge(t,w){
   return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
 }
 
-test('every direct visit before login returns only the localized sign-in screen',async()=>{
+test('only ILO pages and their dependencies are published',async()=>{
   const t=fixture();
-  for(const path of ['/','/fr/ilo/','/ru/operator/','/contract.html','/ko/']){
-    const resp=await t.request(path),text=await resp.text();
-    assert.match(text,/data-signin/);assert.doesNotMatch(text,/id="ilo"|id="rail"|deploy-artifacts/);
-    assert.match(resp.headers.get('Cache-Control'),/no-store/);
+  for(const path of ['/','/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
+    const response=await t.request(path);
+    assert.equal(response.status,200);
+    assert.match(await response.text(),/id="ilo-title"/);
+    assert.match(response.headers.get('Cache-Control'),/no-store/);
   }
-  for(const path of ['/l/ko/app.js','/operator/deploy-artifacts.json','/l/fr/developer.js'])
-    assert.equal((await t.request(path)).status,401);
+  const before=t.calls.length;
+  for(const path of ['/dashboard/','/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
+    '/l/ko/app.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){
+    assert.equal((await t.request(path)).status,404);
+  }
+  assert.equal(t.calls.length,before);
 });
 test('domain-bound challenge, real wallet signature, session expiry and logout',async()=>{
   const t=fixture(),w=ethers.Wallet.createRandom(),c=await challenge(t,w);
@@ -58,13 +63,13 @@ test('domain-bound challenge, real wallet signature, session expiry and logout',
   assert.equal((await t.api('verify',c.body,c.cookie)).status,401);
   assert.equal((await t.request('/ilo-config.json',{headers:{Cookie:cookie}})).status,200);
   for(const path of ['/operator/','/ja/operator/index.html','/operator/deploy-artifacts.json','/l/ko/lab.js','/l/fr/developer.js','/scenarios.js','/contract.html','/regression'])
-    assert.equal((await t.request(path,{headers:{Cookie:cookie}})).status,403);
+    assert.equal((await t.request(path,{headers:{Cookie:cookie}})).status,404);
   await t.api('logout',{},cookie);assert.equal((await t.api('status',{},cookie)).status,401);
   const expired='0'.repeat(64);
   await t.binding.get(expired).fetch('https://internal/put',{method:'POST',body:JSON.stringify({kind:'session',origin,address:developer,chainId:'677',expiry:Date.now()-1})});
   assert.equal((await t.api('status',{},'__Host-aegora_session='+expired)).status,401);
 });
-test('an invalid signature never grants access; developer resources use only the verified server address',async()=>{
+test('an invalid signature never grants access; private resources stay unavailable for every account',async()=>{
   const t=fixture(),w=ethers.Wallet.createRandom(),c=await challenge(t,w);
   assert.equal((await t.api('verify',{...c.body,signature:null,address:developer},c.cookie)).status,401);
   const challengeOther=await t.api('challenge',{address:developer,chainId:'9999999'});
@@ -73,6 +78,6 @@ test('an invalid signature never grants access; developer resources use only the
   const key='b'.repeat(64); // Seed a verified role fixture without using the production wallet.
   await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({kind:'session',origin,address:developer,chainId:'677',expiry:Date.now()+10000})});
   const path='/l/ja/developer.js';
-  assert.equal((await t.request(path,{headers:{Cookie:'__Host-aegora_session='+key}})).status,200);
-  assert.equal((await t.request(path,{headers:{'X-Wallet-Address':developer}})).status,401);
+  assert.equal((await t.request(path,{headers:{Cookie:'__Host-aegora_session='+key}})).status,404);
+  assert.equal((await t.request(path,{headers:{'X-Wallet-Address':developer}})).status,404);
 });

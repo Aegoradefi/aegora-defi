@@ -1,4 +1,5 @@
 export const saleABI = [
+  'function paymentToken() view returns(address)',
   'function USDT() view returns(address)', 'function gsAGR() view returns(address)', 'function agr() view returns(address)',
   'function sponsor() view returns(address)', 'function finalized() view returns(bool)',
   'function startsAt() view returns(uint64)', 'function endsAt() view returns(uint64)', 'function settleBy() view returns(uint64)',
@@ -16,26 +17,30 @@ const receiptABI = ['function issuer() view returns(address)','function agr() vi
 
 export async function readSale(provider, cfg, chain, account) {
   const sale = new ethers.Contract(cfg.sale,saleABI,provider);
-  const token = new ethers.Contract(chain.assets[0].address,tokenABI,provider);
+  const symbol = chain.id === 677n ? 'USDT' : chain.id === 137n ? 'USDC' : null;
+  const asset = chain.assets.find(asset => asset.symbol === symbol);
+  if (!symbol || !asset) throw Error('참여 네트워크를 확인해 주세요.');
+  const token = new ethers.Contract(asset.address,tokenABI,provider);
   const receipt = new ethers.Contract(cfg.gsAGR,receiptABI,provider);
   const network = await provider.getNetwork();
-  if (network.chainId !== chain.id) throw Error('BOT 메인넷을 선택해 주세요.');
+  if (network.chainId !== chain.id) throw Error('참여 네트워크를 확인해 주세요.');
   const block = await provider.getBlock('latest');
   if (!block) throw Error('최근 블록을 조회할 수 없습니다.');
   const options = {blockTag:block.number};
   const [usdt, gsAGR, agr, issuer, backing, usdtDecimals, receiptDecimals] = await Promise.all([
-    sale.USDT(options), sale.gsAGR(options), sale.agr(options), receipt.issuer(options), receipt.agr(options),
+    (chain.id === 677n ? sale.USDT(options) : sale.paymentToken(options)), sale.gsAGR(options), sale.agr(options), receipt.issuer(options), receipt.agr(options),
     token.decimals(options), receipt.decimals(options)
   ]);
   if (usdt !== token.target || gsAGR !== receipt.target || issuer !== sale.target || agr !== backing ||
-      usdtDecimals !== 6n || receiptDecimals !== 9n) throw Error('ILO·USDT·gsAGR 계약 연결을 확인할 수 없습니다.');
+      usdtDecimals !== 6n || receiptDecimals !== 9n) throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
   const names = ['sponsor','finalized','startsAt','endsAt','settleBy','MIN_PER_CALL','MAX_PER_ADDRESS',
     'SOFT_CAP','HARD_CAP','usdtPerLot','gsAgrPerLot','treasury','totalRaised'];
   const values = await Promise.all(names.map(name=>sale[name](options)));
-  const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), now:BigInt(block.timestamp),sale,token,receipt};
+  const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt};
   if(s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n ||
-     s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4' ||
-     s.startsAt!==1796428800n || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
+     (chain.id===677n && s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4') ||
+     s.treasury===ethers.ZeroAddress ||
+     ![1795824000n,1796428800n].includes(s.startsAt) || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
       sale.contributed(account,options), sale.rewardCredit(account,options), sale.refunded(account,options),
@@ -54,12 +59,12 @@ export function phase(s) {
 export function decision(s, amount) {
   const p=phase(s);
   if (p==='정산 완료' && s.credit>0n) return ['claimRewards','gsAGR 발행받기'];
-  if (p==='환불 가능' && s.contributed>0n && !s.refunded) return ['refund','USDT 환불받기'];
+  if (p==='환불 가능' && s.contributed>0n && !s.refunded) return ['refund',s.symbol+' '+ '환불받기'];
   if (p!=='모집 중') return [null,p];
   if (!amount) return [null,'참여 금액 입력'];
   if (amount<s.MIN_PER_CALL || amount+s.contributed>s.MAX_PER_ADDRESS || amount+s.totalRaised>s.HARD_CAP)
     return [null,'참여 한도를 확인하세요'];
-  if (s.balance<amount) return [null,'USDT 잔액 부족'];
+  if (s.balance<amount) return [null,s.symbol+' '+ '잔액 부족'];
   if (s.allowance<amount) return s.allowance>0n ? ['reset','기존 승인 초기화'] : ['approve','입력 금액 승인'];
   return ['subscribe','ILO 참여하기'];
 }

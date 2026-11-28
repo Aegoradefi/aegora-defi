@@ -56,7 +56,7 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   await rpc.request({method:'evm_setAccountCode',params:[ops.FACTORY,await provider.getCode(factoryFixture.target)]});
   const factory=factoryFixture.attach(ops.FACTORY);
   await ops.network(provider);
-  const start=Date.parse('2026-12-05T00:00:00Z')/1000;
+  const start=Date.parse('2026-11-28T00:00:00Z')/1000;
   const end=Date.parse('2027-02-05T00:00:00Z')/1000,deadline=end+86400;
   assert.equal(ops.saleEnd,end);
   const launch=await deploy('ClosedBetaLaunch',gate.target,...ops.terms({pool:'50',grace:'1'},start-1));
@@ -93,7 +93,7 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   const sale=ilo.connect(alice);
   globalThis.ethers=ethers;
   const {readSale,phase,decision}=await import('../../closed-beta/sale.mjs');
-  const cfg={sale:ilo.target,gsAGR:receipt.target},chain={id:677n,assets:[{address:usdtAddress}]};
+  const cfg={sale:ilo.target,gsAGR:receipt.target},chain={id:677n,assets:[{address:usdtAddress,symbol:'USDT'}]};
   const view=()=>readSale(provider,cfg,chain,alice.address);
   assert.equal(phase(await view()),'모집 준비 중');
   await assert.rejects(readSale(provider,{...cfg,gsAGR:agr.target},chain,alice.address));
@@ -156,4 +156,70 @@ test('BOT ILO lifecycle with backed gsAGR and escrow refunds', async t => {
   assert.equal(await nft.balanceOf(alice.address),50n);
   await mined(ilo.releaseUnusedRewards());
   assert.equal(await agr.balanceOf(ilo.target),0n);
+});
+
+
+test('Polygon USDC subscription, same-asset refund, funded settlement and gsAGR claim', async t => {
+  const polygon = {...contracts,...require('../operator/compile.cjs').compile(true)};
+  const rpc = ganache.provider({chain:{chainId:137,hardfork:'shanghai',time:new Date('2026-11-28T01:00:00Z')},
+    miner:{timestampIncrement:0},wallet:{deterministic:true},logging:{quiet:true}});
+  const provider=new ethers.BrowserProvider(rpc,undefined,{cacheTimeout:-1,pollingInterval:20});
+  t.after(async()=>{provider.destroy();await rpc.disconnect();});
+  const [owner,buyer]=await Promise.all([0,1].map(i=>provider.getSigner(i)));
+  const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
+  const factory='0x5757371414417b8C6CAad45bAeF941aBc7d3Ab32';
+  const end=1801785600;
+  const mined=async tx=>(await tx).wait();
+  async function deploy(name,...args){
+    return (await new ethers.ContractFactory(polygon[name].abi,polygon[name].bytecode,owner).deploy(...args)).waitForDeployment();
+  }
+  const tokenFixture=polygon.SettlementTestToken;
+  await rpc.request({method:'evm_setAccountCode',params:[stable,tokenFixture.runtime]});
+  const usdc=new ethers.Contract(stable,tokenFixture.abi,owner);
+  const backing='0x000000000000000000000000000000000000A610';
+  await rpc.request({method:'evm_setAccountCode',params:[backing,tokenFixture.runtime]});
+  const agr=new ethers.Contract(backing,tokenFixture.abi,owner);
+  await mined(usdc.setDecimals(6));await mined(agr.setDecimals(9));
+  const v2=await deploy('Factory',owner.address);
+  await rpc.request({method:'evm_setAccountCode',params:[factory,await provider.getCode(v2.target)]});
+  const settle=await deploy('PolygonInventorySettlement',agr.target,owner.address);
+  await assert.rejects(deploy('ClosedBetaLaunch',settle.target,5000,end+86400));
+  const launch=await deploy('PolygonILOLaunch',settle.target,5000,end+86400,200_000_000n,200_000_000n);
+  const sale=new ethers.Contract(await launch.sale(),polygon.BotGsAGRILO.abi,buyer);
+  const receipt=new ethers.Contract(await launch.gsAGR(),polygon.ILOGsAGR.abi,buyer);
+  const cfg={sale:sale.target,gsAGR:receipt.target};
+  const chain={id:137n,assets:[{symbol:'USDT',address:ethers.ZeroAddress},{symbol:'USDC',address:stable}]};
+  const {readSale,decision}=await import('../../closed-beta/sale.mjs');
+  globalThis.ethers=ethers;
+  const view=()=>readSale(provider,cfg,chain,buyer.address);
+  await assert.rejects(settle.connect(buyer).bindSale.staticCall(sale.target));
+  await mined(settle.bindSale(sale.target));
+  await assert.rejects(settle.bindSale.staticCall(sale.target));
+  await assert.rejects(settle.connect(buyer).depositDirect.staticCall(ethers.id('direct'),100_000_000n));
+  assert.equal(await sale.paymentToken(),stable);
+  await assert.rejects(sale.USDT());
+  await mined(agr.mint(owner.address,100_000_000_000n));
+  await mined(agr.approve(sale.target,await sale.rewardBudget()));
+  await mined(sale.connect(owner).fundRewards());
+  await mined(usdc.mint(buyer.address,200_000_000n));
+  assert.equal(decision(await view(),100_000_000n)[0],'approve');
+  await mined(usdc.connect(buyer).approve(sale.target,200_000_000n));
+  await mined(sale.subscribe(ethers.id('part1'),100_000_000n));
+  assert.equal((await view()).symbol,'USDC');
+  await assert.rejects(readSale(provider,cfg,{...chain,assets:[{symbol:'USDC',address:agr.target}]},buyer.address));
+  const snapshot=await rpc.request({method:'evm_snapshot',params:[]});
+  await rpc.request({method:'evm_setTime',params:[end*1000]});
+  await rpc.request({method:'evm_mine',params:[]});
+  assert.equal(decision(await view(),0n)[0],'refund');
+  await mined(sale.refund());
+  assert.equal(await usdc.balanceOf(buyer.address),200_000_000n);
+  await rpc.request({method:'evm_revert',params:[snapshot]});
+  await mined(sale.subscribe(ethers.id('part2'),100_000_000n));
+  await assert.rejects(sale.finalize.staticCall());
+  await mined(agr.approve(settle.target,await settle.quote(100_000_000n)));
+  await mined(sale.finalize({gasLimit:7_500_000}));
+  assert.equal(await usdc.balanceOf(owner.address),100_000_000n);
+  assert.equal(decision(await view(),0n)[0],'claimRewards');
+  await mined(sale.claimRewards());
+  assert.equal(await receipt.balanceOf(buyer.address),2n*await sale.quoteReward(100_000_000n));
 });

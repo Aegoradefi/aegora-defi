@@ -39,16 +39,16 @@ interface IILOV2Pair is IERC20 {
     function mint(address to) external returns (uint256);
 }
 
-/// @notice BOT-only initial liquidity offering. Each subscription is escrowed until a single
+/// @notice Single-chain, pre-funded stablecoin ILO. Each subscription is escrowed until a single
 /// transaction funds the canonical treasury, obtains its AGR, and deposits both assets in a V2 pair.
-contract BotGsAGRILO is IBotILO, ReentrancyGuard {
+contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    IERC20 public constant USDT = IERC20(BotNetwork.USDT);
+    IERC20 public immutable paymentToken;
     uint256 public constant MIN_PER_CALL = 100e6;
     uint256 public constant MAX_PER_ADDRESS = 50_000e6;
-    uint256 public constant SOFT_CAP = 50_000e6;
-    uint256 public constant HARD_CAP = 200_000e6;
+    uint256 public immutable SOFT_CAP;
+    uint256 public immutable HARD_CAP;
     uint256 public constant NFT_UNIT = 1_000e6;
     uint256 public constant PRICE_TOLERANCE_BPS = 50;
     uint256 private constant _BPS = 10_000;
@@ -86,16 +86,28 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         ISenatorNFTMintable nft_,
         IMembershipReferrer membership_,
         uint16 poolBps_,
-        uint64 settleBy_
+        uint64 settleBy_,
+        uint256 softCap_,
+        uint256 hardCap_
     ) {
-        BotNetwork.requireBot();
+        address stable;
+        if (block.chainid == BotNetwork.CHAIN_ID) {
+            stable = BotNetwork.USDT;
+        } else if (block.chainid == 137) {
+            stable = 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359;
+        } else revert InvalidConfiguration();
+        if (softCap_ < MIN_PER_CALL || hardCap_ < softCap_ || hardCap_ > 200_000e6) revert InvalidConfiguration();
+        SOFT_CAP = softCap_;
+        HARD_CAP = hardCap_;
+        paymentToken = IERC20(stable);
         if (
             address(settlement_).code.length == 0 ||
             address(factory_).code.length == 0 ||
             address(receipt_).code.length == 0 ||
             address(nft_).code.length == 0 ||
             (address(membership_) != address(0) && address(membership_).code.length == 0) ||
-            settlement_.treasury() != DecemberOffering.TREASURY ||
+            (block.chainid == BotNetwork.CHAIN_ID && settlement_.treasury() != DecemberOffering.TREASURY) ||
+            settlement_.treasury() == address(0) ||
             settlement_.quote(usdtPerLot) != 1e9 ||
             poolBps_ == 0 ||
             poolBps_ >= _BPS ||
@@ -103,10 +115,10 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
             block.timestamp >= DecemberOffering.END
         ) revert InvalidConfiguration();
         if (
-            settlement_.USDT() != address(USDT) || receipt_.issuer() != address(this) ||
+            settlement_.USDT() != address(paymentToken) || receipt_.issuer() != address(this) ||
             receipt_.agr() != settlement_.agr() || receipt_.decimals() != 9 ||
             IERC20Metadata(settlement_.agr()).decimals() != 9 ||
-            IERC20Metadata(address(USDT)).decimals() != 6
+            IERC20Metadata(address(paymentToken)).decimals() != 6
         ) revert InvalidConfiguration();
         settlement = settlement_;
         treasury = settlement_.treasury();
@@ -119,6 +131,11 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         startsAt = DecemberOffering.START;
         endsAt = DecemberOffering.END;
         settleBy = settleBy_;
+    }
+
+    function USDT() external view returns (address) {
+        BotNetwork.requireBot();
+        return address(paymentToken);
     }
 
     /// @notice gsAGR base units owed for a USDT contribution (rounded down).
@@ -156,7 +173,7 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
             amount_ > HARD_CAP - totalRaised
         ) revert ContributionLimit();
         usedOrder[msg.sender][orderId_] = true;
-        _collect(USDT, amount_);
+        _collect(paymentToken, amount_);
         if (prior == 0) ++participantCount;
         contributed[msg.sender] = prior + amount_;
         totalRaised += amount_;
@@ -181,7 +198,7 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         uint256 poolUsdt = (totalRaised * poolBps) / _BPS;
         uint256 treasuryUsdt = totalRaised - poolUsdt;
         uint256 beforeAgr = agr.balanceOf(address(this));
-        USDT.forceApprove(address(settlement), treasuryUsdt);
+        paymentToken.forceApprove(address(settlement), treasuryUsdt);
         settlement.depositDirect(keccak256("BOT_ILO_FINALIZE"), treasuryUsdt);
         uint256 poolAgr = agr.balanceOf(address(this)) - beforeAgr;
         if (poolAgr == 0 || poolAgr != settlement.quote(treasuryUsdt)) revert InexactReceipt();
@@ -190,22 +207,22 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
     }
 
     function _addLiquidity(uint256 poolAgr_, uint256 poolUsdt_) private returns (address, uint256) {
-        address pairAddress = factory.getPair(address(agr), address(USDT));
+        address pairAddress = factory.getPair(address(agr), address(paymentToken));
         if (pairAddress == address(0))
-            pairAddress = factory.createPair(address(agr), address(USDT));
+            pairAddress = factory.createPair(address(agr), address(paymentToken));
         IILOV2Pair pair = IILOV2Pair(pairAddress);
         bool agrFirst = pair.token0() == address(agr);
         if (
-            pair.token0() != (agrFirst ? address(agr) : address(USDT)) ||
-            pair.token1() != (agrFirst ? address(USDT) : address(agr))
+            pair.token0() != (agrFirst ? address(agr) : address(paymentToken)) ||
+            pair.token1() != (agrFirst ? address(paymentToken) : address(agr))
         ) revert InvalidPool();
         (uint112 r0, uint112 r1, ) = pair.getReserves();
         if (pair.totalSupply() > 0) {
             _checkRatio(agrFirst ? r0 : r1, agrFirst ? r1 : r0, poolAgr_, poolUsdt_);
         }
-        _pay(USDT, pairAddress, poolUsdt_);
+        _pay(paymentToken, pairAddress, poolUsdt_);
         _pay(agr, pairAddress, poolAgr_);
-        _checkRatio(agr.balanceOf(pairAddress), USDT.balanceOf(pairAddress), poolAgr_, poolUsdt_);
+        _checkRatio(agr.balanceOf(pairAddress), paymentToken.balanceOf(pairAddress), poolAgr_, poolUsdt_);
         uint256 lpBefore = pair.balanceOf(treasury);
         uint256 lp = pair.mint(treasury);
         // A V2 pair can mint protocol fees to the same treasury during this call.
@@ -251,7 +268,7 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
         uint256 amount = contributed[msg.sender];
         if (amount == 0 || refunded[msg.sender]) revert NothingToClaim();
         refunded[msg.sender] = true;
-        _pay(USDT, msg.sender, amount);
+        _pay(paymentToken, msg.sender, amount);
         emit Refunded(msg.sender, amount);
     }
 
@@ -296,5 +313,14 @@ contract BotGsAGRILO is IBotILO, ReentrancyGuard {
             held - token_.balanceOf(address(this)) != amount_ ||
             token_.balanceOf(recipient_) - previous != amount_
         ) revert InexactReceipt();
+    }
+}
+
+// Retain the original BOT deployment constructor for integrations.
+contract BotGsAGRILO is StablecoinGsAGRILO {
+    constructor(IBotSettlement settlement_, IILOV2Factory factory_, IILOGsAGR receipt_,
+        ISenatorNFTMintable nft_, IMembershipReferrer membership_, uint16 poolBps_, uint64 settleBy_)
+        StablecoinGsAGRILO(settlement_,factory_,receipt_,nft_,membership_,poolBps_,settleBy_,50_000e6,200_000e6) {
+        BotNetwork.requireBot();
     }
 }

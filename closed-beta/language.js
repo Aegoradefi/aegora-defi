@@ -12,13 +12,7 @@
     if (current) localStorage.setItem(key, current);
     else if (languages.includes(saved)) preferred = saved;
   } catch { /* Wallet browsers may restrict storage. */ }
-  const relative = pathname.replace(prefix,'');
-  const dashboardHash = /^#(?:dashboard|stake|swap|reward|gov|activity|intake|lab|console|regression|bottest)$/.test(hash);
-  if (/^\/?(?:index\.html)?$/.test(relative) && dashboardHash && !(hash === '#stake' && /[?&](?:ref|recommId|project)=/.test(search))) {
-    location.replace('/'+preferred+'/dashboard/'+search+hash);
-    return;
-  }
-  if (!current && preferred !== 'ko' && /^\/(?:dashboard\/|ilo\/|operator\/)?$/.test(pathname)) {
+  if (!current && preferred !== 'ko' && /^\/(?:ilo\/)?$/.test(pathname)) {
     location.replace(target(preferred));
     return;
   }

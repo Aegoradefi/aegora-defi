@@ -1,6 +1,5 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 
-const developer = '0x585f1cb1b07e76cb012fe36e9f75c96467005aac';
 const duration = 30*60*1000;
 const challengeTTL = 5*60*1000;
 const challengeCookie = '__Host-aegora_challenge';
@@ -101,47 +100,18 @@ async function auth(req,env,url) {
   res.headers.append('Set-Cookie',cookie(challengeCookie,'',0));return res;
 }
 
-const publicFiles=new Set(['/theme.css','/account.css','/language.css','/access.css','/access.js','/language.js',
-  '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js']);
-function publicFile(path) {
-  return publicFiles.has(path)||/^\/l\/(ko|fr|ja|ru|zh)\/(tokenpocket\.js|evm\/wallet-session\.js)$/.test(path);
-}
-function devPath(path){
-  return /(?:^|\/)(?:operator|developer|scenarios|lab|contract|regression|bot-test|console|bottest)(?:[./]|$)/i.test(path);
-}
-function privateResponse(response) {
-  const res=new Response(response.body,response);
-  for(const [k,v] of Object.entries(noStore))res.headers.set(k,v);
-  res.headers.delete('ETag');res.headers.delete('Last-Modified');return res;
-}
+const publicFiles = new Set(['/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
+  '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']);
+const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs)$/;
+const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
-  if(path.includes('%')||path.includes('//')||path.includes('\\'))return json(null,404);
-  if(path.startsWith('/auth/'))return auth(req,env,url);
-  if(!['GET','HEAD'].includes(req.method))return json(null,405);
-  if(publicFile(path))return env.ASSETS.fetch(req);
-  const locale=path.match(/^\/(ko|zh|ja|fr|ru)(?:\/|$)/)?.[1]||'ko';
-  const session=await readSession(req,env);
-  if(!session){
-    if(/\.(?!html?$)[a-z0-9]+$/i.test(path))return json(null,401);
-    // Serve the login document at the requested URL to preserve deep links and fragments.
-    const gate=await env.ASSETS.fetch(new Request(new URL('/'+locale+'/signin/',url),{method:req.method}));
-    return privateResponse(gate);
-  }
-  if(/^\/(?:ko|zh|ja|fr|ru)\/signin\/?$/.test(path))
-    return privateResponse(await env.ASSETS.fetch(new Request(new URL('/'+locale+'/signin/',url),{method:req.method})));
-  const dev=session.address.toLowerCase()===developer;
-  if(!dev&&devPath(path)){
-    if(req.headers.get('Accept')?.includes('text/html')&&!/\.(?:m?js|css|json)$/i.test(path))
-      return Response.redirect(url.origin+'/'+locale+'/dashboard/#dashboard',302);
-    return json(null,403);
-  }
-  const resp=await env.ASSETS.fetch(new Request(url,{method:req.method}));
-  if(!resp.headers.get('Content-Type')?.startsWith('text/html'))return privateResponse(resp);
-  const rewrite=new HTMLRewriter().on('html',{element(el){
-    el.setAttribute('data-access',dev?'developer':'member');el.setAttribute('data-account',session.address);
-    el.setAttribute('data-chain',session.chainId);el.setAttribute('data-expires',String(session.expiry));
-  }}).on('body',{element(el){el.setAttribute('hidden','');el.setAttribute('inert','');}});
-  if(!dev)rewrite.on('[data-developer]',{element(el){el.remove();}});
-  return privateResponse(rewrite.transform(resp));
+  if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
+  if (!iloPage.test(path) && !publicFiles.has(path) && !localizedAsset.test(path)) return json(null,404);
+  if (!['GET','HEAD'].includes(req.method)) return json(null,405);
+  const response = await env.ASSETS.fetch(req);
+  const result = new Response(response.body,response);
+  result.headers.set('X-Content-Type-Options','nosniff');
+  if (iloPage.test(path) || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
+  return result;
 }};

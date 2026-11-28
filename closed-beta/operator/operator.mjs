@@ -57,10 +57,11 @@ async function restore(state) {
   let settle,launch, sale, gsAGR;
   // Moving the sale dates changed Solidity metadata for the otherwise identical settlement.
   if(state.first)settle=await deployed(provider,state.first,artifacts.BotSettlement,
-    '0x7db1b09f9c81690da6a4589f64a6d760402e2dda165deaf85f951cae73dd817f');
+    ['0x7db1b09f9c81690da6a4589f64a6d760402e2dda165deaf85f951cae73dd817f','0xb57991366b929a3882c05d4fadde696ed56919635203e808fa6eb5ca6e3cbb71']);
   if(state.second){
     if(!settle)throw Error('정산 계약 배포 거래도 입력해 주세요.');
-    launch=await deployed(provider,state.second,artifacts.ClosedBetaLaunch);
+    launch=await deployed(provider,state.second,artifacts.ClosedBetaLaunch,
+      ['0xd58c564473d394fcd087758f1f19d539045db2ffd9de4be2d226543152913314'],96);
     [sale,gsAGR]=await Promise.all([launch.sale(),launch.gsAGR()]);
     const s=new ethers.Contract(sale,saleABI,provider);
     if(await s.settlement()!==settle.target || await s.gsAGR()!==gsAGR)throw Error('두 배포 거래가 같은 모집에 속하지 않습니다.');
