@@ -45,3 +45,6 @@ nav a,.back-home{color:var(--blue-ink);text-decoration:none;font-weight:650}nav 
 #mode{display:block;min-height:44px;max-width:100%;padding:.4rem .7rem;color:inherit;background:var(--canvas);border:1px solid var(--border);border-radius:8px;font:inherit}
 #positions ul{list-style:none;padding:0}#positions li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:.6rem 0;border-top:1px solid var(--border)}#positions button{min-height:40px}#positions h2{font-size:1.1rem}#metrics{overflow-wrap:anywhere}
 #boostRow input{width:auto}#panel details{margin-block:1rem}#panel .fields{margin-block:.7rem}#summary,#holdings,#list,#addresses{overflow-wrap:anywhere}#panel select{max-width:100%}
+
+main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
+.ilo-main>#ilo:first-child{margin-top:0}

@@ -17,10 +17,11 @@ function translator(messages) {
 }
 
 function routes(text, prefix) {
-  return text.replace(/(src|href)="(mark\.svg|treasury\.webp|aegora-logo\.webp|aegora-hex\.png|theme\.css|style\.css)(?=["?])/g,'$1="/$2')
+  return text.replaceAll('href="/#','href="'+prefix+'dashboard/#')
+    .replace(/(src|href)="(mark\.svg|treasury\.webp|aegora-logo\.webp|aegora-hex\.png|theme\.css|style\.css)(?=["?])/g,'$1="/$2')
     .replace(/href="\/(#|ilo\/|core\/(?=")|")/g,(_,end) => 'href="'+prefix+end)
     .replaceAll("location.replace('/ilo/')", "location.replace('"+prefix+"ilo/')")
-    .replace(/href="(contract|regression|intake|bot-test)\.html(?:#[\w-]+)?"/g,(_,name) => 'href="'+prefix+'#'+legacyViews[name]+'"');
+    .replace(/href="(contract|regression|intake|bot-test)\.html(?:#[\w-]+)?"/g,(_,name) => 'href="'+prefix+'dashboard/#'+legacyViews[name]+'"');
 }
 
 export async function buildLocales(stage) {
@@ -59,8 +60,12 @@ export async function buildLocales(stage) {
         if (name==='index.html') html = html.replace('<body>','<body><template id="language-menu">'+select+'</template>');
         else html = html.replace('</div></header>',select+'</div></header>');
       }
-      await save(join(stage,code,name),html);
-      if (code==='ko') await save(join(stage,name),html);
+      const output = name === 'index.html' ? 'dashboard/index.html' : name;
+      const destinations = name === 'ilo/index.html' ? [output,'index.html'] : [output];
+      for (const dest of destinations) {
+        await save(join(stage,code,dest),html);
+        if (code==='ko') await save(join(stage,dest),html);
+      }
     }
   }
 }

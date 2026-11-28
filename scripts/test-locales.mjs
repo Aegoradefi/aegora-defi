@@ -13,8 +13,11 @@ const views = ['dashboard','stake','swap','reward','gov','activity','lab','intak
 for (const [lang,tag] of Object.entries(languages)) {
   test(lang+' documents, dashboard views, and simulator', async () => {
     const base = lang+'/';
-    const shell = await file(base+'index.html');
-    for (const page of ['index.html','ilo/index.html','operator/index.html','404.html']) {
+    const shell = await file(base+'dashboard/index.html');
+    assert.equal(await file(base+'index.html'),await file(base+'ilo/index.html'));
+    assert.doesNotMatch(await file(base+'index.html'), /<aside\b|<nav\b/);
+    assert.ok((await file(base+'index.html')).includes('/'+lang+'/dashboard/#dashboard'));
+    for (const page of ['index.html','dashboard/index.html','ilo/index.html','operator/index.html','404.html']) {
       const html = await file(base+page);
       assert.ok(html.includes('lang="'+tag+'"'));
       assert.match(html,new RegExp('value="'+lang+'"[^>]+selected'));
@@ -63,7 +66,7 @@ for (const [lang,tag] of Object.entries(languages)) {
     assert.equal(vm.runInContext('readAmount('+JSON.stringify(example)+')',ctx),12_500_000_000);
   });
   test(lang+' signed regular account sees only member routes',async()=>{
-    const shell=await file(lang+'/index.html');
+    const shell=await file(lang+'/dashboard/index.html');
     const nodes=new Map();
     function element(k){
       if(!nodes.has(k))nodes.set(k,{innerHTML:'',style:{},addEventListener(){},querySelectorAll:()=>[]});
@@ -92,7 +95,7 @@ for (const [lang,tag] of Object.entries(languages)) {
     assert.ok(operator.includes('src="/l/'+lang+'/operator/ags.mjs"'));
     assert.match(page,/<select id="mode">\s*<option value="ilo">.*?<option value="buy">.*?<option value="stake">/);
     assert.match(page,/id="action" disabled/);
-    assert.match(await file(lang+'/index.html'),/data-program="3"/);
+    assert.match(await file(lang+'/dashboard/index.html'),/data-program="3"/);
     assert.ok((await file('l/'+lang+'/app.js')).includes('/'+lang+'/ilo/#stake'));
   });
   test(lang+' ILO estimate before contract activation',async () => {
@@ -142,6 +145,24 @@ test('switch and revisit preserve the route, query and selected language',async 
   assert.equal(redirect,'/ja/ilo/?from=wallet#terms');
   location.pathname='/ja/ilo/';run();assert.equal(current,'ja');
   location.pathname='/';location.hash='#stake';run();
-  assert.equal(redirect,'/ja/?from=wallet#stake');
+  assert.equal(redirect,'/ja/dashboard/?from=wallet#stake');
   location.pathname='/ko/';run();assert.equal(current,'ko');
+});
+
+test('home uses ILO without a redirect and preserves previous dashboard bookmarks',async()=>{
+  const source=await file('language.js');
+  for(const [path,search,hash,expected] of [
+    ['/', '?utm_source=tokenpocket', '', null],
+    ['/ko/', '?ref=member', '', null],
+    ['/ko/', '?project=project', '#stake', null],
+    ['/ja/', '?source=wallet', '#swap', '/ja/dashboard/?source=wallet#swap'],
+    ['/ko/dashboard/', '', '#stake', null],
+    ['/fr/ilo/', '', '#stake', null]
+  ]){
+    let result=null;
+    vm.runInNewContext(source,{location:{pathname:path,search,hash,replace:value=>result=value},
+      document:{addEventListener(){}},localStorage:{getItem(){},setItem(){}}});
+    assert.equal(result,expected);
+  }
+  assert.equal(await file('index.html'),await file('ilo/index.html'));
 });
