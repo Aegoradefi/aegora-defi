@@ -46,6 +46,15 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('ath-note').hidden,false);
     assert.equal(element('action').disabled,true);
     assert.equal(tabs[2]['aria-selected'],'true');
+    const ath=element('ath-amount'), out=element('ath-quote'), comma=['fr','ru'].includes(lang);
+    for(const [raw,expected,invalid] of [
+      ['100','1000',false],['2.5','25',false],['0.0000001','0.000001',false],
+      ['1.12500000','11.25',false],['0.00000001','—',true],['0','—',true],['-1','—',true],['1.0.0','—',true],['1e2','—',true],
+      ['10000000000000000001','100000000000000000010',false],['','—',false]]){
+      ath.value=comma?raw.replace('.',','):raw;ath.input();
+      assert.equal(out.textContent,comma?expected.replace('.',','):expected);
+      assert.equal(ath['aria-invalid'],String(invalid));
+    }
     await element('action').onclick();
     tabs[0].onclick();
     assert.equal(unit.textContent,'USDT');

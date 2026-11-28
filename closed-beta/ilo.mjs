@@ -16,6 +16,22 @@ function quantity() {
   const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
   return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
 }
+// One 0.0000001 ATH unit converts to one 0.000001 USDR unit at the fixed 10:1 intake rate.
+function quoteAth() {
+  const input=el('ath-amount');
+  const raw=input.value.trim();
+  const decimal=['fr','ru'].includes(document.documentElement.lang)?raw.replace(',','.'):raw;
+  // Permit insignificant trailing zeroes without rounding an unrepresentable order up or down.
+  const value=decimal.includes('.')?decimal.replace(/0+$/,'').replace(/\.$/,''):decimal;
+  const valid=/^\d{1,24}(?:\.\d*)?$/.test(decimal) && /^\d+(?:\.\d{1,7})?$/.test(value);
+  const units=valid?ethers.parseUnits(value,7):0n;
+  const invalid=raw!=='' && units===0n;
+  input.setAttribute('aria-invalid',String(invalid));
+  el('ath-error').hidden=!invalid;
+  const result=units?ethers.formatUnits(units,6).replace(/\.0$/,''):'—';
+  el('ath-quote').textContent=['fr','ru'].includes(document.documentElement.lang)?result.replace('.',','):result;
+}
+el('ath-amount').addEventListener('input',quoteAth);
 function status(message) { el('status').textContent=message; }
 function showTx(hash) {
   const link=el('tx'); link.hidden=!hash;
