@@ -7,7 +7,7 @@
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
   <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css">
-  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/ilo.mjs"></script>
+  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/ilo.mjs"></script>
 </head>
 <body>
 <header><div class="bar ilo-bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"><span class="ilo-wordmark">AEGORA</span></a><button id="connect" type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button></div></header>
@@ -33,7 +33,26 @@
   <p id="status" role="status" aria-live="polite">메인넷 모집 계약 연결을 기다리고 있습니다.</p><a id="tx" class="tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>
   <p class="detailp">토큰 사용 승인과 ILO 참여는 각각 지갑에서 서명합니다.</p>
   <p class="note">최소 모집액 미달 또는 정산 기한 만료 시 납입한 자산으로 환불을 요청할 수 있습니다. gsAGR는 계정 간 전송이 제한되며 AGR 상환 시 5%가 소각됩니다.</p>
-  </div></div>
+  </div>
+  <details id="usdr" hidden>
+    <summary>USDR 발행 및 예치</summary>
+    <p>1 USDT 또는 1 USDC를 납입하면 해당 체인에서 1 USDR을 발행합니다.</p>
+    <p>예치 시 8시간마다 USDR 원금과 미수령 AGR에 고정 0.1%와 변동이율을 적용합니다. 예치 원금은 언제든지 10% 수수료로 출금할 수 있습니다.</p>
+    <p id="usdr-terms"></p>
+    <div class="fields">
+      <label>거래 선택<select id="usdr-op">
+        <option value="issue">USDR 발행</option><option value="stake">USDR 예치</option>
+        <option value="withdraw">예치 원금 출금</option><option value="claim">AGR 수령</option>
+        <option value="redeem">담보 자산으로 교환</option>
+      </select></label>
+      <label id="usdr-position-field" hidden>예치 번호<input type="number" min="1" step="1" id="usdr-position"></label>
+      <label>금액 <span id="usdr-unit"></span><input id="usdr-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+    </div>
+    <p id="usdr-balances"></p><p id="usdr-net" aria-live="polite"></p>
+    <div class="actions"><button type="button" id="usdr-send" disabled>계약 확인 중</button></div>
+    <p id="usdr-status" role="status"></p>
+    <a id="usdr-tx" hidden target="_blank" rel="noopener noreferrer">거래 확인</a>
+  </details></div>
 </section>
 </main><footer>Aegora Protocol</footer>
 </body></html>

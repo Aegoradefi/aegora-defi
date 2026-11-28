@@ -3,8 +3,9 @@ const path = require('node:path');
 const solc = require('solc');
 const root=path.resolve(__dirname,'../..');
 const entries={'BotSettlement':'contracts/settlement/BotSettlement.sol','ClosedBetaLaunch':'contracts/ClosedBetaLaunch.sol'};
-function compile(polygon = false) {
-  const selected = polygon ? {
+const usdrEntries = {USDRVault:'contracts/usdr/USDRVault.sol',USDREpochTerms:'contracts/usdr/USDREpochTerms.sol'};
+function compile(polygon = false, usdr = false) {
+  const selected = usdr ? usdrEntries : polygon ? {
     PolygonInventorySettlement:'contracts/settlement/PolygonInventorySettlement.sol',
     PolygonILOLaunch:'contracts/ClosedBetaLaunch.sol'
   } : entries;
@@ -22,7 +23,8 @@ function compile(polygon = false) {
   }));
 }
 if (require.main === module) {
-  if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
+  if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
+  else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
 }
 module.exports={compile};

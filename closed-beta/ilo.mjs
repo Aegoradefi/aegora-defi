@@ -132,6 +132,7 @@ function select(id, updateUrl=false) {
   if (reader) reader.destroy();
   if (selected!==id) amount.value='';
   selected=id; chain=routes[id]; symbol=id==='bot-usdt'?'USDT':id==='pol-usdc'?'USDC':'ATH';
+  window.AegoraUSDR?.select(id,config?.[id]);
   cfg=config?.[id]; reader=null; loaded=null; amount.disabled=false;
   accountChanged();
   for (const tab of tabs) {

@@ -37,3 +37,8 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 .asset-tabs small{display:inline-block;font-size:.72rem;font-weight:500}
 #network-name{font-size:1.1rem;letter-spacing:0}
 @media(max-width:520px){.ilo-bar.bar{padding-inline:12px;gap:6px}.ilo-main{padding-inline:12px}#ilo{padding:16px}.asset-tabs button{font-size:.85rem}.asset-tabs small{display:block}}
+
+#usdr {margin-top:1.25rem;border-top:1px solid var(--border);padding-top:1rem}
+#usdr summary {cursor:pointer;font-weight:650}
+#usdr select,#usdr input {display:block;width:100%;font:inherit;padding:.55rem;border:1px solid var(--border);background:white;color:inherit;border-radius:6px}
+#usdr-balances,#usdr-terms,#usdr-net {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

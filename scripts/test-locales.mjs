@@ -14,7 +14,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,new RegExp('lang="'+tag+'"'));
     assert.doesNotMatch(html,/dashboard|operator|\/core|<aside/);
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
-    assert.equal([...html.matchAll(/<option /g)].length,5);
+    assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,5);
     for(const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)){
       await access(new URL('../dist'+path+(path.endsWith('/')?'index.html':''),import.meta.url));
     }

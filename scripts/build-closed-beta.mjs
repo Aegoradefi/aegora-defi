@@ -8,7 +8,7 @@ const stage = await mkdtemp(join(root, '.beta-build-'));
 try {
   const sources = {
     public: ['mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
-    'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','sale.mjs','ilo.mjs','ilo-config.json']
+    'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','sale.mjs','usdr.mjs','ilo.mjs','ilo-config.json']
   };
   for (const [folder, files] of Object.entries(sources)) {
     for (const name of files) {
@@ -23,6 +23,10 @@ try {
     if (!entry || !(entry.sale === null && entry.gsAGR === null ||
       valid(entry.sale) && valid(entry.gsAGR) && entry.sale.toLowerCase() !== entry.gsAGR.toLowerCase())) {
       throw Error('Invalid ILO contract pair for '+asset);
+    }
+    if (!(entry.vault == null && entry.agr == null ||
+      valid(entry.vault) && valid(entry.agr) && entry.vault.toLowerCase() !== entry.agr.toLowerCase())) {
+      throw Error('Invalid USDR vault and AGR pair for '+asset);
     }
   }
   if (Object.keys(config).length !== 2) throw Error('Unsupported ILO payment asset');
