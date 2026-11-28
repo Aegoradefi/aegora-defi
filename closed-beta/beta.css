@@ -42,3 +42,6 @@ nav a,.back-home{color:var(--blue-ink);text-decoration:none;font-weight:650}nav 
   .ilo-bar .back-home span { display: none; }
   .ilo-bar.bar { padding-inline: clamp(8px,2.5vw,16px); column-gap: clamp(2px,1vw,6px); }
 }
+
+main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
+.ilo-main>#ilo:first-child{margin-top:0}

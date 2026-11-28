@@ -26,9 +26,9 @@ try {
   await writeFile(join(stage,'index.html'),browseShell);
   const views = {contract:'console',regression:'regression',intake:'intake','bot-test':'bottest'};
   const redirects = Object.entries(views).flatMap(([path,view]) =>
-    ['/'+path, '/'+path+'.html', '/'+path+'/'].map(url => url+' /#'+view+' 302'));
+    ['/'+path, '/'+path+'.html', '/'+path+'/'].map(url => url+' /dashboard/#'+view+' 302'));
   await writeFile(join(stage,'_redirects'),redirects.join('\n')+'\n');
-  await writeFile(join(stage,'404.html'),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>Aegora</title><p>페이지를 찾을 수 없습니다. <a href="/">대시보드로 이동</a></p></html>');
+  await writeFile(join(stage,'404.html'),'<!doctype html><html lang="ko"><meta charset="utf-8"><title>Aegora</title><p>페이지를 찾을 수 없습니다. <a href="/#dashboard">대시보드로 이동</a></p></html>');
   await buildLocales(stage);
   const cfg = JSON.parse(await readFile(join(stage,'ilo-config.json'),'utf8'));
   const valid = x => /^0x[0-9a-fA-F]{40}$/.test(x) && !/^0x0{40}$/i.test(x);

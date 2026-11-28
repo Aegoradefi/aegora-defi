@@ -133,7 +133,7 @@ export default {async fetch(req,env) {
   const dev=session.address.toLowerCase()===developer;
   if(!dev&&devPath(path)){
     if(req.headers.get('Accept')?.includes('text/html')&&!/\.(?:m?js|css|json)$/i.test(path))
-      return Response.redirect(url.origin+'/'+locale+'/#dashboard',302);
+      return Response.redirect(url.origin+'/'+locale+'/dashboard/#dashboard',302);
     return json(null,403);
   }
   const resp=await env.ASSETS.fetch(new Request(url,{method:req.method}));
