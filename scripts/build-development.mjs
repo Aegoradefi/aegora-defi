@@ -24,7 +24,7 @@ try {
   await cp(join(root,'dist','evm/ethers.umd.min.js'),join(stage,'evm/ethers.umd.min.js'));
   const devRoot = requireText(await read('public/index.html'),'</body>')
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
-    .replace('<head>','<head>'+marks+'<script defer src="/aegora-dashboard-mode.js"></script>');
+    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
   const ui = requireText(await read('public/app.js'),'intake.html')
     .replace("nav('intake')", "'<a href=\"/ilo/\" class=\"nav\">'+icon('wallet')+'1차 ILO 모집</a>'")
@@ -46,17 +46,20 @@ try {
   await save('lab.js',(await read('public/lab.js')).replaceAll('src="treasury.webp"','src="/treasury.webp"'));
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
-    .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-dev.js"></script>')
+    .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dev.js"></script>')
     .replace('>계약 확인 중</span>','>모집 준비 중</span>')
     .replace('메인넷 모집 계약 연결을 기다리고 있습니다.','현재 참여를 신청할 수 없습니다.')
-    .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"');
+    .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"')
+    .replace('<p>1 ATH = 10 USDR</p>', '<p>Polygon ATH → AGR</p>')
+    .replace('Polygon의 Aegis ATH를 납입하고 BOT 체인에서 USDR을 받는 방식입니다. 현재는 예상 수령량만 확인할 수 있습니다.', 'Polygon의 Aegis ATH를 납입하고 Aegora의 AGR을 받는 방식입니다.')
+    .replace(/    <div class="fields">[\s\S]*?<p id="ath-error" hidden>[^<]*<\/p>/, '    <p>AGR 교환 비율과 수령 네트워크는 확정 후 안내합니다. 지금은 참여할 수 없습니다.</p>');
   if (/\b(?:src="\/tokenpocket\.js|src="\/ilo\.mjs)/.test(ilo)) throw new Error('Live scripts must not appear in preview');
-  const landing = ilo.replace('<button id="connect"', '<a class="dashboard-entry" href="/dashboard/">전체 대시보드</a><button id="connect"');
-  await save('index.html',landing);
-  await save('ilo/index.html',landing);
+  await save('index.html',ilo);
+  await save('ilo/index.html',ilo);
+  await cp(join(root,'scripts/preview-wallet.js'),join(stage,'aegora-preview-wallet.js'));
   await cp(join(root,'scripts/preview-only.js'),join(stage,'aegora-dev.js'));
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
-  await save('aegora-dev.css','.dashboard-entry{font-size:13px;color:inherit;text-decoration:none;margin-left:auto;margin-right:8px}.dashboard-entry:focus-visible,.dashboard-entry:hover{text-decoration:underline}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n');
+  await save('aegora-dev.css','.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n');
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }

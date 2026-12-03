@@ -44,20 +44,19 @@
     const button=event.target.closest('[data-tp-connect]');
     if(!button)return;
     event.preventDefault();
+    if(button.disabled)return;
+    button.disabled=true;
     const candidate=window.ethereum;
-    if(!candidate?.request){show('지갑 브라우저에서 열어줘.');return;}
     try {
-      const chain=String(await candidate.request({method:'eth_chainId'})).toLowerCase();
-      if(!['0x13882','0x7a69'].includes(chain)){show('Polygon Amoy 또는 로컬 테스트 네트워크를 선택해줘.');return;}
-      const [account]=await candidate.request({method:'eth_requestAccounts'});
-      if(!/^0x[0-9a-f]{40}$/i.test(account??''))return;
-      if(chain!==String(await candidate.request({method:'eth_chainId'})).toLowerCase())return;
+      const account=await window.AegoraPreviewWallet.connect();
       if(wallet!==candidate){
         wallet=candidate;
         wallet.on?.('accountsChanged',()=>setAccount(''));
         wallet.on?.('chainChanged',()=>setAccount(''));
       }
       setAccount(account);
-    } catch { show('지갑 연결이 완료되지 않았어.'); }
+      show('테스트 지갑 메시지 서명 확인. 자금 이동 없음.');
+    } catch(error) { setAccount('');show(window.AegoraPreviewWallet.feedback(error)); }
+    finally { button.disabled=false; }
   });
 })();

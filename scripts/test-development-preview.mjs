@@ -12,7 +12,15 @@ test('release remains ILO-only; development routes are independent',async()=>{
   assert.match(dev,/aegora-dashboard-mode\.js/);
   assert.match(dev,/src="\/app\.js"/);
   assert.equal(home,ilo);
-  assert.match(home,/href="\/dashboard\/">전체 대시보드/);
+  assert.match(home,/<a class="brand" href="\/dashboard\/" aria-label="전체 대시보드">/);
+  assert.doesNotMatch(home,/dashboard-entry|>전체 대시보드<\/a>/);
+  const ath=ilo.split('id="ath-note"')[1].split('id="stable-form"')[0];
+  assert.match(ath,/Polygon ATH → AGR/);
+  assert.doesNotMatch(ath,/USDR|ath-quote/);
+  assert.match(ath,/지금은 참여할 수 없습니다/);
+  assert.match(dev,/href="\/account\.css"/);
+  assert.match(ilo,/href="\/account\.css"/);
+  assert.doesNotMatch(prod,/aegora-preview-wallet\.js/);
   assert.doesNotMatch(prod,/href="\/dashboard\/"/);
   assert.doesNotMatch(ilo,/테스트 지갑 연결|비공개 개발본|실제 거래 없음/);
   assert.match(ilo,/2026-12-05T00:00:00Z/);
@@ -25,19 +33,23 @@ test('release remains ILO-only; development routes are independent',async()=>{
 async function fixture(chain) {
   const handlers={}, objects={}, calls=[];
   const make = (k) => objects[k] ??= {textContent:k==='unit-price'?'24':'',value:'',setAttribute(){},addEventListener(type,cb){handlers[k+':'+type]=cb;}};
+  make('connect').querySelector=make;
   const addr='0x1111111111111111111111111111111111111111';
-  runInNewContext(await read('scripts/preview-only.js'),{
-    document:{getElementById:make,querySelector:make,querySelectorAll:()=>[]},
+  const env={
+    document:{getElementById:make,querySelector:s=>s.startsWith('#connect')?make('connect'):make(s),querySelectorAll:()=>[]},
     window:{ethereum:{async request(p){calls.push(p);if(p.method==='eth_chainId')return chain;if(p.method==='eth_requestAccounts')return [addr];if(p.method==='personal_sign')return 'test-signature';throw Error('Unexpected method '+p.method);}}},
     ethers:{verifyMessage:()=>addr,hexlify:()=> '0x00',toUtf8Bytes:()=>new Uint8Array()},
     crypto:{getRandomValues:x=>x}, location:{origin:'https://dev.example.invalid'}
-  });
+  };
+  for(const file of ['preview-wallet.js','preview-only.js'])runInNewContext(await read('scripts/'+file),env);
   return {handlers,objects,calls,make};
 }
-test('quotes use the current ILO price and ATH preview rate',async()=>{
+test('stable quote retains the ILO price and Polygon ATH has no fabricated quote',async()=>{
   const f=await fixture('0x13882');
   f.make('amount').value='240';f.handlers['amount:input']();assert.equal(f.make('quote').textContent,'10');
-  f.make('ath-amount').value='2.5';f.handlers['ath-amount:input']();assert.equal(f.make('ath-quote').textContent,'25');
+  f.handlers['pol-ath:click']();assert.equal(f.make('network-name').textContent,'Polygon · ATH');
+  assert.equal(f.make('ath-note').hidden,false);assert.equal(f.make('stable-form').hidden,true);
+  assert.ok(!f.handlers['ath-amount:input']);
 });
 test('mainnet requests never ask the wallet for an account or signature',async()=>{
   const f=await fixture('0x89');
@@ -60,14 +72,14 @@ async function dashboardFixture(hash) {
   const document={
     documentElement:{lang:'ko',dataset:{access:'developer'}},
     getElementById:()=>null,
-    querySelector:s=>['#clock','#progress','#language-menu'].includes(s)?null:node(s),
+    querySelector:s=>['#clock','#progress','#language-menu','#connect[data-tp-connect]'].includes(s)?null:node(s),
     querySelectorAll:()=>[],
     addEventListener(){},
     body:{classList:{toggle(){}}}
   };
   const world={document,location:{hash,replace(){}},localStorage:{getItem(){return null;},setItem(){}},addEventListener(){},console};
   world.window=world;
-  for(const file of ['aegora-dashboard-mode.js','simulator.js','scenarios.js','lab.js','app.js']){
+  for(const file of ['aegora-preview-wallet.js','aegora-dashboard-mode.js','simulator.js','scenarios.js','lab.js','app.js']){
     runInNewContext(await read('dist-dev/'+file),world);
   }
   return {world,nodes};
@@ -77,7 +89,9 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
     const d=await dashboardFixture(hash);
     const nav=d.nodes.get('#top').innerHTML;
     const content=d.nodes.get('#main').innerHTML;
-    assert.match(nav,/지갑 연결/);
+    const ilo=await read('dist-dev/index.html');
+    const button=/<button[^>]*data-tp-connect[^>]*><span data-tp-label>지갑 연결<\/span><\/button>/;
+    assert.equal(nav.match(button)?.[0],ilo.match(button)?.[0].replace(' id="connect"',''));
     assert.doesNotMatch(nav+content,/계정 [AB]|모의 거래|비공개 개발본|실제 거래 없음|모의 안건/);
     assert.match(d.nodes.get('#rail').innerHTML,/개발 도구/);
     const disallowed={matches:()=>true};
