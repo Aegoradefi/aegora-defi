@@ -73,28 +73,32 @@
     const micros=parseMicros(value);
     if(micros===0n)return null;
     const sent=format(micros,6);
-    if(!isReverse)return {sent,fee:format(micros,7),received:format(micros*9n,7)};
     const price=parseMicros(agrPrice);
+    if(!isReverse){
+      const received=format(micros*9n,7);
+      return {sent,fee:format(micros,7),received,agrValue:sent,agrReceived:price>0n?format(micros*1000000000n/price,9):'—'};
+    }
     // Quote AGR at 9 decimal places, rounding up to cover the fee's reference value.
-    const fee=price>0n?format((micros*100000000n+price-1n)/price,9):'—';
-    return {sent,fee,received:sent,feeValue:format(micros,7)};
+    const fee=price>0n?format((micros*1000000000n+price-1n)/price,9):'—';
+    return {sent,fee,received:sent,feeValue:sent};
   };
   function panel(){
     const {label,asset}=networks[selected];
     const from=reverse?'USDR':asset,to=reverse?asset:'USDR',feeAsset=reverse?'AGR':asset;
-    const feeLabel=reverse?'역방향 수수료 (10% 상당)':'스왑 수수료 (10%)';
+    const feeLabel=reverse?'AGR 소각 예상량':'스왑 수수료 (10%)';
     return '<div class="swap-route" id="swap-network-panel" role="tabpanel" aria-labelledby="swap-network-'+selected+'">'
       +'<h3 data-swap-pair>'+from+' → '+to+'</h3>'
       +'<button class="secondary" type="button" data-swap-reverse>방향 바꾸기</button>'
       +'<label for="swap-amount">보내는 수량</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+from+'</span></div>'
-      +(reverse?'<label for="swap-agr-price">견적용 AGR 기준가</label><div class="field"><input id="swap-agr-price" inputmode="decimal" autocomplete="off" placeholder="예: 2" maxlength="22" aria-describedby="swap-fee-info"><span>USDR / AGR</span></div>':'')
+      +'<label for="swap-agr-price">견적용 AGR 기준가</label><div class="field"><input id="swap-agr-price" inputmode="decimal" autocomplete="off" placeholder="예: 2" maxlength="22" aria-describedby="swap-fee-info"><span>USD / AGR</span></div>'
       +'<div class="summary" aria-live="polite">'
       +'<div class="sumrow"><span>입력 금액</span><b><output data-swap-sent>—</output> '+from+'</b></div>'
       +'<div class="sumrow"><span>'+feeLabel+'</span><b><output data-swap-fee>—</output> '+feeAsset+'</b></div>'
-      +(reverse?'<div class="sumrow"><span>수수료 환산 가치</span><b><output data-swap-fee-value>—</output> USDR 상당</b></div>':'')
-      +'<div class="sumrow"><span>예상 수령량</span><b><output data-swap-received>—</output> '+to+'</b></div></div>'
+      +(reverse?'<div class="sumrow"><span>소각 기준 가치</span><b><output data-swap-fee-value>—</output> USD 상당</b></div>':'')
+      +'<div class="sumrow"><span>사용자 지갑 예상 수령량</span><b><output data-swap-received>—</output> '+to+'</b></div>'
+      +(reverse?'':'<div class="sumrow"><span>사용자 지갑 AGR 지급 예상량</span><b><output data-swap-agr-received>—</output> AGR</b></div><div class="sumrow"><span>AGR 지급 기준 가치</span><b><output data-swap-agr-value>—</output> USD 상당</b></div>')+'</div>'
       +'<p id="swap-fee-info" class="note">'+(reverse
-        ?'보내는 USDR의 10%와 같은 가치의 AGR을 별도로 냅니다. 수령 자산은 1:1로 계산하며 수수료를 차감하지 않습니다. 입력한 기준가는 계산용이며 실시간 가격이 아닙니다.'
+        ?'1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각하는 견적입니다. 수령 자산은 1:1 기준입니다. 입력한 AGR 기준가는 실시간 가격이 아니며, 실제 소각은 실행되지 않습니다.'
         :'1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.')+'</p>'
       +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
       +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
@@ -157,7 +161,7 @@
     const amount=input.id==='swap-amount'?input.value:root.querySelector('#swap-amount')?.value;
     const price=input.id==='swap-agr-price'?input.value:root.querySelector('#swap-agr-price')?.value;
     const values=previewAmount(amount,reverse,price);
-    for(const [field,key] of [['sent','sent'],['fee','fee'],['received','received'],['fee-value','feeValue']]){
+    for(const [field,key] of [['sent','sent'],['fee','fee'],['received','received'],['fee-value','feeValue'],['agr-value','agrValue'],['agr-received','agrReceived']]){
       const output=root.querySelector('[data-swap-'+field+']');
       if(output)output.textContent=values?.[key]??'—';
     }
