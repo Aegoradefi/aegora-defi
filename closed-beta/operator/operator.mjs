@@ -57,11 +57,11 @@ async function restore(state) {
   let settle,launch, sale, gsAGR;
   // Moving the sale dates changed Solidity metadata for the otherwise identical settlement.
   if(state.first)settle=await deployed(provider,state.first,artifacts.BotSettlement,
-    ['0x7db1b09f9c81690da6a4589f64a6d760402e2dda165deaf85f951cae73dd817f','0xb57991366b929a3882c05d4fadde696ed56919635203e808fa6eb5ca6e3cbb71']);
+    ['0x7db1b09f9c81690da6a4589f64a6d760402e2dda165deaf85f951cae73dd817f','0xb57991366b929a3882c05d4fadde696ed56919635203e808fa6eb5ca6e3cbb71','0x0d6f644ce8bacc5743bcb15cf563dd1bac7fdca7e85f0e512bdfb6688b219a1b']);
   if(state.second){
     if(!settle)throw Error('정산 계약 배포 거래도 입력해 주세요.');
     launch=await deployed(provider,state.second,artifacts.ClosedBetaLaunch,
-      ['0xd58c564473d394fcd087758f1f19d539045db2ffd9de4be2d226543152913314'],96);
+      ['0xd58c564473d394fcd087758f1f19d539045db2ffd9de4be2d226543152913314','0xa7df6a311a9a82cc4c6b9b7f3e2462c1d420968ad414ac1a32e921b73858b90e','0x110a6398ad37665b1de02761a12aa9e0d7b52659654218838f7a9b7ecee9ee7e','0x8bc1c5b1d4dc4bfe226ec77a387ee31ca0b870713d73be141a23399e58fd46e5'],96);
     [sale,gsAGR]=await Promise.all([launch.sale(),launch.gsAGR()]);
     const s=new ethers.Contract(sale,saleABI,provider);
     if(await s.settlement()!==settle.target || await s.gsAGR()!==gsAGR)throw Error('두 배포 거래가 같은 모집에 속하지 않습니다.');
@@ -92,13 +92,13 @@ async function nextPlan() {
   const block=await provider.getBlock('latest');
   const factory = name=>new ethers.ContractFactory(artifacts[name].abi,artifacts[name].bytecode);
   if(!settle){
-    return {stage:'first',label:'BOT 정산 계약과 AGR 신규 배포',details:'금고 '+treasury+' · 12 USDT = 1 AGR',
+    return {stage:'first',label:'BOT 정산 계약과 AGR 신규 배포',details:'금고 '+treasury+' · ILO 24 USDT/AGR · 일반 판매 12 USDT/AGR',
       tx:await factory('BotSettlement').getDeployTransaction()};
   }
   if(!launch){
     const args=terms({pool:['fr','ru'].includes(document.documentElement.lang) ? input('pool').replace(',','.') : input('pool'),grace:input('grace')},block.timestamp);
     return {stage:'second',label:'ILO·gsAGR·Senator NFT 신규 배포',details:'정산 계약 '+settle.target+' · 금고 '+await settle.treasury()+
-      '\n12 USDT = 2 gsAGR · 풀 '+ethers.formatUnits(args[0],2)+'% · 마감 후 '+input('grace')+'일 동안 정산',
+      '\n24 USDT = 1 AGR · 직접 추천 10% · 풀 '+ethers.formatUnits(args[0],2)+'% · 마감 후 '+input('grace')+'일 동안 정산',
       tx:await factory('ClosedBetaLaunch').getDeployTransaction(settle.target,...args)};
   }
   return {stage:'fund',...await fundingPlan(who,provider,settle,sale,BigInt(block.timestamp))};

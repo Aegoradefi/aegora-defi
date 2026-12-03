@@ -11,6 +11,11 @@ for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves only ILO with the three assets',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
+    assert.match(html,/<time id="ilo-start" datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC<\/time>/);
+    assert.match(html,/<span id="unit-price">24<\/span>/);
+    assert.match(html,/<span id="lot-output">1 AGR<\/span>/);
+    assert.match(html,/<p id="regular-price-info">[^<]*12/);
+    assert.match(html,/<p id="referral-terms">[^<]*10\s*%/);
     assert.match(html,new RegExp('lang="'+tag+'"'));
     assert.doesNotMatch(html,/dashboard|operator|\/core|<aside/);
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
@@ -36,11 +41,12 @@ for(const [lang,tag] of Object.entries(languages)){
       window:{AegoraAccount:{address:null,paint(){}},addEventListener(){}},ethers,
       AegoraChains:{bot:{name:'BOT Chain',id:677n},polygon:{name:'Polygon PoS',id:137n}},
       fetch:async path=>{assert.equal(path,'/ilo-config.json');fetched++;return {ok:true,json:async()=>({'bot-usdt':{sale:null,gsAGR:null},'pol-usdc':{sale:null,gsAGR:null}})};}});
+    vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
     assert.equal(unit.textContent,'USDC');
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
-    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
+    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(0.525));
     tabs[2].onclick();
     assert.equal(element('stable-form').hidden,true);
     assert.equal(element('ath-note').hidden,false);

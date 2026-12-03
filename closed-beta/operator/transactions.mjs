@@ -43,6 +43,17 @@ export async function deployed(provider,hash,artifact,previousInitHashes=[],cons
 }
 export async function fundingPlan(who,provider,settle,saleAddr,now) {
   const sale=new ethers.Contract(saleAddr,saleABI,provider);
+  if (settle.interface.hasFunction('bindSale')) {
+    // The recovered transaction can refer to a fixed-price deployment predating this selector.
+    let linked;
+    try { linked=await settle.sale(); }
+    catch (error) { if (error.code!=='CALL_EXCEPTION' || error.data!=='0x') throw error; }
+    if (linked===ethers.ZeroAddress) {
+      if (await settle.inventorySponsor()!==who) throw Error('배포한 지갑에서 모집 계약을 연결하세요.');
+      return {label:'모집 계약 연결',tx:await settle.bindSale.populateTransaction(saleAddr)};
+    }
+    if (linked && linked!==saleAddr) throw Error('정산 계약에 연결된 모집 주소가 다릅니다.');
+  }
   if(await sale.sponsor()!==ethers.ZeroAddress) {
     if(await sale.finalized())return {done:'ILO 정산이 완료됐습니다.'};
     const [raised,soft,hard,end,limit]=await Promise.all([sale.totalRaised(),sale.SOFT_CAP(),sale.HARD_CAP(),sale.endsAt(),sale.settleBy()]);

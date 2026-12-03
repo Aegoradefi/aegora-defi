@@ -42,3 +42,11 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 #usdr summary {cursor:pointer;font-weight:650}
 #usdr select,#usdr input {display:block;width:100%;font:inherit;padding:.55rem;border:1px solid var(--border);background:white;color:inherit;border-radius:6px}
 #usdr-balances,#usdr-terms,#usdr-net {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.referrals {margin:16px 0 20px;padding:14px 16px;background:var(--canvas);border-radius:8px}
+.referrals h3,.referrals p {margin:0 0 6px}
+.referrals .amount {background:white}
+.referrals .actions,.referrals details {margin:8px 0}
+.referrals ol {overflow-wrap:anywhere;padding-inline-start:2em}
+.referrals #ref-note:empty {display:none}
+#branch-address {overflow-wrap:anywhere}
+#children button {padding:5px 0;border:0;background:transparent;color:var(--blue-ink);text-align:start;overflow-wrap:anywhere;max-width:100%}

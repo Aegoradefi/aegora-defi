@@ -1,0 +1,9 @@
+{
+  "name": "aegora-ilo-web",
+  "private": true,
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "node scripts/build-closed-beta.mjs",
+    "test": "npm run build && node --test scripts/test-*.mjs"
+  }
+}

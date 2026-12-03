@@ -60,8 +60,8 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
     ISenatorNFTMintable public immutable nft;
     IMembershipReferrer public immutable membership;
     address public immutable treasury;
-    uint256 public constant usdtPerLot = DecemberOffering.USDT_PER_AGR;
-    uint256 public constant gsAgrPerLot = DecemberOffering.GSAGR_PER_LOT;
+    uint256 public immutable usdtPerLot;
+    uint256 public immutable gsAgrPerLot;
     uint256 public immutable poolBps;
     uint64 public immutable startsAt;
     uint64 public immutable endsAt;
@@ -88,8 +88,11 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         uint16 poolBps_,
         uint64 settleBy_,
         uint256 softCap_,
-        uint256 hardCap_
+        uint256 hardCap_,
+        bool directAgr_
     ) {
+        usdtPerLot = directAgr_ ? DecemberOffering.ILO_PRICE : DecemberOffering.USDT_PER_AGR;
+        gsAgrPerLot = directAgr_ ? 1e9 : DecemberOffering.GSAGR_PER_LOT;
         address stable;
         if (block.chainid == BotNetwork.CHAIN_ID) {
             stable = BotNetwork.USDT;
@@ -143,7 +146,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         return Math.mulDiv(usdt_, gsAgrPerLot, usdtPerLot);
     }
 
-    function rewardBudget() public view returns (uint256) {
+    function rewardBudget() public view virtual returns (uint256) {
         uint256 base = quoteReward(HARD_CAP);
         return address(membership) == address(0) ? base : base + base / 10;
     }
@@ -178,12 +181,20 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         contributed[msg.sender] = prior + amount_;
         totalRaised += amount_;
         uint256 base = quoteReward(amount_);
-        address ref = _referrer(msg.sender);
-        uint256 bonus = ref == address(0) ? 0 : base / 10;
+        (address ref, uint256 bonus) = _allocateReferral(amount_, base);
         rewardCredit[msg.sender] += base;
         if (bonus != 0) rewardCredit[ref] += bonus;
         totalRewardsAllocated += base + bonus;
         emit Subscribed(msg.sender, orderId_, ref, amount_, base, bonus);
+    }
+
+    function _allocateReferral(uint256, uint256 base) internal virtual returns (address ref, uint256 bonus) {
+        ref = _referrer(msg.sender);
+        bonus = ref == address(0) ? 0 : base / 10;
+    }
+
+    function _settlementProceeds() internal view virtual returns (uint256) {
+        return totalRaised;
     }
 
     /// @inheritdoc IBotILO
@@ -195,8 +206,9 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             (block.timestamp < endsAt && totalRaised != HARD_CAP)
         ) revert NotFinalizable();
         finalized = true;
-        uint256 poolUsdt = (totalRaised * poolBps) / _BPS;
-        uint256 treasuryUsdt = totalRaised - poolUsdt;
+        uint256 proceeds = _settlementProceeds();
+        uint256 poolUsdt = (proceeds * poolBps) / _BPS;
+        uint256 treasuryUsdt = proceeds - poolUsdt;
         uint256 beforeAgr = agr.balanceOf(address(this));
         paymentToken.forceApprove(address(settlement), treasuryUsdt);
         settlement.depositDirect(keccak256("BOT_ILO_FINALIZE"), treasuryUsdt);
@@ -242,7 +254,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             revert UnexpectedPrice();
     }
 
-    function _collect(IERC20 token_, uint256 amount_) private {
+    function _collect(IERC20 token_, uint256 amount_) internal {
         uint256 previous = token_.balanceOf(address(this));
         token_.safeTransferFrom(msg.sender, address(this), amount_);
         if (token_.balanceOf(address(this)) - previous != amount_) revert InexactReceipt();
@@ -278,11 +290,15 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         uint256 amount = rewardCredit[msg.sender];
         if (amount == 0) revert NothingToClaim();
         delete rewardCredit[msg.sender];
+        _deliverReward(amount);
+        emit RewardsClaimed(msg.sender, amount);
+    }
+
+    function _deliverReward(uint256 amount) internal virtual {
         uint256 previous = gsAGR.balanceOf(msg.sender);
         agr.forceApprove(address(gsAGR), amount);
         gsAGR.issueBacked(msg.sender, amount);
         if (gsAGR.balanceOf(msg.sender) - previous != amount) revert InexactReceipt();
-        emit RewardsClaimed(msg.sender, amount);
     }
 
     /// @inheritdoc IBotILO
@@ -305,7 +321,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         emit UnusedRewardsReturned(sponsor, amount);
     }
 
-    function _pay(IERC20 token_, address recipient_, uint256 amount_) private {
+    function _pay(IERC20 token_, address recipient_, uint256 amount_) internal {
         uint256 held = token_.balanceOf(address(this));
         uint256 previous = token_.balanceOf(recipient_);
         token_.safeTransfer(recipient_, amount_);
@@ -320,7 +336,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
 contract BotGsAGRILO is StablecoinGsAGRILO {
     constructor(IBotSettlement settlement_, IILOV2Factory factory_, IILOGsAGR receipt_,
         ISenatorNFTMintable nft_, IMembershipReferrer membership_, uint16 poolBps_, uint64 settleBy_)
-        StablecoinGsAGRILO(settlement_,factory_,receipt_,nft_,membership_,poolBps_,settleBy_,50_000e6,200_000e6) {
+        StablecoinGsAGRILO(settlement_,factory_,receipt_,nft_,membership_,poolBps_,settleBy_,50_000e6,200_000e6,false) {
         BotNetwork.requireBot();
     }
 }

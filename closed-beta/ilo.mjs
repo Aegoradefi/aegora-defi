@@ -1,11 +1,57 @@
-import {readSale, phase, decision} from './sale.mjs';
+import {readSale, phase, decision, inviteFrom, inviteLink, signInvite, pageSize} from './sale.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
 const routes = {'bot-usdt':AegoraChains.bot,'pol-usdc':AegoraChains.polygon};
 let selected, chain, symbol, config, cfg, reader, account, loaded;
 let busy=false, serial=0, sessionVersion=0;
-const pending = new URL(location.href).searchParams.get('asset');
+const entry = new URL(location.href);
+const pending = entry.searchParams.get('asset');
+const invitation = inviteFrom(entry);
+const referrer = el('referrer');
+const opening = el('ilo-start');
+const scheduledOpening = {iso:opening.dateTime, label:opening.textContent};
+let childOffset = 0n, branchAccount = null, shareLink = '';
+function activeInvite() { return invitation?.asset === selected; }
+function selectedInvite() { return activeInvite() ? invitation : null; }
+function hideReferralAccount() {
+  el('registration').hidden = true;
+  el('my-referrals').hidden = true;
+  el('ref-note').textContent = '';
+  el('invite-link').value = '';
+}
+function showReferralAccount(s) {
+  const member = s.member;
+  const joined = Boolean(member?.level);
+  const ref = activeInvite() ? invitation.address : null;
+  el('registration').hidden = !member || joined;
+  referrer.value = ref || '';
+  el('my-referrals').hidden = !joined;
+  if (activeInvite() && !s.registry) el('ref-note').textContent = '이 모집 계약은 추천 가입을 지원하지 않습니다.';
+  else if (joined && ref && ref !== member.referrer) el('ref-note').textContent = '이미 등록된 계보가 적용됩니다.';
+  else if (member && !joined && !s.inviteValid) el('ref-note').textContent = '유효한 추천 링크가 필요합니다.';
+  else el('ref-note').textContent = '';
+  if (!joined) return;
+  el('invite-link').value = shareLink;
+  el('copy-invite').disabled = busy || !s.inviteOnly;
+  el('share-info').hidden = !s.inviteOnly;
+  const children = s.children;
+  el('child-count').textContent = String(children.total);
+  el('branch-address').textContent = s.branch;
+  el('branch-up').disabled = busy || s.branchParent === ethers.ZeroAddress;
+  el('branch-home').disabled = busy || s.branch === account;
+  el('children').start = Number(childOffset) + 1;
+  el('children').replaceChildren(...children.page.map(address => {
+    const item = document.createElement('li');
+    const open = document.createElement('button');
+    open.type = 'button'; open.textContent = address; open.disabled = busy;
+    open.onclick = () => browseBranch(address);
+    item.append(open);
+    return item;
+  }));
+  el('children-prev').disabled = busy || childOffset === 0n;
+  el('children-next').disabled = busy || childOffset + pageSize >= children.total;
+}
 const amount = el('amount'), action = el('action');
 const fmt = (value,places) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:places}).format(ethers.formatUnits(value,places));
 const date = value => new Date(Number(value)*1000).toLocaleString(document.documentElement.lang,{timeZone:'UTC',hourCycle:'h23'})+' UTC';
@@ -47,29 +93,50 @@ function showTerms(rows) {
 }
 function paint() {
   const s=loaded, n=quantity();
+  const unit=s && !s.directAgr?'gsAGR':'AGR';
+  const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
+  const lot=s?.gsAgrPerLot ?? 1000000000n;
+  el('regular-price-info').hidden=!!s && (!s.directAgr || s.regularOpen);
+  el('unit-price').textContent=fmt(price,6);
+  el('lot-output').textContent=fmt(lot,9)+' '+unit;
+  el('output-symbol').textContent=unit;
   if (!s) {
+    opening.dateTime=scheduledOpening.iso;
+    opening.textContent=scheduledOpening.label;
     if (!chain) return;
-    el('quote').textContent=n ? fmt(n*2000000000n/12000000n,9) : '—';
+    el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
     return;
   }
+  opening.dateTime=new Date(Number(s.startsAt)*1000).toISOString();
+  opening.textContent=date(s.startsAt);
   const p=phase(s);
+  showReferralAccount(s);
+  el('referral-terms').hidden = !s.registry;
+  el('referral-terms').textContent=s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
   el('phase').textContent=p;
   amount.disabled=busy;
-  el('quote').textContent=n ? fmt(n*s.gsAgrPerLot/s.usdtPerLot,9) : '—';
+  el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
   const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],['정산 기한',date(s.settleBy)],
     ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol],
     ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' '+symbol],
-    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' gsAGR']];
+    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' '+unit]];
+  if (s.directAgr) rows.push(['일반 판매 가격',fmt(s.regularPrice,6)+' '+symbol+' / AGR']);
   if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' '+symbol],
-    ['보유 gsAGR',fmt(s.receipts,9)],['정산 후 청구할 gsAGR',p==='환불 가능'?'0':fmt(s.credit,9)]);
-  rows.push(['ILO 계약',cfg.sale],['gsAGR 계약',cfg.gsAGR]); showTerms(rows);
+    ['보유 '+unit,fmt(s.directAgr?s.agrBalance:s.receipts,9)],['정산 후 청구할 '+unit,p==='환불 가능'?'0':fmt(s.credit,9)]);
+  if (s.inviteOnly) rows.push(['최상위 추천인',s.root]);
+  if (s.member?.level) {
+    rows.push(['계보 단계',String(s.member.level)],['직접 추천인',s.member.referrer===ethers.ZeroAddress?'—':s.member.referrer],
+      ['상위 추천인',s.grandparent===ethers.ZeroAddress?'—':s.grandparent],
+      [s.finalized?'수령 가능 수당':'정산 대기 수당',(p==='환불 가능'?'0':fmt(s.referralCredit,6))+' '+symbol]);
+  }
+  rows.push(['ILO 계약',cfg.sale],[unit+' 계약',s.directAgr?s.assetAddress:cfg.gsAGR]); showTerms(rows);
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);
 }
 function clear(message) {
-  loaded=null; action.disabled=true;amount.disabled=true;el('terms').hidden=true;
+  loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;el('terms').hidden=true;
   el('quote').textContent='—'; el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
 }
 async function refresh(message) {
@@ -77,7 +144,7 @@ async function refresh(message) {
   const tag=++serial, who=account;
   clear('모집 상태를 확인하고 있습니다.');
   try {
-    const s=await readSale(reader,cfg,chain,who);
+    const s=await readSale(reader,cfg,chain,who,childOffset,branchAccount || who,selectedInvite());
     if (tag!==serial) return;
     loaded=s; paint();status(message || (who?'연결한 주소의 참여 내역입니다.':chain.name+' · '+ '지갑 연결'));
   } catch (err) {
@@ -109,13 +176,18 @@ action.onclick=async()=>{
   let result;
   try {
     const provider=await wallet(), signer=await provider.getSigner(who);
-    const s=await readSale(provider,cfg,chain,who);
+    const s=await readSale(provider,cfg,chain,who,0n,who,selectedInvite());
     assertSession(who,tag);
     if (decision(s,n)[0]!==expected) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
     const sale=s.sale.connect(signer), token=s.token.connect(signer);
     let method,args;
-    if (expected==='approve' || expected==='reset') {
+    if (expected==='join') {
+      method=s.registry.connect(signer).join; args=[invitation.address,invitation.signature];
+    } else if (expected==='approve' || expected==='reset') {
       method=token.approve; args=[cfg.sale,expected==='reset'?0n:n];
+    } else if (expected==='buyRegular') {
+      if (loaded.regularOrder!==s.regularOrder) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
+      method=sale.buyRegular; args=[s.regularOrder,n];
     } else if (expected==='subscribe') {
       // Same cumulative amount and wallet produce the same order until a contribution is mined.
       const order=ethers.solidityPackedKeccak256(['uint256','address','address','uint256'],[chain.id,cfg.sale,who,s.contributed]);
@@ -130,15 +202,67 @@ action.onclick=async()=>{
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
-    result={approve:'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
-      subscribe:'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',claimRewards:'gsAGR 발행이 확인됐습니다.',
+    result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
+      buyRegular:'AGR 구매가 완료됐습니다.',subscribe:s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
+      claimRewards:s.directAgr?'AGR 수령이 확인됐습니다.':'gsAGR 발행이 확인됐습니다.',
       refund:symbol+ ' ' + '환불이 확인됐습니다.'}[expected];
   } catch(err) { result=err.shortMessage || err.message; }
   finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
 };
 amount.addEventListener('input',paint);
+el('copy-invite').onclick=async()=>{
+  if (busy || !loaded?.inviteOnly || !loaded.member?.level) return;
+  const who=account, tag=sessionVersion, registry=loaded.registry;
+  busy=true; paint();
+  try {
+    if (!shareLink) {
+      const signer=await (await wallet()).getSigner(who);
+      assertSession(who,tag);
+      const signature=await signInvite(signer,chain.id,registry.target,who);
+      assertSession(who,tag);
+      if (!await registry.validInvite(who,signature)) throw Error('추천인 서명을 확인할 수 없습니다.');
+      assertSession(who,tag);
+      shareLink=inviteLink(location.href,selected,who,signature);
+    }
+    const field=el('invite-link'); field.value=shareLink;
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      if (tag===sessionVersion) el('ref-note').textContent='링크를 복사했습니다.';
+    } catch {
+      if (tag===sessionVersion) { field.select(); el('ref-note').textContent='초대 링크를 선택해 복사하세요.'; }
+    }
+  } catch(err) {
+    if (tag===sessionVersion) status(err.shortMessage || err.message);
+  } finally {
+    busy=false;
+    if (tag!==sessionVersion) await refresh();
+    else {
+      const feedback=el('ref-note').textContent;
+      paint(); el('ref-note').textContent=feedback;
+    }
+  }
+};
+function movePage(step) {
+  if (busy || !loaded?.member?.level) return;
+  const next=childOffset+step;
+  if (next<0n || next>=loaded.children.total) return;
+  childOffset=next; void refresh();
+}
+function browseBranch(address) {
+  if (busy || !loaded || !address || address === ethers.ZeroAddress) return;
+  branchAccount = address;
+  childOffset = 0n;
+  void refresh();
+}
+el('branch-up').onclick=()=>browseBranch(loaded?.branchParent);
+el('branch-home').onclick=()=>browseBranch(account);
+el('children-prev').onclick=()=>movePage(-pageSize);
+el('children-next').onclick=()=>movePage(pageSize);
 function accountChanged() {
   account=chain && connection.chainId===chain.id ? connection.address : null;
+  childOffset=0n; branchAccount=null; shareLink='';
+  hideReferralAccount();
+  referrer.value=activeInvite() ? invitation.address || '' : '';
   sessionVersion++; serial++;
   showTx(null);
   if (reader && !busy) void refresh();
@@ -161,8 +285,12 @@ function select(id, updateUrl=false) {
   el('stable-form').hidden=!chain; el('ath-note').hidden=!!chain;
   el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
-    const url=new URL(location.href); url.searchParams.set('asset',id); history.replaceState(null,'',url);
+    const url=new URL(location.href); url.searchParams.set('asset',id);
+    if (invitation) url.searchParams.set('refAsset',invitation.asset);
+    history.replaceState(null,'',url);
   }
+  el('referral-terms').hidden=false;
+  el('referral-terms').textContent='정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.';
   if (!chain) { el('phase').textContent='준비 중'; return; }
   el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
   action.textContent='납입 계약 미연결';

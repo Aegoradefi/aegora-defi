@@ -31,16 +31,37 @@
     <p id="ath-error" hidden>양수를 입력해 주세요. ATH 소수점 아래 일곱 자리까지 계산할 수 있습니다.</p>
   </div>
   <div id="stable-form">
-  <p class="intro">12 <span data-unit>USDT</span> = 2 gsAGR</p>
+  <p><span>모집 시작</span> · <time id="ilo-start" datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC</time></p>
+  <p class="intro"><span id="unit-price">24</span> <span data-unit>USDT</span> = <span id="lot-output">1 AGR</span></p>
+  <p id="regular-price-info">ILO 마감과 정산이 모두 끝나면 1 AGR당 12 <span data-unit>USDT</span>로 일반 판매가 열립니다.</p>
+  <section class="referrals" aria-labelledby="referral-title">
+    <h3 id="referral-title">추천인</h3>
+    <p id="referral-terms">정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.</p>
+    <div id="registration" hidden><label for="referrer">초대 링크의 추천인</label>
+      <div class="amount"><input id="referrer" readonly></div>
+      <p>기존 회원의 초대 링크로 가입할 수 있습니다. 가입 후 추천인은 변경할 수 없습니다.</p></div>
+    <div id="my-referrals" hidden>
+      <p id="share-info">한 번 서명한 링크는 이 네트워크에서 여러 사람에게 공유할 수 있습니다.</p>
+      <label for="invite-link">내 초대 링크</label><div class="amount"><input id="invite-link" readonly></div>
+      <div class="actions"><button type="button" id="copy-invite">초대 링크 발급 및 복사</button></div>
+      <details><summary>추천 계보 보기</summary>
+        <p><b id="branch-address"></b></p>
+        <div class="actions"><button type="button" id="branch-up">직상위로</button><button type="button" id="branch-home">내 지갑으로</button></div>
+        <p>직추천 목록 <output id="child-count"></output></p>
+        <ol id="children"></ol><div class="actions">
+        <button type="button" id="children-prev" aria-label="이전">←</button>
+        <button type="button" id="children-next" aria-label="다음">→</button></div></details>
+    </div><p id="ref-note" role="status"></p>
+  </section>
   <div class="fields">
     <div><label for="amount">참여 금액</label><div class="amount"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="예: 120" maxlength="25"><b data-unit>USDT</b></div></div>
-    <div><span class="label">예상 발행량</span><div class="quote"><output id="quote" for="amount">—</output><b>gsAGR</b></div></div>
+    <div><span class="label">예상 발행량</span><div class="quote"><output id="quote" for="amount">—</output><b id="output-symbol">AGR</b></div></div>
   </div>
-  <p class="tp-line">입금 출처 · 환불 및 gsAGR 수령 주소<b data-tp-address>연결 전</b></p><p class="tp-line" data-tp-status role="status"></p><dl id="terms" hidden></dl>
+  <p class="tp-line">참여 및 수령 지갑<b data-tp-address>연결 전</b></p><p class="tp-line" data-tp-status role="status"></p><dl id="terms" hidden></dl>
   <div class="actions"><button id="action" type="button" disabled>모집 준비 중</button></div>
   <p id="status" role="status" aria-live="polite">메인넷 모집 계약 연결을 기다리고 있습니다.</p><a id="tx" class="tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>
   <p class="detailp">토큰 사용 승인과 ILO 참여는 각각 지갑에서 서명합니다.</p>
-  <p class="note">최소 모집액 미달 또는 정산 기한 만료 시 납입한 자산으로 환불을 요청할 수 있습니다. gsAGR는 계정 간 전송이 제한되며 AGR 상환 시 5%가 소각됩니다.</p>
+  <p class="note">모집 실패 시 납입액 전액을 환불받을 수 있습니다.</p>
   </div>
   <details id="usdr" hidden>
     <summary>USDR 발행 및 예치</summary>
