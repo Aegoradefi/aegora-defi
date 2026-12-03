@@ -88,18 +88,18 @@
     const feeLabel=reverse?'AGR 소각 예상량':'스왑 수수료 (10%)';
     return '<div class="swap-route" id="swap-network-panel" role="tabpanel" aria-labelledby="swap-network-'+selected+'">'
       +'<h3 data-swap-pair>'+from+' → '+to+'</h3>'
-      +(reverse?'<p class="note">상환 출처: 내 금고의 USDR 예치 잔액</p>':'<p class="note">USDR은 사용자 지갑이 아니라 금고에 예치됩니다.</p>')
+      +(reverse?'<p class="note">상환 출처: 연결한 지갑의 USDR 잔액</p>':'<p class="note">USDR과 AGR은 모두 연결한 사용자 지갑으로 지급됩니다.</p>')
       +'<button class="secondary" type="button" data-swap-reverse>방향 바꾸기</button>'
-      +'<label for="swap-amount">'+(reverse?'금고에서 상환할 수량':'보내는 수량')+'</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+from+'</span></div>'
+      +'<label for="swap-amount">'+(reverse?'지갑에서 상환할 수량':'보내는 수량')+'</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+from+'</span></div>'
       +'<label for="swap-agr-price">견적용 AGR 기준가</label><div class="field"><input id="swap-agr-price" inputmode="decimal" autocomplete="off" placeholder="예: 2" maxlength="22" aria-describedby="swap-fee-info"><span>USD / AGR</span></div>'
       +'<div class="summary" aria-live="polite">'
       +'<div class="sumrow"><span>입력 금액</span><b><output data-swap-sent>—</output> '+from+'</b></div>'
       +'<div class="sumrow"><span>'+feeLabel+'</span><b><output data-swap-fee>—</output> '+feeAsset+'</b></div>'
       +(reverse?'<div class="sumrow"><span>소각 기준 가치</span><b><output data-swap-fee-value>—</output> USD 상당</b></div>':'')
-      +'<div class="sumrow"><span>'+(reverse?'사용자 지갑 예상 수령량':'내 금고 USDR 예치 예상량')+'</span><b><output data-swap-received>—</output> '+to+'</b></div>'
+      +'<div class="sumrow"><span>'+(reverse?'사용자 지갑 예상 수령량':'사용자 지갑 USDR 지급 예상량')+'</span><b><output data-swap-received>—</output> '+to+'</b></div>'
       +(reverse?'':'<div class="sumrow"><span>사용자 지갑 AGR 지급 예상량</span><b><output data-swap-agr-received>—</output> AGR</b></div><div class="sumrow"><span>AGR 지급 기준 가치</span><b><output data-swap-agr-value>—</output> USD 상당</b></div>')+'</div>'
       +'<p id="swap-fee-info" class="note">'+(reverse
-        ?'금고에 예치한 USDR을 상환하는 견적입니다. 1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각합니다. 사용자 지갑 수령량은 1:1 기준입니다. 입력한 AGR 기준가는 실시간 가격이 아니며, 실제 소각은 실행되지 않습니다.'
+        ?'지갑의 USDR을 상환하는 견적입니다. 1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각합니다. 사용자 지갑 수령량은 1:1 기준입니다. 입력한 AGR 기준가는 실시간 가격이 아니며, 실제 소각은 실행되지 않습니다.'
         :'1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.')+'</p>'
       +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
       +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
