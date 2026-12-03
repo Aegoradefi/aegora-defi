@@ -176,3 +176,25 @@ test('wallet checks match chain and never request signing, sending, or auto-addi
   assert.equal(calls[0].params[0].chainId,'0x2a5');
   assert.equal((await ui.walletState('bot',wallet)).kind,'ready');
 });
+
+test('reward labels are consistent and locale control sits to the right of wallet connection', async()=>{
+  const app=await read('dist-dev/app.js');
+  assert.doesNotMatch(app,/터빈|동적수당/);
+  assert.match(app,/static:'정적 보상',dynamic:'동적 수당'/);
+  const header=app.split("$('#top').innerHTML=")[1].split('function button')[0];
+  assert.ok(header.indexOf('data-tp-connect')<header.indexOf('AegoraPreviewLocale?.control()'));
+  const ilo=await read('dist-dev/ilo/index.html');
+  assert.match(ilo,/data-tp-connect[^>]*>[\s\S]*?<\/button><span data-aegora-language-slot>/);
+  const hooks={};let assigned,saved;
+  const document={title:'보상 센터 · Aegora',documentElement:{},head:{},body:{querySelectorAll:()=>[]},
+    querySelectorAll:()=>[],createTreeWalker:()=>({nextNode:()=>null}),addEventListener:(k,f)=>hooks[k]=f};
+  const env={window:{},document,NodeFilter:{SHOW_TEXT:4},MutationObserver:class{observe(){}},URL,
+    location:{href:'https://example.invalid/dashboard/?lang=ja#reward',assign:v=>assigned=v},localStorage:{getItem:()=>null,setItem:(_,v)=>saved=v}};
+  runInNewContext(await read('dist-dev/aegora-preview-language.js'),env);
+  assert.equal(document.documentElement.lang,'ja');
+  assert.equal(env.window.AegoraPreviewLocale.translate('동적 수당'),'変動手当');
+  assert.match(env.window.AegoraPreviewLocale.control(),/value="ja" lang="ja" selected/);
+  hooks.change({target:{closest:()=>({value:'fr'})}});
+  assert.equal(saved,'fr');
+  assert.equal(assigned,'https://example.invalid/dashboard/?lang=fr#reward');
+});

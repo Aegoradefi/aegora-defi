@@ -24,8 +24,15 @@ try {
   await cp(join(root,'dist','evm/ethers.umd.min.js'),join(stage,'evm/ethers.umd.min.js'));
   const devRoot = requireText(await read('public/index.html'),'</body>')
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
-    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script>');
+    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script><link rel="stylesheet" href="/language.css"><script defer src="/aegora-preview-language.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
+  const localeFiles = ['zh','ja','fr','ru'];
+  const iloDictionary = JSON.parse(await read('scripts/locales/ilo.json'));
+  const previewExtras = JSON.parse(await read('scripts/locales/preview-extras.json'));
+  const dictionary = Object.fromEntries(await Promise.all(localeFiles.map(async code =>
+    [code,{...JSON.parse(await read('scripts/locales/'+code+'.json')),...iloDictionary[code],...previewExtras[code]}])));
+  await save('aegora-preview-language.js',(await read('scripts/preview-language.js'))
+    .replace('/*__LOCALE_BUNDLE__*/ {}',()=>JSON.stringify(dictionary)));
   const walletBalances = '<div class="wallet-usdr"><p id="wallet-usdr-label">USDR 예치 원금</p>'
     + '<div class="amount" aria-labelledby="wallet-usdr-label"><b data-wallet-balance="usdr-principal" aria-label="원금 미확인">—</b><em>USDR</em></div></div>'
     + '<dl class="wallet-breakdown" aria-label="자산별 잔액">'
@@ -35,6 +42,10 @@ try {
   const ui = requireText(await read('public/app.js'),'intake.html')
     .replace('<span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span>','ILO')
     .replace('class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"','class="beta-ilo" href="/ilo/" aria-label="ILO 모집"')
+    .replace("+'</div>'}\nfunction button","+(window.AegoraPreviewLocale?.control()||'')+'</div>'}\nfunction button")
+    .replaceAll('터빈 동적수당','동적 수당')
+    .replace('정적 보상과 터빈 보상의 청구 상태를 확인하세요.','정적 보상과 동적 수당의 청구 상태를 확인하세요.')
+    .replace('터빈 연동 대기 중입니다. 지급 조건과 계산식이 확정되면 이곳에서 적립량과 청구 가능액을 확인할 수 있습니다.','동적 수당은 지급 조건과 계산식이 확정되면 적립량과 청구 가능액을 표시합니다.')
     .replace("nav('intake')", "'<a href=\"/ilo/\" class=\"nav\">'+icon('wallet')+'1차 ILO 모집</a>'")
     .replace("'1차 사전 참여':'모의 거래'","'':'모의 거래'")
     .replace("['lab','console','bottest'].map(nav).join('')","nav('lab')")
@@ -77,8 +88,9 @@ try {
   await save('lab.js',(await read('public/lab.js')).replaceAll('src="treasury.webp"','src="/treasury.webp"'));
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
-    .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dev.js"></script>')
+    .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dev.js"></script><link rel="stylesheet" href="/language.css"><script defer src="/aegora-preview-language.js"></script>')
     .replace('<p class="note">모집 실패 시 납입액 전액을 환불받을 수 있습니다.</p>','')
+    .replace('</div></header>','<span data-aegora-language-slot></span></div></header>')
     .replace('>계약 확인 중</span>','>모집 준비 중</span>')
     .replace('메인넷 모집 계약 연결을 기다리고 있습니다.','현재 참여를 신청할 수 없습니다.')
     .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"')
@@ -92,7 +104,7 @@ try {
   await cp(join(root,'scripts/preview-only.js'),join(stage,'aegora-dev.js'));
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
   await cp(join(root,'scripts/swap-preview.js'),join(stage,'aegora-swap-preview.js'));
-  await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto}
+  await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto auto}
 html button[data-tp-connect]::before{display:block}
 html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.5rem clamp(.75rem, 2.2vw, 1.15rem);border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#176bc6,#253fba);color:white;font:650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}
