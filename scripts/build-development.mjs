@@ -26,7 +26,9 @@ try {
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
     .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
-  const walletBalances = '<dl class="wallet-breakdown" aria-label="자산별 잔액">'
+  const walletBalances = '<div class="wallet-usdr"><p id="wallet-usdr-label">USDR 예치 원금</p>'
+    + '<div class="amount" aria-labelledby="wallet-usdr-label"><b data-wallet-balance="usdr-principal" aria-label="원금 미확인">—</b><em>USDR</em></div></div>'
+    + '<dl class="wallet-breakdown" aria-label="자산별 잔액">'
     + [['agr','AGR','지갑'],['sagr','sAGR','스테이킹'],['gsagr','gsAGR','거버넌스'],['vesting','채권 베스팅','락업 중']]
       .map(([key,label,detail])=>'<div><dt>'+label+' <small>'+detail+'</small></dt><dd data-wallet-balance="'+key+'" aria-label="잔액 미확인">—</dd></div>').join('')
     + '</dl><p class="wallet-balance-note">잔액과 채권 정보가 연결되면 표시됩니다.</p>';
@@ -46,7 +48,8 @@ try {
     .replace("['보상 금고 수수료 · 5%'","['예상 수수료 · 5%'")
     .replace(/\+info\('정산 기준',[\s\S]*?(?=\+'<\/div><\/div>'})/,'')
     .replaceAll("'전송 가능 원금'","'예치 원금'")
-    .replace('<div class="note">계정 간 전송 수수료 0%</div>','<div class="note">스테이킹에 예치된 원금</div>')
+    .replace("metric('coins','예치 원금',(beta?'—':fmt(state.principal))+'<span class=\"unit\">sAGR</span>'","metric('coins',beta?'AGR 스테이킹 원금':'예치 원금',(beta?'—':fmt(state.principal))+'<span class=\"unit\">'+(beta?'AGR':'sAGR')+'</span>'")
+    .replace('<div class="note">계정 간 전송 수수료 0%</div>','<div class="note">리베이스 보상 제외</div>')
     .replace("button(icon('plus')+'예치하기','deposit','prime')","button(icon('plus')+'스테이킹','deposit','prime')")
     .replace("button('출금 견적','exit','outline')","button('언스테이킹','exit','outline')")
     .replace("action('transfer','원금 전송','다른 주소로 sAGR 원금 보내기','transfer')+","")
@@ -95,7 +98,7 @@ html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
-.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.hero.wallet-balances{min-height:0;align-items:stretch}.hero.wallet-balances>div{position:relative;width:min(100%,36rem);min-width:0}.hero.wallet-balances .art{top:10px;right:14px;width:clamp(56px,11vw,108px);height:auto;z-index:-1}.hero.wallet-balances .herolabel{font-size:1rem;font-weight:650;min-height:50px;padding-right:74px}.wallet-breakdown{margin:.25rem 0 0}.wallet-breakdown>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:44px;border-bottom:1px solid #a5bde83b}.wallet-breakdown dt{font-weight:650;min-width:0}.wallet-breakdown dt small{color:#b8c9e6;margin-left:.3rem;font-size:.875rem;font-weight:400}.wallet-breakdown dd{margin:0;font:650 1rem var(--ui-font);font-variant-numeric:tabular-nums}.wallet-balance-note{color:#b8c9e6;font-size:.875rem;margin:.75rem 0 0}
+.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.hero.wallet-balances{min-height:0;align-items:stretch}.hero.wallet-balances>div{position:relative;width:min(100%,36rem);min-width:0}.hero.wallet-balances .art{top:10px;right:14px;width:clamp(56px,11vw,108px);height:auto;z-index:-1}.hero.wallet-balances .herolabel{font-size:1rem;font-weight:650;min-height:50px;padding-right:74px}.hero.wallet-balances .wallet-usdr{margin:.35rem 0 .85rem}.wallet-usdr p{margin:0;color:#b8c9e6;font-size:.875rem}.hero.wallet-balances .wallet-usdr .amount{margin:.2rem 0 0;gap:.6rem}.hero.wallet-balances .wallet-usdr .amount b{font-size:clamp(2.1rem,7vw,3rem);line-height:1.12}.hero.wallet-balances .wallet-usdr .amount em{font-size:clamp(1.15rem,4.4vw,1.65rem);font-style:normal}.wallet-breakdown{margin:.25rem 0 0}.wallet-breakdown>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:44px;border-bottom:1px solid #a5bde83b}.wallet-breakdown dt{font-weight:650;min-width:0}.wallet-breakdown dt small{color:#b8c9e6;margin-left:.3rem;font-size:.875rem;font-weight:400}.wallet-breakdown dd{margin:0;font:650 1rem var(--ui-font);font-variant-numeric:tabular-nums}.wallet-balance-note{color:#b8c9e6;font-size:.875rem;margin:.75rem 0 0}
 .mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));

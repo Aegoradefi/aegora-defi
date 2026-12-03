@@ -112,6 +112,10 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
   assert.doesNotMatch(dashboard.nodes.get('#main').innerHTML,/원금 전송|출금 견적/);
   const body=dashboard.nodes.get('#main').innerHTML;
   const hero=body.split('</section>',1)[0];
+  const keys=[...hero.matchAll(/data-wallet-balance="([^"]+)"/g)].map(x=>x[1]);
+  assert.deepEqual(keys,['usdr-principal','agr','sagr','gsagr','vesting']);
+  assert.match(hero,/USDR 예치 원금/);
+  assert.match(body,/AGR 스테이킹 원금<\/div><div class="mvalue">—<span class="unit">AGR<\/span>/);
   for(const k of ['agr','sagr','gsagr','vesting']) assert.ok(hero.includes('data-wallet-balance="'+k+'" aria-label="잔액 미확인">—'));
   assert.doesNotMatch(hero,/USDT|data-action="(?:exit|deposit)"|heroactions/);
   assert.match(body,/보상 청구/);
