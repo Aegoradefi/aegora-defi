@@ -6,10 +6,14 @@ import {runInNewContext} from 'node:vm';
 const read=(path)=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
 test('release remains ILO-only; development routes are independent',async()=>{
-  const [prod,dev,ilo]=await Promise.all(['dist/index.html','dist-dev/index.html','dist-dev/ilo/index.html'].map(read));
+  const [prod,dev,ilo,home]=await Promise.all(['dist/index.html','dist-dev/dashboard/index.html','dist-dev/ilo/index.html','dist-dev/index.html'].map(read));
   assert.doesNotMatch(prod,/비공개 개발본|aegora-dev\.js/);
   assert.doesNotMatch(dev,/비공개 개발본|실제 거래 없음/);
   assert.match(dev,/aegora-dashboard-mode\.js/);
+  assert.match(dev,/src="\/app\.js"/);
+  assert.equal(home,ilo);
+  assert.match(home,/href="\/dashboard\/">전체 대시보드/);
+  assert.doesNotMatch(prod,/href="\/dashboard\/"/);
   assert.doesNotMatch(ilo,/테스트 지갑 연결|비공개 개발본|실제 거래 없음/);
   assert.match(ilo,/2026-12-05T00:00:00Z/);
   assert.match(ilo,/id="unit-price">24</);

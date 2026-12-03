@@ -13,6 +13,7 @@ const requireText = (source, part) => { if (!source.includes(part)) throw new Er
 
 try {
   await mkdir(join(stage,'ilo'));
+  await mkdir(join(stage,'dashboard'));
   await mkdir(join(stage,'evm'));
   for (const file of ['style.css','theme.css','mark.svg','aegora-hex.png','treasury.webp','simulator.js','scenarios.js','lab.js']) {
     await cp(join(root,'public',file),join(stage,file));
@@ -24,7 +25,7 @@ try {
   const devRoot = requireText(await read('public/index.html'),'</body>')
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
     .replace('<head>','<head>'+marks+'<script defer src="/aegora-dashboard-mode.js"></script>');
-  await save('index.html',devRoot);
+  await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
   const ui = requireText(await read('public/app.js'),'intake.html')
     .replace("nav('intake')", "'<a href=\"/ilo/\" class=\"nav\">'+icon('wallet')+'1차 ILO 모집</a>'")
     .replace("'1차 사전 참여':'모의 거래'","'':'모의 거래'")
@@ -41,18 +42,21 @@ try {
     .replace("window.AegoraAccount.chainId!==AegoraChains.bot.id","true")
     .replace("거래 내역을 보려면 BOT 메인넷을 선택해 주세요.","연결된 거래 내역이 없습니다.")
     .replace(/<a href="(?:contract|bot-test)\.html(?:#[^"]+)?"[^>]*>(.*?)<\/a>/g,'<span>$1</span>');
-  await save('app.js',ui);
+  await save('app.js',ui.replace(/src="(mark\.svg|aegora-hex\.png)(?=[?"])/g,'src="/$1'));
+  await save('lab.js',(await read('public/lab.js')).replaceAll('src="treasury.webp"','src="/treasury.webp"'));
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
     .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-dev.js"></script>')
     .replace('>계약 확인 중</span>','>모집 준비 중</span>')
     .replace('메인넷 모집 계약 연결을 기다리고 있습니다.','현재 참여를 신청할 수 없습니다.')
-    .replace('href="/" aria-label="Aegora 홈"','href="/" aria-label="전체 대시보드"');
+    .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"');
   if (/\b(?:src="\/tokenpocket\.js|src="\/ilo\.mjs)/.test(ilo)) throw new Error('Live scripts must not appear in preview');
-  await save('ilo/index.html',ilo);
+  const landing = ilo.replace('<button id="connect"', '<a class="dashboard-entry" href="/dashboard/">전체 대시보드</a><button id="connect"');
+  await save('index.html',landing);
+  await save('ilo/index.html',landing);
   await cp(join(root,'scripts/preview-only.js'),join(stage,'aegora-dev.js'));
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
-  await save('aegora-dev.css','.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n');
+  await save('aegora-dev.css','.dashboard-entry{font-size:13px;color:inherit;text-decoration:none;margin-left:auto;margin-right:8px}.dashboard-entry:focus-visible,.dashboard-entry:hover{text-decoration:underline}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n');
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }
