@@ -27,7 +27,8 @@ try {
     .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
   const ui = requireText(await read('public/app.js'),'intake.html')
-    .replace('<span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span>','1차 ILO 모집')
+    .replace('<span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span>','ILO')
+    .replace('class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"','class="beta-ilo" href="/ilo/" aria-label="ILO 모집"')
     .replace("nav('intake')", "'<a href=\"/ilo/\" class=\"nav\">'+icon('wallet')+'1차 ILO 모집</a>'")
     .replace("'1차 사전 참여':'모의 거래'","'':'모의 거래'")
     .replace("['lab','console','bottest'].map(nav).join('')","nav('lab')")
@@ -63,8 +64,8 @@ try {
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
   await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto}
 html button[data-tp-connect]::before{display:block}
-html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.45rem .65rem;border:1px solid var(--border);border-radius:999px;background:var(--blue-soft);color:var(--blue-ink);font:650 .875rem/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
-html .toptools .beta-ilo:hover{border-color:var(--focus)}
+html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.5rem clamp(.75rem, 2.2vw, 1.15rem);border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#176bc6,#253fba);color:white;font:650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
+html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
 .mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);

@@ -94,7 +94,7 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
     const d=await dashboardFixture(hash);
     const nav=d.nodes.get('#top').innerHTML;
     const content=d.nodes.get('#main').innerHTML;
-    assert.match(nav,/<a class="beta-ilo" href="\/ilo\/" aria-label="1차 ILO 모집">1차 ILO 모집<\/a>/);
+    assert.match(nav,/<a class="beta-ilo" href="\/ilo\/" aria-label="ILO 모집">ILO<\/a>/);
     const ilo=await read('dist-dev/index.html');
     const button=/<button[^>]*data-tp-connect[^>]*><span data-tp-label>지갑 연결<\/span><\/button>/;
     assert.equal(nav.match(button)?.[0],ilo.match(button)?.[0].replace(' id="connect"',''));
