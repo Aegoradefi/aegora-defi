@@ -37,6 +37,15 @@ async function challenge(t,w){
   return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
 }
 
+test('previews bind wallet sessions to their own WalletAccess namespace', async () => {
+  const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  const binding = config.previews?.durable_objects?.bindings?.find(item => item.name === 'WALLET_ACCESS');
+  assert.ok(binding, 'Declare WALLET_ACCESS in previews.durable_objects.bindings');
+  assert.equal(binding.class_name, WalletAccess.name);
+  assert.equal(binding.script_name, undefined, 'The Preview must use its own Worker class');
+  assert.ok(config.migrations.some(step => step.new_sqlite_classes?.includes(binding.class_name)));
+});
+
 test('only ILO pages and their dependencies are published',async()=>{
   const t=fixture();
   for(const path of ['/','/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
