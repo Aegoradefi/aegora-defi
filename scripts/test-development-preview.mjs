@@ -119,14 +119,15 @@ test('swap tabs isolate the three networks and support both directions without s
   const handlers={};
   const env={window:{},document:{addEventListener:(k,fn)=>handlers[k]=fn}};
   runInNewContext(await read('dist-dev/aegora-swap-preview.js'),env);
-  const root={innerHTML:'',querySelector:()=>({focus(){}})};
+  const root={innerHTML:'',querySelector:s=>s==='[data-swap-wallet-status]'?null:{focus(){}}};
   const click=(id)=>handlers.click({target:{closest(s){
     if(s==='[data-swap-network]'&&id)return {dataset:{swapNetwork:id},closest:()=>root};
     if(s==='[data-swap-reverse]'&&!id)return {closest:()=>root};
     return null;
   }}});
   const initial=env.window.AegoraSwapPreview.render();
-  for(const label of ['Polygon 메인넷','BNB 메인넷','BOT 메인넷']) assert.ok(initial.includes(label));
+  for(const label of ['Polygon','BNB','BOT']) assert.ok(initial.includes('>'+label+'</button>'));
+  assert.doesNotMatch(initial,/>[^<>]*메인넷<\/button>/);
   assert.match(initial,/<span>USDC<\/span>.*<span>AGR<\/span>/);
   for(const [id,asset] of [['bnb','USDT'],['bot','USDT'],['polygon','USDC']]){
     click(id);
@@ -137,4 +138,31 @@ test('swap tabs isolate the three networks and support both directions without s
     assert.match(root.innerHTML,/<button class="primary" type="button" disabled>/);
   }
   assert.doesNotMatch(await read('dist/index.html'), /aegora-swap-preview/);
+});
+
+test('wallet checks match chain and never request signing, sending, or auto-adding networks',async()=>{
+  const env={window:{},document:{addEventListener(){}}};
+  runInNewContext(await read('dist-dev/aegora-swap-preview.js'),env);
+  const ui=env.window.AegoraSwapPreview;
+  const address='0x1111111111111111111111111111111111111111';
+  const calls=[];
+  let chain='0x89';
+  const wallet={async request(p){calls.push(p);switch(p.method){
+    case 'eth_chainId': return chain;
+    case 'eth_accounts': case 'eth_requestAccounts': return [address];
+    case 'wallet_switchEthereumChain': chain=p.params[0].chainId; return null;
+    default: throw Error('Unwanted request: '+p.method);
+  }}};
+  assert.equal((await ui.walletState('polygon')).kind,'missing');
+  assert.equal((await ui.walletState('bnb',wallet,true)).kind,'wrong');
+  assert.deepEqual(calls.splice(0).map(x=>x.method),['eth_chainId']);
+  assert.equal((await ui.walletState('polygon',wallet)).address,address);
+  assert.deepEqual(calls.splice(0).map(x=>x.method),['eth_chainId','eth_accounts','eth_chainId']);
+  await ui.requestNetwork('bnb',wallet);
+  assert.equal(calls[0].params[0].chainId,'0x38');
+  assert.equal((await ui.walletState('bnb',wallet,true)).kind,'ready');
+  assert.deepEqual(calls.splice(0).map(x=>x.method),['wallet_switchEthereumChain','eth_chainId','eth_requestAccounts','eth_chainId']);
+  await ui.requestNetwork('bot',wallet);
+  assert.equal(calls[0].params[0].chainId,'0x2a5');
+  assert.equal((await ui.walletState('bot',wallet)).kind,'ready');
 });

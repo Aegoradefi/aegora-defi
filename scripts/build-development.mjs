@@ -50,6 +50,7 @@ try {
     .replace("if(d.tab==='stake')stakeMode=d.value;","if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;")
     .replace('교환 방향을 선택하고 참고 견적을 확인하세요.','네트워크별 지원 토큰과 교환 방향을 확인하세요.')
     .replace('function swapPage(){return','function swapPage(){if(beta)return window.AegoraSwapPreview.render();return')
+    .replace("beta.lockControls($('#main'));window.AegoraAccount.paint();","beta.lockControls($('#main'));window.AegoraAccount.paint();if(k==='swap')window.AegoraSwapPreview.check(document.getElementById('swap-preview'),{prompt:'wrong'});")
     .replace("BOT 메인넷 잔액","지갑 잔액")
     .replace("연결한 토큰포켓 계정의 BOT USDT 잔액을 확인하세요.","연결 지갑과 예치 현황을 확인하세요.")
     .replace("연결한 주소의 거래 내역을 확인하세요.","연결 지갑의 활동을 확인하세요.")
@@ -85,7 +86,7 @@ html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
-.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
+.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }
