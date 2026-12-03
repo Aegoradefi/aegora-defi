@@ -216,7 +216,13 @@ test('governance shows only the rate proposal, with no executable ballot',async(
   assert.match(body,/금리 투표/);
   assert.match(body,/현재 에포크 금리/);
   assert.match(body,/제안 금리/);
-  assert.match(body,/<button type="button" disabled>찬성/);
+  assert.match(body,/<button class="primary" type="button" disabled>gsAGR로 전환/);
+  assert.match(body,/sAGR → gsAGR 전환/);
+  assert.match(body,/1 sAGR = 1 gsAGR/);
+  assert.doesNotMatch(body,/내 투표|>찬성<|>반대<|>기권</);
+  assert.equal(gov.world.AegoraRateGovernance.conversionQuote('001.002300000'),'1.0023');
+  assert.equal(gov.world.AegoraRateGovernance.conversionQuote('0.000000001'),'0.000000001');
+  for(const input of ['','0','0.000000000','-1','1e3','1.0000000001','<script>']) assert.equal(gov.world.AegoraRateGovernance.conversionQuote(input),'—');
   assert.doesNotMatch(body,/예산 투표|출금 제한|매도 한도/);
   for(const dir of ['dist','dist-dev']){
     const files=await readdir(new URL('../'+dir+'/',import.meta.url),{recursive:true});
