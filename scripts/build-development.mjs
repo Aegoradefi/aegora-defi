@@ -24,7 +24,7 @@ try {
   await cp(join(root,'dist','evm/ethers.umd.min.js'),join(stage,'evm/ethers.umd.min.js'));
   const devRoot = requireText(await read('public/index.html'),'</body>')
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
-    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script><link rel="stylesheet" href="/language.css"><script defer src="/aegora-preview-language.js"></script>');
+    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script><script defer src="/aegora-rate-governance.js"></script><link rel="stylesheet" href="/language.css"><script defer src="/aegora-preview-language.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
   const localeFiles = ['zh','ja','fr','ru'];
   const iloDictionary = JSON.parse(await read('scripts/locales/ilo.json'));
@@ -67,6 +67,8 @@ try {
     .replace("case 'deposit':case 'exit':case 'transfer':go('stake',d.action);","case 'deposit':case 'exit':go('stake',d.action);")
     .replace("if(d.tab==='stake')stakeMode=d.value;","if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;")
     .replace('교환 방향을 선택하고 참고 견적을 확인하세요.','네트워크별 지원 토큰과 교환 방향을 확인하세요.')
+    .replace('프로토콜 금리와 생태계 예산 제안을 살펴보세요.','리베이스 금리 변경 안건과 투표 현황을 확인하세요.')
+    .replace('function govern(){const budget=','function govern(){if(beta)return window.AegoraRateGovernance.render();const budget=')
     .replace('function swapPage(){return','function swapPage(){if(beta)return window.AegoraSwapPreview.render();return')
     .replace("beta.lockControls($('#main'));window.AegoraAccount.paint();","beta.lockControls($('#main'));window.AegoraAccount.paint();if(k==='swap')window.AegoraSwapPreview.check(document.getElementById('swap-preview'),{prompt:'wrong'});")
     .replace("BOT 메인넷 잔액","지갑 잔액")
@@ -104,6 +106,7 @@ try {
   await cp(join(root,'scripts/preview-only.js'),join(stage,'aegora-dev.js'));
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
   await cp(join(root,'scripts/swap-preview.js'),join(stage,'aegora-swap-preview.js'));
+  await cp(join(root,'scripts/rate-governance-preview.js'),join(stage,'aegora-rate-governance.js'));
   await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto auto}
 html button[data-tp-connect]::before{display:block}
 html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.5rem clamp(.75rem, 2.2vw, 1.15rem);border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#176bc6,#253fba);color:white;font:650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
@@ -111,7 +114,7 @@ html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
 .formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.hero.wallet-balances{min-height:0;align-items:stretch}.hero.wallet-balances>div{position:relative;width:min(100%,36rem);min-width:0}.hero.wallet-balances .art{top:10px;right:14px;width:clamp(56px,11vw,108px);height:auto;z-index:-1}.hero.wallet-balances .herolabel{font-size:1rem;font-weight:650;min-height:50px;padding-right:74px}.hero.wallet-balances .wallet-usdr{margin:.35rem 0 .85rem}.wallet-usdr p{margin:0;color:#b8c9e6;font-size:.875rem}.hero.wallet-balances .wallet-usdr .amount{margin:.2rem 0 0;gap:.6rem}.hero.wallet-balances .wallet-usdr .amount b{font-size:clamp(2.1rem,7vw,3rem);line-height:1.12}.hero.wallet-balances .wallet-usdr .amount em{font-size:clamp(1.15rem,4.4vw,1.65rem);font-style:normal}.wallet-breakdown{margin:.25rem 0 0}.wallet-breakdown>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:44px;border-bottom:1px solid #a5bde83b}.wallet-breakdown dt{font-weight:650;min-width:0}.wallet-breakdown dt small{color:#b8c9e6;margin-left:.3rem;font-size:.875rem;font-weight:400}.wallet-breakdown dd{margin:0;font:650 1rem var(--ui-font);font-variant-numeric:tabular-nums}.wallet-balance-note{color:#b8c9e6;font-size:.875rem;margin:.75rem 0 0}
-.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
+.rate-governance .titleline{justify-content:space-between}.rate-governance .chips button{min-height:44px;opacity:.6}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }

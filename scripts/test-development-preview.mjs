@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {runInNewContext} from 'node:vm';
 
 const read=(path)=>readFile(new URL('../'+path,import.meta.url),'utf8');
@@ -84,7 +84,7 @@ async function dashboardFixture(hash) {
   };
   const world={document,location:{hash,replace(){}},localStorage:{getItem(){return null;},setItem(){}},addEventListener(){},console};
   world.window=world;
-  for(const file of ['aegora-preview-wallet.js','aegora-dashboard-mode.js','aegora-swap-preview.js','simulator.js','scenarios.js','lab.js','app.js']){
+  for(const file of ['aegora-preview-wallet.js','aegora-dashboard-mode.js','aegora-swap-preview.js','aegora-rate-governance.js','simulator.js','scenarios.js','lab.js','app.js']){
     runInNewContext(await read('dist-dev/'+file),world);
   }
   return {world,nodes};
@@ -197,4 +197,19 @@ test('reward labels are consistent and locale control sits to the right of walle
   hooks.change({target:{closest:()=>({value:'fr'})}});
   assert.equal(saved,'fr');
   assert.equal(assigned,'https://example.invalid/dashboard/?lang=fr#reward');
+});
+
+
+test('governance shows only the rate proposal, with no executable ballot',async()=>{
+  const gov=await dashboardFixture('#gov');
+  const body=gov.nodes.get('#main').innerHTML;
+  assert.match(body,/금리 투표/);
+  assert.match(body,/현재 에포크 금리/);
+  assert.match(body,/제안 금리/);
+  assert.match(body,/<button type="button" disabled>찬성/);
+  assert.doesNotMatch(body,/예산 투표|출금 제한|매도 한도/);
+  for(const dir of ['dist','dist-dev']){
+    const files=await readdir(new URL('../'+dir+'/',import.meta.url),{recursive:true});
+    assert.ok(!files.some(file=>file.includes('withdrawal-limit-ballot')));
+  }
 });
