@@ -141,7 +141,7 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
   runInNewContext(await read('dist-dev/aegora-swap-preview.js'),env);
   const output={sent:{},fee:{},received:{}};
   const root={innerHTML:'',querySelector:s=>s==='[data-swap-wallet-status]'?null:output[s.slice(11,-1)]||{focus(){}}};
-  const click=(id)=>handlers.click({target:{closest:s=>s==='[data-swap-network]'?{dataset:{swapNetwork:id},closest:()=>root}:null}});
+  const click=(id)=>handlers.click({target:{closest:s=>s==='[data-swap-network]'&&id?{dataset:{swapNetwork:id},closest:()=>root}:s==='[data-swap-reverse]'&&!id?{closest:()=>root}:null}});
   const initial=env.window.AegoraSwapPreview.render();
   for(const label of ['Polygon','BNB','BOT']) assert.ok(initial.includes('>'+label+'</button>'));
   assert.doesNotMatch(initial,/>[^<>]*메인넷<\/button>/);
@@ -151,12 +151,21 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
     assert.ok(root.innerHTML.includes('aria-labelledby="swap-network-'+id+'"'));
     assert.ok(root.innerHTML.includes(asset+' → USDR'));
     assert.match(root.innerHTML,/스왑 수수료 \(10%\)/);
-    assert.doesNotMatch(root.innerHTML,/방향 바꾸기|USDR →/);
+    assert.match(root.innerHTML,/방향 바꾸기/);
     assert.match(root.innerHTML,/<button class="primary" type="button" disabled>/);
     handlers.input({target:{id:'swap-amount',value:'100',closest:()=>root}});
     assert.equal(output.sent.textContent,'100');
     assert.equal(output.fee.textContent,'10');
     assert.equal(output.received.textContent,'90');
+    await click();
+    assert.ok(root.innerHTML.includes('USDR → '+asset));
+    assert.match(root.innerHTML,/data-swap-fee>—<\/output> AGR/);
+    assert.doesNotMatch(root.innerHTML,/스왑 수수료 \(10%\)/);
+    handlers.input({target:{id:'swap-amount',value:'100',closest:()=>root}});
+    assert.equal(output.sent.textContent,'100');
+    assert.equal(output.fee.textContent,'—');
+    assert.equal(output.received.textContent,'—');
+    await click();
   }
   const quote=env.window.AegoraSwapPreview.previewAmount;
   assert.deepEqual({...quote('0.000001')},{sent:'0.000001',fee:'0.0000001',received:'0.0000009'});
