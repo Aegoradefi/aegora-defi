@@ -152,6 +152,9 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
     assert.ok(root.innerHTML.includes(asset+' → USDR'));
     assert.match(root.innerHTML,/스왑 수수료 \(10%\)/);
     assert.match(root.innerHTML,/방향 바꾸기/);
+    assert.match(root.innerHTML,/내 금고 USDR 예치 예상량/);
+    assert.match(root.innerHTML,/사용자 지갑 AGR 지급 예상량/);
+    assert.doesNotMatch(root.innerHTML,/사용자 지갑 예상 수령량|사용자 지갑에 90 USDR/);
     assert.match(root.innerHTML,/<button class="primary" type="button" disabled>/);
     handlers.input({target:{id:'swap-amount',value:'100',closest:()=>root}});
     assert.equal(output.sent.textContent,'100');
@@ -165,6 +168,9 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
     assert.equal(output.received.textContent,'90');
     await click();
     assert.ok(root.innerHTML.includes('USDR → '+asset));
+    assert.match(root.innerHTML,/금고에서 상환할 수량/);
+    assert.match(root.innerHTML,/사용자 지갑 예상 수령량/);
+    assert.doesNotMatch(root.innerHTML,/내 금고 USDR 예치 예상량/);
     assert.match(root.innerHTML,/AGR 소각 예상량/);
     assert.match(root.innerHTML,/data-swap-fee>—<\/output> AGR/);
     assert.doesNotMatch(root.innerHTML,/스왑 수수료 \(10%\)/);
