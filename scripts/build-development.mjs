@@ -64,6 +64,7 @@ try {
     .replace("button(icon('plus')+'예치하기','deposit','prime')","button(icon('plus')+'스테이킹','deposit','prime')")
     .replace("button('출금 견적','exit','outline')","button('언스테이킹','exit','outline')")
     .replace("action('transfer','원금 전송','다른 주소로 sAGR 원금 보내기','transfer')+","")
+    .replace("action('swap','토큰 스왑','AGR와 USDC 교환 견적','swap','violet')","action('swap','토큰 스왑','AGR와 USDC 교환 견적','swap','violet')+action('stake','스테이킹','AGR 스테이킹 화면 열기','deposit')")
     .replace("case 'deposit':case 'exit':case 'transfer':go('stake',d.action);","case 'deposit':case 'exit':go('stake',d.action);")
     .replace("if(d.tab==='stake')stakeMode=d.value;","if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;")
     .replace('교환 방향을 선택하고 참고 견적을 확인하세요.','네트워크별 지원 토큰과 교환 방향을 확인하세요.')
