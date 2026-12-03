@@ -104,7 +104,9 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
     assert.equal(d.world.AegoraBeta.canUse(disallowed),false);
   }
   const stake=await dashboardFixture('#stake');
-  assert.match(stake.nodes.get('#main').innerHTML,/AGR 예치/);
+  assert.match(stake.nodes.get('#main').innerHTML,/data-value="deposit"[^>]*>스테이킹<\/button>/);
+  assert.match(stake.nodes.get('#main').innerHTML,/data-value="exit"[^>]*>언스테이킹<\/button>/);
+  assert.match(stake.nodes.get('#main').innerHTML,/스테이킹 확인/);
   assert.doesNotMatch(stake.nodes.get('#main').innerHTML,/정산 기준|원금 출금|원금 전송|받는 주소|출금 견적/);
   const dashboard=await dashboardFixture('#dashboard');
   assert.doesNotMatch(dashboard.nodes.get('#main').innerHTML,/원금 전송|출금 견적/);
