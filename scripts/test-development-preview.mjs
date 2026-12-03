@@ -20,6 +20,9 @@ test('release remains ILO-only; development routes are independent',async()=>{
   assert.match(ath,/지금은 참여할 수 없습니다/);
   assert.match(dev,/href="\/account\.css"/);
   assert.match(ilo,/href="\/account\.css"/);
+  const css=await read('dist-dev/aegora-dev.css');
+  assert.match(css,/html button\[data-tp-connect\]::before\{display:block\}/);
+  assert.match(css,/\.toptools \.beta-ilo\{display:inline-flex/);
   assert.doesNotMatch(prod,/aegora-preview-wallet\.js/);
   assert.doesNotMatch(prod,/href="\/dashboard\/"/);
   assert.doesNotMatch(ilo,/테스트 지갑 연결|비공개 개발본|실제 거래 없음/);
@@ -89,6 +92,7 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
     const d=await dashboardFixture(hash);
     const nav=d.nodes.get('#top').innerHTML;
     const content=d.nodes.get('#main').innerHTML;
+    assert.match(nav,/<a class="beta-ilo" href="\/ilo\/" aria-label="1차 ILO 모집">1차 ILO 모집<\/a>/);
     const ilo=await read('dist-dev/index.html');
     const button=/<button[^>]*data-tp-connect[^>]*><span data-tp-label>지갑 연결<\/span><\/button>/;
     assert.equal(nav.match(button)?.[0],ilo.match(button)?.[0].replace(' id="connect"',''));
