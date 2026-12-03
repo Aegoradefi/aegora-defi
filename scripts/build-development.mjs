@@ -48,6 +48,7 @@ try {
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
     .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dev.js"></script>')
+    .replace('<p class="note">모집 실패 시 납입액 전액을 환불받을 수 있습니다.</p>','')
     .replace('>계약 확인 중</span>','>모집 준비 중</span>')
     .replace('메인넷 모집 계약 연결을 기다리고 있습니다.','현재 참여를 신청할 수 없습니다.')
     .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"')

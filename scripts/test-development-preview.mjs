@@ -29,6 +29,8 @@ test('release remains ILO-only; development routes are independent',async()=>{
   assert.match(ilo,/2026-12-05T00:00:00Z/);
   assert.match(ilo,/id="unit-price">24</);
   assert.match(ilo,/10%/);
+  assert.doesNotMatch(ilo,/모집 실패 시 납입액 전액을 환불받을 수 있습니다/);
+  assert.match(prod,/모집 실패 시 납입액 전액을 환불받을 수 있습니다/);
   assert.match(ilo,/id="action"[^>]*disabled/);
   assert.doesNotMatch(ilo,/src="\/(?:tokenpocket\.js|ilo\.mjs|usdr\.mjs)/);
 });
