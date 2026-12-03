@@ -84,7 +84,7 @@ async function dashboardFixture(hash) {
   };
   const world={document,location:{hash,replace(){}},localStorage:{getItem(){return null;},setItem(){}},addEventListener(){},console};
   world.window=world;
-  for(const file of ['aegora-preview-wallet.js','aegora-dashboard-mode.js','simulator.js','scenarios.js','lab.js','app.js']){
+  for(const file of ['aegora-preview-wallet.js','aegora-dashboard-mode.js','aegora-swap-preview.js','simulator.js','scenarios.js','lab.js','app.js']){
     runInNewContext(await read('dist-dev/'+file),world);
   }
   return {world,nodes};
@@ -113,4 +113,28 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
   const lab=await dashboardFixture('#lab');
   assert.match(lab.nodes.get('#main').innerHTML,/계정 A/);
   assert.equal(lab.world.AegoraBeta.canUse({matches:()=>true}),true);
+});
+
+test('swap tabs isolate the three networks and support both directions without sending transactions', async () => {
+  const handlers={};
+  const env={window:{},document:{addEventListener:(k,fn)=>handlers[k]=fn}};
+  runInNewContext(await read('dist-dev/aegora-swap-preview.js'),env);
+  const root={innerHTML:'',querySelector:()=>({focus(){}})};
+  const click=(id)=>handlers.click({target:{closest(s){
+    if(s==='[data-swap-network]'&&id)return {dataset:{swapNetwork:id},closest:()=>root};
+    if(s==='[data-swap-reverse]'&&!id)return {closest:()=>root};
+    return null;
+  }}});
+  const initial=env.window.AegoraSwapPreview.render();
+  for(const label of ['Polygon 메인넷','BNB 메인넷','BOT 메인넷']) assert.ok(initial.includes(label));
+  assert.match(initial,/<span>USDC<\/span>.*<span>AGR<\/span>/);
+  for(const [id,asset] of [['bnb','USDT'],['bot','USDT'],['polygon','USDC']]){
+    click(id);
+    assert.ok(root.innerHTML.includes('aria-labelledby="swap-network-'+id+'"'));
+    assert.match(root.innerHTML,new RegExp('<span>'+asset+'</span>.*<span>AGR</span>'));
+    click();
+    assert.match(root.innerHTML,new RegExp('<span>AGR</span>.*<span>'+asset+'</span>'));
+    assert.match(root.innerHTML,/<button class="primary" type="button" disabled>/);
+  }
+  assert.doesNotMatch(await read('dist/index.html'), /aegora-swap-preview/);
 });

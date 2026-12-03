@@ -24,7 +24,7 @@ try {
   await cp(join(root,'dist','evm/ethers.umd.min.js'),join(stage,'evm/ethers.umd.min.js'));
   const devRoot = requireText(await read('public/index.html'),'</body>')
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
-    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script>');
+    .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
   const ui = requireText(await read('public/app.js'),'intake.html')
     .replace('<span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span>','ILO')
@@ -48,6 +48,8 @@ try {
     .replace("action('transfer','원금 전송','다른 주소로 sAGR 원금 보내기','transfer')+","")
     .replace("case 'deposit':case 'exit':case 'transfer':go('stake',d.action);","case 'deposit':case 'exit':go('stake',d.action);")
     .replace("if(d.tab==='stake')stakeMode=d.value;","if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;")
+    .replace('교환 방향을 선택하고 참고 견적을 확인하세요.','네트워크별 지원 토큰과 교환 방향을 확인하세요.')
+    .replace('function swapPage(){return','function swapPage(){if(beta)return window.AegoraSwapPreview.render();return')
     .replace("BOT 메인넷 잔액","지갑 잔액")
     .replace("연결한 토큰포켓 계정의 BOT USDT 잔액을 확인하세요.","연결 지갑과 예치 현황을 확인하세요.")
     .replace("연결한 주소의 거래 내역을 확인하세요.","연결 지갑의 활동을 확인하세요.")
@@ -76,13 +78,14 @@ try {
   await cp(join(root,'scripts/preview-wallet.js'),join(stage,'aegora-preview-wallet.js'));
   await cp(join(root,'scripts/preview-only.js'),join(stage,'aegora-dev.js'));
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
+  await cp(join(root,'scripts/swap-preview.js'),join(stage,'aegora-swap-preview.js'));
   await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto}
 html button[data-tp-connect]::before{display:block}
 html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.5rem clamp(.75rem, 2.2vw, 1.15rem);border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#176bc6,#253fba);color:white;font:650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
-.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
+.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }
