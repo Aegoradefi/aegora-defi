@@ -6,7 +6,7 @@
     bot:{label:'BOT',asset:'USDT',chainId:'0x2a5',networkGuide:'https://www.botchain.ai/en/help-center/docs/getting-started/add-bot-chain-tokenpocket/',guide:'https://help.tokenpocket.pro/en/wallet-operation/how-to-create-a-wallet'}
   });
   const ids=Object.keys(networks);
-  let selected=ids[0],reverse=false,revision=0,busy=false,observed;
+  let selected=ids[0],revision=0,busy=false,observed;
   const validAddress=x=>typeof x==='string'&&/^0x[0-9a-f]{40}$/i.test(x);
   async function walletState(id,wallet,interactive=false){
     const target=networks[id];
@@ -59,16 +59,31 @@
       if(prompt==='all')offer(root,{kind:'disconnected',target:networks[id]},'지갑 앱에서 연결을 승인하거나 직접 지갑을 선택해 주세요.');
     }
   }
-  const route=()=>{const {label,asset}=networks[selected];return {label,asset,from:reverse?'AGR':asset,to:reverse?asset:'AGR'};};
+  const previewAmount=value=>{
+    const match=/^([0-9]{1,15})(?:\.([0-9]{1,6}))?$/.exec(String(value).trim());
+    if(!match)return null;
+    const micros=BigInt(match[1])*1000000n+BigInt((match[2]||'').padEnd(6,'0'));
+    if(micros===0n)return null;
+    // 7 decimal places preserve an exact 10% deduction on 6-decimal input.
+    const scale=10000000n;
+    const format=units=>{
+      const fraction=(units%scale).toString().padStart(7,'0').replace(/0+$/,'');
+      return (units/scale).toString()+(fraction?'.'+fraction:'');
+    };
+    return {sent:format(micros*10n),fee:format(micros),received:format(micros*9n)};
+  };
   function panel(){
-    const {label,from,to}=route();
+    const {label,asset}=networks[selected];
     return '<div class="swap-route" id="swap-network-panel" role="tabpanel" aria-labelledby="swap-network-'+selected+'">'
-      +'<h3 data-swap-pair>'+from+' ↔ '+to+'</h3>'
-      +'<label for="swap-amount">보내는 수량</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"><span>'+from+'</span></div>'
-      +'<button class="secondary" type="button" data-swap-reverse aria-label="교환 방향 바꾸기">방향 바꾸기</button>'
-      +'<div class="field"><span>받는 수량</span><output aria-label="예상 수령액">—</output><span>'+to+'</span></div>'
+      +'<h3 data-swap-pair>'+asset+' → USDR</h3>'
+      +'<label for="swap-amount">보내는 수량</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+asset+'</span></div>'
+      +'<div class="summary" aria-live="polite">'
+      +'<div class="sumrow"><span>입력 금액</span><b><output data-swap-sent>—</output> '+asset+'</b></div>'
+      +'<div class="sumrow"><span>스왑 수수료 (10%)</span><b><output data-swap-fee>—</output> '+asset+'</b></div>'
+      +'<div class="sumrow"><span>예상 수령량</span><b><output data-swap-received>—</output> USDR</b></div></div>'
+      +'<p id="swap-fee-info" class="note">1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.</p>'
       +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
-      +'<p class="note">'+label+'에서 교환하는 경로예요. 토큰 계약과 유동성 연결 전에는 견적과 거래를 제공하지 않아요.</p>'
+      +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
       +'<button class="primary" type="button" disabled>스왑 준비 중</button>'
       +'<dialog id="swap-wallet-dialog" class="tp-dialog" aria-labelledby="swap-wallet-title"><h2 id="swap-wallet-title">지갑 연결</h2>'
       +'<p data-swap-dialog-help></p><div class="swap-wallet-tools"><button class="primary" type="button" data-swap-switch hidden>네트워크 전환 요청</button>'
@@ -112,15 +127,20 @@
       return;
     }
     const tab=event.target.closest('[data-swap-network]');
-    const flip=event.target.closest('[data-swap-reverse]');
-    const root=(tab||flip)?.closest('#swap-preview');
+    const root=tab?.closest('#swap-preview');
+    if(!root||!Object.hasOwn(networks,tab.dataset.swapNetwork)||tab.dataset.swapNetwork===selected)return;
+    selected=tab.dataset.swapNetwork;
+    update(root,'#swap-network-'+selected);
+  });
+  document.addEventListener('input',event=>{
+    const input=event.target;
+    if(input.id!=='swap-amount')return;
+    const root=input.closest('#swap-preview');
     if(!root)return;
-    if(tab&&Object.hasOwn(networks,tab.dataset.swapNetwork)){
-      if(tab.dataset.swapNetwork===selected)return;
-      selected=tab.dataset.swapNetwork;reverse=false;
-      update(root,'#swap-network-'+selected);
-    } else if(flip) {
-      reverse=!reverse;update(root,'[data-swap-reverse]');
+    const values=previewAmount(input.value);
+    for(const field of ['sent','fee','received']){
+      const output=root.querySelector('[data-swap-'+field+']');
+      if(output)output.textContent=values?.[field]??'—';
     }
   });
   document.addEventListener('keydown',event=>{
@@ -131,5 +151,5 @@
     if(!Number.isInteger(next))return;
     event.preventDefault();tab.closest('#swap-preview')?.querySelector('#swap-network-'+ids[next])?.click();
   });
-  window.AegoraSwapPreview=Object.freeze({render,check,walletState,requestNetwork});
+  window.AegoraSwapPreview=Object.freeze({render,check,walletState,requestNetwork,previewAmount});
 })();

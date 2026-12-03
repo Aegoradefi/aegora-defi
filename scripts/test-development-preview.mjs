@@ -135,28 +135,33 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
   assert.equal(lab.world.AegoraBeta.canUse({matches:()=>true}),true);
 });
 
-test('swap tabs isolate the three networks and support both directions without sending transactions', async () => {
+test('swap previews 10% fees and net USDR on all three networks, without transactions', async () => {
   const handlers={};
   const env={window:{},document:{addEventListener:(k,fn)=>handlers[k]=fn}};
   runInNewContext(await read('dist-dev/aegora-swap-preview.js'),env);
-  const root={innerHTML:'',querySelector:s=>s==='[data-swap-wallet-status]'?null:{focus(){}}};
-  const click=(id)=>handlers.click({target:{closest(s){
-    if(s==='[data-swap-network]'&&id)return {dataset:{swapNetwork:id},closest:()=>root};
-    if(s==='[data-swap-reverse]'&&!id)return {closest:()=>root};
-    return null;
-  }}});
+  const output={sent:{},fee:{},received:{}};
+  const root={innerHTML:'',querySelector:s=>s==='[data-swap-wallet-status]'?null:output[s.slice(11,-1)]||{focus(){}}};
+  const click=(id)=>handlers.click({target:{closest:s=>s==='[data-swap-network]'?{dataset:{swapNetwork:id},closest:()=>root}:null}});
   const initial=env.window.AegoraSwapPreview.render();
   for(const label of ['Polygon','BNB','BOT']) assert.ok(initial.includes('>'+label+'</button>'));
   assert.doesNotMatch(initial,/>[^<>]*메인넷<\/button>/);
-  assert.match(initial,/<span>USDC<\/span>.*<span>AGR<\/span>/);
+  assert.match(initial,/USDC → USDR/);
   for(const [id,asset] of [['bnb','USDT'],['bot','USDT'],['polygon','USDC']]){
-    click(id);
+    await click(id);
     assert.ok(root.innerHTML.includes('aria-labelledby="swap-network-'+id+'"'));
-    assert.match(root.innerHTML,new RegExp('<span>'+asset+'</span>.*<span>AGR</span>'));
-    click();
-    assert.match(root.innerHTML,new RegExp('<span>AGR</span>.*<span>'+asset+'</span>'));
+    assert.ok(root.innerHTML.includes(asset+' → USDR'));
+    assert.match(root.innerHTML,/스왑 수수료 \(10%\)/);
+    assert.doesNotMatch(root.innerHTML,/방향 바꾸기|USDR →/);
     assert.match(root.innerHTML,/<button class="primary" type="button" disabled>/);
+    handlers.input({target:{id:'swap-amount',value:'100',closest:()=>root}});
+    assert.equal(output.sent.textContent,'100');
+    assert.equal(output.fee.textContent,'10');
+    assert.equal(output.received.textContent,'90');
   }
+  const quote=env.window.AegoraSwapPreview.previewAmount;
+  assert.deepEqual({...quote('0.000001')},{sent:'0.000001',fee:'0.0000001',received:'0.0000009'});
+  assert.deepEqual({...quote('123.456789')},{sent:'123.456789',fee:'12.3456789',received:'111.1111101'});
+  for(const value of ['-1','1e3','0','0.0000001','<script>',''])assert.equal(quote(value),null);
   assert.doesNotMatch(await read('dist/index.html'), /aegora-swap-preview/);
 });
 
