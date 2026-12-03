@@ -26,6 +26,10 @@ try {
     .replace('<html lang="ko">','<html lang="ko" data-access="developer">')
     .replace('<head>','<head>'+marks+'<link rel="stylesheet" href="/account.css"><script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dashboard-mode.js"></script><script defer src="/aegora-swap-preview.js"></script>');
   await save('dashboard/index.html',devRoot.replace(/(src|href)="(?![\/#])([^":]+)"/g,'$1="/$2"'));
+  const walletBalances = '<dl class="wallet-breakdown" aria-label="자산별 잔액">'
+    + [['agr','AGR','지갑'],['sagr','sAGR','스테이킹'],['gsagr','gsAGR','거버넌스'],['vesting','채권 베스팅','락업 중']]
+      .map(([key,label,detail])=>'<div><dt>'+label+' <small>'+detail+'</small></dt><dd data-wallet-balance="'+key+'" aria-label="잔액 미확인">—</dd></div>').join('')
+    + '</dl><p class="wallet-balance-note">잔액과 채권 정보가 연결되면 표시됩니다.</p>';
   const ui = requireText(await read('public/app.js'),'intake.html')
     .replace('<span class="ilo-label">1차 ILO 모집</span><span class="ilo-short" aria-hidden="true">ILO</span>','ILO')
     .replace('class="beta-ilo" href="/ilo/" aria-label="1차 ILO 모집"','class="beta-ilo" href="/ilo/" aria-label="ILO 모집"')
@@ -61,7 +65,12 @@ try {
     .replace("window.AegoraAccount.chainId!==AegoraChains.bot.id","true")
     .replace("거래 내역을 보려면 BOT 메인넷을 선택해 주세요.","연결된 거래 내역이 없습니다.")
     .replace(/<a href="(?:contract|bot-test)\.html(?:#[^"]+)?"[^>]*>(.*?)<\/a>/g,'<span>$1</span>');
-  await save('app.js',ui.replace(/src="(mark\.svg|aegora-hex\.png)(?=[?"])/g,'src="/$1'));
+  const heroStart = "function dashboard(){return '<section class=\"hero\">";
+  const heroBody = `+'<\/div><div class="amount">'+(beta?'<b data-tp-balance>—</b><em>USDT</em>':'<b>'+fmt(summed())+'</b><em>sAGR</em>')+'</div><div class="heroactions">'+button(icon('plus')+'스테이킹','deposit','prime')+button('언스테이킹','exit','outline')+'</div></div></section>`;
+  const dashboardUI = requireText(requireText(ui,heroStart),heroBody)
+    .replace(heroStart,"function dashboard(){return '<section class=\"hero'+(beta?' wallet-balances':'')+'\">")
+    .replace(heroBody,`+'</div>'+(beta?${JSON.stringify(walletBalances)}:'<div class="amount"><b>'+fmt(summed())+'</b><em>sAGR</em></div><div class="heroactions">'+button(icon('plus')+'스테이킹','deposit','prime')+button('언스테이킹','exit','outline')+'</div>')+'</div></section>`);
+  await save('app.js',dashboardUI.replace(/src="(mark\.svg|aegora-hex\.png)(?=[?"])/g,'src="/$1'));
   await save('lab.js',(await read('public/lab.js')).replaceAll('src="treasury.webp"','src="/treasury.webp"'));
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
@@ -86,7 +95,8 @@ html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}
 html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:400px){html .toptools .beta-ilo{padding-inline:.5rem;font-size:.8125rem}}
-.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
+.formtabs.swap-networks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.swap-networks button{min-height:44px;padding:.45rem .3rem}.swap-route{display:grid;gap:.8rem;margin-top:1.25rem}.swap-route [data-swap-reverse]{justify-self:center;min-height:44px}.swap-route p{margin:0}.swap-route button:disabled{opacity:.58}.swap-wallet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}.swap-wallet-tools button{min-height:44px}.swap-wallet-tools [hidden]{display:none}.hero.wallet-balances{min-height:0;align-items:stretch}.hero.wallet-balances>div{position:relative;width:min(100%,36rem);min-width:0}.hero.wallet-balances .art{top:10px;right:14px;width:clamp(56px,11vw,108px);height:auto;z-index:-1}.hero.wallet-balances .herolabel{font-size:1rem;font-weight:650;min-height:50px;padding-right:74px}.wallet-breakdown{margin:.25rem 0 0}.wallet-breakdown>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:44px;border-bottom:1px solid #a5bde83b}.wallet-breakdown dt{font-weight:650;min-width:0}.wallet-breakdown dt small{color:#b8c9e6;margin-left:.3rem;font-size:.875rem;font-weight:400}.wallet-breakdown dd{margin:0;font:650 1rem var(--ui-font);font-variant-numeric:tabular-nums}.wallet-balance-note{color:#b8c9e6;font-size:.875rem;margin:.75rem 0 0}
+.mode:empty{display:none}.preview-quote-only{margin-top:8px}.dev-feedback{position:fixed;right:12px;bottom:12px;z-index:1000;padding:10px 14px;border-radius:8px;background:#102951;color:white}\n`);
   await rm(join(root,'dist-dev'),{recursive:true,force:true});
   await rename(stage,join(root,'dist-dev'));
 } finally { await rm(stage,{recursive:true,force:true}); }

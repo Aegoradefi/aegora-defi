@@ -110,6 +110,12 @@ test('normal routes use real-facing labels and developer fixtures stay in the la
   assert.doesNotMatch(stake.nodes.get('#main').innerHTML,/정산 기준|원금 출금|원금 전송|받는 주소|출금 견적/);
   const dashboard=await dashboardFixture('#dashboard');
   assert.doesNotMatch(dashboard.nodes.get('#main').innerHTML,/원금 전송|출금 견적/);
+  const body=dashboard.nodes.get('#main').innerHTML;
+  const hero=body.split('</section>',1)[0];
+  for(const k of ['agr','sagr','gsagr','vesting']) assert.ok(hero.includes('data-wallet-balance="'+k+'" aria-label="잔액 미확인">—'));
+  assert.doesNotMatch(hero,/USDT|data-action="(?:exit|deposit)"|heroactions/);
+  assert.match(body,/보상 청구/);
+  assert.match(body,/토큰 스왑/);
   const lab=await dashboardFixture('#lab');
   assert.match(lab.nodes.get('#main').innerHTML,/계정 A/);
   assert.equal(lab.world.AegoraBeta.canUse({matches:()=>true}),true);
