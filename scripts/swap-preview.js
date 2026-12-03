@@ -59,34 +59,42 @@
       if(prompt==='all')offer(root,{kind:'disconnected',target:networks[id]},'지갑 앱에서 연결을 승인하거나 직접 지갑을 선택해 주세요.');
     }
   }
-  const previewAmount=(value,isReverse=false)=>{
+  const parseMicros=value=>{
     const match=/^([0-9]{1,15})(?:\.([0-9]{1,6}))?$/.exec(String(value).trim());
-    if(!match)return null;
-    const micros=BigInt(match[1])*1000000n+BigInt((match[2]||'').padEnd(6,'0'));
+    if(!match)return 0n;
+    return BigInt(match[1])*1000000n+BigInt((match[2]||'').padEnd(6,'0'));
+  };
+  const format=(units,decimals)=>{
+    const scale=10n**BigInt(decimals);
+    const fraction=(units%scale).toString().padStart(decimals,'0').replace(/0+$/,'');
+    return (units/scale).toString()+(fraction?'.'+fraction:'');
+  };
+  const previewAmount=(value,isReverse=false,agrPrice='')=>{
+    const micros=parseMicros(value);
     if(micros===0n)return null;
-    // 7 decimal places preserve an exact 10% deduction on 6-decimal input.
-    const scale=10000000n;
-    const format=units=>{
-      const fraction=(units%scale).toString().padStart(7,'0').replace(/0+$/,'');
-      return (units/scale).toString()+(fraction?'.'+fraction:'');
-    };
-    const sent=format(micros*10n);
-    return isReverse ? {sent,fee:'—',received:'—'} : {sent,fee:format(micros),received:format(micros*9n)};
+    const sent=format(micros,6);
+    if(!isReverse)return {sent,fee:format(micros,7),received:format(micros*9n,7)};
+    const price=parseMicros(agrPrice);
+    // Quote AGR at 9 decimal places, rounding up to cover the fee's reference value.
+    const fee=price>0n?format((micros*100000000n+price-1n)/price,9):'—';
+    return {sent,fee,received:sent,feeValue:format(micros,7)};
   };
   function panel(){
     const {label,asset}=networks[selected];
     const from=reverse?'USDR':asset,to=reverse?asset:'USDR',feeAsset=reverse?'AGR':asset;
-    const feeLabel=reverse?'역방향 수수료':'스왑 수수료 (10%)';
+    const feeLabel=reverse?'역방향 수수료 (10% 상당)':'스왑 수수료 (10%)';
     return '<div class="swap-route" id="swap-network-panel" role="tabpanel" aria-labelledby="swap-network-'+selected+'">'
       +'<h3 data-swap-pair>'+from+' → '+to+'</h3>'
       +'<button class="secondary" type="button" data-swap-reverse>방향 바꾸기</button>'
       +'<label for="swap-amount">보내는 수량</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+from+'</span></div>'
+      +(reverse?'<label for="swap-agr-price">견적용 AGR 기준가</label><div class="field"><input id="swap-agr-price" inputmode="decimal" autocomplete="off" placeholder="예: 2" maxlength="22" aria-describedby="swap-fee-info"><span>USDR / AGR</span></div>':'')
       +'<div class="summary" aria-live="polite">'
       +'<div class="sumrow"><span>입력 금액</span><b><output data-swap-sent>—</output> '+from+'</b></div>'
       +'<div class="sumrow"><span>'+feeLabel+'</span><b><output data-swap-fee>—</output> '+feeAsset+'</b></div>'
+      +(reverse?'<div class="sumrow"><span>수수료 환산 가치</span><b><output data-swap-fee-value>—</output> USDR 상당</b></div>':'')
       +'<div class="sumrow"><span>예상 수령량</span><b><output data-swap-received>—</output> '+to+'</b></div></div>'
       +'<p id="swap-fee-info" class="note">'+(reverse
-        ?'AGR로 수수료를 별도 납부하는 경로입니다. 수수료 산식이 확정되면 수수료와 예상 수령량을 표시합니다. 정방향의 10% 차감은 적용하지 않습니다.'
+        ?'보내는 USDR의 10%와 같은 가치의 AGR을 별도로 냅니다. 수령 자산은 1:1로 계산하며 수수료를 차감하지 않습니다. 입력한 기준가는 계산용이며 실시간 가격이 아닙니다.'
         :'1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.')+'</p>'
       +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
       +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
@@ -143,13 +151,15 @@
   });
   document.addEventListener('input',event=>{
     const input=event.target;
-    if(input.id!=='swap-amount')return;
+    if(input.id!=='swap-amount'&&input.id!=='swap-agr-price')return;
     const root=input.closest('#swap-preview');
     if(!root)return;
-    const values=previewAmount(input.value,reverse);
-    for(const field of ['sent','fee','received']){
+    const amount=input.id==='swap-amount'?input.value:root.querySelector('#swap-amount')?.value;
+    const price=input.id==='swap-agr-price'?input.value:root.querySelector('#swap-agr-price')?.value;
+    const values=previewAmount(amount,reverse,price);
+    for(const [field,key] of [['sent','sent'],['fee','fee'],['received','received'],['fee-value','feeValue']]){
       const output=root.querySelector('[data-swap-'+field+']');
-      if(output)output.textContent=values?.[field]??'—';
+      if(output)output.textContent=values?.[key]??'—';
     }
   });
   document.addEventListener('keydown',event=>{
