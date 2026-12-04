@@ -146,3 +146,9 @@ footer nav a { font-size: .94rem; }
   h1 span:last-child { -webkit-text-fill-color: currentColor; }
   .button, .orb, .wallet-link { border: 1px solid ButtonText; }
 }
+
+/* Keep the existing wordmark and add the small dashboard symbol. */
+.home-brand-lockup{display:inline-flex;align-items:center;gap:.5rem;flex:none;min-height:44px}
+.home-lavender-mark{display:block;flex:none;width:1.65rem;height:1.65rem}
+.foot .home-lavender-mark{width:1.3rem;height:1.3rem}
+@media(max-width:700px){.home-brand-lockup{gap:.38rem}.home-lavender-mark{width:1.35rem;height:1.35rem}}
