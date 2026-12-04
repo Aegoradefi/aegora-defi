@@ -6,9 +6,9 @@ import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
-const ids=['bot-usdt','pol-usdc','pol-ath'];
+const ids=['bot-usdt','pol-usdc','bnb-usdt','pol-ath'];
 for(const [lang,tag] of Object.entries(languages)){
-  test(lang+' serves only ILO with the three assets',async()=>{
+  test(lang+' serves only ILO with four asset tabs',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
     assert.match(html,new RegExp('lang="'+tag+'"'));
@@ -41,11 +41,28 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(unit.textContent,'USDC');
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
     assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
-    tabs[2].onclick();
+    assert.equal(element('quote-token').textContent,'gsATH');
+    element('vesting-days').value='0';input.value='144';input.input();
+    assert.equal(element('quote').textContent,'24');
+    assert.equal(element('ilo-available').textContent,'12');
+    let prior=0n, sum=0n;
+    for(let day=1;day<=360;day++){
+      element('vesting-days').value=String(day);element('vesting-days').input();
+      const units=ethers.parseUnits(element('ilo-dailyUnlock').textContent.replace(',','.'),9);
+      assert.ok(units>prior);prior=units;sum+=units;
+      if(day===180)assert.equal(element('ilo-available').textContent.replace(',','.'),'13.504155124');
+    }
+    assert.equal(sum,6_000_000_000n);
+    assert.equal(element('ilo-available').textContent,'18');
+    element('vesting-days').value=element('vesting-days').max;element('vesting-days').input();
+    assert.equal(element('ilo-available').textContent,'24');
+    tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
+    assert.equal(element('stable-form').hidden,true);
+    tabs[3].onclick();
     assert.equal(element('stable-form').hidden,true);
     assert.equal(element('ath-note').hidden,false);
     assert.equal(element('action').disabled,true);
-    assert.equal(tabs[2]['aria-selected'],'true');
+    assert.equal(tabs[3]['aria-selected'],'true');
     await element('action').onclick();
     tabs[0].onclick();
     assert.equal(unit.textContent,'USDT');

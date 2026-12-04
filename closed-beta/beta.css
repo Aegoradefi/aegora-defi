@@ -37,3 +37,11 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 .asset-tabs small{display:inline-block;font-size:.72rem;font-weight:500}
 #network-name{font-size:1.1rem;letter-spacing:0}
 @media(max-width:520px){.ilo-bar.bar{padding-inline:12px;gap:6px}.ilo-main{padding-inline:12px}#ilo{padding:16px}.asset-tabs button{font-size:.85rem}.asset-tabs small{display:block}}
+
+.asset-tabs #pol-ath{grid-column:1/-1}
+.vesting{margin:1.25rem 0;padding:1rem;background:var(--canvas);border-radius:8px}
+.vesting h3{margin:0 0 .5rem}
+.vesting .amount{background:white}
+.ilo-allocations{margin:.75rem 0}
+.ilo-allocations>div{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--border)}
+.ilo-allocations dd{margin:0;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

@@ -11,6 +11,66 @@ const fmt = (value,places) => new Intl.NumberFormat(document.documentElement.lan
 const date = value => new Date(Number(value)*1000).toLocaleString(document.documentElement.lang,{timeZone:'UTC',hourCycle:'h23'})+' UTC';
 const connection=window.AegoraAccount;
 
+const tokenScale = 1000000000n;
+const dayMs = 86400000;
+
+function parseAmount(input) {
+  if (['fr','ru'].includes(document.documentElement.lang)) input=input.replace(',','.');
+  const parts = /^([0-9]{1,15})(?:\.([0-9]{0,9}))?$/.exec(input.trim());
+  if (!parts) return null;
+  return BigInt(parts[1])*tokenScale + BigInt((parts[2] || '').padEnd(9,'0'));
+}
+
+function formatAmount(value) {
+  if (value === null) return '—';
+  const fraction = (value % tokenScale).toString().padStart(9,'0').replace(/0+$/,'');
+  const decimal = ['fr','ru'].includes(document.documentElement.lang) ? ',' : '.';
+  return (value / tokenScale).toString() + (fraction ? decimal+fraction : '');
+}
+
+function anniversaryDays(purchaseTime, years) {
+  const end = new Date(purchaseTime);
+  end.setUTCFullYear(end.getUTCFullYear()+years);
+  // A leap-day purchase matures on the last day of February.
+  if (end.getUTCMonth() !== purchaseTime.getUTCMonth()) end.setUTCDate(0);
+  return Math.round((end-purchaseTime)/dayMs);
+}
+
+function vestingAt(total, elapsedDays, linearDays, cliffDays) {
+  const immediate = total/2n;
+  const daily = total/4n;
+  const cliff = total-immediate-daily;
+  const days = Math.min(linearDays,Math.max(0,elapsedDays));
+  // Cumulative weights 1 + 2 + ... + d conserve every smallest unit at maturity.
+  const d = BigInt(days), n = BigInt(linearDays);
+  const weight = n*(n+1n);
+  const released = daily*d*(d+1n)/weight;
+  const dailyUnlock = elapsedDays > 0 && elapsedDays <= linearDays
+    ? released - daily*(d-1n)*d/weight : 0n;
+  const available = immediate + released + (elapsedDays >= cliffDays ? cliff : 0n);
+  return {immediate,daily,cliff,dailyUnlock,available,locked:total-available};
+}
+
+const purchaseDate = new Date();
+const linearDays = 360;
+const termDays = anniversaryDays(purchaseDate,2);
+el('vesting-days').max = String(termDays);
+el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다. 2년 잠금 해제일(오늘 구매 기준) · '+new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(purchaseDate.getTime()+termDays*dayMs));
+
+function updateIloQuote() {
+  const amount = parseAmount(el('amount').value);
+  const total = amount !== null && amount > 0n ? amount/6n : null;
+  el('quote').textContent = formatAmount(total);
+  const elapsed = el('vesting-days').value;
+  const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
+  const values = total === null ? null : vestingAt(total,validDay ? Number(elapsed) : 0,linearDays,termDays);
+  for (const key of ['immediate','daily','cliff','dailyUnlock','available','locked']) {
+    const needsDay = ['dailyUnlock','available','locked'].includes(key);
+    el('ilo-'+key).textContent = formatAmount(values && (!needsDay || validDay) ? values[key] : null);
+  }
+}
+el('vesting-days').addEventListener('input',()=>{if(chain && !cfg?.sale)updateIloQuote();});
+
 function quantity() {
   const raw=amount.value.trim();
   const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
@@ -33,7 +93,7 @@ function paint() {
   const s=loaded, n=quantity();
   if (!s) {
     if (!chain) return;
-    el('quote').textContent=n ? fmt(n*2000000000n/12000000n,9) : '—';
+    if(!cfg?.sale) updateIloQuote();
     return;
   }
   const p=phase(s);
@@ -131,7 +191,7 @@ function select(id, updateUrl=false) {
   if (busy || !tabs.some(tab=>tab.id===id)) return;
   if (reader) reader.destroy();
   if (selected!==id) amount.value='';
-  selected=id; chain=routes[id]; symbol=id==='bot-usdt'?'USDT':id==='pol-usdc'?'USDC':'ATH';
+  selected=id; chain=routes[id]; symbol=id==='pol-usdc'?'USDC':id==='pol-ath'?'ATH':'USDT';
   cfg=config?.[id]; reader=null; loaded=null; amount.disabled=false;
   accountChanged();
   for (const tab of tabs) {
@@ -139,9 +199,16 @@ function select(id, updateUrl=false) {
     tab.setAttribute('aria-selected',String(active)); tab.tabIndex=active?0:-1;
   }
   el('asset-panel').setAttribute('aria-labelledby',id);
-  el('network-name').textContent=(chain?.name || 'Polygon PoS')+' · '+symbol;
+  el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
-  el('stable-form').hidden=!chain; el('ath-note').hidden=!!chain;
+  el('stable-form').hidden=!chain; el('ath-note').hidden=id!=='pol-ath';
+  el('bnb-note').hidden=id!=='bnb-usdt';
+  const legacySale=Boolean(cfg?.sale && cfg?.gsAGR);
+  el('vesting').hidden=legacySale;
+  el('quote-offer').hidden=legacySale;
+  el('sale-price').hidden=!legacySale;
+  el('sale-terms').hidden=!legacySale;
+  el('quote-token').textContent=legacySale?'gsAGR':'gsATH';
   el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
     const url=new URL(location.href); url.searchParams.set('asset',id); history.replaceState(null,'',url);
@@ -159,7 +226,7 @@ function select(id, updateUrl=false) {
 for (const [index,tab] of tabs.entries()) {
   tab.onclick=()=>select(tab.id,true);
   tab.onkeydown=event=>{
-    const next={ArrowRight:(index+1)%3,ArrowLeft:(index+2)%3,Home:0,End:2}[event.key];
+    const next={ArrowRight:(index+1)%tabs.length,ArrowLeft:(index+tabs.length-1)%tabs.length,Home:0,End:tabs.length-1}[event.key];
     if (next===undefined || busy) return;
     event.preventDefault();tabs[next].focus();select(tabs[next].id,true);
   };
