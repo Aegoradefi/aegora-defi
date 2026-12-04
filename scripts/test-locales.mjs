@@ -13,7 +13,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(html,await file(lang+'/ilo/index.html'));
     assert.match(html,/<time id="ilo-start" datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
-    assert.match(html,/<span id="lot-output">1 AGR<\/span>/);
+    assert.match(html,/<span id="lot-output">2 AGR<\/span>/);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.match(html,/<p id="referral-terms">[^<]*10\s*%/);
     assert.match(html,new RegExp('lang="'+tag+'"'));
