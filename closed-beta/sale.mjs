@@ -2,6 +2,7 @@ export const saleABI = [
   'function referralRegistry() view returns(address)', 'function referralCredit(address) view returns(uint256)',
   'function claimReferral()', 'function regularPrice() view returns(uint256)', 'function regularOpen() view returns(bool)',
   'function directReferralBps() view returns(uint256)', 'function regularOrders(address) view returns(uint256)',
+  'function referralRatesBps() view returns(uint16[10])',
   'function buyRegular(uint256,uint256)',
   'function paymentToken() view returns(address)',
   'function USDT() view returns(address)', 'function gsAGR() view returns(address)', 'function agr() view returns(address)',
@@ -12,7 +13,7 @@ export const saleABI = [
   'function usdtPerLot() view returns(uint256)', 'function gsAgrPerLot() view returns(uint256)', 'function treasury() view returns(address)', 'function totalRaised() view returns(uint256)',
   'function contributed(address) view returns(uint256)', 'function rewardCredit(address) view returns(uint256)',
   'function refunded(address) view returns(bool)', 'function usedOrder(address,bytes32) view returns(bool)',
-  'function subscribe(bytes32,uint256)', 'function refund()', 'function claimRewards()'
+  'function claimableReward(address) view returns(uint256)', 'function subscribe(bytes32,uint256)', 'function refund()', 'function claimRewards()'
 ];
 const tokenABI = ['function decimals() view returns(uint8)','function balanceOf(address) view returns(uint256)',
   'function allowance(address,address) view returns(uint256)','function approve(address,uint256) returns(bool)'];
@@ -90,12 +91,18 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
   const values = await Promise.all(names.map(name=>sale[name](options)));
   const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt};
   s.assetAddress = agr;
-  s.directAgr = s.usdtPerLot===24000000n && s.gsAgrPerLot===1000000000n;
+  s.directAgr = s.usdtPerLot===24000000n && (s.gsAgrPerLot===1000000000n || (chain.id===677n && s.gsAgrPerLot===2000000000n));
   if (s.directAgr) {
     [s.regularPrice,s.regularOpen,s.referralBps] = await Promise.all([
       sale.regularPrice(options),sale.regularOpen(options),sale.directReferralBps(options)
     ]);
-    if (s.startsAt!==1796428800n || s.regularPrice!==12000000n || s.referralBps!==1000n ||
+    if (s.referralBps === 500n) {
+      s.referralRates = await sale.referralRatesBps(options);
+      const expected = [500n, 200n, 100n, 50n, 40n, 35n, 30n, 20n, 15n, 10n];
+      if (s.SOFT_CAP !== 0n || s.settleBy !== 0n || !expected.every((bps, i) => s.referralRates[i] === bps))
+        throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
+    }
+    if (s.startsAt!==1796428800n || s.regularPrice!==12000000n || (!s.referralRates && s.referralBps!==1000n) ||
         s.regularOpen!==(s.finalized && s.now>=s.endsAt)) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   }
   if((!s.directAgr && (s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n)) ||
@@ -108,7 +115,7 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
   s.inviteOnly = s.root === rootReferrer;
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
-      sale.contributed(account,options), sale.rewardCredit(account,options), sale.refunded(account,options),
+      sale.contributed(account,options), (s.finalized && s.directAgr && s.gsAgrPerLot===2000000000n ? sale.claimableReward(account,options) : sale.rewardCredit(account,options)), sale.refunded(account,options),
       token.balanceOf(account,options), token.allowance(account,sale.target,options),receipt.balanceOf(account,options)
     ]);
     if (s.directAgr) {
@@ -132,7 +139,7 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
 export function phase(s) {
   if (s.regularOpen) return 'AGR 일반 판매';
   if (s.finalized) return '정산 완료';
-  if (s.now >= s.settleBy || (s.now >= s.endsAt && s.totalRaised < s.SOFT_CAP)) return '환불 가능';
+  if ((s.settleBy !== 0n && s.now >= s.settleBy) || (s.now >= s.endsAt && s.totalRaised < s.SOFT_CAP)) return '환불 가능';
   if (s.now >= s.endsAt || s.totalRaised >= s.HARD_CAP) return '정산 대기';
   if (s.now < s.startsAt || s.sponsor === ethers.ZeroAddress) return '모집 준비 중';
   return '모집 중';

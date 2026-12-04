@@ -9,6 +9,8 @@ const entry = new URL(location.href);
 const pending = entry.searchParams.get('asset');
 const invitation = inviteFrom(entry);
 const referrer = el('referrer');
+const tieredReferralTerms = '납입액 기준 1~10대 추천수당은 순서대로 5%, 2%, 1%, 0.50%, 0.40%, 0.35%, 0.30%, 0.20%, 0.15%, 0.10%입니다. 등록된 상위 추천인이 정산 후 청구할 수 있습니다.';
+const actualReceiptsTerms = '모집 마감 또는 상한 도달 시 실제 납입액으로 정산합니다. 최소 모집액과 정산 기한은 없으며, 모집액 부족이나 정산 지연에 따른 원금 환불권은 없습니다.';
 const opening = el('ilo-start');
 const scheduledOpening = {iso:opening.dateTime, label:opening.textContent};
 let childOffset = 0n, branchAccount = null, shareLink = '';
@@ -95,7 +97,7 @@ function paint() {
   const s=loaded, n=quantity();
   const unit=s && !s.directAgr?'gsAGR':'AGR';
   const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
-  const lot=s?.gsAgrPerLot ?? 1000000000n;
+  const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 2000000000n : 1000000000n));
   el('regular-price-info').hidden=!!s && (!s.directAgr || s.regularOpen);
   el('unit-price').textContent=fmt(price,6);
   el('lot-output').textContent=fmt(lot,9)+' '+unit;
@@ -112,11 +114,14 @@ function paint() {
   const p=phase(s);
   showReferralAccount(s);
   el('referral-terms').hidden = !s.registry;
-  el('referral-terms').textContent=s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
+  el('settlement-terms').textContent = s.settleBy === 0n ? actualReceiptsTerms : '모집 실패 시 납입액 전액을 환불받을 수 있습니다.';
+  el('referral-terms').textContent=s.referralRates ? tieredReferralTerms : s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
   el('phase').textContent=p;
   amount.disabled=busy;
   el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
-  const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],['정산 기한',date(s.settleBy)],
+  const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],
+    ...(s.settleBy ? [['정산 기한',date(s.settleBy)]] : []),
+    s.SOFT_CAP === 0n ? ['모집액 / 상한',[s.totalRaised,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol] :
     ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol],
     ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' '+symbol],
     ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' '+unit]];
@@ -290,7 +295,8 @@ function select(id, updateUrl=false) {
     history.replaceState(null,'',url);
   }
   el('referral-terms').hidden=false;
-  el('referral-terms').textContent='정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.';
+  el('referral-terms').textContent=tieredReferralTerms;
+  el('settlement-terms').textContent=actualReceiptsTerms;
   if (!chain) { el('phase').textContent='준비 중'; return; }
   el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
   action.textContent='납입 계약 미연결';
