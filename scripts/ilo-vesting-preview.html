@@ -1,0 +1,17 @@
+  <section class="referrals" aria-labelledby="vesting-title">
+    <h3 id="vesting-title">gsATH 지급 일정</h3>
+      <dl class="ilo-allocations">
+      <div><dt>즉시 사용 · 50%</dt><dd><output id="ilo-immediate">—</output> gsATH</dd></div>
+      <div><dt>360일간 일일 해제량 증가 · 25%</dt><dd><output id="ilo-daily">—</output> gsATH</dd></div>
+      <div><dt>2년 뒤 일괄 해제 · 25%</dt><dd><output id="ilo-cliff">—</output> gsATH</dd></div>
+    </dl>
+    <p>일일 해제량은 첫날의 1배, 둘째 날의 2배로 늘어납니다. 360일째에 이 물량의 해제가 끝납니다.</p>
+    <label for="vesting-days">구매 후 경과 일수</label>
+    <div class="amount"><input id="vesting-days" type="number" min="0" max="731" step="1" value="0"><span>일</span></div>
+    <p id="vesting-maturity" class="detailp"></p>
+    <dl class="ilo-allocations" aria-live="polite">
+      <div><dt>해당 일의 점진 해제량</dt><dd><output id="ilo-dailyUnlock">—</output> gsATH</dd></div>
+      <div><dt>해당 시점 사용 가능</dt><dd><output id="ilo-available">—</output> gsATH</dd></div>
+      <div><dt>남은 잠금 수량</dt><dd><output id="ilo-locked">—</output> gsATH</dd></div>
+    </dl>
+  </section>

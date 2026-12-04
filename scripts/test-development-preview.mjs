@@ -15,7 +15,7 @@ test('release remains ILO-only; development routes are independent',async()=>{
   assert.match(home,/<a class="brand" href="\/dashboard\/" aria-label="전체 대시보드">/);
   assert.doesNotMatch(home,/dashboard-entry|>전체 대시보드<\/a>/);
   const ath=ilo.split('id="ath-note"')[1].split('id="stable-form"')[0];
-  assert.match(ath,/Polygon ATH → AGR/);
+  assert.match(ath,/Polygon ATH → gsATH/);
   assert.doesNotMatch(ath,/USDR|ath-quote/);
   assert.match(ath,/지금은 참여할 수 없습니다/);
   assert.match(dev,/href="\/account\.css"/);
@@ -28,7 +28,7 @@ test('release remains ILO-only; development routes are independent',async()=>{
   assert.doesNotMatch(ilo,/테스트 지갑 연결|비공개 개발본|실제 거래 없음/);
   assert.match(ilo,/2026-12-05T00:00:00Z/);
   assert.match(ilo,/id="bot-usdt"[\s\S]*id="pol-usdc"[\s\S]*id="bnb-usdt"[\s\S]*class="ilo-ath-tab" id="pol-ath"/);
-  assert.match(ilo,/id="unit-price">24</);
+  assert.match(ilo,/id="unit-price">6</);
   assert.doesNotMatch(prod,/id="bnb-usdt"/);
   assert.match(ilo,/10%/);
   assert.doesNotMatch(ilo,/모집 실패 시 납입액 전액을 환불받을 수 있습니다/);
@@ -39,7 +39,7 @@ test('release remains ILO-only; development routes are independent',async()=>{
 
 async function fixture(chain) {
   const handlers={}, objects={}, calls=[];
-  const make = (k) => objects[k] ??= {textContent:k==='unit-price'?'24':'',value:'',setAttribute(){},addEventListener(type,cb){handlers[k+':'+type]=cb;}};
+  const make = (k) => objects[k] ??= {textContent:k==='unit-price'?'6':'',value:'',setAttribute(){},addEventListener(type,cb){handlers[k+':'+type]=cb;}};
   make('connect').querySelector=make;
   const addr='0x1111111111111111111111111111111111111111';
   const env={
@@ -53,7 +53,22 @@ async function fixture(chain) {
 }
 test('stable quote retains the ILO price and Polygon ATH has no fabricated quote',async()=>{
   const f=await fixture('0x13882');
-  f.make('amount').value='240';f.handlers['amount:input']();assert.equal(f.make('quote').textContent,'10');
+  f.make('amount').value='144';f.make('vesting-days').value='0';f.handlers['amount:input']();assert.equal(f.make('quote').textContent,'24');
+  assert.deepEqual(['immediate','daily','cliff','available','locked'].map(k=>f.make('ilo-'+k).textContent),['12','6','6','12','12']);
+  let prior=0n, sum=0n;
+  for(let d=1;d<=360;d++){
+    f.make('vesting-days').value=String(d);f.handlers['vesting-days:input']();
+    const [whole,frac='']=f.make('ilo-dailyUnlock').textContent.split('.');
+    const units=BigInt(whole)*1000000000n+BigInt(frac.padEnd(9,'0'));
+    assert.ok(units>prior);prior=units;sum+=units;
+    if(d===180)assert.ok(Math.abs(Number(f.make('ilo-available').textContent)-(12+6*180*181/(360*361)))<1e-9);
+  }
+  assert.equal(sum,6000000000n);assert.equal(f.make('ilo-available').textContent,'18');
+  const term = Number(f.make('vesting-days').max);
+  f.make('vesting-days').value=String(term-1);f.handlers['vesting-days:input']();
+  assert.equal(f.make('ilo-available').textContent,'18');
+  f.make('vesting-days').value=String(term);f.handlers['vesting-days:input']();
+  assert.equal(f.make('ilo-available').textContent,'24');assert.equal(f.make('ilo-locked').textContent,'0');
   f.handlers['pol-ath:click']();assert.equal(f.make('network-name').textContent,'Polygon · ATH');
   assert.equal(f.make('ath-note').hidden,false);assert.equal(f.make('stable-form').hidden,true);
   assert.ok(!f.handlers['ath-amount:input']);
@@ -161,11 +176,7 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
     assert.equal(output.fee.textContent,'10');
     assert.equal(output.received.textContent,'90');
     assert.equal(output['agr-value'].textContent,'100');
-    assert.equal(output['agr-received'].textContent,'—');
-    root.querySelector=s=>s==='#swap-amount'?{value:'100'}:s==='[data-swap-wallet-status]'?null:output[s.slice(11,-1)]||{focus(){}};
-    handlers.input({target:{id:'swap-agr-price',value:'2',closest:()=>root}});
-    assert.equal(output['agr-received'].textContent,'50');
-    assert.equal(output.received.textContent,'90');
+    assert.equal(output['agr-received'].textContent,'8.333333333');
     await click();
     assert.ok(root.innerHTML.includes('USDR → '+asset));
     assert.match(root.innerHTML,/지갑에서 상환할 수량/);
@@ -176,20 +187,29 @@ test('swap previews 10% fees and net USDR on all three networks, without transac
     assert.doesNotMatch(root.innerHTML,/스왑 수수료 \(10%\)/);
     handlers.input({target:{id:'swap-amount',value:'100',closest:()=>root}});
     assert.equal(output.sent.textContent,'100');
-    assert.equal(output.fee.textContent,'—');
+    assert.equal(output.fee.textContent,'8.333333334');
     assert.equal(output.received.textContent,'100');
     assert.equal(output['fee-value'].textContent,'100');
-    root.querySelector=s=>s==='#swap-amount'?{value:'100'}:s==='[data-swap-wallet-status]'?null:output[s.slice(11,-1)]||{focus(){}};
-    handlers.input({target:{id:'swap-agr-price',value:'2',closest:()=>root}});
-    assert.equal(output.fee.textContent,'50');
-    assert.equal(output.received.textContent,'100');
     await click();
   }
   const quote=env.window.AegoraSwapPreview.previewAmount;
-  assert.deepEqual({...quote('0.000001')},{sent:'0.000001',fee:'0.0000001',received:'0.0000009',agrValue:'0.000001',agrReceived:'—'});
-  assert.deepEqual({...quote('123.456789')},{sent:'123.456789',fee:'12.3456789',received:'111.1111101',agrValue:'123.456789',agrReceived:'—'});
-  assert.deepEqual({...quote('100',true,'3')},{sent:'100',fee:'33.333333334',received:'100',feeValue:'100'});
-  assert.deepEqual({...quote('100',true,'0')},{sent:'100',fee:'—',received:'100',feeValue:'100'});
+  assert.deepEqual({...quote('0.000001')},{sent:'0.000001',fee:'0.0000001',received:'0.0000009',agrValue:'0.000001',agrReceived:'0.000000083'});
+  assert.deepEqual({...quote('123.456789')},{sent:'123.456789',fee:'12.3456789',received:'111.1111101',agrValue:'123.456789',agrReceived:'10.28806575'});
+  assert.deepEqual({...quote('100',true)},{sent:'100',fee:'8.333333334',received:'100',feeValue:'100'});
+  const nodes = Object.fromEntries(['#pool-in','#pool-out','[data-pool-result]','[data-pool-net]','[data-pool-price]','#swap-amount'].map(k=>[k,{value:''}]));
+  nodes['#swap-amount'].value='126';
+  root.querySelector = s=>nodes[s] || output[s.slice(11,-1)];
+  const closePeriod=async(inflow,outflow)=>{
+    nodes['#pool-in'].value=inflow;nodes['#pool-out'].value=outflow;
+    await handlers.click({target:{closest:s=>s==='[data-pool-close]'?{closest:()=>root}:null}});
+  };
+  await closePeriod('1200','200');assert.equal(nodes['[data-pool-price]'].textContent,'13.2');
+  await closePeriod('600','100');assert.equal(nodes['[data-pool-price]'].textContent,'12.6');
+  assert.equal(output['agr-received'].textContent,'10');assert.equal(quote('126',true).fee,'10');
+  await closePeriod('500','0');assert.match(nodes['[data-pool-result]'].textContent,/유지/);
+  await closePeriod('-1','0');assert.equal(quote('126').agrReceived,'10');
+  await closePeriod('0','2000');assert.equal(nodes['[data-pool-price]'].textContent,'10');
+  await closePeriod('0','0');assert.equal(nodes['[data-pool-price]'].textContent,'12');
   for(const value of ['-1','1e3','0','0.0000001','<script>',''])assert.equal(quote(value),null);
   assert.doesNotMatch(await read('dist/index.html'), /aegora-swap-preview/);
 });

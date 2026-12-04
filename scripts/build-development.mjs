@@ -90,6 +90,7 @@ try {
   await save('app.js',dashboardUI.replace(/src="(mark\.svg|aegora-hex\.png)(?=[?"])/g,'src="/$1'));
   await save('lab.js',(await read('public/lab.js')).replaceAll('src="treasury.webp"','src="/treasury.webp"'));
   const raw = requireText(await read('closed-beta/index.html'),'data-tp-connect');
+  const vesting = await read('scripts/ilo-vesting-preview.html');
   const ilo = raw.replace(/<script\b[^>]*><\/script>/g,'')
     .replace('<head>','<head>'+marks+'<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/aegora-preview-wallet.js"></script><script defer src="/aegora-dev.js"></script><link rel="stylesheet" href="/language.css"><script defer src="/aegora-preview-language.js"></script>')
     .replace('<p class="note">모집 실패 시 납입액 전액을 환불받을 수 있습니다.</p>','')
@@ -98,12 +99,18 @@ try {
     .replace('    <button type="button" role="tab" id="pol-ath"', '    <button type="button" role="tab" id="bnb-usdt" tabindex="-1" aria-selected="false" aria-controls="asset-panel">BNB USDT <small>준비 중</small></button>\n    <button type="button" role="tab" class="ilo-ath-tab" id="pol-ath"')
     .replace('>POL ATH <small>','>Polygon ATH <small>')
     .replace('<div id="ath-note" hidden>', '<div id="bnb-note" hidden><p>BNB USDT는 준비 중입니다. 지금은 납입하거나 견적을 받을 수 없습니다.</p></div>\n  <div id="ath-note" hidden>')
+    .replace('<p class="tp-line">참여 및 수령 지갑',vesting+'\n  <p class="tp-line">참여 및 수령 지갑')
+    .replace('<span id="unit-price">24</span>', '<span id="unit-price">6</span>')
+    .replace('<span id="lot-output">1 AGR</span>', '<span id="lot-output">1 gsATH</span>')
+    .replace('<b id="output-symbol">AGR</b>', '<b id="output-symbol">gsATH</b>')
+    .replace('예상 발행량</span>','ILO 총 배정량</span>')
+    .replace('ILO 마감과 정산이 모두 끝나면 1 AGR당 12 <span data-unit>USDT</span>로 일반 판매가 열립니다.', '일반 풀의 시작가는 1 AGR당 12 USD입니다. ILO에서는 같은 금액으로 2배를 배정하며, 1 AGR 상당을 1 gsATH로 지급합니다.')
     .replace('>계약 확인 중</span>','>모집 준비 중</span>')
     .replace('메인넷 모집 계약 연결을 기다리고 있습니다.','현재 참여를 신청할 수 없습니다.')
     .replace('href="/" aria-label="Aegora 홈"','href="/dashboard/" aria-label="전체 대시보드"')
-    .replace('<p>1 ATH = 10 USDR</p>', '<p>Polygon ATH → AGR</p>')
-    .replace('Polygon의 Aegis ATH를 납입하고 BOT 체인에서 USDR을 받는 방식입니다. 현재는 예상 수령량만 확인할 수 있습니다.', 'Polygon의 Aegis ATH를 납입하고 Aegora의 AGR을 받는 방식입니다.')
-    .replace(/    <div class="fields">[\s\S]*?<p id="ath-error" hidden>[^<]*<\/p>/, '    <p>AGR 교환 비율과 수령 네트워크는 확정 후 안내합니다. 지금은 참여할 수 없습니다.</p>');
+    .replace('<p>1 ATH = 10 USDR</p>', '<p>Polygon ATH → gsATH</p>')
+    .replace('Polygon의 Aegis ATH를 납입하고 BOT 체인에서 USDR을 받는 방식입니다. 현재는 예상 수령량만 확인할 수 있습니다.', 'Polygon ATH 납입 경로의 ILO 지급 자산은 gsATH입니다.')
+    .replace(/    <div class="fields">[\s\S]*?<p id="ath-error" hidden>[^<]*<\/p>/, '    <p>gsATH 교환 비율과 수령 네트워크는 확정 후 안내합니다. 지금은 참여할 수 없습니다.</p>');
   if (/\b(?:src="\/tokenpocket\.js|src="\/ilo\.mjs)/.test(ilo)) throw new Error('Live scripts must not appear in preview');
   await save('index.html',ilo);
   await save('ilo/index.html',ilo);
@@ -112,7 +119,8 @@ try {
   await cp(join(root,'scripts/dashboard-mode.js'),join(stage,'aegora-dashboard-mode.js'));
   await cp(join(root,'scripts/swap-preview.js'),join(stage,'aegora-swap-preview.js'));
   await cp(join(root,'scripts/rate-governance-preview.js'),join(stage,'aegora-rate-governance.js'));
-  await save('aegora-dev.css',`.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto auto}
+  await save('aegora-dev.css',`.pool-period[open]{display:grid;gap:.6rem}.pool-period summary{cursor:pointer}.pool-period .secondary{justify-self:start}.ilo-allocations{margin:12px 0}.ilo-allocations>div{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--border)}.ilo-allocations dd{margin:0;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto auto}
 html button[data-tp-connect]::before{display:block}
 html .toptools .beta-ilo{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:.5rem clamp(.75rem, 2.2vw, 1.15rem);border:1px solid transparent;border-radius:999px;background:linear-gradient(105deg,#176bc6,#253fba);color:white;font:650 clamp(.875rem, .82rem + .22vw, 1rem)/1.2 var(--ui-font);text-decoration:none;white-space:nowrap}
 html .toptools .beta-ilo:hover{background:var(--blue-hover)}

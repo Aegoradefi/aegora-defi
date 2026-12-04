@@ -61,7 +61,7 @@
   }
   const parseMicros=value=>{
     const match=/^([0-9]{1,15})(?:\.([0-9]{1,6}))?$/.exec(String(value).trim());
-    if(!match)return 0n;
+    if(!match)return null;
     return BigInt(match[1])*1000000n+BigInt((match[2]||'').padEnd(6,'0'));
   };
   const format=(units,decimals)=>{
@@ -69,17 +69,76 @@
     const fraction=(units%scale).toString().padStart(decimals,'0').replace(/0+$/,'');
     return (units/scale).toString()+(fraction?'.'+fraction:'');
   };
-  const previewAmount=(value,isReverse=false,agrPrice='')=>{
-    const micros=parseMicros(value);
-    if(micros===0n)return null;
-    const sent=format(micros,6);
-    const price=parseMicros(agrPrice);
-    if(!isReverse){
-      const received=format(micros*9n,7);
-      return {sent,fee:format(micros,7),received,agrValue:sent,agrReceived:price>0n?format(micros*1000000000n/price,9):'—'};
+  const dollarScale = 1000000n;
+  const agrScale = 1000000000n;
+  const depth = 10000n*dollarScale;
+  const storageKey = 'aegora.preview.pool.net.v1';
+  let closedNet = 0n;
+  try {
+    const saved = window.sessionStorage?.getItem(storageKey);
+    if (/^-?\d{1,21}$/.test(saved || '')) closedNet = BigInt(saved);
+  } catch {}
+
+  // The same net flow always gives the same price, including after a flow reversal.
+  function poolPrice(net) {
+    return net >= 0n
+      ? {numerator:12n*(depth+net), denominator:depth}
+      : {numerator:12n*depth, denominator:depth-net};
+  }
+  function priceLabel(net) {
+    const {numerator,denominator} = poolPrice(net);
+    const units = numerator*agrScale/denominator;
+    return units ? format(units,9) : '< 0.000000001';
+  }
+  function signedNet(net) {
+    return (net<0n?'−':'')+format(net<0n?-net:net,6);
+  }
+  function poolPanel() {
+    return '<p><strong>일반 풀 기준가</strong> · <output data-pool-price>'+priceLabel(closedNet)+'</output> USD / AGR</p>'
+      +'<details class="pool-period"><summary>순유입에 따른 가격 계산</summary>'
+      +'<p>8시간 순유입은 유입액에서 유출액을 뺀 값입니다. 직전 기간보다 늘면 가격이 오르고, 줄면 내립니다. 같으면 가격을 유지합니다.</p>'
+      +'<p>개발 견적은 순유입 0에서 12 USD로 시작하며, 가격 계산에 쓰는 기준 유동성은 10,000 USD입니다.</p>'
+      +'<p>직전 기간 순유입 · <output data-pool-net>'+signedNet(closedNet)+'</output> USD</p>'
+      +'<label for="pool-in">이번 기간 유입액 (USD)</label><div class="field"><input id="pool-in" inputmode="decimal" placeholder="0" maxlength="22"></div>'
+      +'<label for="pool-out">이번 기간 유출액 (USD)</label><div class="field"><input id="pool-out" inputmode="decimal" placeholder="0" maxlength="22"></div>'
+      +'<button type="button" class="secondary" data-pool-close>이 기간을 견적에 적용</button>'
+      +'<p class="note" role="status" data-pool-result></p></details>';
+  }
+  function applyPeriod(root) {
+    const inflow = root.querySelector('#pool-in'), outflow = root.querySelector('#pool-out');
+    const message = root.querySelector('[data-pool-result]');
+    if (!inflow.value.trim() && !outflow.value.trim()) {
+      message.textContent='유입액 또는 유출액을 입력하세요. 흐름이 없으면 0을 입력하세요.';
+      return;
     }
-    // Quote AGR at 9 decimal places, rounding up to cover the fee's reference value.
-    const fee=price>0n?format((micros*1000000000n+price-1n)/price,9):'—';
+    const incoming=parseMicros(inflow.value.trim() || '0'), outgoing=parseMicros(outflow.value.trim() || '0');
+    if (incoming===null || outgoing===null) {
+      message.textContent='0 이상의 금액을 소수점 6자리 이내로 입력하세요.';
+      return;
+    }
+    const next = incoming-outgoing;
+    const direction = next>closedNet ? '상승' : next<closedNet ? '하락' : '유지';
+    message.textContent='기간 적용 · '+priceLabel(closedNet)+' → '+priceLabel(next)+' USD / AGR · '+direction;
+    closedNet=next;
+    try {window.sessionStorage?.setItem(storageKey,String(next));} catch {}
+    root.querySelector('[data-pool-net]').textContent=signedNet(next);
+    root.querySelector('[data-pool-price]').textContent=priceLabel(next);
+    inflow.value=''; outflow.value='';
+    updateQuote(root,root.querySelector('#swap-amount').value);
+  }
+  const previewAmount=(value,isReverse=false)=>{
+    const micros=parseMicros(value);
+    if(!micros)return null;
+    const sent=format(micros,6);
+    const {numerator,denominator}=poolPrice(closedNet);
+    const tokenNumerator=micros*agrScale*denominator;
+    const tokenDenominator=dollarScale*numerator;
+    if(!isReverse){
+      return {sent,fee:format(micros,7),received:format(micros*9n,7),agrValue:sent,
+        agrReceived:format(tokenNumerator/tokenDenominator,9)};
+    }
+    // Round the burn up so it covers the full reference value.
+    const fee=format((tokenNumerator+tokenDenominator-1n)/tokenDenominator,9);
     return {sent,fee,received:sent,feeValue:sent};
   };
   function panel(){
@@ -91,7 +150,7 @@
       +(reverse?'<p class="note">상환 출처: 연결한 지갑의 USDR 잔액</p>':'<p class="note">USDR과 AGR은 모두 연결한 사용자 지갑으로 지급됩니다.</p>')
       +'<button class="secondary" type="button" data-swap-reverse>방향 바꾸기</button>'
       +'<label for="swap-amount">'+(reverse?'지갑에서 상환할 수량':'보내는 수량')+'</label><div class="field"><input id="swap-amount" inputmode="decimal" autocomplete="off" placeholder="100" maxlength="22" aria-describedby="swap-fee-info"><span>'+from+'</span></div>'
-      +'<label for="swap-agr-price">견적용 AGR 기준가</label><div class="field"><input id="swap-agr-price" inputmode="decimal" autocomplete="off" placeholder="예: 2" maxlength="22" aria-describedby="swap-fee-info"><span>USD / AGR</span></div>'
+      +poolPanel()
       +'<div class="summary" aria-live="polite">'
       +'<div class="sumrow"><span>입력 금액</span><b><output data-swap-sent>—</output> '+from+'</b></div>'
       +'<div class="sumrow"><span>'+feeLabel+'</span><b><output data-swap-fee>—</output> '+feeAsset+'</b></div>'
@@ -99,7 +158,7 @@
       +'<div class="sumrow"><span>'+(reverse?'사용자 지갑 예상 수령량':'사용자 지갑 USDR 지급 예상량')+'</span><b><output data-swap-received>—</output> '+to+'</b></div>'
       +(reverse?'':'<div class="sumrow"><span>사용자 지갑 AGR 지급 예상량</span><b><output data-swap-agr-received>—</output> AGR</b></div><div class="sumrow"><span>AGR 지급 기준 가치</span><b><output data-swap-agr-value>—</output> USD 상당</b></div>')+'</div>'
       +'<p id="swap-fee-info" class="note">'+(reverse
-        ?'지갑의 USDR을 상환하는 견적입니다. 1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각합니다. 사용자 지갑 수령량은 1:1 기준입니다. 입력한 AGR 기준가는 실시간 가격이 아니며, 실제 소각은 실행되지 않습니다.'
+        ?'지갑의 USDR을 상환하는 견적입니다. 1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각합니다. 사용자 지갑 수령량은 1:1 기준입니다. 소각 수량은 일반 풀 기준가로 계산합니다.'
         :'1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.')+'</p>'
       +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
       +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
@@ -121,6 +180,8 @@
     check(root,{prompt:focus.startsWith('#swap-network-')?'wrong':'none'});
   }
   document.addEventListener('click',async event=>{
+    const period=event.target.closest('[data-pool-close]');
+    if(period){applyPeriod(period.closest('#swap-preview'));return;}
     const control=event.target.closest('[data-swap-wallet],[data-swap-close],[data-swap-switch]');
     if(control){
       const root=control.closest('#swap-preview');
@@ -154,18 +215,17 @@
     selected=tab.dataset.swapNetwork;
     update(root,'#swap-network-'+selected);
   });
-  document.addEventListener('input',event=>{
-    const input=event.target;
-    if(input.id!=='swap-amount'&&input.id!=='swap-agr-price')return;
-    const root=input.closest('#swap-preview');
-    if(!root)return;
-    const amount=input.id==='swap-amount'?input.value:root.querySelector('#swap-amount')?.value;
-    const price=input.id==='swap-agr-price'?input.value:root.querySelector('#swap-agr-price')?.value;
-    const values=previewAmount(amount,reverse,price);
+  function updateQuote(root,amount){
+    const values=previewAmount(amount,reverse);
     for(const [field,key] of [['sent','sent'],['fee','fee'],['received','received'],['fee-value','feeValue'],['agr-value','agrValue'],['agr-received','agrReceived']]){
       const output=root.querySelector('[data-swap-'+field+']');
       if(output)output.textContent=values?.[key]??'—';
     }
+  }
+  document.addEventListener('input',event=>{
+    if(event.target.id!=='swap-amount')return;
+    const root=event.target.closest('#swap-preview');
+    if(root)updateQuote(root,event.target.value);
   });
   document.addEventListener('keydown',event=>{
     const tab=event.target.closest('[data-swap-network]');
