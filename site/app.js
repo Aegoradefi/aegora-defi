@@ -105,7 +105,7 @@ function catalogNav(key){
   return nav(key)+children;
 }
 $('#rail').innerHTML=[
-  '<a class="brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="/mark.svg?v=2" alt=""><b>Aegora</b></a>',
+  '<a class="brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>',
   '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
   ['dashboard','stake','swap','reward'].map(nav).join(''),
   beta ? '<a href="/ilo/" class="nav">'+icon('wallet')+'1차 ILO 모집</a>'+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
@@ -119,7 +119,7 @@ $('#rail').innerHTML=[
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
 ].join('');
 $('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
-  '<a class="top-brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="/mark.svg?v=2" width="24" height="24" alt=""></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}
+  '<a class="top-brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function action(k,title,sub,act,color=''){return '<button class="actionrow" data-action="'+act+'"><span class="actionicon '+color+'">'+icon(k)+'</span><span class="actiontext"><strong>'+title+'</strong><small>'+sub+'</small></span>'+icon('right')+'</button>'}

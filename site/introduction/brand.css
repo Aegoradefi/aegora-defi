@@ -1,0 +1,45 @@
+/* Shared visual identity, scoped to application pages. */
+html.aegora-brand,html.aegora-home{color-scheme:only light}
+html.aegora-brand{
+  --brand-night:#050d20;--brand-line:#b6c0ff45;--brand-white:#f7f7ff;
+  --canvas:#f5f5ff;--surface-soft:#f0effa;--navy:#11182e;--slate:#525b71;
+  --border:#e1dff0;--input-border:#aaa4c7;--blue:#57428f;--blue-hover:#483376;
+  --blue-ink:#4b367f;--blue-soft:#ede8ff;--focus:#7763d3;
+  --hero-bg:linear-gradient(112deg,#050d20 5%,#142454 68%,#30275c 100%);
+  --on-hero:#e1d8fc;
+}
+.aegora-brand :is(#top,.ilo-brand-header,.rwa-brand-header){
+  background:var(--brand-night);color:var(--brand-white);border-bottom:1px solid var(--brand-line);
+}
+.aegora-brand #top .crumb,.aegora-brand #top .crumb strong{color:var(--brand-white)}
+.aegora-brand :is(#top,.ilo-brand-header) .locale-switch{color:#ede8ff}
+.aegora-brand :is(#top,.ilo-brand-header) .locale-switch:focus-within{outline:2px solid #c3b7ff;outline-offset:2px}
+.aegora-brand .aegora-wordmark{
+  display:inline-flex;align-items:center;flex:none;min-height:44px;width:clamp(5.25rem,23vw,8.6rem);
+}
+.aegora-brand .aegora-wordmark-frame{
+  display:block;position:relative;isolation:isolate;overflow:hidden;background:var(--brand-night);
+  width:100%;aspect-ratio:4.095/1;
+}
+.aegora-brand .aegora-wordmark-frame img{
+  position:absolute;width:146.5%;max-width:none;height:auto;top:50%;left:-23.3%;
+  transform:translateY(-54.3%);filter:invert(1);mix-blend-mode:screen;
+}
+.aegora-brand .aegora-wordmark:focus-visible{outline:2px solid #c3b7ff;outline-offset:2px}
+.aegora-brand #rail>.aegora-wordmark{
+  width:100%;padding:0 12px;border-radius:12px;background:var(--brand-night);
+}
+.aegora-brand #rail>.aegora-wordmark .aegora-wordmark-frame{width:8.6rem;max-width:100%}
+.aegora-brand #top .top-brand{width:clamp(4.6rem,21vw,7rem)}
+.aegora-brand #top .toptools>.beta-ilo{
+  background:linear-gradient(110deg,#ede8ff,#c7b3ff);color:#16112e;
+}
+.aegora-brand #top .toptools>.beta-ilo:hover{background:#e5d9ff}
+.aegora-brand .rwa-brand-header-inner{
+  width:min(100% - 2rem,42rem);min-height:56px;margin:auto;display:flex;align-items:center;
+}
+@media(max-width:400px){
+  .aegora-brand #top{gap:4px;padding-inline:8px}
+  .aegora-brand #top .crumb{gap:3px}
+  .aegora-brand .ilo-bar.bar{gap:5px}
+}
