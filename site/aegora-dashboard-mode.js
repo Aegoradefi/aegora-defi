@@ -27,20 +27,80 @@ for (const [key,catalog] of Object.entries(dashboardCatalogs)) {
   }
 }
 
+const rwaTerms = [[180,20],[360,50],[720,120]];
+const rwaDayLabels = {180:'180일',360:'360일',720:'720일'};
+const rwaScale = 1000000n;
+
+function rwaPrincipal(raw) {
+  const locale = document.documentElement.lang;
+  const value = new Intl.NumberFormat(locale).format(1.1).includes(',') ? raw.trim().replace(',', '.') : raw.trim();
+  const parts = /^([0-9]{1,24})(?:\.([0-9]{1,6}))?$/.exec(value);
+  if (!parts) return null;
+  const units = BigInt(parts[1]) * rwaScale + BigInt((parts[2] || '').padEnd(6,'0'));
+  return units > 0n ? units : null;
+}
+
+// USDR has six decimal places. The contract rounds the increase down to the smallest token unit.
+function rwaNumber(units) {
+  const scale = rwaScale;
+  const format = new Intl.NumberFormat(document.documentElement.lang);
+  const fraction = (units % scale).toString().padStart(6,'0').replace(/0+$/, '');
+  if (!fraction) return format.format(units / scale);
+  const separator = format.formatToParts(1.1).find(part => part.type === 'decimal').value;
+  return format.format(units / scale) + separator + fraction;
+}
+
+function rwaAmounts(principal, percent) {
+  if (principal === null) return ['—','—'];
+  const reward = principal * BigInt(percent) / 100n;
+  return [rwaNumber(reward), rwaNumber(principal + reward)];
+}
+
+function rwaLockupScreen() {
+  const rows = rwaTerms.map(([days,percent]) => {
+    const [reward,total] = rwaAmounts(1000n * rwaScale, percent);
+    return '<tr><th scope="row">'+rwaDayLabels[days]+'</th><td>+'+percent+'%</td><td>'+reward+'</td><td>'+total+'</td></tr>';
+  });
+  return '<section class="card rwa-lockup" aria-labelledby="rwa-title"><h2 id="rwa-title">USDR 락업</h2>'+
+    '<p>항공·선박·부동산 예치는 모두 만기까지 잠깁니다. 증가율은 선택한 기간 전체에 한 번 적용됩니다.</p>'+
+    '<p>만기 후 수령을 요청하면 예치 원금을 반환하고 증가분만 USDR로 새로 발행합니다.</p>'+
+    '<label for="rwa-principal">예치 수량</label><div class="field"><input id="rwa-principal" type="text" inputmode="decimal" autocomplete="off" maxlength="31" value="1000" aria-describedby="rwa-error"><span>USDR</span></div>'+
+    '<p id="rwa-error" class="rwa-error" role="status" hidden>0보다 큰 수량을 입력하세요. 소수점 아래 6자리까지 계산할 수 있습니다.</p>'+
+    '<table><caption>기간별 예상 수량 (USDR)</caption><thead><tr><th scope="col">락업 기간</th><th scope="col">증가율</th><th scope="col">신규 발행량</th><th scope="col">만기 합계</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>'+
+    '<p>신규 발행은 USDR 수량을 늘립니다. 그 자체로 상환 담보가 늘어나지는 않습니다.</p>'+
+    '<p class="rwa-status">BOT 메인넷 예치 준비 중 · 현재는 예상 수량만 확인할 수 있습니다.</p></section>';
+}
+
+document.addEventListener('input', event => {
+  if (event.target.id !== 'rwa-principal') return;
+  const input = event.target;
+  const section = input.closest('.rwa-lockup');
+  const amount = rwaPrincipal(input.value);
+  const invalid = input.value !== '' && amount === null;
+  input.setAttribute('aria-invalid', String(invalid));
+  section.querySelector('#rwa-error').hidden = !invalid;
+  section.querySelectorAll('tbody tr').forEach((row,i) => {
+    const [reward,total] = rwaAmounts(amount,rwaTerms[i][1]);
+    row.cells[2].textContent = reward;
+    row.cells[3].textContent = total;
+  });
+});
+
 function catalogScreen(key) {
   const [root,slug] = key.split('/');
   const catalog = dashboardCatalogs[root];
   const entries = Object.entries(catalog.categories);
+  const terms = root === 'rwa' ? rwaLockupScreen() : '';
   if (!slug) {
     const cards = entries.map(([id,category]) =>
       '<a class="catalog-card" href="#'+root+'/'+id+'"><span class="catalog-symbol">'+icon(category.icon)+'</span>'+
       '<span class="catalog-copy"><strong>'+category.title+'</strong><small>'+category.intro+'</small></span>'+
       icon('right')+'</a>');
-    return '<nav class="catalog-cards" aria-label="'+catalog.navLabel+'">'+cards.join('')+'</nav>';
+    return '<nav class="catalog-cards" aria-label="'+catalog.navLabel+'">'+cards.join('')+'</nav>'+terms;
   }
   const links = entries.map(([id,category]) =>
     '<a href="#'+root+'/'+id+'"'+(slug===id ? ' aria-current="page"' : '')+'>'+category.title+'</a>');
-  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+
+  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+
     '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2><p class="empty">'+catalog.empty+'</p></section>';
 }
 

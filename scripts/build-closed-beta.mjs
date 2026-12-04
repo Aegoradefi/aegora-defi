@@ -9,7 +9,7 @@ const stage = await mkdtemp(join(root, '.beta-build-'));
 try {
   const sources = {
     public: [...sharedDashboardFiles,'mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
-    'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','sale.mjs','ilo.mjs','ilo-config.json']
+    'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','operator/rwa-launch.json','sale.mjs','ilo.mjs','ilo-config.json']
   };
   for (const [folder, files] of Object.entries(sources)) {
     for (const name of files) {

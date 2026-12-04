@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="robots" content="noindex"><title>USDR·RWA 계약 배포 · Aegora</title>
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rwa-launch/launch.css">
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/access.js"></script>
+<script type="module" src="/rwa-launch/launch.mjs"></script></head>
+<body><main><a href="/dashboard/#rwa">← RWA 대시보드</a><h1>USDR·RWA 계약 배포</h1>
+<p>BOT 메인넷(677)의 운영 지갑으로 연결하세요. 연결 서명 후 배포 거래와 예상 가스비를 확인할 수 있습니다.</p>
+<button id="connect" type="button">운영 지갑 연결</button>
+<section hidden id="review"><h2>배포 거래</h2>
+<dl><dt>관리 지갑</dt><dd id="admin"></dd><dt>최초 USDR 발행량</dt><dd>0 USDR</dd>
+<dt>발행 권한</dt><dd>신규 RWA 락업 계약 · 만기 증가분만 발행</dd><dt>전송액</dt><dd>0 BOT</dd><dt>예상 네트워크 수수료</dt><dd id="fee">—</dd></dl>
+<button id="send" type="button" disabled>지갑에서 배포 거래 검토</button>
+<details><summary>기존 배포 확인</summary><label for="hash">BOT 배포 거래 해시</label><input id="hash" spellcheck="false" placeholder="0x…"><button type="button" id="recover">배포 주소 확인</button></details></section>
+<p id="status" role="status"></p><dl id="addresses"></dl></main></body></html>

@@ -3,6 +3,7 @@ export const sharedDashboardFiles = ['scenarios.js','simulator.js','style.css','
 
 export const siteFiles = [
   'index.html','dashboard/index.html','app.js','lab.js',
+  'rwa-launch/index.html','rwa-launch/launch.mjs','rwa-launch/launch.css',
   'aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
   'introduction/main.css','introduction/hero-1080.webp','introduction/hero-640.webp',

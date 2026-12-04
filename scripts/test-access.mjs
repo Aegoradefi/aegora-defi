@@ -87,3 +87,23 @@ test('an invalid signature never grants access; private resources stay unavailab
   assert.equal((await t.request(path,{headers:{Cookie:'__Host-aegora_session='+key}})).status,404);
   assert.equal((await t.request(path,{headers:{'X-Wallet-Address':developer}})).status,404);
 });
+
+test('BOT RWA signing page serves deployment bytecode only to its signed BOT operator',async()=>{
+  const t=fixture();
+  assert.equal((await t.request('/rwa-launch/')).status,200);
+  const path='/operator/rwa-launch.json';
+  assert.equal((await t.request(path)).status,403);
+  const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C', key='c'.repeat(64);
+  const headers={Cookie:'__Host-aegora_session='+key};
+  async function identify(address,chainId){
+    await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({
+      kind:'session',origin,address,chainId,expiry:Date.now()+10000})});
+  }
+  await identify(developer,'677');assert.equal((await t.request(path,{headers})).status,403);
+  await identify(operator,'137');assert.equal((await t.request(path,{headers})).status,403);
+  await identify(operator,'677');
+  const signed=await t.request(path,{headers});
+  assert.equal(signed.status,200);
+  assert.match(signed.headers.get('Cache-Control'),/private, no-store/);
+  assert.match((await signed.json()).bytecode,/^0x[0-9a-f]+$/);
+});

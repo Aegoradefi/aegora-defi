@@ -10,6 +10,21 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "USDR 락업":["USDR 锁仓", "USDR ロックアップ", "Blocage des USDR", "Блокировка USDR"],
+    "항공·선박·부동산 예치는 모두 만기까지 잠깁니다. 증가율은 선택한 기간 전체에 한 번 적용됩니다.":["航空、船舶和房地产存款均锁定至到期。增幅在整个所选期限内仅计算一次。", "航空・船舶・不動産への預入分はすべて満期までロックされます。増加率は選択した期間全体に対して一度だけ適用されます。", "Les dépôts en aviation, en navires et en immobilier sont bloqués jusqu’à l’échéance. Le taux s’applique une seule fois sur toute la durée choisie.", "Вклады в авиацию, суда и недвижимость блокируются до конца срока. Процент начисляется один раз за весь выбранный срок."],
+    "만기 후 수령을 요청하면 예치 원금을 반환하고 증가분만 USDR로 새로 발행합니다.":["到期后申请领取时，退还本金，仅增量以新发行的 USDR 支付。", "満期後に受け取りを請求すると、元本を返還し、増加分だけをUSDRで新規発行します。", "Lors du retrait à échéance, le capital est restitué et seule la majoration est émise en nouveaux USDR.", "При получении после окончания срока вклад возвращается, и только прибавка выпускается в новых USDR."],
+    "신규 발행은 USDR 수량을 늘립니다. 그 자체로 상환 담보가 늘어나지는 않습니다.":["增发会增加 USDR 数量，但不会自动增加用于赎回的抵押资产。", "新規発行によりUSDRの数量は増えますが、償還の裏付け資産は自動的には増えません。", "L’émission augmente la quantité d’USDR. Les réserves de remboursement n’augmentent pas automatiquement.", "Выпуск увеличивает количество USDR. Обеспечение для погашения при этом автоматически не увеличивается."],
+    "예치 수량":["存入数量", "預入数量", "Montant du dépôt", "Сумма вклада"],
+    "0보다 큰 수량을 입력하세요. 소수점 아래 6자리까지 계산할 수 있습니다.":["请输入大于零的数量，最多六位小数。", "0より大きい数量を小数点以下6桁までで入力してください。", "Saisissez un montant positif avec au plus six décimales.", "Введите положительную сумму с точностью до шести знаков после запятой."],
+    "기간별 예상 수량 (USDR)":["各期限预计数量（USDR）", "期間ごとの見込数量（USDR）", "Montants estimés par durée (USDR)", "Расчёт по срокам (USDR)"],
+    "락업 기간":["锁仓期限", "ロック期間", "Durée", "Срок"],
+    "증가율":["增幅", "増加率", "Majoration", "Прирост"],
+    "신규 발행량":["增发数量", "新規発行量", "Émission", "Выпуск"],
+    "만기 합계":["到期总量", "満期合計", "Total à terme", "Итого"],
+    "BOT 메인넷 예치 준비 중 · 현재는 예상 수량만 확인할 수 있습니다.":["BOT 主网存款尚未开放，目前仅可估算数量。", "BOTメインネットの預入は準備中です。現在は見込数量を確認できます。", "Les dépôts sur le réseau principal BOT sont en préparation. Le calcul est disponible.", "Вклады в основной сети BOT готовятся к запуску. Сейчас доступен расчёт."],
+    "180일":["180天", "180日", "180 jours", "180 дней"],
+    "360일":["360天", "360日", "360 jours", "360 дней"],
+    "720일":["720天", "720日", "720 jours", "720 дней"],
     '실물자산을 분야별로 살펴보세요.':['按类别浏览现实世界资产。','実物資産を分野別にご覧いただけます。','Découvrez les actifs réels par catégorie.','Реальные активы по категориям.'],
     '항공':['航空','航空','Aviation','Авиация'],
     '선박':['船舶','船舶','Navires','Суда'],

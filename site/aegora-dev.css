@@ -31,3 +31,19 @@ html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-of
   .catalog-card { grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; padding: 16px; }
   .catalog-symbol { grid-column: auto; }
 }
+
+.rwa-lockup { margin: 18px 0; }
+.rwa-lockup > p { margin: .4rem 0; color: var(--muted); line-height: 1.55; }
+.rwa-lockup label { display: block; font-weight: 650; margin: 1.1rem 0 .4rem; }
+.rwa-lockup .field { max-width: 22rem; }
+.rwa-lockup table { border-collapse: collapse; width: 100%; table-layout: fixed; font-variant-numeric: tabular-nums; }
+.rwa-lockup caption { margin: 1.2rem 0 .45rem; text-align: start; font-weight: 650; }
+.rwa-lockup th, .rwa-lockup td { border-bottom: 1px solid var(--border); padding: .65rem .4rem; text-align: end; overflow-wrap: anywhere; }
+.rwa-lockup tr > :first-child { width: 18%; text-align: start; }
+.rwa-lockup tr > :nth-child(2) { width: 18%; }
+.rwa-lockup tbody tr > :last-child { color: var(--blue-ink); font-weight: 700; }
+.rwa-lockup > .rwa-status, .rwa-lockup > .rwa-error { margin-top: .75rem; font-size: .875rem; }
+.rwa-lockup > .rwa-error { color: var(--ink); }
+@media (max-width: 560px) {
+  .rwa-lockup th, .rwa-lockup td { font-size: .875rem; padding: .6rem .15rem; }
+}
