@@ -1,6 +1,9 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs={
+ portfolio:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12q9 5 18 0m-9 0v3"/>',
+ banknote:'<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h1m10 0h1"/>',
+ bullion:'<path d="m9 5-1 5h8l-1-5H9ZM4 13l-2 6h9l-1-6H4Zm10 0-1 6h9l-2-6h-6Z"/>',
  ai:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="M20 2v4m-2-2h4"/>',
  chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/>',
  factory:'<path d="M3 21V9l6 3V8l6 3 1-8h3l2 18H3Zm3-5h2m3 0h2m3 0h2"/>',

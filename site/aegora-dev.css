@@ -26,6 +26,11 @@ html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-of
 .catalog-categories a:hover, .catalog-categories a:focus-visible { border-color: var(--blue); }
 .catalog-categories a[aria-current] { background: var(--blue); color: white; border-color: var(--blue); }
 .catalog-list .empty { padding: 28px 10px; }
+.catalog-assets { margin: 0; }
+.catalog-assets > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .8rem 0; }
+.catalog-assets > div + div { border-top: 1px solid var(--border); }
+.catalog-assets dt { font-weight: 600; }
+.catalog-assets dd { margin: 0; color: var(--muted); }
 @media (max-width: 560px) {
   .catalog-cards { grid-template-columns: 1fr; }
   .catalog-card { grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; padding: 16px; }

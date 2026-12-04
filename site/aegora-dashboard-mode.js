@@ -17,6 +17,18 @@ const dashboardCatalogs = {
       computing: {title:'AI 컴퓨팅', icon:'chip', intro:'AI 모델 학습과 추론을 위한 컴퓨팅 인프라'},
       industry: {title:'AI 산업', icon:'factory', intro:'제조·물류·서비스 분야의 AI 활용'}
     }
+  },
+  finance: {
+    title:'금융', icon:'portfolio', intro:'화폐, 원자재, 디지털자산을 살펴보세요.',
+    navLabel:'금융 카테고리', listTitle:'주요 자산',
+    categories: {
+      currencies: {title:'화폐', icon:'banknote', intro:'미국 달러 · 일본 엔 · 한국 원',
+        assets:[['미국 달러','USD'],['일본 엔','JPY'],['한국 원','KRW']]},
+      commodities: {title:'원자재', icon:'bullion', intro:'금 · 은',
+        assets:[['금','XAU'],['은','XAG']]},
+      'digital-assets': {title:'디지털자산', icon:'coins', intro:'비트코인 · 이더리움',
+        assets:[['비트코인','BTC'],['이더리움','ETH']]}
+    }
   }
 };
 const catalogPanels = {};
@@ -100,8 +112,13 @@ function catalogScreen(key) {
   }
   const links = entries.map(([id,category]) =>
     '<a href="#'+root+'/'+id+'"'+(slug===id ? ' aria-current="page"' : '')+'>'+category.title+'</a>');
+  const assets = catalog.categories[slug].assets;
+  const list = assets
+    ? '<dl class="catalog-assets">'+assets.map(([name,code]) =>
+        '<div><dt>'+name+'</dt><dd><bdi>'+code+'</bdi></dd></div>').join('')+'</dl>'
+    : '<p class="empty">'+catalog.empty+'</p>';
   return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+
-    '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2><p class="empty">'+catalog.empty+'</p></section>';
+    '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2>'+list+'</section>';
 }
 
 window.AegoraBeta = {

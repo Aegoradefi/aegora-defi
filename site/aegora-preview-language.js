@@ -10,6 +10,23 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    '금융':['金融','金融','Finance','Финансы'],
+    '금융 카테고리':['金融类别','金融のカテゴリー','Catégories financières','Финансовые категории'],
+    '화폐, 원자재, 디지털자산을 살펴보세요.':['浏览货币、大宗商品和数字资产。','通貨・コモディティ・デジタル資産をご覧いただけます。','Découvrez les devises, les matières premières et les actifs numériques.','Валюты, сырьевые товары и цифровые активы.'],
+    '주요 자산':['主要资产','主な資産','Principaux actifs','Основные активы'],
+    '화폐':['货币','通貨','Devises','Валюты'],
+    '원자재':['大宗商品','コモディティ','Matières premières','Сырьевые товары'],
+    '디지털자산':['数字资产','デジタル資産','Actifs numériques','Цифровые активы'],
+    '미국 달러 · 일본 엔 · 한국 원':['美元 · 日元 · 韩元','米ドル・日本円・韓国ウォン','Dollar américain · Yen japonais · Won sud-coréen','Доллар США · Японская иена · Южнокорейская вона'],
+    '금 · 은':['黄金 · 白银','金・銀','Or · Argent','Золото · Серебро'],
+    '비트코인 · 이더리움':['比特币 · 以太坊','ビットコイン・イーサリアム','Bitcoin · Ethereum','Биткоин · Эфириум'],
+    '미국 달러':['美元','米ドル','Dollar américain','Доллар США'],
+    '일본 엔':['日元','日本円','Yen japonais','Японская иена'],
+    '한국 원':['韩元','韓国ウォン','Won sud-coréen','Южнокорейская вона'],
+    '금':['黄金','金','Or','Золото'],
+    '은':['白银','銀','Argent','Серебро'],
+    '비트코인':['比特币','ビットコイン','Bitcoin','Биткоин'],
+    '이더리움':['以太坊','イーサリアム','Ethereum','Эфириум'],
     "USDR 락업":["USDR 锁仓", "USDR ロックアップ", "Blocage des USDR", "Блокировка USDR"],
     "항공·선박·부동산 예치는 모두 만기까지 잠깁니다. 증가율은 선택한 기간 전체에 한 번 적용됩니다.":["航空、船舶和房地产存款均锁定至到期。增幅在整个所选期限内仅计算一次。", "航空・船舶・不動産への預入分はすべて満期までロックされます。増加率は選択した期間全体に対して一度だけ適用されます。", "Les dépôts en aviation, en navires et en immobilier sont bloqués jusqu’à l’échéance. Le taux s’applique une seule fois sur toute la durée choisie.", "Вклады в авиацию, суда и недвижимость блокируются до конца срока. Процент начисляется один раз за весь выбранный срок."],
     "만기 후 수령을 요청하면 예치 원금을 반환하고 증가분만 USDR로 새로 발행합니다.":["到期后申请领取时，退还本金，仅增量以新发行的 USDR 支付。", "満期後に受け取りを請求すると、元本を返還し、増加分だけをUSDRで新規発行します。", "Lors du retrait à échéance, le capital est restitué et seule la majoration est émise en nouveaux USDR.", "При получении после окончания срока вклад возвращается, и только прибавка выпускается в новых USDR."],
