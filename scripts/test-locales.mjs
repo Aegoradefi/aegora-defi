@@ -42,7 +42,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(unit.textContent,'USDC');
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
     assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
-    assert.equal(element('quote-token').textContent,'gsATH');
+    assert.equal(element('quote-token').textContent,'gsAGR');
     element('vesting-days').value='0';input.value='144';input.input();
     assert.equal(element('quote').textContent,'24');
     assert.equal(element('ilo-available').textContent,'12');

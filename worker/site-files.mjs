@@ -6,6 +6,8 @@ export const siteFiles = [
   'aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
   'introduction/main.css','introduction/hero-1080.webp','introduction/hero-640.webp',
+  'introduction/home.js','introduction/aegora-wordmark.webp',
+  'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
   'whitepapers/Aegora_DeFi_Whitepaper_KO_v0.1.pdf','whitepapers/Aegora_Whitepaper_KO_v0.2.pdf',

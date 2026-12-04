@@ -208,7 +208,7 @@ function select(id, updateUrl=false) {
   el('quote-offer').hidden=legacySale;
   el('sale-price').hidden=!legacySale;
   el('sale-terms').hidden=!legacySale;
-  el('quote-token').textContent=legacySale?'gsAGR':'gsATH';
+  el('quote-token').textContent='gsAGR';
   el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
     const url=new URL(location.href); url.searchParams.set('asset',id); history.replaceState(null,'',url);
