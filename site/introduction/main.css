@@ -143,3 +143,5 @@ footer { background: #0b0915; color: #d4cde0; border-top: 1px solid #2f263c }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto } }
 @media(forced-colors:active) { h1 em { -webkit-text-fill-color:currentColor } }
+
+.wordmark .home-lavender-mark{flex:none;border-radius:0}
