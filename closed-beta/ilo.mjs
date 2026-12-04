@@ -2,7 +2,7 @@ import {readSale, phase, decision} from './sale.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
-const routes = {'bot-usdt':AegoraChains.bot,'pol-usdc':AegoraChains.polygon};
+const routes = {'bot-usdt':AegoraChains.bot};
 let selected, chain, symbol, config, cfg, reader, account, loaded;
 let busy=false, serial=0, sessionVersion=0;
 const pending = new URL(location.href).searchParams.get('asset');
@@ -59,7 +59,7 @@ el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다
 
 function updateIloQuote() {
   const amount = parseAmount(el('amount').value);
-  const total = amount !== null && amount > 0n ? amount/6n : null;
+  const total = amount !== null && amount > 0n ? amount/12n : null;
   el('quote').textContent = formatAmount(total);
   const elapsed = el('vesting-days').value;
   const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
@@ -69,7 +69,7 @@ function updateIloQuote() {
     el('ilo-'+key).textContent = formatAmount(values && (!needsDay || validDay) ? values[key] : null);
   }
 }
-el('vesting-days').addEventListener('input',()=>{if(chain && !cfg?.sale)updateIloQuote();});
+el('vesting-days').addEventListener('input',()=>{if(chain)updateIloQuote();});
 
 function quantity() {
   const raw=amount.value.trim();
@@ -90,10 +90,10 @@ function showTerms(rows) {
   list.hidden=false;
 }
 function paint() {
+  if (chain) updateIloQuote();
   const s=loaded, n=quantity();
   if (!s) {
     if (!chain) return;
-    if(!cfg?.sale) updateIloQuote();
     return;
   }
   const p=phase(s);
@@ -103,9 +103,9 @@ function paint() {
   const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],['정산 기한',date(s.settleBy)],
     ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol],
     ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' '+symbol],
-    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' gsAGR']];
+    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' AGR']];
   if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' '+symbol],
-    ['보유 gsAGR',fmt(s.receipts,9)],['정산 후 청구할 gsAGR',p==='환불 가능'?'0':fmt(s.credit,9)]);
+    ['보유 AGR',fmt(s.receipts,9)],['정산 후 청구할 AGR',p==='환불 가능'?'0':fmt(s.credit,9)]);
   rows.push(['ILO 계약',cfg.sale],['gsAGR 계약',cfg.gsAGR]); showTerms(rows);
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
@@ -175,7 +175,7 @@ action.onclick=async()=>{
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={approve:'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
-      subscribe:'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',claimRewards:'gsAGR 발행이 확인됐습니다.',
+      subscribe:'참여가 확인됐습니다. 정산 후 참여한 계정으로 AGR를 청구하세요.',claimRewards:'AGR 지급이 확인됐습니다.',
       refund:symbol+ ' ' + '환불이 확인됐습니다.'}[expected];
   } catch(err) { result=err.shortMessage || err.message; }
   finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
@@ -202,13 +202,13 @@ function select(id, updateUrl=false) {
   el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
   el('stable-form').hidden=!chain; el('ath-note').hidden=id!=='pol-ath';
-  el('bnb-note').hidden=id!=='bnb-usdt';
-  const legacySale=Boolean(cfg?.sale && cfg?.gsAGR);
-  el('vesting').hidden=legacySale;
-  el('quote-offer').hidden=legacySale;
-  el('sale-price').hidden=!legacySale;
-  el('sale-terms').hidden=!legacySale;
-  el('quote-token').textContent='gsAGR';
+  el('bnb-note').hidden=id!=='bnb-usdt' && id!=='pol-usdc';
+  const configured=Boolean(cfg?.sale && cfg?.gsAGR);
+  el('vesting').hidden=false;
+  el('quote-offer').hidden=configured;
+  el('sale-price').hidden=!configured;
+  el('sale-terms').hidden=!configured;
+  el('quote-token').textContent='AGR';
   el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
     const url=new URL(location.href); url.searchParams.set('asset',id); history.replaceState(null,'',url);

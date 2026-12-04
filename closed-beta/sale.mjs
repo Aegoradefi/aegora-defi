@@ -1,7 +1,7 @@
 export const saleABI = [
   'function paymentToken() view returns(address)',
   'function USDT() view returns(address)', 'function gsAGR() view returns(address)', 'function agr() view returns(address)',
-  'function sponsor() view returns(address)', 'function finalized() view returns(bool)',
+  'function directReferralBps() view returns(uint256)', 'function regularPrice() view returns(uint256)', 'function claimableReward(address) view returns(uint256)', 'function sponsor() view returns(address)', 'function finalized() view returns(bool)',
   'function startsAt() view returns(uint64)', 'function endsAt() view returns(uint64)', 'function settleBy() view returns(uint64)',
   'function MIN_PER_CALL() view returns(uint256)', 'function MAX_PER_ADDRESS() view returns(uint256)',
   'function SOFT_CAP() view returns(uint256)', 'function HARD_CAP() view returns(uint256)',
@@ -17,7 +17,7 @@ const receiptABI = ['function issuer() view returns(address)','function agr() vi
 
 export async function readSale(provider, cfg, chain, account) {
   const sale = new ethers.Contract(cfg.sale,saleABI,provider);
-  const symbol = chain.id === 677n ? 'USDT' : chain.id === 137n ? 'USDC' : null;
+  const symbol = chain.id === 677n ? 'USDT' : null;
   const asset = chain.assets.find(asset => asset.symbol === symbol);
   if (!symbol || !asset) throw Error('참여 네트워크를 확인해 주세요.');
   const token = new ethers.Contract(asset.address,tokenABI,provider);
@@ -33,18 +33,18 @@ export async function readSale(provider, cfg, chain, account) {
   ]);
   if (usdt !== token.target || gsAGR !== receipt.target || issuer !== sale.target || agr !== backing ||
       usdtDecimals !== 6n || receiptDecimals !== 9n) throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
-  const names = ['sponsor','finalized','startsAt','endsAt','settleBy','MIN_PER_CALL','MAX_PER_ADDRESS',
+  const names = ['regularPrice','directReferralBps','sponsor','finalized','startsAt','endsAt','settleBy','MIN_PER_CALL','MAX_PER_ADDRESS',
     'SOFT_CAP','HARD_CAP','usdtPerLot','gsAgrPerLot','treasury','totalRaised'];
   const values = await Promise.all(names.map(name=>sale[name](options)));
   const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt};
-  if(s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n ||
+  if(s.regularPrice!==12000000n || s.directReferralBps!==1000n || s.usdtPerLot!==24000000n || s.gsAgrPerLot!==2000000000n ||
      (chain.id===677n && s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4') ||
      s.treasury===ethers.ZeroAddress ||
-     ![1795824000n,1796428800n].includes(s.startsAt) || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
+     s.startsAt!==1796428800n || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
-      sale.contributed(account,options), sale.rewardCredit(account,options), sale.refunded(account,options),
-      token.balanceOf(account,options), token.allowance(account,sale.target,options),receipt.balanceOf(account,options)
+      sale.contributed(account,options), (s.finalized ? sale.claimableReward(account,options) : sale.rewardCredit(account,options)), sale.refunded(account,options),
+      token.balanceOf(account,options), token.allowance(account,sale.target,options),new ethers.Contract(agr,tokenABI,provider).balanceOf(account,options)
     ]);
   }
   return s;
@@ -58,7 +58,7 @@ export function phase(s) {
 }
 export function decision(s, amount) {
   const p=phase(s);
-  if (p==='정산 완료' && s.credit>0n) return ['claimRewards','gsAGR 발행받기'];
+  if (p==='정산 완료' && s.credit>0n) return ['claimRewards','AGR 청구하기'];
   if (p==='환불 가능' && s.contributed>0n && !s.refunded) return ['refund',s.symbol+' '+ '환불받기'];
   if (p!=='모집 중') return [null,p];
   if (!amount) return [null,'참여 금액 입력'];

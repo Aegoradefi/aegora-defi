@@ -27,6 +27,9 @@ try {
     }
   }
   if (Object.keys(config).length !== 2) throw Error('Unsupported ILO payment asset');
+  if (config['pol-usdc'].sale !== null || config['pol-usdc'].gsAGR !== null) {
+    throw Error('Polygon is a source-network route. The ILO contract must settle on BOT.');
+  }
   await buildLocales(stage);
   // The protocol introduction owns /; existing localized landing URLs still open the ILO.
   for (const path of siteFiles) {

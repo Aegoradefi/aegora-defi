@@ -39,11 +39,11 @@ for(const [lang,tag] of Object.entries(languages)){
       fetch:async path=>{assert.equal(path,'/ilo-config.json');fetched++;return {ok:true,json:async()=>({'bot-usdt':{sale:null,gsAGR:null},'pol-usdc':{sale:null,gsAGR:null}})};}});
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
-    assert.equal(unit.textContent,'USDC');
+    assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);tabs[0].onclick();
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
-    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
-    assert.equal(element('quote-token').textContent,'gsAGR');
-    element('vesting-days').value='0';input.value='144';input.input();
+    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(1.05));
+    assert.equal(element('quote-token').textContent,'AGR');
+    element('vesting-days').value='0';input.value='24';input.input();assert.equal(element('quote').textContent,'2');input.value='288';input.input();
     assert.equal(element('quote').textContent,'24');
     assert.equal(element('ilo-available').textContent,'12');
     let prior=0n, sum=0n;
