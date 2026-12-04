@@ -31,6 +31,10 @@ html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-of
 .catalog-assets > div + div { border-top: 1px solid var(--border); }
 .catalog-assets dt { font-weight: 600; }
 .catalog-assets dd { margin: 0; color: var(--muted); }
+.finance-groups { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,21rem),1fr)); align-items: start; gap: 16px; }
+.finance-groups > section { min-width: 0; }
+.finance-groups .asset-source { color: var(--blue-ink); text-decoration: underline; text-underline-offset: .18em; }
+.finance-groups .asset-note { margin: 0 0 .5rem; color: var(--muted); line-height: 1.55; }
 @media (max-width: 560px) {
   .catalog-cards { grid-template-columns: 1fr; }
   .catalog-card { grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; padding: 16px; }

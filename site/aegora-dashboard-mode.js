@@ -20,14 +20,35 @@ const dashboardCatalogs = {
   },
   finance: {
     title:'금융', icon:'portfolio', intro:'화폐, 원자재, 디지털자산을 살펴보세요.',
-    navLabel:'금융 카테고리', listTitle:'주요 자산',
+    navLabel:'금융 카테고리',
     categories: {
-      currencies: {title:'화폐', icon:'banknote', intro:'미국 달러 · 일본 엔 · 한국 원',
-        assets:[['미국 달러','USD'],['일본 엔','JPY'],['한국 원','KRW']]},
-      commodities: {title:'원자재', icon:'bullion', intro:'금 · 은',
-        assets:[['금','XAU'],['은','XAG']]},
-      'digital-assets': {title:'디지털자산', icon:'coins', intro:'비트코인 · 이더리움',
-        assets:[['비트코인','BTC'],['이더리움','ETH']]}
+      currencies: {title:'화폐', icon:'banknote', intro:'세계 주요 국가·지역의 통화 20종',
+        groups:[
+          {title:'아시아·태평양', currencies:['KRW','JPY','CNY','INR','THB','SGD','IDR','AUD','NZD']},
+          {title:'아메리카', currencies:['USD','CAD','MXN','BRL']},
+          {title:'유럽', currencies:['EUR','GBP','CHF','SEK','NOK']},
+          {title:'중동·아프리카', currencies:['SAR','ZAR']}
+        ]},
+      commodities: {title:'원자재', icon:'bullion', intro:'귀금속·산업금속·에너지·농산물 20종',
+        groups:[
+          {title:'귀금속', assets:[['금','XAU'],['은','XAG'],['백금','XPT']]},
+          {title:'산업금속', assets:[['구리','Copper'],['알루미늄','Aluminium'],['니켈','Nickel'],
+            ['아연','Zinc'],['주석','Tin'],['철광석','Iron ore']]},
+          {title:'에너지', assets:[['브렌트유','Brent crude'],['천연가스','Natural gas'],['석탄','Coal']]},
+          {title:'농산물', assets:[['밀','Wheat'],['옥수수','Maize'],['쌀','Rice'],['대두','Soybeans'],
+            ['커피','Coffee'],['코코아','Cocoa'],['설탕','Sugar'],['면화','Cotton']]}
+        ]},
+      'digital-assets': {title:'디지털자산', icon:'coins', intro:'암호화폐와 주식 토큰',
+        groups:[
+          {title:'암호화폐', assets:[['비트코인','BTC'],['이더리움','ETH']]},
+          {title:'주식 토큰', note:'xStocks는 각 회사의 주가를 추적하는 토큰화 증서입니다. 주주 의결권은 제공하지 않습니다.',
+            assets:[
+              ['스페이스엑스 xStock','SPCXx','https://assets.backed.fi/products/spacex-xstock'],
+              ['애플 xStock','AAPLx','https://assets.backed.fi/products/apple-xstock'],
+              ['엔비디아 xStock','NVDAx','https://assets.backed.fi/products/nvidia-xstock'],
+              ['테슬라 xStock','TSLAx','https://assets.backed.fi/products/tesla-xstock']
+            ]}
+        ]}
     }
   }
 };
@@ -98,6 +119,21 @@ document.addEventListener('input', event => {
   });
 });
 
+function financeGroup(group) {
+  let assets = group.assets;
+  if (group.currencies) {
+    const names = new Intl.DisplayNames(document.documentElement.lang || 'ko', {type:'currency'});
+    assets = group.currencies.map(code => [names.of(code),code]);
+  }
+  const rows = assets.map(([name,label,url]) => {
+    const term = url ? '<a class="asset-source" href="'+url+'">'+name+'</a>' : name;
+    return '<div><dt>'+term+'</dt><dd><bdi>'+label+'</bdi></dd></div>';
+  });
+  return '<section class="card catalog-list"><h2>'+group.title+'</h2>'+
+    (group.note ? '<p class="asset-note">'+group.note+'</p>' : '')+
+    '<dl class="catalog-assets">'+rows.join('')+'</dl></section>';
+}
+
 function catalogScreen(key) {
   const [root,slug] = key.split('/');
   const catalog = dashboardCatalogs[root];
@@ -112,13 +148,11 @@ function catalogScreen(key) {
   }
   const links = entries.map(([id,category]) =>
     '<a href="#'+root+'/'+id+'"'+(slug===id ? ' aria-current="page"' : '')+'>'+category.title+'</a>');
-  const assets = catalog.categories[slug].assets;
-  const list = assets
-    ? '<dl class="catalog-assets">'+assets.map(([name,code]) =>
-        '<div><dt>'+name+'</dt><dd><bdi>'+code+'</bdi></dd></div>').join('')+'</dl>'
-    : '<p class="empty">'+catalog.empty+'</p>';
-  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+
-    '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2>'+list+'</section>';
+  const groups = catalog.categories[slug].groups;
+  const list = groups
+    ? '<div class="finance-groups">'+groups.map(financeGroup).join('')+'</div>'
+    : '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2><p class="empty">'+catalog.empty+'</p></section>';
+  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+list;
 }
 
 window.AegoraBeta = {
