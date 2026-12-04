@@ -63,7 +63,8 @@ globalThis.AegoraEVM = (() => {
       await send('Distributor 보상 권한', treasury.grantRole(role,distributor.target,gas));
       await send('sAGR 스테이킹 연결', receipt.setStakingContract(staking.target,gas));
       await send('보상 분배기 연결', staking.setDistributor(distributor.target,gas));
-      await send('에포크 이율 설정', distributor.addRecipient(staking.target,2700n,gas));
+      const initialRate = 3n * await distributor.RATE_DENOMINATOR() / 10000n;
+      await send('에포크 이율 설정', distributor.addRecipient(staking.target,initialRate,gas));
       await send('지갑 A에 테스트 AGR 발행', treasury.connect(signers.manager).mint(A,qty('10000'),gas));
     }
     async function snapshot() {
@@ -126,17 +127,17 @@ globalThis.AegoraEVM = (() => {
       state=await trade('stake','A','10000');
       check('예치 직후 지갑 A · AGR / sAGR','0 / 10000',state.A.agr+' / '+state.A.sagr);
       state=await settle('A');
-      check('첫 정산 · A 잔액 / 다음 보상','10000 / 27',state.A.sagr+' / '+state.queued);
+      check('첫 정산 · A 잔액 / 다음 보상','10000 / 3',state.A.sagr+' / '+state.queued);
       const epoch=state.epoch;
       state=await settle('A',-1n);
       check('8시간 경계 1초 전 · 에포크 / A 잔액',epoch+' / 10000',state.epoch+' / '+state.A.sagr);
       state=await settle('A');
-      check('8시간 경계 · 에포크 / A 잔액',(epoch+1)+' / 10027',state.epoch+' / '+state.A.sagr);
+      check('8시간 경계 · 에포크 / A 잔액',(epoch+1)+' / 10003',state.epoch+' / '+state.A.sagr);
       state=await trade('transfer','A','100');
-      check('100 sAGR 전송 · 지갑 A / B','9927 / 100',state.A.sagr+' / '+state.B.sagr);
+      check('100 sAGR 전송 · 지갑 A / B','9903 / 100',state.A.sagr+' / '+state.B.sagr);
       await trade('unstake','A','4000');
       const w=report.withdrawals.at(-1);
-      check('출금 트랜잭션 · 요청 수량만큼 sAGR 차감','5927',report.state.A.sagr);
+      check('출금 트랜잭션 · 요청 수량만큼 sAGR 차감','5903',report.state.A.sagr);
       check('출금 수수료 5% 요구사항 · 실수령 AGR',w.expectedAfterFee,w.actual,
         '요청 '+w.requested+' sAGR · 기대 차감 '+w.expectedFee+' AGR · 지갑 실측 차감 '+w.observedDeduction+' AGR');
       await payoutTests.runCase('swap');

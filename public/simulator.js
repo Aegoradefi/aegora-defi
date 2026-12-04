@@ -7,6 +7,16 @@ const Simulator = (() => {
   const digits = new Intl.NumberFormat('en-US', {maximumFractionDigits:9});
   const format = value => digits.format(value / U);
   const fraction = (value, num, den) => Number(BigInt(value)*BigInt(num)/BigInt(den));
+  const initialRebaseBps = 3;
+  const epochReward = balance => fraction(balance,initialRebaseBps,10000);
+  function projectedBalances(principal, epochs) {
+    const balances = [principal];
+    for (let i=0; i<epochs; i++) {
+      const previous = balances[i];
+      balances.push(previous + epochReward(previous));
+    }
+    return balances;
+  }
   const charge = (value, rate) => fraction(value,rate,100);
   function requireTrue(test, message){ if (!test) throw new Error(message); }
   function assertMoney(value){requireTrue(Number.isSafeInteger(value)&&value>=0,'입력 수량의 정밀도 범위를 초과했습니다.');}
@@ -15,8 +25,10 @@ const Simulator = (() => {
   function fresh(start=Date.now(), populated=true){
     const a=wallet(2500*U,5000*U), b=wallet(500*U,1000*U);
     if(populated){
-      a.principal=10000*U; a.reward=81218896830;
-      const deltas=[27*U,27072900000,27145996830];
+      a.principal=10000*U;
+      const balances=projectedBalances(a.principal,3);
+      a.reward=balances[3]-a.principal;
+      const deltas=balances.slice(1).map((balance,i)=>balance-balances[i]);
       record(a,'stake','AGR 예치','10,000 AGR',start-3*EPOCH);
       deltas.forEach((v,i)=>record(a,'reward','에포크 리베이스','+'+format(v)+' sAGR',start-(2-i)*EPOCH));
     }
@@ -77,7 +89,7 @@ const Simulator = (() => {
         const ms=op.ms;requireTrue(Number.isSafeInteger(ms)&&ms>=0&&ms<=60*DAY,'한 번에 최대 60일까지 이동할 수 있습니다.');
         const target=s.time+ms, delta={A:0,B:0}, previous=s.epoch;
         while(s.nextEpoch<=target){
-          for (const k of keys){const a=s.wallets[k], gain=fraction(a.principal+a.reward,27,10000);a.reward+=gain;assertMoney(a.principal+a.reward);delta[k]+=gain;}
+          for (const k of keys){const a=s.wallets[k], gain=epochReward(a.principal+a.reward);a.reward+=gain;assertMoney(a.principal+a.reward);delta[k]+=gain;}
           s.epoch++;s.nextEpoch+=EPOCH;
         }
         s.time=target;
@@ -93,5 +105,5 @@ const Simulator = (() => {
     }
     return validate(s);
   }
-  return {fresh,validate,apply,U,EPOCH,DAY,fees,charge,format};
+  return {fresh,validate,apply,projectedBalances,U,EPOCH,DAY,fees,charge,format};
 })();
