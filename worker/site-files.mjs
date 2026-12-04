@@ -2,7 +2,7 @@
 export const sharedDashboardFiles = ['scenarios.js','simulator.js','style.css','treasury.webp'];
 
 export const siteFiles = [
-  'index.html','dashboard/index.html','app.js','lab.js',
+  'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js','lab.js',
   'aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
   'introduction/main.css','introduction/hero-1080.webp','introduction/hero-640.webp',
