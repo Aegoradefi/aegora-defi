@@ -38,7 +38,7 @@ export async function buildLocales(stage) {
       await save(join(stage,'l',code,name),text);
     }
     let html = translate(sourceHtml,true).replace('lang="ko"','lang="'+tag+'"')
-      .replace('class="brand" href="/"','class="brand" href="'+prefix+'"');
+      .replace('href="/dashboard/#dashboard"','href="/dashboard/?lang='+code+'#dashboard"');
     if (code!=='ko' && /[가-힣]/u.test(html)) throw Error('Missing '+code+' translation in ILO HTML');
     for (const name of scripts) html = html.replace('src="/'+name+'"','src="/l/'+code+'/'+name+'"');
     html = html.replace('</head>','<script src="/access.js"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script></head>')

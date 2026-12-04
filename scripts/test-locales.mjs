@@ -8,11 +8,12 @@ const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
 const ids=['bot-usdt','pol-usdc','bnb-usdt','pol-ath'];
 for(const [lang,tag] of Object.entries(languages)){
-  test(lang+' serves only ILO with four asset tabs',async()=>{
+  test(lang+' serves a localized ILO with four asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
     assert.match(html,new RegExp('lang="'+tag+'"'));
-    assert.doesNotMatch(html,/dashboard|operator|\/core|<aside/);
+    assert.doesNotMatch(html,/operator|\/core|<aside/);
+    assert.ok(html.includes('href="/dashboard/?lang='+lang+'#dashboard"'));
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
     assert.equal([...html.matchAll(/<option /g)].length,5);
     for(const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)){

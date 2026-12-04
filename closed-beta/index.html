@@ -7,11 +7,12 @@
   <meta name="theme-color" content="#102951">
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
-  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css">
+  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=25">
   <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/ilo.mjs"></script>
+  <link rel="stylesheet" href="/invitation/invite.css"><script defer src="/invitation/invite.js"></script>
 </head>
 <body>
-<header><div class="bar ilo-bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"><span class="ilo-wordmark">AEGORA</span></a><button id="connect" type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button></div></header>
+<header><div class="bar ilo-bar"><a class="brand" href="/dashboard/#dashboard" aria-label="대시보드"><img src="/mark.svg?v=2" alt="" width="34" height="34"><span class="ilo-wordmark">AEGORA</span></a><button id="connect" type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button></div></header>
 <main class="ilo-main">
 <section id="ilo" aria-labelledby="ilo-title">
   <div class="heading"><h1 id="ilo-title">1차 ILO 모집</h1></div>
@@ -30,6 +31,9 @@
     <p class="intro"><b>6 <span data-unit>USDT</span> = 1 gsATH</b></p>
     <p>일반 풀의 시작가는 1 AGR당 12 USD입니다. ILO에서는 같은 금액으로 2배를 배정하며, 1 AGR 상당을 1 gsATH로 지급합니다.</p>
     <p>모집 시작 예정 · <time datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC</time></p>
+    <div id="friend-referrer" class="friend-ref" hidden><strong>초대한 지갑</strong><bdi dir="ltr"></bdi>
+      <p>링크에 담긴 주소입니다. ILO 추천 등록은 모집 계약에서 별도로 확인합니다.</p></div>
+    <p id="friend-invalid" class="friend-ref" hidden>초대 링크에 유효한 지갑 주소가 없습니다. 보낸 사람에게 링크를 다시 요청하세요.</p>
     <p>정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.</p>
   </div>
   <p id="sale-price" hidden class="intro">12 <span data-unit>USDT</span> = 2 gsAGR</p>

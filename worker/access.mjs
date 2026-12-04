@@ -1,3 +1,4 @@
+import {sharedDashboardFiles,siteFiles} from './site-files.mjs';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const duration = 30*60*1000;
@@ -100,8 +101,9 @@ async function auth(req,env,url) {
   res.headers.append('Set-Cookie',cookie(challengeCookie,'',0));return res;
 }
 
-const publicFiles = new Set(['/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
-  '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']);
+const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
+  '/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
+  '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
@@ -112,6 +114,6 @@ export default {async fetch(req,env) {
   const response = await env.ASSETS.fetch(req);
   const result = new Response(response.body,response);
   result.headers.set('X-Content-Type-Options','nosniff');
-  if (iloPage.test(path) || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
+  if (iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
 }};

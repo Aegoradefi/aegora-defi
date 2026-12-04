@@ -42,6 +42,12 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 .vesting{margin:1.25rem 0;padding:1rem;background:var(--canvas);border-radius:8px}
 .vesting h3{margin:0 0 .5rem}
 .vesting .amount{background:white}
-.ilo-allocations{margin:.75rem 0}
-.ilo-allocations>div{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--border)}
-.ilo-allocations dd{margin:0;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vesting .amount>span{flex:none;white-space:nowrap}
+.ilo-allocations{display:block;margin:.75rem 0}
+.ilo-allocations>div{display:flex;align-items:baseline;justify-content:space-between;gap:.625rem;padding:.4rem 0;border-bottom:1px solid var(--border)}
+.ilo-allocations dt{min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.ilo-allocations dd{flex:0 0 auto;max-width:100%;text-align:end;font-variant-numeric:tabular-nums;overflow-wrap:normal}
+@media(max-width:520px){
+  .ilo-allocations dd{flex-shrink:1;min-width:min-content}
+  .ilo-allocations output{overflow-wrap:anywhere}
+}

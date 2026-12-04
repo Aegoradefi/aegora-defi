@@ -1,0 +1,37 @@
+#invite-panel { max-width: 55rem; margin-inline:auto; color:var(--navy,#142846) }
+#invite-panel [hidden],.friend-ref[hidden] { display:none !important }
+.inner:has(#invite-panel) > .heading .date { display:none }
+.inv-card { box-sizing:border-box; overflow:hidden; border-radius:1.3rem; border:1px solid #d9dfee; background:white; box-shadow:0 4px 20px #20294c09 }
+.inv-banner { position:relative; overflow:hidden; padding:clamp(1.5rem,4.8vw,3.2rem); min-height:9.5rem; display:flex; flex-direction:column; justify-content:center; background:radial-gradient(ellipse at 78% 8%,#564286 0%,transparent 52%),linear-gradient(115deg,#18233e,#30264c 80%); color:white }
+.inv-banner::after,.inv-banner::before { content:""; position:absolute; right:clamp(1.4rem,5vw,3.5rem); top:50%; width:3.7rem; height:2.05rem; border:3px solid #c6affc; border-radius:1.5rem; transform:translateY(-71%) rotate(-34deg); opacity:.85 }
+.inv-banner::after { right:clamp(3rem,calc(5vw + 1.6rem),5.1rem); transform:translateY(-20%) rotate(-34deg); border-color:#aaa7f5 }
+.inv-banner h2 { margin:0; color:white; font-size:clamp(1.3rem,3vw,1.8rem); letter-spacing:-.035em; padding-right:6rem }
+.inv-banner p { margin:.5rem 0 0; color:#ded9f2; font-size:1rem; line-height:1.6; max-width:calc(100% - 6rem); word-break:keep-all }
+.inv-content { padding:clamp(1.2rem,3.5vw,2.4rem) }
+.inv-empty p,.inv-incoming p { font-size:1rem; line-height:1.65; color:#4c5770; margin:0 0 1.1rem; word-break:keep-all }
+.inv-btn { min-height:46px; padding:.6rem 1.15rem; border:1px solid #514386; border-radius:.65rem; background:#514386; color:#fff; font:inherit; font-weight:650; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; text-decoration:none }
+.inv-btn:hover { background:#41336e }
+.inv-btn.alt { background:white; color:#423a60; border-color:#ccc7d8 }
+.inv-btn.alt:hover { background:#f6f3fb }
+.inv-body { display:grid; grid-template-columns:minmax(0,1fr) 12.1rem; gap:1.8rem; align-items:center }
+.inv-fields label,.inv-incoming h2 { display:block; font-weight:650; font-size:1rem; margin:0 0 .45rem }
+.inv-fields input { width:100%; min-width:0; box-sizing:border-box; border:1px solid #b7b4c8; border-radius:.65rem; min-height:47px; padding:.65rem .78rem; color:#303049; background:#f6f5fa; font: .94rem/1.4 ui-monospace,monospace }
+.inv-actions { display:flex; gap:.65rem; flex-wrap:wrap; margin-top:.85rem }
+.inv-wallet { margin:1.25rem 0 0; color:#596379; line-height:1.5; font-size:.94rem }
+.inv-wallet bdi,.inv-incoming bdi,.friend-ref bdi { display:block; margin-top:.28rem; font: .93rem/1.55 ui-monospace,monospace; overflow-wrap:anywhere; word-break:break-all }
+.inv-qr { margin:0; text-align:center }
+.inv-qr canvas { background:white; width:min(192px,100%); height:auto; aspect-ratio:1; display:block; margin:auto; border:1px solid #dddce7; border-radius:.5rem; image-rendering:pixelated }
+.inv-qr figcaption { font-size:.9rem; color:#525971; margin-top:.4rem }
+.inv-message { color:#44326d; font-size:.95rem; margin:.8rem 0 0; line-height:1.5 }
+.inv-message:empty { margin:0 }
+.inv-incoming,.inv-invalid,.friend-ref { margin:0 0 1rem; padding:1.15rem 1.3rem; background:#f4f1fc; border:1px solid #ded6f3; border-radius:.8rem }
+.inv-incoming bdi { margin-bottom:.6rem }
+.inv-incoming p { margin:0 0 .45rem }
+.inv-incoming a { display:inline-flex; align-items:center; min-height:44px; font-weight:650; color:#4a367d; text-underline-offset:3px }
+.friend-ref { font-size:1rem; line-height:1.6 }
+.friend-ref p { margin:.45rem 0 0 }
+@media(max-width:650px) {
+  .inv-banner { padding:1.4rem; min-height:8.4rem }
+  .inv-body { grid-template-columns:1fr; gap:1.5rem }
+  .inv-actions .inv-btn { flex:1 }
+}

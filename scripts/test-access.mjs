@@ -37,16 +37,22 @@ async function challenge(t,w){
   return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
 }
 
-test('only ILO pages and their dependencies are published',async()=>{
+test('public introduction, dashboard and localized ILO are available',async()=>{
   const t=fixture();
-  for(const path of ['/','/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
+  const home=await t.request('/');
+  assert.equal(home.status,200);
+  assert.match(await home.text(),/href="\/dashboard\/"/);
+  const dashboard=await t.request('/dashboard/');
+  assert.equal(dashboard.status,200);
+  assert.match(await dashboard.text(),/id="invite-content"/);
+  for(const path of ['/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
     const response=await t.request(path);
     assert.equal(response.status,200);
     assert.match(await response.text(),/id="ilo-title"/);
     assert.match(response.headers.get('Cache-Control'),/no-store/);
   }
   const before=t.calls.length;
-  for(const path of ['/dashboard/','/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
+  for(const path of ['/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
     '/l/ko/app.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){
     assert.equal((await t.request(path)).status,404);
   }
@@ -62,7 +68,7 @@ test('domain-bound challenge, real wallet signature, session expiry and logout',
   assert.equal((await (await t.api('status',{},cookie)).json()).address,w.address);
   assert.equal((await t.api('verify',c.body,c.cookie)).status,401);
   assert.equal((await t.request('/ilo-config.json',{headers:{Cookie:cookie}})).status,200);
-  for(const path of ['/operator/','/ja/operator/index.html','/operator/deploy-artifacts.json','/l/ko/lab.js','/l/fr/developer.js','/scenarios.js','/contract.html','/regression'])
+  for(const path of ['/operator/','/ja/operator/index.html','/operator/deploy-artifacts.json','/l/ko/lab.js','/l/fr/developer.js','/contract.html','/regression'])
     assert.equal((await t.request(path,{headers:{Cookie:cookie}})).status,404);
   await t.api('logout',{},cookie);assert.equal((await t.api('status',{},cookie)).status,401);
   const expired='0'.repeat(64);

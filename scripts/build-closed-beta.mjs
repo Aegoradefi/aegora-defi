@@ -1,3 +1,4 @@
+import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
 import {cp, mkdir, mkdtemp, readFile, rename, rm} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -7,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = await mkdtemp(join(root, '.beta-build-'));
 try {
   const sources = {
-    public: ['mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
+    public: [...sharedDashboardFiles,'mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
     'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','sale.mjs','ilo.mjs','ilo-config.json']
   };
   for (const [folder, files] of Object.entries(sources)) {
@@ -27,6 +28,12 @@ try {
   }
   if (Object.keys(config).length !== 2) throw Error('Unsupported ILO payment asset');
   await buildLocales(stage);
+  // The protocol introduction owns /; existing localized landing URLs still open the ILO.
+  for (const path of siteFiles) {
+    const dest=join(stage,path);
+    await mkdir(dirname(dest),{recursive:true});
+    await cp(join(root,'site',path),dest);
+  }
   await rm(join(root,'dist'),{recursive:true,force:true});
   await rename(stage,join(root,'dist'));
 } finally { await rm(stage,{recursive:true,force:true}); }
