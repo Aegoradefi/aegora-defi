@@ -17,7 +17,7 @@ abstract contract OfferingPrices {
     error InvalidOffering();
 
     function usdtPerAgr() public view returns (uint256) {
-        if (address(sale) != address(0) && sale.regularOpen()) return DecemberOffering.USDT_PER_AGR;
+        if (block.chainid == 677 || (address(sale) != address(0) && sale.regularOpen())) return DecemberOffering.USDT_PER_AGR;
         return DecemberOffering.ILO_PRICE;
     }
 
