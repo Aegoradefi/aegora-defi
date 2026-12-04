@@ -51,3 +51,6 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
   .ilo-allocations dd{flex-shrink:1;min-width:min-content}
   .ilo-allocations output{overflow-wrap:anywhere}
 }
+
+.investment-policy { margin-block: 1rem; }
+.investment-policy summary { cursor: pointer; font-weight: 600; }
