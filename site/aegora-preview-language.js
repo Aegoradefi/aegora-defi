@@ -9,7 +9,33 @@
   try{saved=localStorage.getItem(key);}catch{}
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
+  const catalogMessages={
+    '실물자산을 분야별로 살펴보세요.':['按类别浏览现实世界资产。','実物資産を分野別にご覧いただけます。','Découvrez les actifs réels par catégorie.','Реальные активы по категориям.'],
+    '항공':['航空','航空','Aviation','Авиация'],
+    '선박':['船舶','船舶','Navires','Суда'],
+    '부동산':['房地产','不動産','Immobilier','Недвижимость'],
+    '항공기와 항공 엔진':['飞机及航空发动机','航空機と航空機エンジン','Aéronefs et moteurs d’avion','Воздушные суда и авиационные двигатели'],
+    '여객선과 화물선 등 선박':['客船、货船等船舶','旅客船や貨物船などの船舶','Navires de transport de passagers et de marchandises','Пассажирские и грузовые суда'],
+    '토지와 건물':['土地及建筑物','土地と建物','Terrains et bâtiments','Земля и здания'],
+    'AI 트렌드':['AI 趋势','AIトレンド','Tendances IA','Тренды ИИ'],
+    '인공지능 기술을 활용 분야별로 살펴보세요.':['按应用领域探索人工智能技术。','活用分野別にAI技術をご覧いただけます。','Découvrez les applications de l’intelligence artificielle par domaine.','Технологии искусственного интеллекта по областям применения.'],
+    'AI 트레이딩':['AI 交易','AIトレーディング','Trading par IA','Трейдинг с ИИ'],
+    'AI 컴퓨팅':['AI 计算','AIコンピューティング','Informatique pour l’IA','Вычисления для ИИ'],
+    'AI 산업':['AI 产业','AI産業','Applications industrielles de l’IA','ИИ в промышленности'],
+    '시장 데이터 분석과 거래 전략':['市场数据分析与交易策略','市場データの分析と取引戦略','Analyse des données de marché et stratégies de trading','Анализ рыночных данных и торговые стратегии'],
+    'AI 모델 학습과 추론을 위한 컴퓨팅 인프라':['用于 AI 模型训练及推理的计算基础设施','AIモデルの学習と推論を支える計算基盤','Infrastructure de calcul pour l’entraînement et l’inférence des modèles','Вычислительная инфраструктура для обучения моделей и инференса'],
+    '제조·물류·서비스 분야의 AI 활용':['AI 在制造、物流及服务业的应用','製造・物流・サービス分野でのAI活用','L’IA dans la production, la logistique et les services','ИИ в производстве, логистике и сфере услуг'],
+    'AI 트렌드 카테고리':['AI 趋势类别','AIトレンドのカテゴリー','Catégories de tendances IA','Категории трендов ИИ'],
+    '관련 프로젝트':['相关项目','関連プロジェクト','Projets associés','Проекты по теме'],
+    '이 카테고리에 등록된 프로젝트가 없습니다.':['此类别暂无已登记项目。','このカテゴリーにはまだプロジェクトが登録されていません。','Aucun projet répertorié dans cette catégorie.','В этой категории пока нет проектов.'],
+    'RWA 카테고리':['RWA 类别','RWA カテゴリー','Catégories RWA','Категории RWA'],
+    '전체 카테고리':['所有类别','すべてのカテゴリー','Toutes les catégories','Все категории'],
+    '등록 자산':['已登记资产','登録資産','Actifs répertoriés','Список активов'],
+    '이 카테고리에 등록된 자산이 없습니다.':['此类别暂无已登记资产。','このカテゴリーにはまだ資産が登録されていません。','Aucun actif répertorié dans cette catégorie.','В этой категории пока нет активов.']
+  };
+  const catalogLocale=['zh','ja','fr','ru'].indexOf(locale);
   const dictionary={...(messages[locale]||{}),...(window.AegoraInviteStrings?.[locale]||{})};
+  if(catalogLocale>=0)for(const [source,translations] of Object.entries(catalogMessages))dictionary[source]=translations[catalogLocale];
   const translate=str=>{const core=str.trim();return Object.hasOwn(dictionary,core)?str.replace(core,()=>dictionary[core]):str;};
   const attrs=['aria-label','title','placeholder'];
   function refresh(root=document.body){

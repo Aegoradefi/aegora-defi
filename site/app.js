@@ -1,6 +1,13 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs={
+ ai:'<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="M20 2v4m-2-2h4"/>',
+ chip:'<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/>',
+ factory:'<path d="M3 21V9l6 3V8l6 3 1-8h3l2 18H3Zm3-5h2m3 0h2m3 0h2"/>',
+ realAssets:'<path d="m3 8 9-5 9 5-9 5-9-5Zm0 0v8l9 5 9-5V8m-9 5v8"/>',
+ aircraft:'<path d="m12 2 1.5 1.5v5L21 14v2l-7.5-3v5l2 2v1L12 20l-3.5 1v-1l2-2v-5L3 16v-2l7.5-5.5v-5L12 2Z"/>',
+ ship:'<path d="M5 13V8h14v5M9 8V4h6v4M3 14l9-4 9 4-3 5m-12 0-3-5m9-4v8M2 21q2.5 0 5-2 2.5 2 5 2t5-2q2.5 2 5 2"/>',
+ building:'<path d="M3 21h18M5 21V6l9-3v18m0-12h5v12M8 9h2m-2 4h2m-2 4h2m8-4h1"/>',
  dashboard:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
  stake:'<path d="m3 8 9-5 9 5-9 5-9-5Zm0 4 9 5 9-5M3 16l9 5 9-5"/>',
  swap:'<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>',
@@ -71,19 +78,36 @@ function save(){if(beta)return;try{localStorage.setItem(storeKey,JSON.stringify(
 let timer,range=24,filter='all',stakeMode='deposit',rewardMode='static',govMode='budget',swapDir='buy',days=0;
 const labels={deposit:'스테이킹',exit:'언스테이킹'};
 function notify(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),2600)}
-function page(){const key=location.hash.slice(1);if(!key && beta?.panels.invite && new URLSearchParams(location.search).has('ref'))return 'invite';return Object.hasOwn(pages,key)?key:'dashboard'}
+function page(){
+  const key=location.hash.slice(1);
+  if(!key && beta?.panels.invite && new URLSearchParams(location.search).has('ref'))return 'invite';
+  if(Object.hasOwn(pages,key))return key;
+  const root=key.split('/')[0];
+  return beta?.catalogs && Object.hasOwn(beta.catalogs,root)?root:'dashboard';
+}
 function go(key,mode){if(key==='stake'&&mode)stakeMode=mode;if(key==='reward'&&mode)rewardMode=mode;setMenu(false);if(page()===key)render();else location.hash=key}
 function setMenu(open){
   document.body.classList.toggle('menu',open);
   document.querySelector('.hamb')?.setAttribute('aria-expanded',String(open));
 }
-function header(k){const nav=(key)=>'<a href="#'+key+'" class="nav '+(k===key?'on':'')+'" '+(k===key?'aria-current="page"':'')+'>'+icon(key)+pages[key]+'</a>';
+function header(k){
+const root=k.split('/')[0];
+const nav=(key)=>{
+  const selected=k===key;
+  return '<a href="#'+key+'" class="nav '+(selected||root===key?'on':'')+'" '+(selected?'aria-current="page"':'')+'>'+icon(key)+pages[key]+'</a>';
+};
+function catalogNav(key){
+  const categories=Object.keys(beta.catalogs[key].categories);
+  const children=root===key ? '<div class="catalog-subnav">'+categories.map(slug=>nav(key+'/'+slug)).join('')+'</div>' : '';
+  return nav(key)+children;
+}
 $('#rail').innerHTML=[
   '<a class="brand" href="#dashboard" aria-label="Aegora 대시보드"><img src="/mark.svg?v=2" alt=""><b>Aegora</b></a>',
   '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
   ['dashboard','stake','swap','reward'].map(nav).join(''),
   beta ? '<a href="/ilo/" class="nav">'+icon('wallet')+'1차 ILO 모집</a>'+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
   '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
+  Object.keys(beta?.catalogs||{}).map(catalogNav).join(''),
   ['gov','activity'].map(nav).join(''), beta ? '<a href="/ilo/" class="nav">'+icon('coins')+'1차 ILO 모집</a>' : '', '</nav>',
   Object.hasOwn(pages, 'whitepaper') ? '<div class="raillabel">더보기</div><nav aria-label="더보기">'+(Object.hasOwn(pages,'invite')?nav('invite'):'')+nav('whitepaper')+'</nav>' : '',
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
