@@ -92,14 +92,15 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         bool directAgr_
     ) {
         usdtPerLot = directAgr_ ? DecemberOffering.ILO_PRICE : DecemberOffering.USDT_PER_AGR;
-        gsAgrPerLot = directAgr_ ? 1e9 : DecemberOffering.GSAGR_PER_LOT;
+        gsAgrPerLot = directAgr_ && block.chainid != BotNetwork.CHAIN_ID ? 1e9 : DecemberOffering.GSAGR_PER_LOT;
         address stable;
         if (block.chainid == BotNetwork.CHAIN_ID) {
             stable = BotNetwork.USDT;
         } else if (block.chainid == 137) {
             stable = 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359;
         } else revert InvalidConfiguration();
-        if (softCap_ < MIN_PER_CALL || hardCap_ < softCap_ || hardCap_ > 200_000e6) revert InvalidConfiguration();
+        if ((directAgr_ ? softCap_ != 0 : softCap_ < MIN_PER_CALL) ||
+            hardCap_ < MIN_PER_CALL || hardCap_ < softCap_ || hardCap_ > 200_000e6) revert InvalidConfiguration();
         SOFT_CAP = softCap_;
         HARD_CAP = hardCap_;
         paymentToken = IERC20(stable);
@@ -111,10 +112,10 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             (address(membership_) != address(0) && address(membership_).code.length == 0) ||
             (block.chainid == BotNetwork.CHAIN_ID && settlement_.treasury() != DecemberOffering.TREASURY) ||
             settlement_.treasury() == address(0) ||
-            settlement_.quote(usdtPerLot) != 1e9 ||
+            settlement_.quote(usdtPerLot) != (directAgr_ ? gsAgrPerLot : 1e9) ||
             poolBps_ == 0 ||
             poolBps_ >= _BPS ||
-            DecemberOffering.END >= settleBy_ ||
+            (directAgr_ ? settleBy_ != 0 : DecemberOffering.END >= settleBy_) ||
             block.timestamp >= DecemberOffering.END
         ) revert InvalidConfiguration();
         if (
@@ -202,10 +203,14 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         if (
             finalized ||
             totalRaised < SOFT_CAP ||
-            block.timestamp >= settleBy ||
+            (settleBy != 0 && block.timestamp >= settleBy) ||
             (block.timestamp < endsAt && totalRaised != HARD_CAP)
         ) revert NotFinalizable();
         finalized = true;
+        if (totalRaised == 0) {
+            emit Finalized(address(0), treasury, 0, 0, 0, 0);
+            return;
+        }
         uint256 proceeds = _settlementProceeds();
         uint256 poolUsdt = (proceeds * poolBps) / _BPS;
         uint256 treasuryUsdt = proceeds - poolUsdt;
@@ -271,7 +276,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
     function refundable() public view returns (bool) {
         return
             !finalized &&
-            (block.timestamp >= settleBy || (block.timestamp >= endsAt && totalRaised < SOFT_CAP));
+            ((settleBy != 0 && block.timestamp >= settleBy) || (block.timestamp >= endsAt && totalRaised < SOFT_CAP));
     }
 
     /// @inheritdoc IBotILO
@@ -287,11 +292,15 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
     /// @inheritdoc IBotILO
     function claimRewards() external nonReentrant {
         if (!finalized) revert NotSuccessful();
-        uint256 amount = rewardCredit[msg.sender];
+        uint256 amount = claimableReward(msg.sender);
         if (amount == 0) revert NothingToClaim();
-        delete rewardCredit[msg.sender];
+        rewardCredit[msg.sender] -= amount;
         _deliverReward(amount);
         emit RewardsClaimed(msg.sender, amount);
+    }
+
+    function claimableReward(address holder) public view virtual returns (uint256) {
+        return finalized ? rewardCredit[holder] : 0;
     }
 
     function _deliverReward(uint256 amount) internal virtual {

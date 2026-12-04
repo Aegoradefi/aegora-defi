@@ -2,6 +2,8 @@
 pragma solidity 0.8.24;
 
 import {StablecoinGsAGRILO, IBotSettlement, IILOV2Factory, IILOGsAGR, ISenatorNFTMintable, IMembershipReferrer} from "./BotGsAGRILO.sol";
+import {OfferingAllocation} from "./OfferingAllocation.sol";
+import {BotNetwork} from "./BotNetwork.sol";
 import {DecemberOffering} from "./DecemberOffering.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
@@ -12,7 +14,13 @@ import {ILOMembership} from "./ILOMembership.sol";
 contract ReferralILO is StablecoinGsAGRILO {
     using SafeERC20 for IERC20;
     uint256 public constant regularPrice = DecemberOffering.USDT_PER_AGR;
-    uint256 public constant directReferralBps = 1_000;
+    function referralRatesBps() public pure returns (uint16[10] memory) {
+        return [uint16(500), 200, 100, 50, 40, 35, 30, 20, 15, 10];
+    }
+
+    function directReferralBps() external pure returns (uint256) {
+        return referralRatesBps()[0];
+    }
     mapping(address => uint256) public regularOrders;
     event RegularPurchase(address indexed buyer, uint256 indexed order, uint256 paid, uint256 agrOut);
     ILOMembership public immutable referralRegistry;
@@ -21,6 +29,28 @@ contract ReferralILO is StablecoinGsAGRILO {
     event ReferralAccrued(address indexed buyer, address indexed referrer, uint8 tier, uint256 amount);
     event ReferralClaimed(address indexed referrer, uint256 amount);
     error MembershipRequired();
+    struct Installment {
+        uint64 purchasedAt;
+        uint128 allocation;
+    }
+    mapping(address => Installment[]) private installments;
+    mapping(address => uint256) private lifetimeAllocation;
+
+    function claimableReward(address holder) public view override returns (uint256) {
+        if (block.chainid != BotNetwork.CHAIN_ID) return super.claimableReward(holder);
+        if (!finalized) return 0;
+        uint256 unlocked;
+        Installment[] storage orders = installments[holder];
+        // At most 500 purchases per wallet (50,000 USDT cap / 100 USDT minimum).
+        for (uint256 i; i < orders.length; ++i) {
+            Installment memory item = orders[i];
+            // Every purchase in the Dec 2026–Feb 2027 offering spans Feb 29, 2028.
+            uint64 cliff = item.purchasedAt + uint64(731 days);
+            unlocked += OfferingAllocation.unlocked(item.allocation, item.purchasedAt, cliff, uint64(block.timestamp));
+        }
+        uint256 claimed = lifetimeAllocation[holder] - rewardCredit[holder];
+        return unlocked - claimed;
+    }
 
     constructor(IBotSettlement settlement_, IILOV2Factory factory_, IILOGsAGR receipt_,
         ISenatorNFTMintable nft_, ILOMembership registry_, uint16 poolBps_, uint64 settleBy_,
@@ -36,15 +66,25 @@ contract ReferralILO is StablecoinGsAGRILO {
         return quoteReward(HARD_CAP);
     }
 
-    function _allocateReferral(uint256 paid, uint256) internal override returns (address, uint256) {
+    function _allocateReferral(uint256 paid, uint256 allocation) internal override returns (address, uint256) {
         (uint256 depth, address parent) = referralRegistry.members(msg.sender);
         if (depth == 0) revert MembershipRequired();
-        if (parent != address(0)) {
-            uint256 amount = paid * directReferralBps / 10_000;
-            referralCredit[parent] += amount;
-            referralReserve += amount;
-            emit ReferralAccrued(msg.sender, parent, 1, amount);
+        if (block.chainid == BotNetwork.CHAIN_ID) {
+            // Maximum purchase reward is less than 50,000 AGR, with nine decimal places.
+            installments[msg.sender].push(Installment(uint64(block.timestamp), uint128(allocation)));
+            lifetimeAllocation[msg.sender] += allocation;
         }
+        uint16[10] memory rates = referralRatesBps();
+        address recipient = parent;
+        uint256 reserved;
+        for (uint8 i; i < rates.length && recipient != address(0); ++i) {
+            uint256 amount = Math.mulDiv(paid, rates[i], 10_000);
+            referralCredit[recipient] += amount;
+            reserved += amount;
+            emit ReferralAccrued(msg.sender, recipient, i + 1, amount);
+            recipient = referralRegistry.referrerOf(recipient);
+        }
+        referralReserve += reserved;
         // The legacy Subscribed event's last field is denominated in gsAGR.
         return (parent, 0);
     }

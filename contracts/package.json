@@ -1,7 +1,7 @@
 {
   "name": "aegora-ilo-contracts",
   "private": true,
-  "scripts": { "test": "node --test test/*.test.cjs" },
+  "scripts": { "test": "node --test test/*.test.cjs", "preview:settlement": "node operator/settlement-preview.cjs" },
   "devDependencies": {
     "@openzeppelin/contracts": "4.9.6",
     "@openzeppelin/contracts-upgradeable": "4.9.6",

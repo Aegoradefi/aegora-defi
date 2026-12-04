@@ -7,6 +7,7 @@ import {ReferralILO} from "./ReferralILO.sol";
 import {ILOMembership} from "./ILOMembership.sol";
 import {SenatorNFT} from "./SenatorNFT.sol";
 import {ILOGsAGR} from "./ILOGsAGR.sol";
+import {DecemberOffering} from "./DecemberOffering.sol";
 import {BotNetwork} from "./BotNetwork.sol";
 
 /// @notice Deploy and bind the campaign, receipt, and NFT in one transaction.
@@ -40,9 +41,11 @@ abstract contract StablecoinLaunch {
 }
 
 contract ClosedBetaLaunch is StablecoinLaunch {
+    error InvalidBotTerms();
     constructor(IBotSettlement settlement, uint16 poolBps, uint64 deadline)
-        StablecoinLaunch(settlement,poolBps,deadline,0x117115f3B72C8d1989178089A67D0C26f8EE0AA3,50_000e6,200_000e6) {
+        StablecoinLaunch(settlement,poolBps,deadline,0x117115f3B72C8d1989178089A67D0C26f8EE0AA3,0,200_000e6) {
         BotNetwork.requireBot();
+        if (poolBps != 2_000 || deadline != 0) revert InvalidBotTerms();
     }
 }
 
