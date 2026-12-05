@@ -449,6 +449,7 @@ const translations = {
     "Menu de pied de page",
     "Нижнее меню"
   ],
+  "토크노믹스": ["Tokenomics", "代币经济学", "トークノミクス", "Économie des jetons", "Токеномика"],
   "대시보드": [
     "Dashboard",
     "仪表板",
