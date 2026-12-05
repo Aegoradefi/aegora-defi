@@ -1,14 +1,520 @@
 'use strict';
 
-// Keep incoming invitation and language choices when entering an existing app page.
+const translations = {
+  "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
+    "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
+    "了解 Aegora 共同储蓄协议的参与方式与代币结构，并访问 ILO 和仪表板。",
+    "Aegoraの共同積立プロトコルへの参加方法とトークンの仕組みを確認し、ILOとダッシュボードをご利用ください。",
+    "Découvrez le protocole d’épargne collective Aegora, ses jetons, son ILO et son tableau de bord.",
+    "Узнайте, как устроен протокол совместных накоплений Aegora, его токены, ILO и панель управления."
+  ],
+  "Aegora · 함께 성장하는 프로토콜": [
+    "Aegora · A protocol for growing together",
+    "Aegora · 共同成长的协议",
+    "Aegora · 共に成長するプロトコル",
+    "Aegora · Un protocole pour grandir ensemble",
+    "Aegora · Протокол для совместного развития"
+  ],
+  "본문으로 이동": [
+    "Skip to content",
+    "跳转到正文",
+    "本文へ移動",
+    "Aller au contenu",
+    "Перейти к содержанию"
+  ],
+  "Aegora 홈": [
+    "Aegora home",
+    "Aegora 首页",
+    "Aegora ホーム",
+    "Accueil d’Aegora",
+    "Главная Aegora"
+  ],
+  "주 메뉴": [
+    "Main menu",
+    "主菜单",
+    "メインメニュー",
+    "Menu principal",
+    "Главное меню"
+  ],
+  "아고라 정신": [
+    "The Aegora approach",
+    "Aegora 理念",
+    "Aegoraの理念",
+    "L’approche Aegora",
+    "Подход Aegora"
+  ],
+  "소개": [
+    "About",
+    "简介",
+    "概要",
+    "Présentation",
+    "О протоколе"
+  ],
+  "생태계": [
+    "Ecosystem",
+    "生态系统",
+    "エコシステム",
+    "Écosystème",
+    "Экосистема"
+  ],
+  "백서": [
+    "Whitepaper",
+    "白皮书",
+    "ホワイトペーパー",
+    "Livre blanc",
+    "Белая книга"
+  ],
+  "지갑 연결 화면 열기": [
+    "Open wallet connection screen",
+    "打开钱包连接页面",
+    "ウォレット接続画面を開く",
+    "Ouvrir l’écran de connexion du portefeuille",
+    "Открыть экран подключения кошелька"
+  ],
+  "지갑 연결": [
+    "Connect wallet",
+    "连接钱包",
+    "ウォレットを接続",
+    "Connecter un portefeuille",
+    "Подключить кошелёк"
+  ],
+  "메뉴 열기 또는 닫기": [
+    "Open or close menu",
+    "打开或关闭菜单",
+    "メニューを開閉",
+    "Ouvrir ou fermer le menu",
+    "Открыть или закрыть меню"
+  ],
+  "모바일 메뉴": [
+    "Mobile menu",
+    "移动端菜单",
+    "モバイルメニュー",
+    "Menu mobile",
+    "Мобильное меню"
+  ],
+  "함께 모여,": [
+    "Come together,",
+    "汇聚在一起，",
+    "共に集い、",
+    "Se rassembler,",
+    "Объединяемся,"
+  ],
+  "함께 만들고,": [
+    "Build together,",
+    "携手共建，",
+    "共につくり、",
+    "Construire ensemble,",
+    "Создаём вместе,"
+  ],
+  "함께 성장하다": [
+    "Grow together",
+    "共同成长",
+    "共に成長する",
+    "Grandir ensemble",
+    "Развиваемся вместе"
+  ],
+  "ILO 참여 조건 보기": [
+    "View ILO terms",
+    "查看 ILO 参与条件",
+    "ILOの参加条件を見る",
+    "Voir les conditions de l’ILO",
+    "Условия участия в ILO"
+  ],
+  "대시보드 보기": [
+    "Open dashboard",
+    "打开仪表板",
+    "ダッシュボードを見る",
+    "Ouvrir le tableau de bord",
+    "Открыть панель управления"
+  ],
+  "소개 덱 다운로드": [
+    "Download overview (Korean)",
+    "下载介绍资料（韩文）",
+    "紹介資料をダウンロード（韓国語）",
+    "Télécharger la présentation (en coréen)",
+    "Скачать презентацию (на корейском)"
+  ],
+  "높은 수익률보다": [
+    "Beyond high yields:",
+    "相比追求高收益，",
+    "高い利回りよりも",
+    "Au-delà des hauts rendements :",
+    "Вместо погони за доходностью:"
+  ],
+  "지속 가능한 운영을 먼저.": [
+    "Sustainable operations come first.",
+    "可持续运营优先。",
+    "持続可能な運営を優先。",
+    "Priorité à la pérennité des opérations.",
+    "Устойчивость работы прежде всего."
+  ],
+  "아고라는 단기 유입을 위해 높은 리베이스를 약속하지 않습니다. 토큰 수량의 변화와 실제 운용 손익을 구분하고, 충분한 예탁자산과 회수 조건을 확인한 뒤 운용을 시작하는 것을 원칙으로 삼습니다.": [
+    "Aegora does not promise high rebases to attract short-term inflows. Changes in token balances are distinct from actual gains or losses. Our principle is to begin deployment of funds only after checking that sufficient assets have been deposited and reviewing recovery conditions.",
+    "Aegora 不以承诺高额余额调整来吸引短期资金流入。我们区分代币数量变化与实际运营损益，并以确认托管资产充足及资金回收条件后才开始运作为原则。",
+    "Aegoraは短期的な資金流入のために高いリベース率を約束しません。トークン数量の変化と実際の運用損益を区別し、預託資産が十分であることと回収条件を確認してから運用を開始する方針です。",
+    "Aegora ne promet pas de rebasages élevés pour attirer des capitaux à court terme. La variation du nombre de jetons est distincte des gains ou pertes réels. Notre principe est de ne commencer à engager des fonds qu’après avoir vérifié que les actifs confiés sont suffisants et examiné les conditions de récupération.",
+    "Aegora не обещает высоких ставок ребейза ради краткосрочного притока средств. Изменение количества токенов не равно фактической прибыли или убытку. Планируется начинать размещение средств только после проверки достаточности внесённых активов и условий их возврата."
+  ],
+  "USDT·USDC·USD1 같은 달러 연동 자산과 XAUT·PAXG 같은 금 연동 자산이 일상에 더 가까워질 때를 내다봅니다. 아고라는 USDR를 통해 개인이 함께 적립하고 자신의 담보와 상환 조건을 확인할 수 있는 기반을 만들고자 합니다.": [
+    "We anticipate wider use of dollar-linked assets such as USDT, USDC and USD1 and gold-linked assets such as XAUT and PAXG. With USDR, Aegora aims to enable people to save collectively and check their collateral and redemption terms.",
+    "我们预见到 USDT、USDC、USD1 等美元挂钩资产和 XAUT、PAXG 等黄金挂钩资产将更贴近日常使用。Aegora 希望借助 USDR 为共同储蓄以及查询个人抵押品和赎回条件提供基础。",
+    "USDT、USDC、USD1などの米ドル連動資産や、XAUT、PAXGなどの金連動資産が生活に浸透することを見据えています。AegoraはUSDRを通じ、共同で積み立て、自分の担保と償還条件を確認できる基盤づくりを目指します。",
+    "Nous anticipons un usage plus courant des actifs liés au dollar, comme USDT, USDC et USD1, et à l’or, comme XAUT et PAXG. Avec USDR, Aegora vise à faciliter l’épargne collective et à permettre à chacun de vérifier ses garanties et ses conditions de remboursement.",
+    "Мы ожидаем более широкого использования активов, привязанных к доллару (USDT, USDC, USD1) и золоту (XAUT, PAXG). С помощью USDR Aegora стремится создать основу для совместных накоплений и проверки собственного залога и условий погашения."
+  ],
+  "아고라는 대수의 법칙에서 꾸준히 쌓이는 경험의 가치를 봅니다. 여러 사람이 모이면 혼자서는 제안하기 어려운 조건도 함께 협의할 수 있습니다. 공동구매 할인이나 제휴 서비스 이용 혜택으로 그 힘을 참여자에게 돌려주는 것이 목표입니다.": [
+    "Aegora draws on the idea that experience accumulates over time, as illustrated by the law of large numbers. Together, people can negotiate terms that are harder to secure alone. The goal is to pass these benefits on through group discounts and access to partner services.",
+    "Aegora 重视大数定律所体现的持续积累经验的价值。多人可以共同协商个人难以提出的条件。我们希望通过团购折扣和合作服务权益，将这些好处回馈给参与者。",
+    "Aegoraは、大数の法則に通じる着実な経験の積み重ねを大切にします。複数人であれば、個人では提案しにくい条件も交渉できます。共同購入の割引や提携サービスの利用特典を参加者に還元することが目標です。",
+    "Aegora valorise l’expérience accumulée, comme l’illustre la loi des grands nombres. Ensemble, les participants peuvent négocier des conditions plus difficiles à obtenir seuls. L’objectif est de leur en faire bénéficier par des remises groupées ou des services partenaires.",
+    "Aegora ценит постепенное накопление опыта, которое иллюстрирует закон больших чисел. Вместе проще договариваться об условиях, недоступных поодиночке. Цель — передавать эту выгоду участникам в виде групповых скидок и доступа к услугам партнёров."
+  ],
+  "금고는 스마트컨트랙트에 명시된 규칙으로 관리하는 것을 목표로 합니다. 검증 후 계약 주소와 관리자 권한을 공개하고, 멀티시그 권한 축소 또는 포기를 단계적으로 검토합니다. 이 계획은 이미 구현됐다는 뜻이 아닙니다.": [
+    "The goal is to manage the vault under smart-contract rules. After verification, Aegora plans to publish contract addresses and administrator permissions and consider gradually reducing or relinquishing multisig powers. This has not yet been implemented.",
+    "目标是按智能合约规则管理金库。验证后将公布合约地址及管理员权限，并逐步评估缩减或放弃多签权限。这些计划尚未实施。",
+    "金庫をスマートコントラクトの規則に基づいて管理することを目指します。検証後にコントラクトアドレスと管理者権限を公開し、マルチシグ権限の縮小・放棄を段階的に検討します。これらは未実装の計画です。",
+    "L’objectif est de gérer le coffre conformément aux règles des contrats intelligents. Après vérification, Aegora prévoit de publier les adresses des contrats et les droits d’administration, puis d’examiner la réduction ou l’abandon progressif des pouvoirs multisignatures. Ce plan n’est pas encore mis en œuvre.",
+    "Цель — управлять хранилищем по правилам смарт-контрактов. После проверки планируется опубликовать адреса контрактов и права администраторов, затем рассмотреть поэтапное сокращение полномочий мультиподписи или отказ от них. Этот план ещё не реализован."
+  ],
+  "백서에서 운영 원칙 읽기": [
+    "Read the operating principles (Korean)",
+    "阅读运营原则（韩文）",
+    "運営方針を読む（韓国語）",
+    "Lire les principes d’exploitation (en coréen)",
+    "Принципы работы (на корейском)"
+  ],
+  "참여 방법": [
+    "How to participate",
+    "参与方式",
+    "参加方法",
+    "Comment participer",
+    "Как участвовать"
+  ],
+  "참여에 사용할 지갑을 연결하세요.": [
+    "Connect the wallet you plan to use.",
+    "连接用于参与的钱包。",
+    "参加に使うウォレットを接続してください。",
+    "Connectez le portefeuille que vous utiliserez.",
+    "Подключите кошелёк для участия."
+  ],
+  "ILO 참여": [
+    "Join the ILO",
+    "参与 ILO",
+    "ILOに参加",
+    "Participer à l’ILO",
+    "Участвовать в ILO"
+  ],
+  "네트워크와 참여 자산을 선택하세요.": [
+    "Select a network and an asset.",
+    "选择网络和参与资产。",
+    "ネットワークと対象資産を選択してください。",
+    "Sélectionnez un réseau et un actif.",
+    "Выберите сеть и актив."
+  ],
+  "AGR 배정 확인": [
+    "Review AGR allocation",
+    "查看 AGR 分配",
+    "AGRの割当を確認",
+    "Vérifier l’allocation d’AGR",
+    "Проверить распределение AGR"
+  ],
+  "배정 수량과 해제 일정을 살펴보세요.": [
+    "Check the amount allocated and the unlock schedule.",
+    "查看分配数量和解锁时间表。",
+    "割当数量とロック解除日程を確認してください。",
+    "Consultez le montant alloué et le calendrier de déblocage.",
+    "Проверьте количество и график разблокировки."
+  ],
+  "아고라는 어떻게 작동하나요?": [
+    "How does Aegora work?",
+    "Aegora 如何运作？",
+    "Aegoraの仕組み",
+    "Comment fonctionne Aegora ?",
+    "Как работает Aegora?"
+  ],
+  "투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.": [
+    "You decide whether to invest and bear the resulting gains or losses. You may lose some or all of your invested principal.",
+    "参与者自行决定是否投资，并自行承担盈亏。投资本金可能部分或全部损失。",
+    "投資の判断は参加者自身が行い、その損益は参加者に帰属します。投資元本の一部または全部を失う可能性があります。",
+    "Vous décidez d’investir ou non et assumez les gains ou pertes qui en découlent. Vous pouvez perdre une partie ou la totalité de votre capital investi.",
+    "Решение об инвестициях принимаете вы и сами несёте связанные с ним прибыли или убытки. Возможна частичная или полная потеря вложенных средств."
+  ],
+  "아고라는 커뮤니티를 위한 공동 적립 프로토콜입니다. 초기 유동성 모집에 참여하거나, 담보를 맡기고 그에 대한 권리를 토큰으로 보유하도록 설계했습니다.": [
+    "Aegora is a collective savings protocol for communities. It is designed to let you participate in the initial liquidity offering or post collateral and hold the corresponding rights as tokens.",
+    "Aegora 是面向社区的共同储蓄协议，旨在让用户参与初始流动性募集，或存入抵押品并以代币形式持有相应权利。",
+    "Aegoraはコミュニティ向けの共同積立プロトコルです。初期流動性募集に参加するか、担保を預けて対応する権利をトークンとして保有する設計です。",
+    "Aegora est un protocole d’épargne collective pour les communautés. Il permet, par sa conception, de participer à l’offre initiale de liquidité ou de déposer une garantie et de détenir les droits correspondants sous forme de jetons.",
+    "Aegora — протокол совместных накоплений для сообществ. По его модели можно принять участие в первичном привлечении ликвидности или внести залог и получить связанные с ним права в виде токенов."
+  ],
+  "초기 유동성 모집": [
+    "Initial liquidity offering",
+    "初始流动性募集",
+    "初期流動性募集",
+    "Offre initiale de liquidité",
+    "Первичное привлечение ликвидности"
+  ],
+  "공개 ILO 조건은 24 USD당 2 AGR 배정입니다. 50%는 정산 시 사용할 수 있고, 나머지는 360일과 2년에 걸쳐 해제됩니다. 실제 납입 가능 여부는 ILO 화면의 계약 상태를 확인하세요.": [
+    "The public ILO terms allocate 2 AGR per 24 USD. Half becomes usable at settlement; the rest unlocks on 360-day and two-year schedules. Check the contract status on the ILO page to see whether contributions are open.",
+    "公开 ILO 条件为每 24 USD 分配 2 AGR。50% 在结算时可用，其余按 360 天和 2 年的安排解锁。是否可以实际缴款，请以 ILO 页面上的合约状态为准。",
+    "公開ILOの条件は24 USDにつき2 AGRの割当です。50%は精算時に利用でき、残りは360日と2年のスケジュールで解除されます。入金の可否はILO画面のコントラクトの状態を確認してください。",
+    "L’ILO publique prévoit 2 AGR pour 24 USD. La moitié est utilisable au règlement ; le solde suit des calendriers de déblocage de 360 jours et deux ans. Consultez l’état du contrat sur la page ILO pour savoir si les versements sont ouverts.",
+    "Условия публичного ILO предусматривают 2 AGR за 24 USD. Половина доступна при расчёте, остаток разблокируется по графикам на 360 дней и два года. Возможность взноса проверяйте по статусу контракта на странице ILO."
+  ],
+  "참여 조건 보기": [
+    "View participation terms",
+    "查看参与条件",
+    "参加条件を見る",
+    "Voir les conditions de participation",
+    "Условия участия"
+  ],
+  "담보 금고": [
+    "Collateral vault",
+    "抵押金库",
+    "担保金庫",
+    "Coffre de garantie",
+    "Хранилище залога"
+  ],
+  "BOT 금고가 수령한 USDT를 담보로 USDR를 발행하고, 상환도 BOT에서 처리하도록 설계했습니다.": [
+    "Under the design, the BOT vault issues USDR against USDT it receives as collateral; redemption is also handled on BOT.",
+    "按设计，BOT 金库以收到的 USDT 为抵押发行 USDR，赎回也在 BOT 上处理。",
+    "設計上、BOT金庫は受領したUSDTを担保にUSDRを発行し、償還もBOT上で処理します。",
+    "Le modèle prévoit que le coffre BOT émette des USDR adossés aux USDT reçus en garantie et que le remboursement s’effectue aussi sur BOT.",
+    "По проекту хранилище BOT выпускает USDR под залог полученных USDT; погашение также проводится в сети BOT."
+  ],
+  "토큰 구조 보기": [
+    "Explore the token model",
+    "查看代币结构",
+    "トークンの仕組みを見る",
+    "Voir le modèle des jetons",
+    "Модель токенов"
+  ],
+  "투자풀 운용과 담보": [
+    "Investment pool and collateral",
+    "投资池运营与抵押品",
+    "投資プールの運用と担保",
+    "Gestion du pool et garanties",
+    "Управление пулом и обеспечение"
+  ],
+  "담보 비율 확인 중": [
+    "Collateral ratio under review",
+    "抵押比例待核实",
+    "担保比率を確認中",
+    "Ratio de garantie en cours de vérification",
+    "Коэффициент обеспечения проверяется"
+  ],
+  "같은 기준일의 투자 원금과 인출 가능한 예치금을 대조합니다. 사업 담보는 처분 예상액에서 선순위 채권과 처분 비용을 뺀 뒤, 회수할 권리가 확인된 금액만 반영합니다. 대조를 마치면 기준일과 실측 비율을 함께 공개합니다.": [
+    "We compare invested principal and withdrawable deposits on the same date. For business collateral, we subtract senior claims and disposal costs from estimated proceeds and count only amounts for which recovery rights are verified. After reconciliation, we will publish the observed ratio with its date.",
+    "我们以同一基准日核对投资本金与可提取存款。企业抵押品按预计变现额扣除优先债权和处置成本后，仅计入已确认享有追偿权的金额。核对后将公布基准日和实测比例。",
+    "同じ基準日の投資元本と引き出し可能な預託金を照合します。事業担保は処分見込額から優先債権と処分費用を引き、回収権が確認できた金額だけを計上します。照合後、基準日と実測比率を公開します。",
+    "Nous comparons à la même date le capital investi et les dépôts pouvant être retirés. Pour les garanties d’entreprise, nous déduisons les créances prioritaires et les frais de cession du produit estimé, puis ne retenons que les montants dont le droit de recouvrement est vérifié. Nous publierons ensuite le ratio mesuré et sa date.",
+    "На одну дату сверяются вложенный капитал и доступные к выводу средства. При оценке бизнес-залога из ожидаемой выручки вычитаются приоритетные требования и расходы на реализацию, а учитываются лишь суммы с подтверждённым правом взыскания. После сверки будут опубликованы дата и фактический коэффициент."
+  ],
+  "운용처로는 바이비트·바이낸스와 Polygon·BOT의 온체인 프로토콜을 검토하고 있습니다.": [
+    "Bybit, Binance and on-chain protocols on Polygon and BOT are being evaluated as potential venues.",
+    "正在评估 Bybit、Binance 及 Polygon、BOT 上的链上协议作为潜在运作渠道。",
+    "運用先候補としてBybit、Binanceのほか、PolygonとBOT上のオンチェーンプロトコルを検討しています。",
+    "Bybit, Binance et des protocoles sur Polygon et BOT sont étudiés comme options de placement.",
+    "Bybit, Binance и ончейн-протоколы Polygon и BOT рассматриваются как возможные площадки."
+  ],
+  "백서에서 담보 평가 기준 보기": [
+    "Read the collateral criteria (Korean)",
+    "阅读抵押品评估标准（韩文）",
+    "担保評価基準を読む（韓国語）",
+    "Lire les critères d’évaluation des garanties (en coréen)",
+    "Критерии оценки залога (на корейском)"
+  ],
+  "운용처의 위험 판단 기준": [
+    "How we assess venue risk",
+    "运作渠道风险评估标准",
+    "運用先のリスク判断基準",
+    "Évaluation des risques des plateformes",
+    "Оценка рисков площадок"
+  ],
+  "자금을 어떻게 투자하고 회수할 수 있는지, 추가 자금을 어떤 조건에서 투입할 수 있는지 확인합니다. 세 가지 중 하나라도 방법을 확인할 수 없는 운용처는 위험 대상으로 분류합니다.": [
+    "We check how funds can be invested and recovered and when additional funds can be committed. If any of these three processes cannot be verified, we classify the venue as risky.",
+    "我们核实资金如何投入、如何收回，以及追加资金的条件。如其中任一项无法核实，即将该渠道列为风险对象。",
+    "投資と回収の方法、追加資金を投入できる条件を確認します。いずれかが確認できない運用先はリスクのある対象と分類します。",
+    "Nous vérifions comment les fonds peuvent être investis et récupérés, ainsi que les conditions d’un apport supplémentaire. Si l’un de ces trois points ne peut être vérifié, la plateforme est classée comme risquée.",
+    "Проверяется, как вложить и вернуть средства и на каких условиях их можно довнести. Если хотя бы один из трёх процессов не подтверждён, площадка считается рискованной."
+  ],
+  "백서에서 운용 기준 보기": [
+    "Read the operating criteria (Korean)",
+    "阅读运营标准（韩文）",
+    "運用基準を読む（韓国語）",
+    "Lire les critères de gestion (en coréen)",
+    "Критерии управления (на корейском)"
+  ],
+  "Aegora 생태계": [
+    "Aegora ecosystem",
+    "Aegora 生态系统",
+    "Aegoraエコシステム",
+    "Écosystème Aegora",
+    "Экосистема Aegora"
+  ],
+  "토큰마다 보유자가 행사할 수 있는 권리가 다릅니다.": [
+    "Each token grants its holder different rights.",
+    "不同代币赋予持有人不同的权利。",
+    "トークンごとに保有者が行使できる権利が異なります。",
+    "Chaque jeton confère des droits différents à son détenteur.",
+    "Каждый токен даёт держателю разные права."
+  ],
+  "프로토콜의 기본 자산": [
+    "Base protocol asset",
+    "协议基础资产",
+    "プロトコルの基本資産",
+    "Actif de base du protocole",
+    "Базовый актив протокола"
+  ],
+  "초기 모집의 정산과 예치 보상에 쓰입니다.": [
+    "Used for initial offering settlement and deposit rewards.",
+    "用于初始募集结算和存入资产奖励。",
+    "初期募集の精算と預託報酬に使われます。",
+    "Sert au règlement de l’offre initiale et aux récompenses de dépôt.",
+    "Используется для расчётов по первичному предложению и вознаграждений за внесённые активы."
+  ],
+  "담보를 상환할 권리": [
+    "Right to redeem collateral",
+    "抵押品赎回权",
+    "担保を償還する権利",
+    "Droit de récupérer la garantie",
+    "Право на погашение залога"
+  ],
+  "발행 금고에서 담보 자산을 청구할 때 소각됩니다.": [
+    "Burned when claiming collateral from the issuing vault.",
+    "从发行金库申领抵押资产时销毁。",
+    "発行金庫から担保資産を請求する際にバーンされます。",
+    "Le jeton est détruit lors de la demande de restitution de la garantie auprès du coffre émetteur.",
+    "Токен сжигается при получении залога из выпустившего его хранилища."
+  ],
+  "프로젝트별 참여 권리": [
+    "Project-specific participation rights",
+    "项目参与权",
+    "プロジェクトごとの参加権",
+    "Droits de participation par projet",
+    "Права участия в отдельных проектах"
+  ],
+  "독립 프로젝트의 납입 시리즈와 만기를 기록합니다.": [
+    "Records contribution series and maturities for independent projects.",
+    "记录独立项目的缴款系列和到期日。",
+    "独立したプロジェクトの払込シリーズと満期を記録します。",
+    "Consigne les séries de versements et les échéances des projets indépendants.",
+    "Фиксирует серии взносов и сроки погашения независимых проектов."
+  ],
+  "Aegora 기술 백서": [
+    "Aegora technical whitepaper",
+    "Aegora 技术白皮书",
+    "Aegora技術ホワイトペーパー",
+    "Livre blanc technique d’Aegora",
+    "Техническая белая книга Aegora"
+  ],
+  "ILO 정산, 신규 운용금 배분, 수당과 투자 위험을 확인하세요.": [
+    "Review ILO settlement, allocation of new funds, compensation and investment risks.",
+    "查看 ILO 结算、新增运营资金的分配、报酬和投资风险。",
+    "ILOの精算、新規運用資金の配分、報酬と投資リスクを確認できます。",
+    "Consultez le règlement de l’ILO, l’affectation des nouveaux fonds, les rémunérations et les risques d’investissement.",
+    "Сведения о расчётах ILO, распределении новых средств, вознаграждениях и инвестиционных рисках."
+  ],
+  "2026.12 · 한국어 · 웹 문서": [
+    "2026.12 · Korean · Web document",
+    "2026.12 · 韩文 · 网页文档",
+    "2026.12 · 韓国語 · ウェブ文書",
+    "2026.12 · Coréen · Document web",
+    "2026.12 · Корейский · Веб-документ"
+  ],
+  "현재 백서 읽기": [
+    "Read the current whitepaper (Korean)",
+    "阅读当前白皮书（韩文）",
+    "現行のホワイトペーパーを読む（韓国語）",
+    "Lire le livre blanc actuel (en coréen)",
+    "Читать действующую белую книгу (на корейском)"
+  ],
+  "소개 덱 PDF 다운로드": [
+    "Download the overview PDF (Korean)",
+    "下载介绍资料 PDF（韩文）",
+    "紹介資料PDFをダウンロード（韓国語）",
+    "Télécharger la présentation PDF (en coréen)",
+    "Скачать PDF-презентацию (на корейском)"
+  ],
+  "백서 목록 보기": [
+    "Browse whitepapers",
+    "查看白皮书列表",
+    "ホワイトペーパー一覧",
+    "Voir les livres blancs",
+    "Список белых книг"
+  ],
+  "하단 메뉴": [
+    "Footer menu",
+    "页脚菜单",
+    "フッターメニュー",
+    "Menu de pied de page",
+    "Нижнее меню"
+  ],
+  "대시보드": [
+    "Dashboard",
+    "仪表板",
+    "ダッシュボード",
+    "Tableau de bord",
+    "Панель управления"
+  ]
+};
+
+const localeOptions = Object.freeze({
+  ko: ['ko', '언어 선택'], en: ['en', 'Select language'], zh: ['zh-Hans', '选择语言'],
+  ja: ['ja', '言語を選択'], fr: ['fr', 'Choisir la langue'], ru: ['ru', 'Выбрать язык']
+});
+const column = ['en', 'zh', 'ja', 'fr', 'ru'];
+const storageKey = 'aegora.language';
+const supported = code => Object.hasOwn(localeOptions, code);
 const incoming = new URLSearchParams(location.search);
-for (const link of document.querySelectorAll('[data-app-link]')) {
-  const target = new URL(link.href);
-  for (const name of ['ref', 'lang']) {
-    for (const value of incoming.getAll(name)) target.searchParams.append(name, value);
+let saved;
+try { saved = localStorage.getItem(storageKey); } catch {}
+const requested = incoming.get('lang');
+const current = supported(requested) ? requested : supported(saved) ? saved : 'ko';
+
+const translate = value => {
+  const core = value.trim();
+  return Object.hasOwn(translations, core)
+    ? value.replace(core, () => translations[core][column.indexOf(current)] ?? core)
+    : value;
+};
+document.documentElement.lang = localeOptions[current][0];
+if (current !== 'ko') {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement.closest('option,script,style')) node.nodeValue = translate(node.nodeValue);
   }
+  for (const element of document.querySelectorAll('[aria-label],[title],meta[name="description"]')) {
+    for (const attr of ['aria-label', 'title', 'content']) {
+      if (element.hasAttribute(attr)) element.setAttribute(attr, translate(element.getAttribute(attr)));
+    }
+  }
+  document.title = translate(document.title);
+}
+
+const selector = document.querySelector('[data-home-language]');
+selector.value = current;
+selector.setAttribute('aria-label', localeOptions[current][1]);
+selector.hidden = false;
+selector.addEventListener('change', () => {
+  if (!supported(selector.value)) return;
+  try { localStorage.setItem(storageKey, selector.value); } catch {}
+  const next = new URL(location.href);
+  next.searchParams.set('lang', selector.value);
+  location.assign(next.href);
+});
+
+// Preserve a referral and locale without introducing duplicate parameters.
+for (const link of document.querySelectorAll('[data-app-link], .home-brand-lockup')) {
+  const target = new URL(link.href);
+  if (target.pathname === '/ilo/' && current !== 'en'
+      && document.documentElement.hasAttribute('data-localized-ilo-routes')) {
+    target.pathname = '/' + current + '/ilo/';
+  }
+  if (incoming.has('ref')) target.searchParams.set('ref', incoming.get('ref'));
+  if (current !== 'ko' || incoming.has('lang')) target.searchParams.set('lang', current);
   link.href = target.href;
 }
+
 const menu = document.querySelector('.mobile-menu');
 document.addEventListener('click', event => {
   if (menu.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
