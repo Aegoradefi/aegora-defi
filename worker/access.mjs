@@ -140,7 +140,7 @@ export default {async fetch(req,env) {
   const result = new Response(response.body,response);
   result.headers.set('X-Content-Type-Options','nosniff');
   // A versioned, signed artifact. Keep other asset and wallet routes unchanged.
-  if (result.ok && ['/downloads/aegora-ai-beta-v0.1.0.apk','/downloads/aegora-ai-beta-v0.2.1.apk'].includes(path)) {
+  if (result.ok && ['/downloads/aegora-ai-beta-v0.1.0.apk','/downloads/aegora-ai-beta-v0.2.1.apk','/downloads/aegora-ai-beta-v0.2.3.apk'].includes(path)) {
     result.headers.set('Content-Type','application/vnd.android.package-archive');
     result.headers.set('Content-Disposition','attachment; filename="'+path.slice('/downloads/'.length)+'"');
     result.headers.set('Cache-Control','public, max-age=3600');

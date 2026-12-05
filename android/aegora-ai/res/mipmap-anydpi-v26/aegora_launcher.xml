@@ -1,0 +1,4 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@color/aegora_launcher_bg"/>
+  <foreground android:drawable="@drawable/aegora_launcher_mark"/>
+</adaptive-icon>

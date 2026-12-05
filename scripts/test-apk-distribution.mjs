@@ -5,15 +5,15 @@ import {createHash} from 'node:crypto';
 import worker from '../worker/access.mjs';
 
 const root=new URL('../dist/',import.meta.url);
-const artifact='aegora-ai-beta-v0.2.1.apk';
+const artifact='aegora-ai-beta-v0.2.3.apk';
 const path='/downloads/'+artifact;
 const domain='https://aegora.test';
-const sha='a5253ba454af11b9035c3b3b86c0afc1b9a8c9b9be3bd3db93c781028c547b86';
+const sha='1348705bad89cd66b337b0ddc23794e7df6e16f818e820284bae0653d74f476b';
 
 test('production homepage menu ends in the versioned beta download', async()=>{
  const page=await readFile(new URL('index.html',root),'utf8');
  const menu=page.match(/<details class="mobile-menu">([\s\S]*?)<\/details>/)[1];
- assert.match(menu,/download="aegora-ai-beta-v0\.2\.1\.apk"[^]*<\/a><\/nav>\s*$/);
+ assert.match(menu,/download="aegora-ai-beta-v0\.2\.3\.apk"[^]*<\/a><\/nav>\s*$/);
  const dash=await readFile(new URL('app.js',root),'utf8');
  assert(dash.includes('app-apk-link')&&dash.includes(path));
  assert(dash.indexOf('app-apk-link')>dash.indexOf('railfoot'));

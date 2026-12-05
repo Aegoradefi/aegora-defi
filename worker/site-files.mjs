@@ -3,7 +3,7 @@ export const sharedDashboardFiles = ['simulator.js','style.css','treasury.webp']
 
 export const siteFiles = [
   'downloads/aegora-ai-beta-v0.1.0.apk','downloads/aegora-ai-beta-v0.1.0.apk.sha256',
-  'downloads/aegora-ai-beta-v0.2.1.apk','downloads/aegora-ai-beta-v0.2.1.apk.sha256',"downloads/apk-menu.css",
+  'downloads/aegora-ai-beta-v0.2.1.apk','downloads/aegora-ai-beta-v0.2.1.apk.sha256','downloads/aegora-ai-beta-v0.2.3.apk','downloads/aegora-ai-beta-v0.2.3.apk.sha256',"downloads/apk-menu.css",
   'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js',
   'rwa-launch/index.html','rwa-launch/launch.mjs','rwa-launch/launch.css',
   'ecosystem/ai.js','aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
