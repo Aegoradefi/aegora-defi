@@ -3,6 +3,7 @@ pragma solidity 0.8.24;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
+import {PrincipalExitFee} from "./PrincipalExitFee.sol";
 import {ReceiptAllocation} from "../ReceiptAllocation.sol";
 
 /// @notice Quotes in the smallest unit of the requested asset. Day one starts at receipt.
@@ -23,12 +24,11 @@ contract OperatingTerms {
     }
 
     function exitFeeBps(uint256 age) public pure returns (uint256) {
-        uint256 elapsedDays = age / 1 days;
-        return elapsedDays >= 20 ? 0 : 500 - 25 * elapsedDays;
+        return PrincipalExitFee.rate(age);
     }
 
     function principalExit(uint256 amount, uint256 age) public pure returns (uint256 fee, uint256 net) {
-        fee = Math.mulDiv(amount, exitFeeBps(age), BPS, Math.Rounding.Up);
+        (fee,) = PrincipalExitFee.quote(amount, age, 0);
         net = amount - fee;
     }
 

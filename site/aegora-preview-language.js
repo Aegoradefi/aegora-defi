@@ -10,6 +10,7 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "첫날 예상 수수료 · 5%":["首日预计手续费 · 5%","初日の手数料見込み · 5%","Frais estimés le premier jour · 5 %","Расчётная комиссия в первый день · 5%"],
     "AGR 결제를 준비하고 있습니다.":["AGR 支付准备中。", "AGR決済は準備中です。", "Le paiement en AGR est en préparation.", "Оплата в AGR готовится."],
     "수익금고":["收益金库", "収益金庫", "Trésorerie des revenus", "Казначейство доходов"],
     "이용료 전액을 수익금고에 AGR로 납부합니다. 답변 생성에 실패하면 결제한 1회를 다시 사용할 수 있습니다.":["全部费用以 AGR 直接支付到收益金库。若回答生成失败，可使用已付次数重试。", "料金は全額AGRで収益金庫に送られます。回答の生成に失敗した場合は、支払い済みの1回分で再試行できます。", "La totalité du paiement en AGR est versée à la trésorerie des revenus. Si la réponse échoue, votre crédit reste disponible.", "Вся плата в AGR поступает в казначейство доходов. Если ответ не получен, оплаченная попытка сохраняется."],

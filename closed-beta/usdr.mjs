@@ -5,6 +5,7 @@ const wallet = window.AegoraAccount;
 const tokenABI = ['function balanceOf(address) view returns(uint256)','function allowance(address,address) view returns(uint256)','function approve(address,uint256) returns(bool)'];
 const vaultABI = [...tokenABI,'function collateral() view returns(address)','function agr() view returns(address)','function terms() view returns(address)',
   'function EPOCH() view returns(uint256)','function FIXED_BPS() view returns(uint256)','function EXIT_FEE_BPS() view returns(uint256)',
+  'function feeRecipient() view returns(address)','function withdrawalQuote(uint256,uint256) view returns(uint256 fee,uint256 net)',
   'function positionCountOf(address) view returns(uint256)','function positionAt(address,uint256) view returns(uint256)',
   'function positions(uint256) view returns(address owner,uint64 opened,uint256 deposited,uint256 principal,uint256 closedPeriod,uint256 nextPeriod,uint256 changeIndex,uint256 earned)',
   'function preview(uint256) view returns(uint256 next,uint256 index,uint256 earned,uint256 completed)',
@@ -35,7 +36,10 @@ function action() {
     if (n>state.allowance) return state.allowance?['reset','기존 승인 초기화']:['approve','입력 금액 승인'];
   }
   if ((op.value==='stake'||op.value==='redeem') && n>state.liquid) return [null,'잔액 부족'];
-  if (op.value==='withdraw' && n>state.position.principal) return [null,'잔액 부족'];
+  if (op.value==='withdraw') {
+    if (n>state.position.principal) return [null,'잔액 부족'];
+    if (state.exitQuote?.amount!==n) return [null,'계약 확인 중'];
+  }
   if (op.value==='claim' && (n>state.quote.earned || n>state.inventory)) return [null,'잔액 부족'];
   return [op.value,op.selectedOptions[0].textContent];
 }
@@ -47,10 +51,9 @@ function render(){
   byId('unit').textContent=op.value==='claim'?'AGR':op.value==='issue'?asset?.symbol||'':'USDR';
   const n=units();
   let quote='';
-  if (n && op.value==='withdraw' && state?.position && n<=state.position.principal) {
-    const used=state.position.deposited-state.position.principal;
-    const fee=(used+n+9n)/10n-(used+9n)/10n;
-    quote='수수료'+' '+format(fee,6)+' USDR · '+'수령액'+' '+format(n-fee,6)+' USDR';
+  if (op.value==='withdraw' && n && state?.exitQuote?.amount===n) {
+    const {fee,net}=state.exitQuote;
+    quote='수수료'+' '+format(fee,6)+' USDR · '+'수령액'+' '+format(net,6)+' USDR · '+'수익금고'+' '+state.feeWallet;
   } else if (n && (op.value==='issue'||op.value==='redeem')) {
     quote='수령액'+' '+format(n,6)+' '+(op.value==='issue'?'USDR':asset?.symbol||'');
   }
@@ -74,12 +77,12 @@ async function read(provider,who){
   const block=await provider.getBlock('latest');
   if (!block || (await provider.getNetwork()).chainId!==chain.id) throw Error('참여 네트워크를 확인해 주세요.');
   const opts={blockTag:block.number};
-  const [backing,reward,policy,epoch,fixed,fee,liquid,count]=await Promise.all([
-    vault.collateral(opts),vault.agr(opts),vault.terms(opts),vault.EPOCH(opts),vault.FIXED_BPS(opts),vault.EXIT_FEE_BPS(opts),
+  const [backing,reward,policy,epoch,fixed,fee,feeWallet,liquid,count]=await Promise.all([
+    vault.collateral(opts),vault.agr(opts),vault.terms(opts),vault.EPOCH(opts),vault.FIXED_BPS(opts),vault.EXIT_FEE_BPS(opts),vault.feeRecipient(opts),
     vault.balanceOf(who,opts),vault.positionCountOf(who,opts)]);
-  if(backing!==ethers.getAddress(token.target) || reward!==ethers.getAddress(agr.target) || epoch!==28800n || fixed!==10n || fee!==1000n)
+  if(backing!==ethers.getAddress(token.target) || reward!==ethers.getAddress(agr.target) || epoch!==28800n || fixed!==10n || fee!==500n || feeWallet!==AegoraRevenueWallet)
     throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
-  const data={vault,token,liquid,count};
+  const data={vault,token,liquid,count,feeWallet};
   if (op.value==='issue') {
     [data.stableBalance,data.allowance]=await Promise.all([token.balanceOf(who,opts),token.allowance(who,vault.target,opts)]);
   }
@@ -98,6 +101,19 @@ async function read(provider,who){
   }
   return data;
 }
+let quoteRequest=0;
+async function quoteWithdrawal(){
+  const tag=++quoteRequest, current=state, n=units();
+  if(current)current.exitQuote=null;
+  render();
+  if(op.value!=='withdraw' || !current?.id || !n || n>current.position.principal)return;
+  try{
+    const {fee,net}=await current.vault.withdrawalQuote(current.id,n);
+    if(tag!==quoteRequest || current!==state)return;
+    current.exitQuote={amount:n,fee,net};
+  }catch(e){if(tag===quoteRequest && current===state)byId('status').textContent=e.shortMessage||e.message;}
+  render();
+}
 async function refresh(message=''){
   const tag=++requestId;
   state=null;render();
@@ -111,7 +127,7 @@ async function refresh(message=''){
     ordinal.max=String(next.count);
     if(next.rewardError) byId('status').textContent='연결 확인 필요';
   } catch(e) {if(tag===requestId)byId('status').textContent=e.shortMessage||e.message;}
-  if(tag===requestId)render();
+  if(tag===requestId)await quoteWithdrawal();
 }
 
 function select(id,config) {
@@ -129,14 +145,14 @@ window.addEventListener('aegora:account',()=>{contextId++;ordinal.value='';byId(
 panel.addEventListener('toggle',()=>void refresh());
 op.onchange=()=>{contextId++;amount.value='';void refresh();};
 ordinal.onchange=()=>{contextId++;void refresh();};
-amount.oninput=render;
+amount.oninput=quoteWithdrawal;
 setInterval(()=>{if(panel.open && !busy && !document.hidden)void refresh();},30000);
 send.onclick=async()=>{
   const [method]=action();
   if (!method||busy||panel.hidden)return;
   if (method==='connect'){await wallet.connect();return;}
   if (method==='switch'){try{await wallet.switchNetwork(chain.id);}catch(e){byId('status').textContent=e.message;}return;}
-  const who=wallet.address,version=contextId,network=chain,oldPosition=state.id,n=units();
+  const who=wallet.address,version=contextId,network=chain,oldPosition=state.id,n=units(),displayedQuote=state.exitQuote;
   const unchanged=()=>version===contextId && who===wallet.address && network.id===wallet.chainId;
   busy=true;requestId++;render();byId('tx').hidden=true;
   let message='';
@@ -144,6 +160,11 @@ send.onclick=async()=>{
     const provider=new ethers.BrowserProvider(wallet.provider,undefined,{cacheTimeout:-1});
     const current=await read(provider,who);
     if(!unchanged())throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
+    if(method==='withdraw' && current.id===oldPosition){
+      const {fee,net}=await current.vault.withdrawalQuote(current.id,n);
+      if(!unchanged() || net<displayedQuote.net)throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
+      current.exitQuote={amount:n,fee,net};
+    }
     state=current;
     if (method!==action()[0] || current.id!==oldPosition)throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
     const signer=await provider.getSigner(who);

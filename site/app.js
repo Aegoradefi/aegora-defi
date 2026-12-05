@@ -161,7 +161,7 @@ function field(unit,limit){return '<label>수량<div class="field"><input id="am
 function ctx(){let k=page();if(k==='stake')return {kind:stakeMode,limit:stakeMode==='deposit'?state.agr:state.principal,unit:stakeMode==='exit'?'AGR':stakeMode==='deposit'?'AGR':'sAGR'};
 if(k==='reward')return {kind:'claim',limit:state.reward,unit:'AGR'};return {kind:swapDir,limit:swapDir==='buy'?state.usdc:state.agr,unit:swapDir==='buy'?'USDC':'AGR'}}
 const fees=Simulator.fees;
-function quote(kind,v){if(kind==='exit'){let fee=percent(v,5);return [['요청 원금',qty(v)+' AGR'],['예상 수수료 · 5%',qty(fee)+' AGR'],['예상 실수령액',qty(v-fee)+' AGR']]}
+function quote(kind,v){if(kind==='exit'){let fee=percent(v,5);return [['요청 원금',qty(v)+' AGR'],[beta?'첫날 예상 수수료 · 5%':'예상 수수료 · 5%',qty(fee)+' AGR'],['예상 실수령액',qty(v-fee)+' AGR'],...(beta?[['수익금고','<bdi style="overflow-wrap:anywhere">'+AegoraRevenueWallet+'</bdi>']]:[])]}
 if(kind==='claim'){let fee=percent(v,fees[days]);return [['소각률',fees[days]+'%'],['소각 수량',qty(fee)+' AGR'],[days?'만기 수령액':'즉시 수령액',qty(v-fee)+' AGR']]}
 if(kind==='transfer')return [['전송 수수료','0 sAGR'],['수신자 원금 증가',qty(v)+' sAGR']];
 if(kind==='deposit')return [['예치 비율','1 AGR = 1 sAGR'],['수령 예측',qty(v)+' sAGR']];

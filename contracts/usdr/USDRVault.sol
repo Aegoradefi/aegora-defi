@@ -7,6 +7,7 @@ import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeE
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import {BotNetwork} from "../BotNetwork.sol";
+import {PrincipalExitFee} from "./PrincipalExitFee.sol";
 import {IUSDREpochTerms} from "./USDREpochTerms.sol";
 
 /// @notice A local, fully collateralized USDR token and optional USDR deposit positions.
@@ -15,7 +16,7 @@ contract USDRVault is ERC20, ReentrancyGuard {
 
     uint256 public constant EPOCH = 8 hours;
     uint256 public constant FIXED_BPS = 10;
-    uint256 public constant EXIT_FEE_BPS = 1000;
+    uint256 public constant EXIT_FEE_BPS = PrincipalExitFee.INITIAL_BPS;
     uint256 public constant BPS = 10000;
     uint256 public constant BATCH = 32;
     uint256 private constant AGR_UNIT = 1e9;
@@ -24,7 +25,7 @@ contract USDRVault is ERC20, ReentrancyGuard {
     IERC20 public immutable collateral;
     IERC20 public immutable agr;
     IUSDREpochTerms public immutable terms;
-    address public immutable feeRecipient;
+    address public constant feeRecipient = PrincipalExitFee.REVENUE_WALLET;
 
     struct Change { uint256 period; uint256 principal; }
     struct Position {
@@ -41,6 +42,7 @@ contract USDRVault is ERC20, ReentrancyGuard {
     mapping(uint256 => Position) public positions;
     mapping(uint256 => Change[]) private history;
     mapping(address => uint256[]) private owned;
+    mapping(uint256 => uint256) private exitRoundingCredit;
 
     error InvalidAsset();
     error InvalidAmount();
@@ -59,12 +61,11 @@ contract USDRVault is ERC20, ReentrancyGuard {
         if (block.chainid == BotNetwork.CHAIN_ID) stable = BotNetwork.USDT;
         else if (block.chainid == 137) stable = POLYGON_USDC;
         else revert InvalidAsset();
-        if (feeTo == address(0) || feeTo == address(this) || address(policy).code.length == 0 ||
+        if (feeTo != feeRecipient || feeTo == address(this) || address(policy).code.length == 0 ||
             address(rewardToken) == stable || rewardToken.decimals() != 9 || IERC20Metadata(stable).decimals() != 6)
             revert InvalidAsset();
         collateral = IERC20(stable);
         agr = IERC20(address(rewardToken));
-        feeRecipient = feeTo;
         terms = policy;
     }
 
@@ -106,20 +107,23 @@ contract USDRVault is ERC20, ReentrancyGuard {
     }
 
     function withdrawalQuote(uint256 id, uint256 amount) public view returns (uint256 fee, uint256 net) {
+        (fee,) = _exitFee(id, amount);
+        net = amount - fee;
+    }
+
+    function _exitFee(uint256 id, uint256 amount) private view returns (uint256 fee, uint256 nextCredit) {
         Position storage p = positions[id];
         if (amount == 0 || amount > p.principal) revert InvalidAmount();
-        uint256 previouslyWithdrawn = p.deposited - p.principal;
-        // Cumulative upward rounding prevents avoiding the fee by splitting a withdrawal.
-        fee = Math.mulDiv(previouslyWithdrawn + amount, EXIT_FEE_BPS, BPS, Math.Rounding.Up)
-            - Math.mulDiv(previouslyWithdrawn, EXIT_FEE_BPS, BPS, Math.Rounding.Up);
-        net = amount - fee;
+        return PrincipalExitFee.quote(amount, block.timestamp - p.opened, exitRoundingCredit[id]);
     }
 
     /// @notice Exits require no oracle, AGR inventory or keeper. Finished epochs retain their basis.
     function withdraw(uint256 id, uint256 amount) external {
         Position storage p = positions[id];
         if (p.owner != msg.sender) revert NotHolder();
-        (uint256 fee, uint256 net) = withdrawalQuote(id, amount);
+        (uint256 fee, uint256 nextCredit) = _exitFee(id, amount);
+        uint256 net = amount - fee;
+        exitRoundingCredit[id] = nextCredit;
         uint256 period = _completed(p);
         p.principal -= amount;
         if (p.principal == 0) p.closedPeriod = period;

@@ -1,4 +1,5 @@
 'use strict';
+globalThis.AegoraRevenueWallet = '0x524b999661CA6b83d39c03c79Cb279aB634f9598';
 globalThis.AegoraChains = (() => {
   // The asset identifier is chain + contract (or Move coin type). Symbols are display metadata.
   const evmToken = (symbol, name, address, decimals) => ({
