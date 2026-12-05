@@ -117,7 +117,15 @@
     "납입금 수령이 확인됐습니다.": "已确认领取缴款。",
     "정산 시 사용 가능 · 50%": "结算时可用 · 50%",
     "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "每笔参与至少需缴入 100 BOT 链 USDT。",
-    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新的 BOT ILO 每实收 1,000 USDT，结算时将 100 USDT 留作推荐奖励、630 USDT 拨入运营资金、270 USDT 拨入提现准备金。未分配的推荐奖励留在认购合约内。"
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新的 BOT ILO 每实收 1,000 USDT，结算时将 100 USDT 留作推荐奖励、630 USDT 拨入运营资金、270 USDT 拨入提现准备金。未分配的推荐奖励留在认购合约内。",
+    "소각할 AGR 잔액 부족": "可销毁的 AGR 余额不足",
+    "소각 견적 확인 필요": "无法确认销毁数量",
+    "AGR 소각 수량 승인": "授权销毁所需 AGR",
+    "소각 수량이 증가했습니다. 다시 확인해 주세요.": "销毁数量已增加，请重新确认。",
+    "소각": "销毁",
+    "예치 원금 회수 (USDR)": "取回存入的本金 (USDR)",
+    "USDC·USDT 출금 (AGR 소각)": "提取 USDC 或 USDT（销毁 AGR）",
+    "원금과 이자를 포함한 모든 출금에서 USDR과 같은 평가액의 AGR를 함께 소각합니다. 필요한 AGR가 없으면 출금할 수 없습니다.": "每次提现（包括本金和利息）都会同时销毁 USDR 和等值的 AGR。AGR 不足时无法提现。"
   },
   "ja": {
     "참여 자산": "参加資産",
@@ -237,7 +245,15 @@
     "납입금 수령이 확인됐습니다.": "払込金の受取を確認しました。",
     "정산 시 사용 가능 · 50%": "精算時に利用可能 · 50%",
     "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "BOT チェーンの USDT は、1回の最低払込額が100 USDTです。",
-    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新しいBOT ILOでは、受け入れた1,000 USDTごとに、紹介報酬の原資に100 USDT、運用資金に630 USDT、出金準備金に270 USDTを配分します。未配分の紹介報酬原資は募集コントラクトに残ります。"
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新しいBOT ILOでは、受け入れた1,000 USDTごとに、紹介報酬の原資に100 USDT、運用資金に630 USDT、出金準備金に270 USDTを配分します。未配分の紹介報酬原資は募集コントラクトに残ります。",
+    "소각할 AGR 잔액 부족": "焼却用のAGR残高が不足しています",
+    "소각 견적 확인 필요": "焼却数量を確認できません",
+    "AGR 소각 수량 승인": "必要なAGRの焼却を承認",
+    "소각 수량이 증가했습니다. 다시 확인해 주세요.": "焼却数量が増えました。再度ご確認ください。",
+    "소각": "焼却",
+    "예치 원금 회수 (USDR)": "預入元本の受取 (USDR)",
+    "USDC·USDT 출금 (AGR 소각)": "USDC・USDT出金（AGR焼却）",
+    "원금과 이자를 포함한 모든 출금에서 USDR과 같은 평가액의 AGR를 함께 소각합니다. 필요한 AGR가 없으면 출금할 수 없습니다.": "元本・利息を含むすべての出金で、USDRとその評価額に相当するAGRを同時に焼却します。AGRが不足すると出金できません。"
   },
   "fr": {
     "참여 자산": "Actif de souscription",
@@ -357,7 +373,15 @@
     "납입금 수령이 확인됐습니다.": "La réception du versement est confirmée.",
     "정산 시 사용 가능 · 50%": "Disponible au règlement · 50 %",
     "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Sur BOT, le versement minimal par participation est de 100 USDT.",
-    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "Pour chaque tranche de 1 000 USDT effectivement reçue, la nouvelle ILO sur BOT réserve 100 USDT au parrainage, affecte 630 USDT aux opérations et 270 USDT à la réserve de retraits. La part de parrainage non attribuée reste dans le contrat de souscription."
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "Pour chaque tranche de 1 000 USDT effectivement reçue, la nouvelle ILO sur BOT réserve 100 USDT au parrainage, affecte 630 USDT aux opérations et 270 USDT à la réserve de retraits. La part de parrainage non attribuée reste dans le contrat de souscription.",
+    "소각할 AGR 잔액 부족": "Solde AGR insuffisant pour la destruction",
+    "소각 견적 확인 필요": "Quantité d’AGR à détruire indisponible",
+    "AGR 소각 수량 승인": "Autoriser la quantité d’AGR à détruire",
+    "소각 수량이 증가했습니다. 다시 확인해 주세요.": "La quantité à détruire a augmenté. Vérifiez à nouveau.",
+    "소각": "Destruction",
+    "예치 원금 회수 (USDR)": "Récupérer le capital en USDR",
+    "USDC·USDT 출금 (AGR 소각)": "Retirer des USDC ou USDT (destruction d’AGR)",
+    "원금과 이자를 포함한 모든 출금에서 USDR과 같은 평가액의 AGR를 함께 소각합니다. 필요한 AGR가 없으면 출금할 수 없습니다.": "Tout retrait, capital et intérêts compris, détruit les USDR et une valeur égale en AGR. Un solde AGR insuffisant empêche le retrait."
   },
   "ru": {
     "참여 자산": "Актив для участия",
@@ -477,6 +501,14 @@
     "납입금 수령이 확인됐습니다.": "Получение взноса подтверждено.",
     "정산 시 사용 가능 · 50%": "Доступно при расчёте · 50%",
     "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Минимальный взнос за одну операцию в сети BOT составляет 100 USDT.",
-    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "При расчёте по новому ILO в сети BOT из каждой 1 000 внесённых USDT на реферальные выплаты выделяется 100 USDT, на операции — 630 USDT, в резерв для вывода — 270 USDT. Нераспределённая часть реферального бюджета остаётся в контракте подписки."
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "При расчёте по новому ILO в сети BOT из каждой 1 000 внесённых USDT на реферальные выплаты выделяется 100 USDT, на операции — 630 USDT, в резерв для вывода — 270 USDT. Нераспределённая часть реферального бюджета остаётся в контракте подписки.",
+    "소각할 AGR 잔액 부족": "Недостаточно AGR для сжигания",
+    "소각 견적 확인 필요": "Расчёт сжигания недоступен",
+    "AGR 소각 수량 승인": "Разрешить сжигание указанного количества AGR",
+    "소각 수량이 증가했습니다. 다시 확인해 주세요.": "Количество для сжигания выросло. Проверьте ещё раз.",
+    "소각": "Сжигание",
+    "예치 원금 회수 (USDR)": "Получить внесённую сумму в USDR",
+    "USDC·USDT 출금 (AGR 소각)": "Вывод USDC или USDT со сжиганием AGR",
+    "원금과 이자를 포함한 모든 출금에서 USDR과 같은 평가액의 AGR를 함께 소각합니다. 필요한 AGR가 없으면 출금할 수 없습니다.": "Для любого вывода, включая основной вклад и проценты, сжигаются USDR и равная по оценке сумма AGR. При нехватке AGR вывод невозможен."
   }
 }

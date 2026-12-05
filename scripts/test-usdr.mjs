@@ -20,18 +20,18 @@ test('USDR screen binds each operation to its signed chain and configured vault'
     destroy(){}
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
-  let allowance=0n;
+  let allowance=0n,burnAllowance=0n,burnPrice=10000000n;
   function method(name){
     const fn=async(...args)=>{txs.push([name,...args]);return {hash:'0x01',wait:async()=>({status:1})};};
     fn.staticCall=async()=>true;
     return fn;
   }
   const vaultContract={target:vault,agr:()=>agr,collateral:()=>token,terms:()=>addr(5),EPOCH:()=>28800n,FIXED_BPS:()=>10n,
-    EXIT_FEE_BPS:()=>1000n,balanceOf:()=>100000000n,positionCountOf:()=>1n,positionAt:()=>3n,
+    redemptionQuote:()=>({price:burnPrice}),EXIT_FEE_BPS:()=>1000n,balanceOf:()=>100000000n,positionCountOf:()=>1n,positionAt:()=>3n,
     positions:()=>({deposited:120000000n,principal:120000000n}),preview:()=>({next:2n,completed:2n,earned:50000000n}),
     connect(){return this;},stake:method('stake'),issue:method('issue'),withdraw:method('withdraw'),redeem:method('redeem'),claim:method('claim')};
   const stable={target:token,balanceOf:()=>100000000n,allowance:()=>allowance,connect(){return this;},approve:method('approve')};
-  class Contract {constructor(address){return ({[vault]:vaultContract,[token]:stable,[agr]:{target:agr,balanceOf:()=>1_000_000_000n},
+  class Contract {constructor(address){return ({[vault]:vaultContract,[token]:stable,[agr]:{target:agr,balanceOf:()=>1_000_000_000n,allowance:()=>burnAllowance,connect(){return this;},approve:method('approveAGR')},
     [addr(5)]:{termsAt:()=>({variableBps:15n,price:12000000n})}})[address];}}
   const wallet={address:addr(1),provider:{},chainId:677n};
   const window={AegoraAccount:wallet,addEventListener(){}};
@@ -52,7 +52,13 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   op.value='claim';op.onchange();await ready();amount.value='0.05';amount.oninput();await send.onclick();
   assert.deepEqual(txs.at(-1).slice(0,3),['claim',3n,50000000n]);
   op.value='redeem';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
-  assert.equal(txs.at(-1)[0],'redeem');
+  assert.deepEqual(txs.at(-1).slice(0,3),['approveAGR',vault,1000000000n]);
+  assert.match(element('usdr-net').textContent,/10.0 USDT.*10.0 USDR.*1.0 AGR/);
+  burnAllowance=1000000000n;op.onchange();await ready();amount.value='10';amount.oninput();
+  burnPrice=9000000n;const sent=txs.length;await send.onclick();assert.equal(txs.length,sent);
+  assert.equal(send.disabled,true);
+  burnPrice=10000000n;op.onchange();await ready();amount.value='10';amount.oninput();
+  await send.onclick();assert.deepEqual(txs.at(-1).slice(0,3),['redeem',10000000n,1000000000n]);
   select('pol-usdc',{vault:null,agr:null});await ready();assert.equal(send.disabled,true);
   select('pol-ath');assert.equal(element('usdr').hidden,true);
 });

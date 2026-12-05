@@ -8,7 +8,7 @@ const vaultABI = [...tokenABI,'function collateral() view returns(address)','fun
   'function positionCountOf(address) view returns(uint256)','function positionAt(address,uint256) view returns(uint256)',
   'function positions(uint256) view returns(address owner,uint64 opened,uint256 deposited,uint256 principal,uint256 closedPeriod,uint256 nextPeriod,uint256 changeIndex,uint256 earned)',
   'function preview(uint256) view returns(uint256 next,uint256 index,uint256 earned,uint256 completed)',
-  'function issue(uint256)','function redeem(uint256)','function stake(uint256)','function withdraw(uint256,uint256)','function claim(uint256,uint256)','function checkpoint(uint256)'];
+  'function issue(uint256)','function redemptionQuote(uint256) view returns(uint256 burnAGR,uint256 price)','function redeem(uint256,uint256)','function stake(uint256)','function withdraw(uint256,uint256)','function claim(uint256,uint256)','function checkpoint(uint256)'];
 const policyABI = ['function termsAt(uint256) view returns(uint256 variableBps,uint256 price)'];
 const format = ethers.formatUnits;
 let chain,asset,entry,reader,state,requestId=0,contextId=0,busy=false;
@@ -19,6 +19,10 @@ function units() {
   const decimals=op.value==='claim'?9:6;
   if (!new RegExp('^\\d{1,25}(?:\\.\\d{1,'+decimals+'})?$').test(text)) return 0n;
   return ethers.parseUnits(text,decimals);
+}
+// Same ceiling as the vault. The signed maximum stays bound to the displayed quote.
+function requiredAGR(n, price) {
+  return (n * 1000000000n + price - 1n) / price;
 }
 function action() {
   if (!entry?.vault) return [null,'납입 계약 미연결'];
@@ -35,6 +39,12 @@ function action() {
     if (n>state.allowance) return state.allowance?['reset','기존 승인 초기화']:['approve','입력 금액 승인'];
   }
   if ((op.value==='stake'||op.value==='redeem') && n>state.liquid) return [null,'잔액 부족'];
+  if (op.value==='redeem') {
+    if (!state.burnPrice) return [null,'소각 견적 확인 필요'];
+    const burn = requiredAGR(n,state.burnPrice);
+    if (burn>state.agrBalance) return [null,'소각할 AGR 잔액 부족'];
+    if (burn>state.agrAllowance) return ['approveAGR','AGR 소각 수량 승인'];
+  }
   if (op.value==='withdraw' && n>state.position.principal) return [null,'잔액 부족'];
   if (op.value==='claim' && (n>state.quote.earned || n>state.inventory)) return [null,'잔액 부족'];
   return [op.value,op.selectedOptions[0].textContent];
@@ -53,6 +63,10 @@ function render(){
     quote='수수료'+' '+format(fee,6)+' USDR · '+'수령액'+' '+format(n-fee,6)+' USDR';
   } else if (n && (op.value==='issue'||op.value==='redeem')) {
     quote='수령액'+' '+format(n,6)+' '+(op.value==='issue'?'USDR':asset?.symbol||'');
+    if (op.value==='redeem') {
+      quote += ' · '+ '소각' +' '+format(n,6)+' USDR + '+(state?.burnPrice
+        ? format(requiredAGR(n,state.burnPrice),9)+' AGR' : '소각 견적 확인 필요');
+    }
   }
   byId('net').textContent=quote;
   byId('terms').textContent=state?.rates?'변동이율'+' '+format(state.rates.variableBps,2)+'% · 1 AGR = '+format(state.rates.price,6)+' USDR':'';
@@ -60,6 +74,7 @@ function render(){
   if(state) {
     if(state.stableBalance!==undefined) balances.push(format(state.stableBalance,6)+' '+asset.symbol);
     balances.push(format(state.liquid,6)+' USDR');
+    if (state.agrBalance!==undefined) balances.push(format(state.agrBalance,9)+' AGR');
     if (positionAction() && state.position) {
       balances.push('예치 원금'+' '+format(state.position.principal,6)+' USDR');
       if(state.quote)balances.push('미수령 보상'+' '+format(state.quote.earned,9)+' AGR');
@@ -79,11 +94,21 @@ async function read(provider,who){
     vault.balanceOf(who,opts),vault.positionCountOf(who,opts)]);
   if(backing!==ethers.getAddress(token.target) || reward!==ethers.getAddress(agr.target) || epoch!==28800n || fixed!==10n || fee!==1000n)
     throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
-  const data={vault,token,liquid,count};
+  const data={vault,token,agr,liquid,count};
   if (op.value==='issue') {
     [data.stableBalance,data.allowance]=await Promise.all([token.balanceOf(who,opts),token.allowance(who,vault.target,opts)]);
   }
-  // Principal withdrawals must work even if the reward pricing service or AGR token is unavailable.
+  if (op.value==='redeem') {
+    try {
+      const [quote,balance,allowance] = await Promise.all([
+        vault.redemptionQuote(1n,opts),agr.balanceOf(who,opts),agr.allowance(who,vault.target,opts)
+      ]);
+      data.burnPrice=quote.price;
+      data.agrBalance=balance;
+      data.agrAllowance=allowance;
+    } catch { /* Leave redemption disabled until all required terms are available. */ }
+  }
+  // Internal position releases do not depend on a reward price.
   try{data.rates=await new ethers.Contract(policy,policyABI,provider).termsAt(block.timestamp,opts);}catch{}
   const index=ordinal.value===''?count:/^\d{1,24}$/.test(ordinal.value)?BigInt(ordinal.value):0n;
   if (positionAction() && index>0n && index<=count){
@@ -118,10 +143,13 @@ function select(id,config) {
   const nextChain=id==='bot-usdt'?AegoraChains.bot:id==='pol-usdc'?AegoraChains.polygon:null;
   if(chain===nextChain && entry===config)return;
   contextId++;requestId++;reader?.destroy();reader=null;state=null;entry=config;chain=nextChain;
-  panel.hidden=!chain || !entry?.vault || !entry?.agr;amount.value=ordinal.value='';op.value='issue';byId('tx').hidden=true;
+  const redemptionLink=window.location?.hash==='#usdr';
+  panel.hidden=!chain || (!redemptionLink && (!entry?.vault || !entry?.agr));
+  amount.value=ordinal.value='';op.value='issue';byId('tx').hidden=true;
   if(!chain){panel.open=false;return;}
   asset=chain.assets.find(t=>t.symbol===(id==='bot-usdt'?'USDT':'USDC'));
   if(entry?.vault && entry?.agr) reader=new ethers.JsonRpcProvider(chain.rpc);
+  if (redemptionLink) { op.value='redeem';panel.open=true; }
   void refresh();
 }
 window.AegoraUSDR={select};
@@ -137,6 +165,7 @@ send.onclick=async()=>{
   if (method==='connect'){await wallet.connect();return;}
   if (method==='switch'){try{await wallet.switchNetwork(chain.id);}catch(e){byId('status').textContent=e.message;}return;}
   const who=wallet.address,version=contextId,network=chain,oldPosition=state.id,n=units();
+  const maxAGR=op.value==='redeem'?requiredAGR(n,state.burnPrice):0n;
   const unchanged=()=>version===contextId && who===wallet.address && network.id===wallet.chainId;
   busy=true;requestId++;render();byId('tx').hidden=true;
   let message='';
@@ -147,9 +176,18 @@ send.onclick=async()=>{
     state=current;
     if (method!==action()[0] || current.id!==oldPosition)throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
     const signer=await provider.getSigner(who);
-    const approval=method==='approve'||method==='reset';
-    const fn=approval?current.token.connect(signer).approve:current.vault.connect(signer)[method];
-    const args=approval?[current.vault.target,method==='reset'?0n:n]:method==='checkpoint'?[current.id]:positionAction()?[current.id,n]:[n];
+    if (op.value==='redeem' && requiredAGR(n,current.burnPrice)>maxAGR)
+      throw Error('소각 수량이 증가했습니다. 다시 확인해 주세요.');
+    const approval=method==='approve'||method==='reset'||method==='approveAGR';
+    const approvalToken=method==='approveAGR'?current.agr:current.token;
+    const fn=approval?approvalToken.connect(signer).approve:current.vault.connect(signer)[method];
+    let args=[n];
+    if (approval) {
+      const limit=method==='approveAGR'?requiredAGR(n,current.burnPrice):n;
+      args=[current.vault.target,method==='reset'?0n:limit];
+    } else if (method==='redeem') args=[n,maxAGR];
+    else if (method==='checkpoint') args=[current.id];
+    else if (positionAction()) args=[current.id,n];
     await fn.staticCall(...args);
     if(!unchanged())throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
     const tx=await fn(...args,{chainId:network.id});

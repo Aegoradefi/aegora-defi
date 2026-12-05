@@ -98,12 +98,13 @@
     <summary>USDR 발행 및 예치</summary>
     <p>1 USDT 또는 1 USDC를 납입하면 해당 체인에서 1 USDR을 발행합니다.</p>
 
+    <p>원금과 이자를 포함한 모든 출금에서 USDR과 같은 평가액의 AGR를 함께 소각합니다. 필요한 AGR가 없으면 출금할 수 없습니다.</p>
     <p id="usdr-terms"></p>
     <div class="fields">
       <label>거래 선택<select id="usdr-op">
         <option value="issue">USDR 발행</option><option value="stake">USDR 예치</option>
-        <option value="withdraw">예치 원금 출금</option><option value="claim">AGR 수령</option>
-        <option value="redeem">담보 자산으로 교환</option>
+        <option value="withdraw">예치 원금 회수 (USDR)</option><option value="claim">AGR 수령</option>
+        <option value="redeem">USDC·USDT 출금 (AGR 소각)</option>
       </select></label>
       <label id="usdr-position-field" hidden>예치 번호<input type="number" min="1" step="1" id="usdr-position"></label>
       <label>금액 <span id="usdr-unit"></span><input id="usdr-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>

@@ -9,6 +9,10 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.
 import {BotNetwork} from "../BotNetwork.sol";
 import {IUSDREpochTerms} from "./USDREpochTerms.sol";
 
+interface IWithdrawalBurnable {
+    function burnFrom(address account, uint256 amount) external;
+}
+
 /// @notice A local, fully collateralized USDR token and optional USDR deposit positions.
 contract USDRVault is ERC20, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -49,6 +53,7 @@ contract USDRVault is ERC20, ReentrancyGuard {
     error InsufficientRewardInventory();
     event Issued(address indexed holder, uint256 amount);
     event Redeemed(address indexed holder, uint256 amount);
+    event RedemptionBurn(address indexed holder, uint256 usdr, uint256 agrBurned, uint256 price);
     event Staked(address indexed holder, uint256 indexed position, uint256 amount);
     event Withdrawn(uint256 indexed position, uint256 gross, uint256 fee, uint256 net);
     event Accrued(uint256 indexed position, uint256 throughPeriod, uint256 unclaimedAGR);
@@ -79,13 +84,30 @@ contract USDRVault is ERC20, ReentrancyGuard {
         emit Issued(msg.sender, amount);
     }
 
-    function redeem(uint256 amount) external nonReentrant {
+    /// @notice Price is micro-USDR per whole AGR. Round up to one AGR base unit.
+    function redemptionQuote(uint256 amount) public view returns (uint256 burnAGR, uint256 price) {
         if (amount == 0) revert InvalidAmount();
+        (, price) = terms.termsAt(block.timestamp);
+        if (price == 0) revert InvalidAsset();
+        burnAGR = Math.mulDiv(amount, AGR_UNIT, price, Math.Rounding.Up);
+    }
+
+    /// @notice Every external collateral exit burns both the USDR and its full AGR value.
+    function redeem(uint256 amount, uint256 maxAGR) external nonReentrant {
+        (uint256 burnAGR, uint256 price) = redemptionQuote(amount);
+        if (burnAGR > maxAGR) revert InvalidAmount();
         _burn(msg.sender, amount);
+        uint256 supplyBefore = agr.totalSupply();
+        uint256 balanceBefore = agr.balanceOf(msg.sender);
+        IWithdrawalBurnable(address(agr)).burnFrom(msg.sender, burnAGR);
+        if (supplyBefore - agr.totalSupply() != burnAGR || balanceBefore - agr.balanceOf(msg.sender) != burnAGR)
+            revert InvalidAsset();
+
         uint256 previous = collateral.balanceOf(msg.sender);
         collateral.safeTransfer(msg.sender, amount);
         if (collateral.balanceOf(msg.sender) - previous != amount) revert InvalidAmount();
         emit Redeemed(msg.sender, amount);
+        emit RedemptionBurn(msg.sender, amount, burnAGR, price);
     }
 
     function positionCountOf(address holder) external view returns (uint256) { return owned[holder].length; }

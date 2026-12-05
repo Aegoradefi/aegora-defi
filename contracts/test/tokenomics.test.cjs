@@ -3,7 +3,8 @@ const assert=require('node:assert/strict');
 const {ethers}=require('ethers');
 const ganache=require('ganache');
 const {compile}=require('../operator/compile.cjs');
-const tokenArtifact=require('../../public/evm/bot-artifacts.json').SettlementTestToken;
+const deployedArtifacts=require('../../public/evm/bot-artifacts.json');
+const tokenArtifact=deployedArtifacts.SettlementTestToken;
 const day=86400, first=21000, start=first*day;
 const usdr=n=>ethers.parseUnits(String(n),6);
 const agr=n=>ethers.parseUnits(String(n),9);
@@ -15,11 +16,15 @@ test('wallet time-weighting, daily Fed changes, lock maturities, independent cla
   const [operator,holder,recipient]=await Promise.all([0,1,2].map(i=>provider.getSigner(i)));
   const mine=async tx=>(await tx).wait();
   const move=async seconds=>{await rpc.request({method:'evm_setTime',params:[(start+seconds)*1000]});await rpc.request({method:'evm_mine',params:[]});};
-  const arts=compile(false,true);
+  const arts={...compile(false,true),AGR:deployedArtifacts.AGR,ERC1967Proxy:deployedArtifacts.ERC1967Proxy};
   async function deploy(name,...args){const a=arts[name];return (await new ethers.ContractFactory(a.abi,a.bytecode,operator).deploy(...args)).waitForDeployment();}
   async function token(address,decimals){await rpc.request({method:'evm_setAccountCode',params:[address,tokenArtifact.runtime]});const t=new ethers.Contract(address,tokenArtifact.abi,operator);await mine(t.setDecimals(decimals));return t;}
   const stable=await token('0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C',6);
-  const reward=await token('0x000000000000000000000000000000000000a981',9);
+  const implementation=await deploy('AGR');
+  const init=implementation.interface.encodeFunctionData('initialize',[operator.address]);
+  const proxy=await deploy('ERC1967Proxy',implementation.target,init);
+  const reward=implementation.attach(proxy.target);
+  await mine(reward.grantRole(await reward.MINTER_ROLE(),operator.address));
   const fed=await deploy('FedRateBook',operator.address);
   const policy=await deploy('USDREpochTerms',operator.address,usdr(10));
   const v=await deploy('AegoraYieldUSDR',reward.target,policy.target,operator.address,fed.target);
@@ -58,6 +63,15 @@ test('wallet time-weighting, daily Fed changes, lock maturities, independent cla
   assert.equal(await b.balanceOf(benchmark.address),usdr(1000)+baseAtMaturity);
   assert.equal(await reward.balanceOf(benchmark.address),536_027_397_300n);
   assert.equal((await b.productQuote(benchmark.address,0)).valueUSDR,0n);
+  // Original principal plus claimed USDR base interest redeem under one burn rule.
+  const externalAmount=usdr(1000)+baseAtMaturity;
+  const expectedBurn=externalAmount*100n; // One AGR = 10 USDR, 9 vs 6 decimals.
+  await assert.rejects(b.redeem.staticCall(externalAmount,expectedBurn));
+  await mine(reward.connect(benchmark).approve(b.target,expectedBurn));
+  await mine(b.redeem(externalAmount,expectedBurn));
+  assert.equal(await stable.balanceOf(benchmark.address),externalAmount);
+  assert.equal(await reward.balanceOf(benchmark.address),536_027_397_300n-expectedBurn);
+  assert.equal(await b.balanceOf(benchmark.address),0n);
   await mine(fed.report(first+360,[800]));await move(361*day);
   assert.equal((await b.productQuote(benchmark.address,0)).valueUSDR,0n);
   await rpc.request({method:'evm_revert',params:[saved]});

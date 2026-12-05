@@ -16,11 +16,13 @@
 </div></fieldset>
 <label for="amount">참여 원금 (USDR)</label><input id="amount" inputmode="decimal" value="1000" maxlength="38" autocomplete="off">
 <div id="term-forecast" hidden><h3 id="forecast-title"></h3><dl><div><dt>예상 총 보상률</dt><dd id="term-percent">—</dd></div><div><dt>USDR 기본이자</dt><dd id="term-base">—</dd></div><div><dt>AGR 보상 평가액</dt><dd id="term-agr">—</dd></div><div><dt>총 보상</dt><dd id="term-total">—</dd></div><div><dt>원금 포함 합계</dt><dd id="term-gross">—</dd></div></dl><p>현재 관측 금리가 전 기간 유지되고 중간 재투자가 없을 때의 단리 추정치입니다. 실제 보상은 날짜별 적용 금리와 청구 시점 AGR 환산가격에 따라 달라집니다.</p></div>
-<dl><div><dt>하루 AGR 보상 평가액</dt><dd id="daily">—</dd></div><div><dt>일일 기본이자 추정</dt><dd id="base-daily">—</dd></div><div><dt>원금 인출</dt><dd id="unlock">—</dd></div></dl>
+<dl><div><dt>하루 AGR 보상 평가액</dt><dd id="daily">—</dd></div><div><dt>일일 기본이자 추정</dt><dd id="base-daily">—</dd></div><div><dt>USDR 원금 회수</dt><dd id="unlock">—</dd></div></dl>
 <p>AGR 수량은 청구 시 계약 기준가격으로 환산합니다. 실제 지급은 각 보상 재원에 따르며, 기간형의 AGR 적립은 만기에 종료됩니다. 유동형·540일·720일의 일일 AGR 보상률은 각각 0.15%·0.48%·0.54%이며, USDR 기본이자를 별도로 받습니다.</p>
+<p>원금·기본이자를 USDR로 받은 후 USDT 또는 USDC로 출금할 때는 출금액과 같은 평가액의 AGR도 함께 소각합니다. 필요한 AGR가 없으면 원금도 외부 자산으로 출금할 수 없습니다.</p>
+<a href="/ko/ilo/?asset=bot-usdt#usdr">USDR 출금 화면</a>
 <button id="open" disabled>상품 참여</button></section>
 <section><h2>내 자산</h2><p id="state" role="status">계약 연결 확인 중</p><p id="wallet-info"></p><p id="book-info"></p>
 <button id="checkpoint" disabled>기본이자 내역 갱신</button> <button id="claim-base" disabled>USDR 기본이자 청구</button>
 <div id="positions" hidden><label for="position">내 상품 번호</label><input type="number" id="position" min="1" step="1"><p id="position-info"></p>
 <label for="release-amount">인출할 원금 (USDR)</label><input id="release-amount" inputmode="decimal" maxlength="38">
-<button id="release" disabled>원금 인출</button> <button id="claim-agr" disabled>AGR 보상 청구</button></div><p id="result" role="status"></p><a id="tx" hidden target="_blank" rel="noopener noreferrer">거래 확인 ↗</a></section></main></body></html>
+<button id="release" disabled>USDR 원금 회수</button> <button id="claim-agr" disabled>AGR 보상 청구</button></div><p id="result" role="status"></p><a id="tx" hidden target="_blank" rel="noopener noreferrer">거래 확인 ↗</a></section></main></body></html>
