@@ -28,6 +28,9 @@ button:disabled{background:#e3e4ed; color:#626a7a; cursor:default}
 dl{margin:16px 0}
 dl div{display:flex; gap:8px; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line)}
 dd{margin:0; text-align:right; font-weight:600}
+#term-forecast{background:#f4f1fc; border-radius:12px; padding:14px 18px; margin-top:18px}
+#term-forecast h3{margin:0}
+#term-percent{color:var(--purple); font-size:1.25rem}
 #positions{margin-top:18px}
 #positions button{margin:10px 0 0}
 #result{overflow-wrap:anywhere}

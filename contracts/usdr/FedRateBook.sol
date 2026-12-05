@@ -8,6 +8,7 @@ contract FedRateBook {
     address public immutable reporter;
     mapping(uint256 => int16) public upperBps;
     mapping(uint256 => uint256) private prefix;
+    mapping(uint256 => uint256) private upperPrefix;
     error InvalidObservation();
     event Reported(uint256 indexed day, int16 upperBps, uint16 annualBps);
 
@@ -29,6 +30,7 @@ contract FedRateBook {
             uint16 rate = upper > 200 ? uint16(upper - 200) : 0;
             upperBps[day] = upper;
             prefix[day + 1] = prefix[day] + uint256(rate) * 1 days;
+            upperPrefix[day + 1] = upperPrefix[day] + uint256(upper > 0 ? uint16(upper) : 0) * 1 days;
             emit Reported(day, upper, rate);
         }
         nextDay += observations.length;
@@ -41,5 +43,14 @@ contract FedRateBook {
         if (day >= nextDay) return prefix[nextDay];
         int16 upper = upperBps[day];
         return prefix[day] + uint256(upper > 200 ? uint16(upper - 200) : 0) * (time % 1 days);
+    }
+
+    /// @notice Non-negative target upper bound in bps-seconds over the same finalized dates.
+    function upperIntegral(uint256 time) external view returns (uint256) {
+        uint256 day = time / 1 days;
+        if (day < firstDay) return 0;
+        if (day >= nextDay) return upperPrefix[nextDay];
+        int16 upper = upperBps[day];
+        return upperPrefix[day] + uint256(upper > 0 ? uint16(upper) : 0) * (time % 1 days);
     }
 }

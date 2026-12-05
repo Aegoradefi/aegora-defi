@@ -160,3 +160,32 @@ footer nav a { font-size: .94rem; }
 .home-lavender-mark{display:block;flex:none;width:1.65rem;height:1.65rem}
 .foot .home-lavender-mark{width:1.3rem;height:1.3rem}
 @media(max-width:700px){.home-brand-lockup{gap:.38rem}.home-lavender-mark{width:1.35rem;height:1.35rem}}
+
+/* The locale selector sits immediately after the wallet link. */
+.home-language {
+  appearance: none; min-height: 44px; max-width: 7.5rem; border: 1px solid #aeb7d59c;
+  border-radius: .7rem; padding: 0 1.5rem 0 .55rem; font: inherit; font-size: .875rem;
+  color: #f7f7ff; background: linear-gradient(45deg, transparent 50%, currentColor 50%) right .67rem center / .25rem .25rem no-repeat, linear-gradient(135deg, currentColor 50%, transparent 50%) right .42rem center / .25rem .25rem no-repeat #111c35;
+  cursor: pointer;
+}
+.home-language:focus-visible { outline: 3px solid #8578f5; outline-offset: 2px; }
+.top .bar { gap: clamp(1rem, 3vw, 3rem); }
+.top .desktop-nav { gap: clamp(.65rem, 1.6vw, 1.6rem); }
+@media (max-width: 1050px) {
+  .top .desktop-nav { display: none; }
+  .top .mobile-menu { display: block; }
+  .top .mobile-menu summary { list-style: none; border-radius: .5rem; width: 36px; }
+  .top .mobile-menu summary::-webkit-details-marker { display: none; }
+  .top .mobile-menu summary span { width: 1.15rem; height: 1rem; border-block: 1.5px solid currentColor; position: relative; }
+  .top .mobile-menu summary span::before { content: ""; position: absolute; height: 1.5px; background: currentColor; top: 46%; inset-inline: 0; }
+  .top .mobile-menu nav { position: absolute; right: 0; top: calc(100% - .25rem); width: min(15rem, 80vw); display: grid; background: #111c35; border: 1px solid #474e70; border-radius: .65rem; padding: .35rem; }
+  .top .mobile-menu nav a { padding: .75rem 1rem; }
+}
+@media (max-width: 420px) {
+  .top .wrap { width: calc(100% - 1.5rem); }
+  .top .bar { gap: .4rem; }
+  .top .wordmark { width: 5.2rem; }
+  .top .wallet-link { width: 2.35rem; }
+  .home-language { min-height: 40px; }
+}
+:lang(zh) body, :lang(ja) body { word-break: normal; }

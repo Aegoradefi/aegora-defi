@@ -7,16 +7,17 @@
 <body><header><a href="/dashboard/"><img width="30" height="30" src="/aegora-lavender-symbol.svg" alt="">Aegora</a><button type="button" data-tp-connect><span data-tp-label>지갑 연결</span></button></header>
 <main><nav aria-label="현재 위치"><a href="/dashboard/#tokenomics">토크노믹스</a> / Aegora</nav>
 <h1>Aegora</h1><section class="base"><div><h2>USDR 기본 연이율</h2><strong id="base-rate">확인 중</strong></div><div><p>지갑 보유분과 Aegora 상품 원금에 연준 목표금리 상단에서 2%포인트를 뺀 이율을 적용합니다. 최저 연이율은 0%입니다.</p><p id="observation" role="status"></p><a href="https://fred.stlouisfed.org/series/DFEDTARU" target="_blank" rel="noopener noreferrer">공식 금리 보기 ↗</a></div></section>
-<section><h2>USDR로 참여하는 Aegora 상품</h2><p>기본이자는 USDR로, 아래의 추가 보상은 AGR로 지급합니다. 일일 보상률(DPR)은 원금 기준 단리입니다.</p>
+<section><h2>USDR로 참여하는 Aegora 상품</h2><p>360일형의 총 보상 연이율은 연준 목표금리 상단의 약 136.3681배입니다. 기본이자는 USDR로 받고, 총 보상에서 기본이자를 뺀 금액은 AGR로 받습니다. 2026년 12월 4일 상단 4.00%가 360일간 유지되면 원금 대비 총 보상은 538%입니다.</p>
 <fieldset id="plans"><legend>상품 선택</legend><div class="plans">
-<label><input type="radio" name="plan" value="0" checked><span>유동형<small>DPR 0.15%</small></span></label>
-<label><input type="radio" name="plan" value="365"><span>365일<small>DPR 0.45%</small></span></label>
-<label><input type="radio" name="plan" value="540"><span>540일<small>DPR 0.48%</small></span></label>
-<label><input type="radio" name="plan" value="720"><span>720일<small>DPR 0.54%</small></span></label>
+<label><input type="radio" name="plan" value="0"><span>유동형<small>AGR 일 0.15%</small></span></label>
+<label><input type="radio" name="plan" value="360" checked><span>360일<small>기준금리 연동</small></span></label>
+<label><input type="radio" name="plan" value="540"><span>540일<small>AGR 일 0.48%</small></span></label>
+<label><input type="radio" name="plan" value="720"><span>720일<small>AGR 일 0.54%</small></span></label>
 </div></fieldset>
 <label for="amount">참여 원금 (USDR)</label><input id="amount" inputmode="decimal" value="1000" maxlength="38" autocomplete="off">
+<div id="term-forecast" hidden><h3 id="forecast-title"></h3><dl><div><dt>예상 총 보상률</dt><dd id="term-percent">—</dd></div><div><dt>USDR 기본이자</dt><dd id="term-base">—</dd></div><div><dt>AGR 보상 평가액</dt><dd id="term-agr">—</dd></div><div><dt>총 보상</dt><dd id="term-total">—</dd></div><div><dt>원금 포함 합계</dt><dd id="term-gross">—</dd></div></dl><p>현재 관측 금리가 전 기간 유지되고 중간 재투자가 없을 때의 단리 추정치입니다. 실제 보상은 날짜별 적용 금리와 청구 시점 AGR 환산가격에 따라 달라집니다.</p></div>
 <dl><div><dt>하루 AGR 보상 평가액</dt><dd id="daily">—</dd></div><div><dt>일일 기본이자 추정</dt><dd id="base-daily">—</dd></div><div><dt>원금 인출</dt><dd id="unlock">—</dd></div></dl>
-<p>AGR 수량은 청구 시 계약 기준가격으로 환산합니다. 실제 지급은 각 보상 재원에 따르며, 기간형의 AGR 적립은 만기에 종료됩니다.</p>
+<p>AGR 수량은 청구 시 계약 기준가격으로 환산합니다. 실제 지급은 각 보상 재원에 따르며, 기간형의 AGR 적립은 만기에 종료됩니다. 유동형·540일·720일의 일일 AGR 보상률은 각각 0.15%·0.48%·0.54%이며, USDR 기본이자를 별도로 받습니다.</p>
 <button id="open" disabled>상품 참여</button></section>
 <section><h2>내 자산</h2><p id="state" role="status">계약 연결 확인 중</p><p id="wallet-info"></p><p id="book-info"></p>
 <button id="checkpoint" disabled>기본이자 내역 갱신</button> <button id="claim-base" disabled>USDR 기본이자 청구</button>

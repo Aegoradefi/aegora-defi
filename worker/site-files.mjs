@@ -3,7 +3,7 @@ export const sharedDashboardFiles = ['scenarios.js','simulator.js','style.css','
 
 export const siteFiles = [
   'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js','lab.js',
-  'tokenomics/aegora/index.html','tokenomics/aegora/product.mjs','tokenomics/aegora/style.css',
+  'tokenomics/aegora/index.html','tokenomics/aegora/product.mjs','tokenomics/aegora/rates.mjs','tokenomics/aegora/style.css',
   'rwa-launch/index.html','rwa-launch/launch.mjs','rwa-launch/launch.css',
   'aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',

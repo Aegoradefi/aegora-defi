@@ -1,14 +1,14 @@
+import {plans, estimate} from './rates.mjs';
 const $ = id => document.getElementById(id);
 const wallet = window.AegoraAccount, chain = AegoraChains.bot;
-const rates = new Map([[0,15],[365,45],[540,48],[720,54]]);
 const currentPlan = () => Number(document.querySelector('[name=plan]:checked').value);
 const fmt = (x,n=6) => ethers.formatUnits(x,n).replace(/\.0$/,'');
 const percent = bps => (bps/100).toFixed(2)+'%';
 const abi = [
   'function collateral() view returns(address)','function agr() view returns(address)','function fed() view returns(address)',
-  'function dailyBps(uint16) pure returns(uint16)','function balanceOf(address) view returns(uint256)',
+  'function productPolicy(uint16) pure returns(uint16,uint256,uint256)','function balanceOf(address) view returns(uint256)',
   'function baseDue(address) view returns(uint256,bool)','function baseReserve() view returns(uint256)',
-  'function productCount(address) view returns(uint256)','function productAt(address,uint256) view returns(uint128 principal,uint64 last,uint64 maturity,uint16 dpr,uint256 scaledAGRValue)',
+  'function productCount(address) view returns(uint256)','function productAt(address,uint256) view returns(uint128 principal,uint64 last,uint64 maturity,uint128 openingPrincipal,uint16 durationDays,uint256 closedFixedAccrual,uint256 claimedValue)',
   'function productQuote(address,uint256) view returns(uint256 valueUSDR,uint256 agrOut)','function inventory() view returns(address)',
   'function claimBase()','function checkpointBase(address)','function openProduct(uint16,uint128)','function releaseProduct(uint256,uint128)','function claimProduct(uint256,uint256)'
 ];
@@ -20,8 +20,22 @@ function units(id) {
 }
 function quote() {
   const amount=units('amount'),days=currentPlan();
-  $('daily').textContent=amount ? fmt(amount*BigInt(rates.get(days))/10000n)+' USDR 상당' : '금액을 확인하세요';
-  $('base-daily').textContent=amount && observation ? fmt(amount*BigInt(observation.baseBps)/3650000n)+' USDR' : '—';
+  const upper = observation?.upperBps;
+  const daily = estimate(amount, days, 1, upper);
+  const value = (n, unit) => n == null ? '관측 대기' : fmt(n) + ' ' + unit;
+  $('daily').textContent = amount ? value(daily.agr, 'USDR 상당') : '금액을 확인하세요';
+  $('base-daily').textContent = amount ? value(daily.base, 'USDR') : '—';
+  $('term-forecast').hidden = !days;
+  if (days) {
+    $('forecast-title').textContent = days + '일 만기 예상';
+    const term = estimate(amount, days, days, upper);
+    const percentAmount = estimate(100000000n, days, days, upper).total;
+    $('term-percent').textContent = percentAmount == null ? '관측 대기' : fmt((percentAmount + 5000n) / 10000n, 2) + '%';
+    $('term-base').textContent = amount ? value(term.base, 'USDR') : '—';
+    $('term-agr').textContent = amount ? value(term.agr, 'USDR 상당') : '—';
+    $('term-total').textContent = amount ? value(term.total, 'USDR 상당') : '—';
+    $('term-gross').textContent = amount ? value(term.total == null ? null : amount + term.total, 'USDR 상당') : '—';
+  }
   $('unlock').textContent=days ? '참여 후 '+days+'일 이후' : '언제든지';
 }
 async function getRate() {
@@ -55,10 +69,10 @@ async function readAccount(provider,who,ordinal) {
   const block=await provider.getBlock('latest'), opt={blockTag:block.number};
   const v=new ethers.Contract(entry.vault,abi,provider);
   const [backing,rewardToken,fed,inventory,planRates]=await Promise.all([
-    v.collateral(opt),v.agr(opt),v.fed(opt),v.inventory(opt),Promise.all([...rates.keys()].map(d=>v.dailyBps(d,opt)))
+    v.collateral(opt),v.agr(opt),v.fed(opt),v.inventory(opt),Promise.all([...plans.keys()].map(d=>v.productPolicy(d,opt)))
   ]);
   if (backing!==chain.assets[0].address || rewardToken!==ethers.getAddress(entry.agr) ||
-    planRates.some((rate,i)=>rate!==BigInt([...rates.values()][i]))) throw Error('상품 계약과 참여 자산을 확인하세요.');
+    planRates.some((policy,i)=>policy.some((part,j)=>part!==[...plans.values()][i][j]))) throw Error('상품 계약과 참여 자산을 확인하세요.');
   const [balance,count]=await Promise.all([v.balanceOf(who,opt),v.productCount(who,opt)]);
   const book=new ethers.Contract(fed,['function nextDay() view returns(uint256)','function firstDay() view returns(uint256)'],provider);
   const s={v,who,balance,count,now:BigInt(block.timestamp),base:[0n,false],reserve:0n,reward:0n,stock:0n,paidThrough:null};

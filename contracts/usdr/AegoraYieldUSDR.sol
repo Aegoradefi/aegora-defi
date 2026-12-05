@@ -30,8 +30,10 @@ contract AegoraYieldUSDR is USDRVault {
         uint128 principal;
         uint64 last;
         uint64 maturity;
-        uint16 dpr;
-        uint256 scaledAGRValue;
+        uint128 openingPrincipal;
+        uint16 durationDays;
+        uint256 closedFixedAccrual;
+        uint256 claimedValue;
     }
     mapping(address => Product[]) private products;
     event BaseFunded(address indexed from, uint256 amount);
@@ -81,7 +83,7 @@ contract AegoraYieldUSDR is USDRVault {
             if (!next) break;
             ++a.index;
         }
-        more = a.index < h.length && Math.max(h[a.index].time,a.through) < limit;
+        more = a.index < h.length && Math.max(h[a.index].time, a.through) < limit;
     }
 
     function fundBase(uint256 amount) external {
@@ -112,11 +114,21 @@ contract AegoraYieldUSDR is USDRVault {
         emit BasePaid(msg.sender, amount);
     }
 
-    function dailyBps(uint16 durationDays) public pure returns (uint16) {
-        if (durationDays == 0) return 15;
-        if (durationDays == 365) return 45;
-        if (durationDays == 540) return 48;
-        if (durationDays == 720) return 54;
+    // Exact total annual multiplier for the 360-day term. At the 2026-12-04
+    // anchor (400 Fed upper bps), (19637 / 144) * 0.04 * 360 / 365 = 5.38.
+    uint256 public constant TOTAL_MULTIPLIER_NUM = 19_637;
+    uint256 public constant TOTAL_MULTIPLIER_DEN = 144;
+
+    /// @return fixedDailyBps AGR-only daily bps for fixed-rate plans.
+    /// @return numerator Total annual multiplier numerator for the linked plan.
+    /// @return denominator Total annual multiplier denominator for the linked plan.
+    function productPolicy(uint16 durationDays) public pure returns (
+        uint16 fixedDailyBps, uint256 numerator, uint256 denominator
+    ) {
+        if (durationDays == 360) return (0, TOTAL_MULTIPLIER_NUM, TOTAL_MULTIPLIER_DEN);
+        if (durationDays == 0) return (15, 0, 1);
+        if (durationDays == 540) return (48, 0, 1);
+        if (durationDays == 720) return (54, 0, 1);
         revert InvalidAmount();
     }
 
@@ -125,10 +137,10 @@ contract AegoraYieldUSDR is USDRVault {
 
     function openProduct(uint16 durationDays, uint128 amount) external {
         if (amount == 0) revert InvalidAmount();
-        uint16 rate = dailyBps(durationDays);
+        productPolicy(durationDays);
         uint64 maturity = durationDays == 0 ? 0 : uint64(block.timestamp + uint256(durationDays) * 1 days);
         uint256 id = products[msg.sender].length;
-        products[msg.sender].push(Product(amount,uint64(block.timestamp),maturity,rate,0));
+        products[msg.sender].push(Product(amount,uint64(block.timestamp),maturity,amount,durationDays,0,0));
         productPrincipal[msg.sender] += amount;
         _transfer(msg.sender,address(this),amount);
         emit ProductOpened(msg.sender,id,durationDays,amount);
@@ -138,15 +150,31 @@ contract AegoraYieldUSDR is USDRVault {
         return p.maturity == 0 ? block.timestamp : Math.min(block.timestamp,p.maturity);
     }
 
-    function _scaled(Product storage p) private view returns (uint256) {
-        return p.scaledAGRValue + uint256(p.principal) * p.dpr * (_cutoff(p) - p.last);
+    function _fixedAccrual(Product storage p) private view returns (uint256) {
+        (uint16 dailyBps,,) = productPolicy(p.durationDays);
+        return p.closedFixedAccrual + uint256(p.principal) * dailyBps * (_cutoff(p) - p.last);
+    }
+
+    function _earnedAGRValue(Product storage p) private view returns (uint256) {
+        if (p.durationDays != 360) return _fixedAccrual(p) / (1 days * 10_000);
+        // The original principal stays locked through maturity. Preserve it and the
+        // opening time even after exit so a late observation can still be settled.
+        uint256 end = _cutoff(p);
+        uint256 upper = fed.upperIntegral(end) - fed.upperIntegral(p.last);
+        uint256 base = fed.integral(end) - fed.integral(p.last);
+        uint256 bonus = upper * TOTAL_MULTIPLIER_NUM - base * TOTAL_MULTIPLIER_DEN;
+        uint256 divisor = ANNUAL_DENOM * TOTAL_MULTIPLIER_DEN;
+        // Round cumulative AGR value once to the nearest USDR micro-unit.
+        return (uint256(p.openingPrincipal) * bonus + divisor / 2) / divisor;
     }
 
     function releaseProduct(uint256 id, uint128 amount) external {
         Product storage p = products[msg.sender][id];
         if (amount == 0 || amount > p.principal || block.timestamp < p.maturity) revert InvalidAmount();
-        p.scaledAGRValue = _scaled(p);
-        p.last = uint64(_cutoff(p));
+        if (p.durationDays != 360) {
+            p.closedFixedAccrual = _fixedAccrual(p);
+            p.last = uint64(_cutoff(p));
+        }
         p.principal -= amount;
         productPrincipal[msg.sender] -= amount;
         _transfer(address(this), msg.sender, amount);
@@ -154,7 +182,8 @@ contract AegoraYieldUSDR is USDRVault {
     }
 
     function productQuote(address who,uint256 id) public view returns (uint256 valueUSDR,uint256 agrOut) {
-        valueUSDR = _scaled(products[who][id]) / (1 days * 10_000);
+        Product storage p = products[who][id];
+        valueUSDR = _earnedAGRValue(p) - p.claimedValue;
         (,uint256 price) = terms.termsAt(block.timestamp);
         if (price == 0) revert InvalidAsset();
         agrOut = Math.mulDiv(valueUSDR,1e9,price);
@@ -164,8 +193,7 @@ contract AegoraYieldUSDR is USDRVault {
         Product storage p = products[msg.sender][id];
         (uint256 value,uint256 out) = productQuote(msg.sender,id);
         if (minAGR == 0 || out < minAGR) revert InvalidAmount();
-        p.scaledAGRValue = _scaled(p) - value * (1 days * 10_000);
-        p.last = uint64(_cutoff(p));
+        p.claimedValue += value;
         inventory.pay(msg.sender,out);
         emit AGRPaid(msg.sender,id,value,out);
     }
