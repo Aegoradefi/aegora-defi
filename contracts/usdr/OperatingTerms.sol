@@ -11,6 +11,8 @@ contract OperatingTerms {
     uint256 public constant BPS = 10_000;
     uint256 public constant MONTH = 30 days;
     uint256 public constant STATIC_START = 21 days;
+    uint256 public constant STATIC_EPOCH = 8 hours;
+    uint256 public constant STATIC_EPOCH_BPS = 3;
     address public constant BNB_USDT = 0x55d398326f99059fF775485246999027B3197955;
     address public constant POLYGON_USDC = 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359;
     error InvalidPayment();
@@ -32,16 +34,25 @@ contract OperatingTerms {
         net = amount - fee;
     }
 
+    /// @notice Participant target over a fully eligible 30-day period, in the input asset.
     function monthlyOperatingTarget(uint256 operatingCapital) public pure returns (uint256) {
-        return Math.mulDiv(operatingCapital, 9, 100);
+        return Math.mulDiv(operatingCapital, (MONTH / STATIC_EPOCH) * STATIC_EPOCH_BPS, BPS);
     }
 
-    /// @dev For an interval with unchanged operating capital. The target is simple, not compounded.
+    function _completedEpochs(uint64 age) private pure returns (uint256) {
+        return age <= STATIC_START ? 0 : (age - STATIC_START) / STATIC_EPOCH;
+    }
+
+    /// @dev Counts epoch closes in (fromAge, toAge] on unchanged capital, without reinvestment.
     function eligibleTarget(uint256 capital, uint64 fromAge, uint64 toAge) public pure returns (uint256) {
         if (toAge < fromAge) revert InvalidPeriod();
-        if (toAge <= STATIC_START) return 0;
-        uint256 elapsed = toAge - Math.max(fromAge, STATIC_START);
-        return Math.mulDiv(capital, elapsed * 9, MONTH * 100);
+        uint256 startEpoch = _completedEpochs(fromAge);
+        uint256 periodBps = (_completedEpochs(toAge) - startEpoch) * STATIC_EPOCH_BPS;
+        uint256 target = Math.mulDiv(capital, periodBps, BPS);
+        // Carry sub-unit fractions across quote boundaries without computing an unbounded lifetime payout.
+        uint256 priorRemainder = mulmod(capital, startEpoch * STATIC_EPOCH_BPS, BPS);
+        uint256 intervalRemainder = mulmod(capital, periodBps, BPS);
+        return target + (priorRemainder + intervalRemainder) / BPS;
     }
 
     function dynamicRatesPercent() public pure returns (uint8[15] memory) {

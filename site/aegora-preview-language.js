@@ -10,6 +10,9 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    'USDR 운용 정적수당':['USDR 运营静态奖励','USDR 運用の固定報酬','Rémunération fixe sur le capital USDR géré','Фиксированное вознаграждение на капитал в управлении в USDR'],
+    '8시간당 단리 · 30일 2.70%':['每8小时计单利，30天为2.70%','8時間ごとの単利、30日で2.70%','Intérêts simples toutes les 8 h, soit 2,70 % sur 30 jours','Простые проценты каждые 8 часов, 2,70% за 30 дней'],
+    '운용원금에 8시간마다 0.03%씩 단리로 적립합니다. 납입 후 21일이 지나고 첫 8시간이 끝나면 적립이 시작됩니다.':['每满8小时按运营本金计0.03%的单利。首笔奖励在存入满21天后再满8小时时计入。','運用元本に対し8時間ごとに単利で0.03%が加算されます。初回は入金から21日と8時間が経過した時点です。','Le capital géré rapporte 0,03 % en intérêts simples par période complète de 8 h. La première période se termine 21 jours et 8 h après le dépôt.','На капитал в управлении начисляется 0,03% простых процентов за каждые полные 8 часов. Первое начисление происходит через 21 день и 8 часов после взноса.'],
     "첫날 예상 수수료 · 5%":["首日预计手续费 · 5%","初日の手数料見込み · 5%","Frais estimés le premier jour · 5 %","Расчётная комиссия в первый день · 5%"],
     "AGR 결제를 준비하고 있습니다.":["AGR 支付准备中。", "AGR決済は準備中です。", "Le paiement en AGR est en préparation.", "Оплата в AGR готовится."],
     "수익금고":["收益金库", "収益金庫", "Trésorerie des revenus", "Казначейство доходов"],
