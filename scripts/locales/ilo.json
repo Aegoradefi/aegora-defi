@@ -116,7 +116,8 @@
     "납입금 수령": "领取缴款",
     "납입금 수령이 확인됐습니다.": "已确认领取缴款。",
     "정산 시 사용 가능 · 50%": "结算时可用 · 50%",
-    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "每笔参与至少需缴入 100 BOT 链 USDT。"
+    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "每笔参与至少需缴入 100 BOT 链 USDT。",
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新的 BOT ILO 每实收 1,000 USDT，结算时将 100 USDT 留作推荐奖励、630 USDT 拨入运营资金、270 USDT 拨入提现准备金。未分配的推荐奖励留在认购合约内。"
   },
   "ja": {
     "참여 자산": "参加資産",
@@ -235,7 +236,8 @@
     "납입금 수령": "払込金を受け取る",
     "납입금 수령이 확인됐습니다.": "払込金の受取を確認しました。",
     "정산 시 사용 가능 · 50%": "精算時に利用可能 · 50%",
-    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "BOT チェーンの USDT は、1回の最低払込額が100 USDTです。"
+    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "BOT チェーンの USDT は、1回の最低払込額が100 USDTです。",
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "新しいBOT ILOでは、受け入れた1,000 USDTごとに、紹介報酬の原資に100 USDT、運用資金に630 USDT、出金準備金に270 USDTを配分します。未配分の紹介報酬原資は募集コントラクトに残ります。"
   },
   "fr": {
     "참여 자산": "Actif de souscription",
@@ -354,7 +356,8 @@
     "납입금 수령": "Recevoir le versement",
     "납입금 수령이 확인됐습니다.": "La réception du versement est confirmée.",
     "정산 시 사용 가능 · 50%": "Disponible au règlement · 50 %",
-    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Sur BOT, le versement minimal par participation est de 100 USDT."
+    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Sur BOT, le versement minimal par participation est de 100 USDT.",
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "Pour chaque tranche de 1 000 USDT effectivement reçue, la nouvelle ILO sur BOT réserve 100 USDT au parrainage, affecte 630 USDT aux opérations et 270 USDT à la réserve de retraits. La part de parrainage non attribuée reste dans le contrat de souscription."
   },
   "ru": {
     "참여 자산": "Актив для участия",
@@ -473,6 +476,7 @@
     "납입금 수령": "Получить взнос",
     "납입금 수령이 확인됐습니다.": "Получение взноса подтверждено.",
     "정산 시 사용 가능 · 50%": "Доступно при расчёте · 50%",
-    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Минимальный взнос за одну операцию в сети BOT составляет 100 USDT."
+    "BOT USDT의 1회 최소 납입액은 100 USDT입니다.": "Минимальный взнос за одну операцию в сети BOT составляет 100 USDT.",
+    "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "При расчёте по новому ILO в сети BOT из каждой 1 000 внесённых USDT на реферальные выплаты выделяется 100 USDT, на операции — 630 USDT, в резерв для вывода — 270 USDT. Нераспределённая часть реферального бюджета остаётся в контракте подписки."
   }
 }

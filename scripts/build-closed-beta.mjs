@@ -17,6 +17,11 @@ try {
       await cp(join(root,folder,name),join(stage,name));
     }
   }
+  const launchDir = join(stage,'ilo-launch');
+  await mkdir(launchDir);
+  for (const name of ['index.html','operator.css','operator.mjs','transactions.mjs','deploy-artifacts.json']) {
+    await cp(join(root,'closed-beta/operator',name),join(launchDir,name==='deploy-artifacts.json' ? 'artifacts.json' : name));
+  }
   const config = JSON.parse(await readFile(join(stage,'ilo-config.json'),'utf8'));
   const valid = value => /^0x[0-9a-f]{40}$/i.test(value) && !/^0x0{40}$/i.test(value);
   for (const asset of ['bot-usdt','pol-usdc']) {

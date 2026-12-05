@@ -41,11 +41,9 @@ abstract contract StablecoinLaunch {
 }
 
 contract ClosedBetaLaunch is StablecoinLaunch {
-    error InvalidBotTerms();
-    constructor(IBotSettlement settlement, uint16 poolBps, uint64 deadline)
-        StablecoinLaunch(settlement,poolBps,deadline,0x117115f3B72C8d1989178089A67D0C26f8EE0AA3,0,200_000e6) {
+    constructor(IBotSettlement settlement)
+        StablecoinLaunch(settlement,0,0,address(0),0,200_000e6) {
         BotNetwork.requireBot();
-        if (poolBps != 2_000 || deadline != 0) revert InvalidBotTerms();
     }
 }
 

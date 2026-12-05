@@ -10,6 +10,13 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ILOMembership} from "./ILOMembership.sol";
 
+import {ReceiptAllocation} from "./ReceiptAllocation.sol";
+
+interface IBotILORouting {
+    function operatingWallet() external view returns (address);
+    function exitReserveWallet() external view returns (address);
+}
+
 /// @notice Referral credits are denominated in the payment asset and vest only on success.
 contract ReferralILO is StablecoinGsAGRILO {
     using SafeERC20 for IERC20;
@@ -24,6 +31,12 @@ contract ReferralILO is StablecoinGsAGRILO {
     mapping(address => uint256) public regularOrders;
     event RegularPurchase(address indexed buyer, uint256 indexed order, uint256 paid, uint256 agrOut);
     ILOMembership public immutable referralRegistry;
+    address public immutable operatingWallet;
+    address public immutable exitReserveWallet;
+    event ReceiptsAllocated(
+        address indexed operatingWallet, address indexed exitReserveWallet,
+        uint256 referralBudget, uint256 referralAccrued, uint256 operating, uint256 exitReserve
+    );
     mapping(address => uint256) public referralCredit;
     uint256 public referralReserve;
     event ReferralAccrued(address indexed buyer, address indexed referrer, uint8 tier, uint256 amount);
@@ -60,6 +73,12 @@ contract ReferralILO is StablecoinGsAGRILO {
     {
         if (address(registry_) == address(0)) revert InvalidConfiguration();
         referralRegistry = registry_;
+        bool bot = block.chainid == BotNetwork.CHAIN_ID;
+        IBotILORouting routing = IBotILORouting(address(settlement_));
+        operatingWallet = bot ? routing.operatingWallet() : address(0);
+        exitReserveWallet = bot ? routing.exitReserveWallet() : address(0);
+        if (bot && (operatingWallet == address(0) || exitReserveWallet == address(0) ||
+            operatingWallet == address(this) || exitReserveWallet == address(this))) revert InvalidConfiguration();
     }
 
     function rewardBudget() public view override returns (uint256) {
@@ -116,6 +135,19 @@ contract ReferralILO is StablecoinGsAGRILO {
         if (agr.balanceOf(address(this)) - beforeAgr != output) revert InexactReceipt();
         _pay(agr, msg.sender, output);
         emit RegularPurchase(msg.sender, order, paid, output);
+    }
+
+    function _distributeReceipts() internal override {
+        if (block.chainid != BotNetwork.CHAIN_ID) {
+            super._distributeReceipts();
+            return;
+        }
+        (uint256 budget, uint256 operating, uint256 exitReserve) = ReceiptAllocation.split(totalRaised);
+        assert(referralReserve <= budget);
+        _pay(paymentToken, operatingWallet, operating);
+        _pay(paymentToken, exitReserveWallet, exitReserve);
+        emit ReceiptsAllocated(operatingWallet, exitReserveWallet, budget, referralReserve, operating, exitReserve);
+        emit Finalized(address(0), address(0), 0, 0, 0, 0);
     }
 
     function _settlementProceeds() internal view override returns (uint256) {

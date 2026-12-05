@@ -115,6 +115,16 @@ test('BOT RWA signing page serves deployment bytecode only to its signed BOT ope
   assert.equal(signed.status,200);
   assert.match(signed.headers.get('Cache-Control'),/private, no-store/);
   assert.match((await signed.json()).bytecode,/^0x[0-9a-f]+$/);
+  const ilo='/ilo-launch/artifacts.json';
+  assert.match(await (await t.request('/ilo-launch/')).text(),/id="operating"/);
+  assert.equal((await t.request(ilo)).status,403);
+  await identify(developer,'677');assert.equal((await t.request(ilo,{headers})).status,403);
+  await identify(operator,'137');assert.equal((await t.request(ilo,{headers})).status,403);
+  await identify(operator,'677');
+  const release=await t.request(ilo,{headers});
+  assert.equal(release.status,200);
+  assert.match(release.headers.get('Cache-Control'),/no-store/);
+  assert.ok((await release.json()).ClosedBetaLaunch.bytecode.startsWith('0x'));
 });
 
 test('current public terms are reachable and superseded documents stay unpublished',async()=>{

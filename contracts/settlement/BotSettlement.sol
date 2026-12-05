@@ -24,11 +24,18 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     AGR public immutable agr;
     uint256 public constant USDT_UNIT = 1e6;
     address public immutable inventorySponsor;
+    address public immutable operatingWallet;
+    address public immutable exitReserveWallet;
 
     mapping(address => mapping(bytes32 => bool)) public directDeposits;
     mapping(address => mapping(bytes32 => BotDepositOrder)) public bnbOrders;
 
-    constructor() {
+    constructor(address operating, address exitReserve) {
+        if (operating == address(0) || exitReserve == address(0) ||
+            operating == address(this) || exitReserve == address(this) ||
+            operating == address(USDT) || exitReserve == address(USDT)) revert InvalidConfiguration();
+        operatingWallet = operating;
+        exitReserveWallet = exitReserve;
         inventorySponsor = msg.sender;
         BotNetwork.requireBot();
         if (IERC20Metadata(BotNetwork.USDT).decimals() != 6) revert InvalidConfiguration();

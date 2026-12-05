@@ -102,6 +102,7 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
+  '/ilo-launch/','/ilo-launch/index.html','/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
   '/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
@@ -109,7 +110,7 @@ const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.htm
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
   if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
-  if (path === '/operator/rwa-launch.json') {
+  if (path === '/operator/rwa-launch.json' || path === '/ilo-launch/artifacts.json') {
     if (!['GET','HEAD'].includes(req.method)) return json(null,405);
     const session = await readSession(req,env);
     if (session?.origin !== url.origin || session.chainId !== '677' ||

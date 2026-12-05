@@ -106,15 +106,15 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         paymentToken = IERC20(stable);
         if (
             address(settlement_).code.length == 0 ||
-            address(factory_).code.length == 0 ||
+            (directAgr_ && block.chainid == BotNetwork.CHAIN_ID
+                ? (address(factory_) != address(0) || poolBps_ != 0)
+                : (address(factory_).code.length == 0 || poolBps_ == 0 || poolBps_ >= _BPS)) ||
             address(receipt_).code.length == 0 ||
             address(nft_).code.length == 0 ||
             (address(membership_) != address(0) && address(membership_).code.length == 0) ||
             (block.chainid == BotNetwork.CHAIN_ID && settlement_.treasury() != DecemberOffering.TREASURY) ||
             settlement_.treasury() == address(0) ||
             settlement_.quote(usdtPerLot) != (directAgr_ ? gsAgrPerLot : 1e9) ||
-            poolBps_ == 0 ||
-            poolBps_ >= _BPS ||
             (directAgr_ ? settleBy_ != 0 : DecemberOffering.END >= settleBy_) ||
             block.timestamp >= DecemberOffering.END
         ) revert InvalidConfiguration();
@@ -211,6 +211,10 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             emit Finalized(address(0), treasury, 0, 0, 0, 0);
             return;
         }
+        _distributeReceipts();
+    }
+
+    function _distributeReceipts() internal virtual {
         uint256 proceeds = _settlementProceeds();
         uint256 poolUsdt = (proceeds * poolBps) / _BPS;
         uint256 treasuryUsdt = proceeds - poolUsdt;

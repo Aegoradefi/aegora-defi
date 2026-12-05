@@ -69,26 +69,23 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await mined(usdt.setDecimals(6));
   globalThis.ethers=ethers;
   const ops=await import('../../closed-beta/operator/transactions.mjs');
-  const gate=await deploy('BotSettlement');
+  const operating=await provider.getSigner(6), reserve=await provider.getSigner(7);
+  await assert.rejects(deploy('BotSettlement',ethers.ZeroAddress,reserve.address));
+  await assert.rejects(deploy('BotSettlement',operating.address,ethers.ZeroAddress));
+  const gate=await deploy('BotSettlement',operating.address,reserve.address);
   assert.equal(await gate.treasury(),ops.treasury);
   assert.equal(await gate.quote(u('24')),g('2'));
   const agr=new ethers.Contract(await gate.agr(),contracts.AGR.abi,admin);
+  const historicalFactory='0x117115f3B72C8d1989178089A67D0C26f8EE0AA3';
   const factoryFixture=await deploy('Factory',admin.address);
-  await rpc.request({method:'evm_setAccountCode',params:[ops.FACTORY,await provider.getCode(factoryFixture.target)]});
-  const factory=factoryFixture.attach(ops.FACTORY);
+  await rpc.request({method:'evm_setAccountCode',params:[historicalFactory,await provider.getCode(factoryFixture.target)]});
+  const factory=factoryFixture.attach(historicalFactory);
   await ops.network(provider);
   const start=Date.parse('2026-12-05T00:00:00Z')/1000;
   const end=Date.parse('2027-02-05T00:00:00Z')/1000,deadline=end+360*86400;
   assert.equal(ops.saleEnd,end);
-  assert.equal(ops.poolBps,2000n);
-  assert.equal(ops.settlementDeadline,0);
   assert.equal(ethers.getAddress(ops.operator),'0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C');
-  const launcher=new ethers.ContractFactory(contracts.ClosedBetaLaunch.abi,contracts.ClosedBetaLaunch.bytecode,admin);
-  for(const args of [[5000n,0],[2000n,deadline]]){
-    const tx=await launcher.getDeployTransaction(gate.target,...args);
-    await assert.rejects(admin.estimateGas(tx));
-  }
-  const launch=await deploy('ClosedBetaLaunch',gate.target,ops.poolBps,ops.settlementDeadline);
+  const launch=await deploy('ClosedBetaLaunch',gate.target);
   const receipt=new ethers.Contract(await launch.gsAGR(),contracts.ILOGsAGR.abi,admin);
   const ilo=new ethers.Contract(await launch.sale(),contracts.ReferralILO.abi,admin);
   const nft=new ethers.Contract(await launch.nft(),contracts.SenatorNFT.abi,admin);
@@ -97,9 +94,11 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await receipt.ballotAuthority(),ops.treasury);
   assert.equal(await ilo.quoteReward(u('24')),g('2'));
   assert.equal(await ilo.quoteReward(u('240')),g('20'));
-  assert.equal(await ilo.poolBps(),2000n);assert.equal(await ilo.settleBy(),0n);assert.equal(await ilo.SOFT_CAP(),0n);
+  assert.equal(await ilo.operatingWallet(),operating.address);
+  assert.equal(await ilo.exitReserveWallet(),reserve.address);
+  assert.equal(await ilo.poolBps(),0n);assert.equal(await ilo.settleBy(),0n);assert.equal(await ilo.SOFT_CAP(),0n);
   assert.equal(await ilo.startsAt(),BigInt(start));assert.equal(await ilo.endsAt(),BigInt(end));
-  assert.equal((await ops.deployed(provider,launch.deploymentTransaction().hash,production.ClosedBetaLaunch)).target,launch.target);
+  assert.equal((await ops.deployed(provider,launch.deploymentTransaction().hash,production.ClosedBetaLaunch,1,admin.address)).target,launch.target);
   await assert.rejects(ops.deployed(provider,launch.deploymentTransaction().hash,production.BotSettlement));
   async function jump(at) {
     await rpc.request({method:'evm_setTime',params:[at*1000]});
@@ -149,7 +148,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   const nonce=await admin.getNonce();
   const legacyAddress=ethers.getCreateAddress({from:admin.address,nonce:nonce+1});
   const legacyReceipt=await deploy('ILOGsAGR',agr.target,legacyAddress,ops.treasury);
-  const legacy=await deploy('BotGsAGRILO',legacyGate.target,ops.FACTORY,legacyReceipt.target,nft.target,ethers.ZeroAddress,5000,deadline);
+  const legacy=await deploy('BotGsAGRILO',legacyGate.target,historicalFactory,legacyReceipt.target,nft.target,ethers.ZeroAddress,5000,deadline);
   const legacyView=await readSale(provider,{sale:legacy.target,gsAGR:legacyReceipt.target},chain,alice.address);
   assert.equal(legacyView.registry,null);
   assert.equal(decision(legacyView,0n,alice.address,true)[0],null);
@@ -226,6 +225,14 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.ok(total <= paid / 10n);
   assert.equal(await ilo.referralReserve(),u('12') + total);
   assert.equal(await ilo.referralCredit(rootAddress),u('12'));
+  await jump(end);
+  const deepSettlement=await mined(ilo.finalize());
+  const allocation=deepSettlement.logs.filter(l=>l.address===ilo.target)
+    .map(l=>ilo.interface.parseLog(l)).find(e=>e.name==='ReceiptsAllocated');
+  const gross=paid+u('240'), budget=gross/10n, net=gross-budget, working=net*70n/100n;
+  assert.deepEqual([...allocation.args],[operating.address,reserve.address,budget,u('12')+total,working,net-working]);
+  assert.equal(await usdt.balanceOf(ilo.target),budget);
+  await assert.rejects(ilo.finalize.staticCall());
   await rpc.request({method:'evm_revert',params:[isolated]});
   await jump(start);
   const subtree=await readSale(provider,cfg,chain,alice.address,0n,ref.address);
@@ -268,7 +275,9 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await mined(admin.sendTransaction({...partialPlan.tx,gasLimit:7500000}));
   assert.equal(await ilo.finalized(),true);
   assert.equal(await ilo.totalRaised(),u('100'));
-  assert.equal(await usdt.balanceOf(ilo.target),u('8'));
+  assert.equal(await usdt.balanceOf(ilo.target),u('10'));
+  assert.equal(await usdt.balanceOf(operating.address),u('63'));
+  assert.equal(await usdt.balanceOf(reserve.address),u('27'));
   await mined(ilo.connect(ref).claimReferral());
   await assert.rejects(ilo.connect(ref).claimReferral.staticCall());
   await rpc.request({method:'evm_revert',params:[snapshot]});
@@ -288,10 +297,10 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   const settlementTx=await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(end));
   assert.ok(settlementTx.tx);await mined(admin.sendTransaction({...settlementTx.tx,gasLimit:7500000}));
   const pairAddress=await factory.getPair(usdt.target,agr.target);
-  assert.notEqual(pairAddress,ethers.ZeroAddress);
-  // Net settlement is 46,091.5 USDT after reserving all earned tier credits.
-  assert.equal(await usdt.balanceOf(pairAddress),u('9218.3'));
-  assert.equal(await usdt.balanceOf(ops.treasury),sponsorAmount+u('36873.2'));
+  assert.equal(pairAddress,ethers.ZeroAddress);
+  assert.equal(await usdt.balanceOf(operating.address),u('31563'));
+  assert.equal(await usdt.balanceOf(reserve.address),u('13527'));
+  assert.equal(await usdt.balanceOf(ops.treasury),sponsorAmount);
   await assert.rejects(sale.refund.staticCall());
   assert.equal(decision(await view(),0n)[0],'claimRewards');
   const availableAtClose = await ilo.claimableReward(alice.address);
@@ -299,7 +308,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await mined(sale.claimRewards());
   assert.equal(await agr.balanceOf(alice.address),availableAtClose);
   await assert.rejects(sale.claimRewards.staticCall());
-  assert.equal(await usdt.balanceOf(ilo.target),u('4008.5'));
+  assert.equal(await usdt.balanceOf(ilo.target),u('5010'));
   assert.equal(decision(await view(),0n)[0],'claimReferral');
   await mined(sale.claimReferral());
   assert.equal(await usdt.balanceOf(alice.address),u('5'));
@@ -309,7 +318,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   const rootWallet = new ethers.Contract(rootAddress,output.contracts[walletFixture].InviteWalletFixture.abi,admin);
   await mined(rootWallet.claim(ilo.target));
   assert.equal(await usdt.balanceOf(rootAddress),u('500.5'));
-  assert.equal(await usdt.balanceOf(ilo.target),0n);
+  assert.equal(await usdt.balanceOf(ilo.target),u('1001.5'));
   assert.equal(await ilo.referralReserve(),0n);
   assert.equal(decision(await view(),0n)[0],null);
   await mined(ilo.connect(bob).claimRewards());
@@ -364,7 +373,7 @@ test('Polygon signed ILO and regular AGR delivery from inventory', async t => {
   const v2=await deploy('Factory',owner.address);
   await rpc.request({method:'evm_setAccountCode',params:[factory,await provider.getCode(v2.target)]});
   const settle=await deploy('PolygonInventorySettlement',agr.target,owner.address);
-  await assert.rejects(deploy('ClosedBetaLaunch',settle.target,5000,end+86400));
+  await assert.rejects(deploy('ClosedBetaLaunch',settle.target));
   const launch=await deploy('PolygonILOLaunch',settle.target,5000,0,0,200_000_000n);
   const sale=new ethers.Contract(await launch.sale(),polygon.ReferralILO.abi,buyer);
   const receipt=new ethers.Contract(await launch.gsAGR(),polygon.ILOGsAGR.abi,buyer);

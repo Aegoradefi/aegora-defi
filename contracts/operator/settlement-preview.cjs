@@ -8,15 +8,11 @@ function splitSettlement(gross, referralAccrued) {
     throw new RangeError('Invalid gross receipts or aggregate accrued referral amount');
   }
 
-  const treasury = gross / 4n;
-  const investmentBeforeTransfer = gross - treasury;
-  const allowances = gross / 4n;
-  const investmentAfterTransfer = investmentBeforeTransfer - allowances;
-  return {
-    treasury, investmentBeforeTransfer, allowances, investmentAfterTransfer,
-    referralAccrued,
-    allowanceUnassigned: allowances - referralAccrued,
-  };
+  const referralBudget = gross / 10n;
+  const principal = gross - referralBudget;
+  const operating = principal * 70n / 100n;
+  const exitReserve = principal - operating;
+  return {referralBudget, operating, exitReserve, referralAccrued, unassignedReferral: referralBudget - referralAccrued};
 }
 
 if (require.main === module) {

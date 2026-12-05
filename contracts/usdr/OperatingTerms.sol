@@ -3,6 +3,8 @@ pragma solidity 0.8.24;
 
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 
+import {ReceiptAllocation} from "../ReceiptAllocation.sol";
+
 /// @notice Quotes in the smallest unit of the requested asset. Day one starts at receipt.
 contract OperatingTerms {
     uint256 public constant BPS = 10_000;
@@ -17,10 +19,7 @@ contract OperatingTerms {
     function splitReceipt(uint256 received) public pure returns (
         uint256 referralFee, uint256 operating, uint256 exitReserve
     ) {
-        referralFee = received / 10;
-        uint256 principal = received - referralFee;
-        operating = Math.mulDiv(principal, 70, 100);
-        exitReserve = principal - operating;
+        return ReceiptAllocation.split(received);
     }
 
     function exitFeeBps(uint256 age) public pure returns (uint256) {
