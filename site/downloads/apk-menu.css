@@ -1,0 +1,25 @@
+.top .mobile-menu nav a.app-apk-link,
+#rail a.app-apk-link {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem .75rem;
+  border: 1px solid #8576af;
+  border-radius: .6rem;
+  margin-top: .4rem;
+  min-height: 44px;
+  text-decoration: none;
+  color: #f7f4ff;
+  background: #272044;
+  font-size: .88rem;
+  line-height: 1.3;
+}
+.app-apk-link svg { flex: 0 0 20px; }
+.app-apk-link span { flex: 1; }
+.app-apk-link small { font-size: .68rem; white-space: nowrap; color: #e4d9fb; }
+.top .mobile-menu nav a.app-apk-link:hover,
+#rail a.app-apk-link:hover { background: #3a2e61; }
+@media (max-width: 1050px) {
+  .top .mobile-menu nav { width: min(18rem, calc(100vw - 2rem)); }
+  #rail .railfoot .app-apk-link { flex-shrink: 0; }
+}

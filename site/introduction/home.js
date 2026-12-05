@@ -1,6 +1,7 @@
 'use strict';
 
 const translations = {
+  "아고라 AI 앱 다운로드": ["Download Aegora AI app", "下载 Aegora AI 应用", "Aegora AIアプリをダウンロード", "Télécharger l’application Aegora AI", "Скачать приложение Aegora AI"],
   "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
     "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
     "了解 Aegora 共同储蓄协议的参与方式与代币结构，并访问 ILO 和仪表板。",

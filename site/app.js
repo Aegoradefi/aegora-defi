@@ -94,6 +94,12 @@ function setMenu(open){
   document.querySelector('.hamb')?.setAttribute('aria-expanded',String(open));
 }
 function iloPath(){return '/'+document.documentElement.lang.split('-')[0]+'/ilo/';}
+function apkMenuLabel(){
+  const choices={ko:'아고라 AI 앱 다운로드',en:'Download Aegora AI app',zh:'下载 Aegora AI 应用',ja:'Aegora AIアプリをダウンロード',fr:'Télécharger l’application Aegora AI',ru:'Скачать приложение Aegora AI'};
+  const requested=new URLSearchParams(location.search).get('lang');
+  const lang=Object.hasOwn(choices,requested)?requested:document.documentElement.lang.split('-')[0];
+  return Object.hasOwn(choices,lang)?choices[lang]:choices.ko;
+}
 function header(k){
 const root=k.split('/')[0];
 const nav=(key)=>{
@@ -121,7 +127,7 @@ $('#rail').innerHTML=[
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
   !developerView ? '' : beta ? nav('lab') : '<span>'+icon('lab')+'테스트 콘솔</span>'+
   '<span>'+icon('lab')+'BOT 발행·ILO 테스트</span>', developerView ? '</nav>' : '',
-  '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
+  '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small><a class="app-apk-link" href="/downloads/aegora-ai-beta-v0.1.0.apk" download="aegora-ai-beta-v0.1.0.apk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>'+apkMenuLabel()+'</span><small>APK · Beta</small></a></div>'
 ].join('');
 $('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
   '<a class="top-brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="'+iloPath()+'" aria-label="1차 ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}

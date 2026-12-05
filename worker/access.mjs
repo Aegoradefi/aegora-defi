@@ -126,6 +126,12 @@ export default {async fetch(req,env) {
   const response = await env.ASSETS.fetch(req);
   const result = new Response(response.body,response);
   result.headers.set('X-Content-Type-Options','nosniff');
+  // A versioned, signed artifact. Keep other asset and wallet routes unchanged.
+  if (result.ok && path === '/downloads/aegora-ai-beta-v0.1.0.apk') {
+    result.headers.set('Content-Type','application/vnd.android.package-archive');
+    result.headers.set('Content-Disposition','attachment; filename="aegora-ai-beta-v0.1.0.apk"');
+    result.headers.set('Cache-Control','public, max-age=3600');
+  }
   if (iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
 }};
