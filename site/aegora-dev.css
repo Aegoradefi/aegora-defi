@@ -56,3 +56,5 @@ html .toptools .beta-ilo:focus-visible{outline:2px solid var(--focus);outline-of
 @media (max-width: 560px) {
   .rwa-lockup th, .rwa-lockup td { font-size: .875rem; padding: .6rem .15rem; }
 }
+
+.ai-card{max-width:48rem}.ai-card label{display:block;margin-top:1rem;font-weight:600}.ai-card textarea{width:100%;box-sizing:border-box;margin:.5rem 0;padding:.75rem;border:1px solid var(--border);border-radius:.5rem;font:inherit;resize:vertical}.ai-card #ai-reply{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.ai-card .primary{margin-top:.6rem}

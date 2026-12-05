@@ -17,6 +17,10 @@
         {
           "name": "WALLET_ACCESS",
           "class_name": "WalletAccess"
+        },
+        {
+          "name": "AI_TRIAL",
+          "class_name": "AiTrial"
         }
       ]
     }
@@ -26,6 +30,10 @@
       {
         "name": "WALLET_ACCESS",
         "class_name": "WalletAccess"
+      },
+      {
+        "name": "AI_TRIAL",
+        "class_name": "AiTrial"
       }
     ]
   },
@@ -34,6 +42,12 @@
       "tag": "wallet-access-v1",
       "new_sqlite_classes": [
         "WalletAccess"
+      ]
+    },
+    {
+      "tag": "ai-trial-v1",
+      "new_sqlite_classes": [
+        "AiTrial"
       ]
     }
   ]

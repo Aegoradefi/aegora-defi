@@ -1,10 +1,10 @@
 // Files shared by the dashboard, the protocol introduction and the localized ILO pages.
-export const sharedDashboardFiles = ['scenarios.js','simulator.js','style.css','treasury.webp'];
+export const sharedDashboardFiles = ['simulator.js','style.css','treasury.webp'];
 
 export const siteFiles = [
-  'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js','lab.js',
+  'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js',
   'rwa-launch/index.html','rwa-launch/launch.mjs','rwa-launch/launch.css',
-  'aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
+  'ecosystem/ai.js','aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
   'introduction/brand.css','introduction/main.css','introduction/hero-1080.webp','introduction/hero-640.webp',
   'introduction/home.js','introduction/aegora-wordmark.webp',

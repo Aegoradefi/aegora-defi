@@ -32,7 +32,7 @@ function icon(k){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true
 glyphs.lab=glyphs.sliders;
 const pages={lab:'동작 테스트',dashboard:'대시보드',stake:'스테이킹',swap:'스왑',reward:'보상 센터',gov:'거버넌스',activity:'활동 내역'};
 const beta = window.AegoraBeta;
-const developerView = !beta || document.documentElement.hasAttribute('data-show-lab');
+const developerView = document.documentElement.hasAttribute('data-show-lab');
 if (!developerView) delete pages.lab;
 if (beta) {
   for (const [key, panel] of Object.entries(beta.panels)) {
@@ -93,6 +93,7 @@ function setMenu(open){
   document.body.classList.toggle('menu',open);
   document.querySelector('.hamb')?.setAttribute('aria-expanded',String(open));
 }
+function iloPath(){return '/'+document.documentElement.lang.split('-')[0]+'/ilo/';}
 function header(k){
 const root=k.split('/')[0];
 const nav=(key)=>{
@@ -106,20 +107,24 @@ function catalogNav(key){
 }
 $('#rail').innerHTML=[
   '<a class="brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>',
-  '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
-  ['dashboard','stake','swap','reward'].map(nav).join(''),
-  beta ? '<a href="/ilo/" class="nav">'+icon('wallet')+'1차 ILO 모집</a>'+'</nav>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a></nav>',
+  '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">'+nav('dashboard')+'</nav>',
   '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
-  Object.keys(beta?.catalogs||{}).map(catalogNav).join(''),
-  ['gov','activity'].map(nav).join(''), beta ? '<a href="/ilo/" class="nav">'+icon('coins')+'1차 ILO 모집</a>' : '', '</nav>',
-  Object.hasOwn(pages, 'whitepaper') ? '<div class="raillabel">더보기</div><nav aria-label="더보기">'+(Object.hasOwn(pages,'invite')?nav('invite'):'')+nav('whitepaper')+'</nav>' : '',
+  ['stake','swap','reward'].map(nav).join(''),
+  beta ? '<a href="'+iloPath()+'" class="nav">'+icon('wallet')+'1차 ILO 모집</a>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a>',
+  nav('gov'), '</nav>',
+  beta?.catalogs ? '<div class="raillabel">투자 분야</div><nav aria-label="투자 분야">'+
+    ['rwa','finance','ai-trends'].map(catalogNav).join('')+'</nav>' : '',
+  beta?.panels['aegora-ai'] ? '<div class="raillabel">생태계</div><nav aria-label="생태계">'+
+    ['aegora-ai','card','pay'].map(nav).join('')+'</nav>' : '',
+  '<div class="raillabel">더보기</div><nav aria-label="더보기">',
+  ['activity','invite','whitepaper'].filter(key=>Object.hasOwn(pages,key)).map(nav).join(''), '</nav>',
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
   !developerView ? '' : beta ? nav('lab') : '<span>'+icon('lab')+'테스트 콘솔</span>'+
   '<span>'+icon('lab')+'BOT 발행·ILO 테스트</span>', developerView ? '</nav>' : '',
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small></div>'
 ].join('');
 $('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
-  '<a class="top-brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="/ilo/" aria-label="ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}
+  '<a class="top-brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="'+iloPath()+'" aria-label="1차 ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
 function action(k,title,sub,act,color=''){return '<button class="actionrow" data-action="'+act+'"><span class="actionicon '+color+'">'+icon(k)+'</span><span class="actiontext"><strong>'+title+'</strong><small>'+sub+'</small></span>'+icon('right')+'</button>'}
@@ -174,11 +179,12 @@ function render(){
 if (!developerView && ['#lab','#console','#regression','#bottest'].includes(location.hash)) {
   location.replace('#dashboard'); return;
 }
-if (beta && location.hash === '#ilo') { location.replace('/ilo/'); return; }
+if (beta && location.hash === '#ilo') { location.replace(iloPath()); return; }
 let k=page();header(k);document.title=pageTitles[k]+' · Aegora';const date=new Intl.DateTimeFormat(document.documentElement.lang,{year:'numeric',month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Bangkok'}).format(k==='lab'?now():Date.now());$('#main').innerHTML='<div class="inner"><div class="heading"><div>'+(k==='whitepaper'?'<p class="wp-label">문서</p>':'')+'<h1>'+pageTitles[k]+'</h1><p>'+descriptions[k]+'</p></div><span class="date">'+icon('calendar')+date+'</span></div>'+(beta && (k==='dashboard'||k==='intake')?accountLine('입금 출처 · 출금 수령 주소'):'')+(beta?'<p class="tp-line" data-tp-status role="status"></p>':'')+
 (beta && Object.hasOwn(beta.panels,k) ? beta.screen(k) : (k==='lab' && developerView ? lab() : ({dashboard,stake:staking,swap:swapPage,reward:rewards,gov:govern,activity}[k])()))+'</div>';
 if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
+  if(k==='aegora-ai') void window.AegoraAI.mount();
   beta.lockControls($('#main'));window.AegoraAccount.paint();window.AegoraInvite?.sync();if(k==='swap')window.AegoraSwapPreview.check(document.getElementById('swap-preview'),{prompt:'wrong'});}
 tick()}
 let pending=null;
@@ -190,7 +196,7 @@ const kind=c.kind,day=days;
 modal('모의 거래 확인','<p>계정 '+ledger.active+'의 모의 잔액에 반영됩니다.</p>'+sums([['요청 수량',qty(v)+' '+c.unit],...(to?[['받는 계정','계정 '+to]]:[])])+sums(quote(kind,v)),()=>applyOp({kind,amount:v,to,days:day},'연습 계정의 활동 내역에 기록했습니다.'),'연습 계정에 반영')}
 document.addEventListener('click',e=>{const b=e.target.closest('button,a.nav,a.brand');if(!b)return;if(b.matches('a.nav,a.brand')){setMenu(false);return}if(beta&&!beta.canUse(b))return;const d=b.dataset;
 if(d.switch){close();applyOp({kind:'select',to:d.switch},'계정 '+d.switch+'를 선택했습니다.');return}
-if(d.case!==undefined){runChecks([Number(d.case)]);return}
+if(developerView&&d.case!==undefined){runChecks([Number(d.case)]);return}
 if(developerView&&d.action&&labAction(d.action))return;
 if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
 if(d.vote&&!state.vote){modal('모의 투표 확인','<p>예산 제안에 '+d.vote+'를 선택합니다.</p>',()=>applyOp({kind:'vote',choice:d.vote},'모의 투표를 기록했습니다.'),'투표 기록');return}

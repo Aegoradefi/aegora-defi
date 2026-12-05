@@ -53,7 +53,9 @@ test('public introduction, dashboard and localized ILO are available',async()=>{
   assert.match(await home.text(),/href="\/dashboard\/"/);
   const dashboard=await t.request('/dashboard/');
   assert.equal(dashboard.status,200);
-  assert.match(await dashboard.text(),/id="invite-content"/);
+  const dashboardHtml=await dashboard.text();
+  assert.match(dashboardHtml,/id="invite-content"/);
+  assert.doesNotMatch(dashboardHtml,/data-show-lab|src="\/(?:lab|scenarios)\.js/);
   for(const path of ['/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
     const response=await t.request(path);
     assert.equal(response.status,200);
@@ -62,7 +64,7 @@ test('public introduction, dashboard and localized ILO are available',async()=>{
   }
   const before=t.calls.length;
   for(const path of ['/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
-    '/l/ko/app.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){
+    '/l/ko/app.js','/lab.js','/scenarios.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){
     assert.equal((await t.request(path)).status,404);
   }
   assert.equal(t.calls.length,before);
