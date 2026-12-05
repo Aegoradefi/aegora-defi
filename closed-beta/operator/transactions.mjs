@@ -2,12 +2,15 @@ export const FACTORY='0x117115f3B72C8d1989178089A67D0C26f8EE0AA3';
 export const USDT='0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C';
 export const chainId=677n;
 export const treasury='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4';
+export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
 export const saleEnd=1801785600;
+export const poolBps=2000n;
+export const settlementDeadline=0;
 export const tokenABI=['function balanceOf(address) view returns(uint256)','function decimals() view returns(uint8)',
   'function allowance(address,address) view returns(uint256)','function approve(address,uint256) returns(bool)'];
 export const saleABI=['function gsAGR() view returns(address)','function settlement() view returns(address)',
   'function sponsor() view returns(address)','function endsAt() view returns(uint64)','function settleBy() view returns(uint64)',
-  'function totalRaised() view returns(uint256)','function HARD_CAP() view returns(uint256)','function SOFT_CAP() view returns(uint256)',
+  'function poolBps() view returns(uint256)','function totalRaised() view returns(uint256)','function HARD_CAP() view returns(uint256)','function SOFT_CAP() view returns(uint256)',
   'function rewardBudget() view returns(uint256)','function fundRewards()','function finalized() view returns(bool)','function finalize()'];
 export function units(raw,decimals) {
   const s=String(raw).trim();
@@ -18,10 +21,9 @@ export function units(raw,decimals) {
 }
 export function terms(input,now) {
   const pool=units(input.pool,2);
-  const days=Number(input.grace), deadline=saleEnd+days*86400;
-  if(pool>=10000n || !/^\d+$/.test(input.grace) || !Number.isSafeInteger(deadline) ||
-     days<1 || now>=saleEnd) throw Error('풀 배분율, 정산 유예 일수 또는 모집 마감 시각을 확인해 주세요.');
-  return [pool,deadline];
+  if(pool!==poolBps || (input.grace != null && String(input.grace)!=='0') ||
+     now>=saleEnd) throw Error('풀 배분율, 정산 기한 또는 모집 마감 시각을 확인해 주세요.');
+  return [pool,settlementDeadline];
 }
 export async function network(provider) {
   if((await provider.getNetwork()).chainId!==chainId)throw Error('TokenPocket에서 BOT 메인넷(677)을 선택해 주세요.');
@@ -43,12 +45,27 @@ export async function deployed(provider,hash,artifact,previousInitHashes=[],cons
 }
 export async function fundingPlan(who,provider,settle,saleAddr,now) {
   const sale=new ethers.Contract(saleAddr,saleABI,provider);
+  if(await sale.finalized())return {done:'ILO 정산이 완료됐습니다.'};
+  const [end,limit]=await Promise.all([sale.endsAt(),sale.settleBy()]);
+  if (limit===0n && now>=end && await sale.totalRaised()===0n)
+    return {label:'납입 0건으로 모집 마감',tx:await sale.finalize.populateTransaction()};
+  if (settle.interface.hasFunction('bindSale')) {
+    // The recovered transaction can refer to a fixed-price deployment predating this selector.
+    let linked;
+    try { linked=await settle.sale(); }
+    catch (error) { if (error.code!=='CALL_EXCEPTION' || error.data!=='0x') throw error; }
+    if (linked===ethers.ZeroAddress) {
+      if (await settle.inventorySponsor()!==who) throw Error('배포한 지갑에서 모집 계약을 연결하세요.');
+      return {label:'모집 계약 연결',tx:await settle.bindSale.populateTransaction(saleAddr)};
+    }
+    if (linked && linked!==saleAddr) throw Error('정산 계약에 연결된 모집 주소가 다릅니다.');
+  }
   if(await sale.sponsor()!==ethers.ZeroAddress) {
-    if(await sale.finalized())return {done:'ILO 정산이 완료됐습니다.'};
-    const [raised,soft,hard,end,limit]=await Promise.all([sale.totalRaised(),sale.SOFT_CAP(),sale.HARD_CAP(),sale.endsAt(),sale.settleBy()]);
-    if(raised>=soft && now<limit && (now>=end || raised===hard))
+    const [raised,soft,hard]=await Promise.all([sale.totalRaised(),sale.SOFT_CAP(),sale.HARD_CAP()]);
+    const expired=limit!==0n && now>=limit;
+    if(raised>=soft && !expired && (now>=end || raised===hard))
       return {label:'모집액 정산 및 유동성 풀 생성',tx:await sale.finalize.populateTransaction()};
-    return {done:now>=limit || (now>=end && raised<soft)?'모집이 종료되었습니다. 환불 가능 여부는 참여 화면에서 확인하세요.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
+    return {done:expired || (now>=end && raised<soft)?'모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
   }
   if(now>=await sale.endsAt())return {done:'모집이 마감되어 신규 담보 예치를 할 수 없습니다.'};
   const agr=new ethers.Contract(await settle.agr(),tokenABI,provider);

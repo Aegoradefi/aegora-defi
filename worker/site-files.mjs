@@ -11,6 +11,5 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
-  'whitepapers/Aegora_DeFi_Whitepaper_KO_v0.1.pdf','whitepapers/Aegora_Whitepaper_KO_v0.2.pdf',
-  'whitepapers/Aegora_Whitepaper_KO_v0.3.pdf','whitepapers/Aegora_Whitepaper_KO_v0.4.pdf','whitepapers/Aegora_Whitepaper_KO_v0.5.pdf','whitepapers/Aegora_Whitepaper_KO_v0.6.pdf','whitepapers/Aegora_Whitepaper_KO_v0.7.pdf'
+  'whitepapers/terms/index.html','whitepapers/Aegora_DeFi_Whitepaper_KO_v0.1.pdf'
 ];

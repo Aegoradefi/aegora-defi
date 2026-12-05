@@ -37,6 +37,15 @@ async function challenge(t,w){
   return {p,cookie,body:{nonce:p.nonce,signature:await w.signMessage(message(p))}};
 }
 
+test('previews bind wallet sessions to their own WalletAccess namespace', async () => {
+  const config = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
+  const binding = config.previews?.durable_objects?.bindings?.find(item => item.name === 'WALLET_ACCESS');
+  assert.ok(binding, 'Declare WALLET_ACCESS in previews.durable_objects.bindings');
+  assert.equal(binding.class_name, WalletAccess.name);
+  assert.equal(binding.script_name, undefined, 'The Preview must use its own Worker class');
+  assert.ok(config.migrations.some(step => step.new_sqlite_classes?.includes(binding.class_name)));
+});
+
 test('public introduction, dashboard and localized ILO are available',async()=>{
   const t=fixture();
   const home=await t.request('/');
@@ -106,4 +115,19 @@ test('BOT RWA signing page serves deployment bytecode only to its signed BOT ope
   assert.equal(signed.status,200);
   assert.match(signed.headers.get('Cache-Control'),/private, no-store/);
   assert.match((await signed.json()).bytecode,/^0x[0-9a-f]+$/);
+});
+
+test('current public terms are reachable and superseded documents stay unpublished',async()=>{
+  const t=fixture();
+  for (const path of ['/','/dashboard/','/rwa-launch/','/whitepapers/terms/','/ko/ilo/','/zh/ilo/','/ja/ilo/','/fr/ilo/','/ru/ilo/']) {
+    const response=await t.request(path);
+    assert.equal(response.status,200,path);
+    const html=await response.text();
+    assert.match(html,/class="[^"]*\binvestment-notice\b[^"]*"/,path);
+    assert.doesNotMatch(html,/환불|모집 실패|退款|返金|Aegora_Whitepaper_KO_v0\./iu,path);
+  }
+  for (const v of ['0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10']) {
+    const name='Aegora_Whitepaper';
+    assert.equal((await t.request('/whitepapers/'+name+'_KO_v'+v+'.pdf')).status,404);
+  }
 });

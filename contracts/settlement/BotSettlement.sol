@@ -12,22 +12,24 @@ import {DecemberOffering} from "../DecemberOffering.sol";
 import {BotNetwork} from "../BotNetwork.sol";
 
 import {IBotSettlement} from "../interfaces/IBotSettlement.sol";
+import {OfferingPrices, ISettlementSale} from "./OfferingPrices.sol";
 import {BotDepositOrder} from "./BotDepositOrder.sol";
 
 /// @notice Canonical AGR issuance funded by BOT USDT. A source-chain event carries no mint rights.
-contract BotSettlement is IBotSettlement, ReentrancyGuard {
+contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     IERC20 public constant USDT = IERC20(BotNetwork.USDT);
     address public immutable treasury;
     AGR public immutable agr;
     uint256 public constant USDT_UNIT = 1e6;
-    uint256 public constant usdtPerAgr = DecemberOffering.USDT_PER_AGR;
+    address public immutable inventorySponsor;
 
     mapping(address => mapping(bytes32 => bool)) public directDeposits;
     mapping(address => mapping(bytes32 => BotDepositOrder)) public bnbOrders;
 
     constructor() {
+        inventorySponsor = msg.sender;
         BotNetwork.requireBot();
         if (IERC20Metadata(BotNetwork.USDT).decimals() != 6) revert InvalidConfiguration();
         treasury = DecemberOffering.TREASURY;
@@ -50,13 +52,28 @@ contract BotSettlement is IBotSettlement, ReentrancyGuard {
         agr = token;
     }
 
+    function bindSale(ISettlementSale offering) external {
+        if (msg.sender != inventorySponsor) revert InvalidOffering();
+        _bindSale(offering, address(USDT), address(agr));
+    }
+
+    function _checkBuyer(address buyer) private view {
+        if (address(sale) == address(0)) revert InvalidOffering();
+        if (buyer == address(sale)) return;
+        if (sale.regularOpen()) {
+            if (sale.isMember(buyer)) return;
+        } else if (buyer == inventorySponsor && block.timestamp < DecemberOffering.END) return;
+        revert InvalidOffering();
+    }
+
     /// @inheritdoc IBotSettlement
     function quote(uint256 amount_) public view override returns (uint256) {
-        return Math.mulDiv(amount_, 1e9, usdtPerAgr);
+        return Math.mulDiv(amount_, 1e9, usdtPerAgr());
     }
 
     /// @inheritdoc IBotSettlement
     function depositDirect(bytes32 orderId_, uint256 amount_) external override nonReentrant {
+        _checkBuyer(msg.sender);
         if (directDeposits[msg.sender][orderId_]) revert DuplicateOrder();
         directDeposits[msg.sender][orderId_] = true;
         uint256 previousBalance = USDT.balanceOf(treasury);
@@ -69,6 +86,7 @@ contract BotSettlement is IBotSettlement, ReentrancyGuard {
         bytes32 orderId_,
         uint256 netUsdt_
     ) external override returns (address receiver) {
+        _checkBuyer(msg.sender);
         if (address(bnbOrders[msg.sender][orderId_]) != address(0)) revert DuplicateOrder();
         if (quote(netUsdt_) == 0) revert InvalidAmount();
         BotDepositOrder order = new BotDepositOrder(msg.sender, netUsdt_);
@@ -79,6 +97,7 @@ contract BotSettlement is IBotSettlement, ReentrancyGuard {
 
     /// @inheritdoc IBotSettlement
     function settleBnbOrder(address beneficiary_, bytes32 orderId_) external override nonReentrant {
+        _checkBuyer(beneficiary_);
         BotDepositOrder order = bnbOrders[beneficiary_][orderId_];
         if (address(order) == address(0)) revert UnknownOrder();
         uint256 previousBalance = USDT.balanceOf(treasury);

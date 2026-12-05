@@ -1,4 +1,14 @@
 {
-  "bot-usdt": {"sale": null, "gsAGR": null},
-  "pol-usdc": {"sale": null, "gsAGR": null}
+  "bot-usdt": {
+    "sale": null,
+    "gsAGR": null,
+    "vault": null,
+    "agr": null
+  },
+  "pol-usdc": {
+    "sale": null,
+    "gsAGR": null,
+    "vault": null,
+    "agr": null
+  }
 }

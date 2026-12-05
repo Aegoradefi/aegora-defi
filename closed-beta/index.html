@@ -1,14 +1,14 @@
 <!doctype html>
 <html class="aegora-brand" lang="ko">
 <head>
-  <meta name="aegora-release" content="ilo-v25">
+  <meta name="aegora-release" content="ilo-investment-terms-1">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#050d20">
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
   <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=25">
-  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/ilo.mjs"></script>
+  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/ilo.mjs"></script>
   <link rel="stylesheet" href="/invitation/invite.css"><script defer src="/invitation/invite.js"></script>
 <link rel="stylesheet" href="/introduction/brand.css?v=1"></head>
 <body>
@@ -25,31 +25,53 @@
   <div id="asset-panel" role="tabpanel" aria-labelledby="bot-usdt" tabindex="0">
   <div class="heading"><h2 id="network-name">BOT Chain · USDT</h2><span id="phase" class="badge" aria-live="polite">계약 확인 중</span></div>
   <p id="bnb-note" hidden>외부 입금 경로는 준비 중입니다. BOT 도착 확인 후 납입액을 반영할 예정입니다.</p>
-  <p id="ath-note" hidden>Polygon ATH 참여는 준비 중입니다.</p>
+  <div id="ath-note" hidden>
+    <p>1 ATH = 10 USDR</p>
+    <p>Polygon의 Aegis ATH를 납입하고 BOT 체인에서 USDR을 받는 방식입니다. 현재는 예상 수령량만 확인할 수 있습니다.</p>
+    <div class="fields">
+      <div><label for="ath-amount">ATH 수량</label><div class="amount"><input id="ath-amount" inputmode="decimal" autocomplete="off" placeholder="0.00" maxlength="32" aria-describedby="ath-error"><b>ATH</b></div></div>
+      <div><label for="ath-quote">예상 수령량</label><div class="quote"><output id="ath-quote" for="ath-amount">—</output><b>USDR</b></div></div>
+    </div>
+    <p id="ath-error" hidden>양수를 입력해 주세요. ATH 소수점 아래 일곱 자리까지 계산할 수 있습니다.</p>
+  </div>
   <div id="stable-form">
-  <div id="quote-offer">
-    <p class="intro"><b>24 USD = 2 AGR</b></p>
-    <p>일반 판매가는 1 AGR당 12 USD입니다. 납입 확인, AGR 배정·청구와 환불은 BOT에서 처리합니다.</p>
-    <p>모집 시작 예정 · <time datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC</time></p>
+  <p><span>모집 시작</span> · <time id="ilo-start" datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC</time></p>
+  <p class="intro"><span id="unit-price">24</span> <span data-unit>USDT</span> = <span id="lot-output">2 AGR</span></p>
+  <p id="regular-price-info">ILO 마감과 정산이 모두 끝나면 1 AGR당 12 <span data-unit>USDT</span>로 일반 판매가 열립니다.</p>
     <div id="friend-referrer" class="friend-ref" hidden><strong>초대한 지갑</strong><bdi dir="ltr"></bdi>
       <p>링크에 담긴 주소입니다. ILO 추천 등록은 모집 계약에서 별도로 확인합니다.</p></div>
     <p id="friend-invalid" class="friend-ref" hidden>초대 링크에 유효한 지갑 주소가 없습니다. 보낸 사람에게 링크를 다시 요청하세요.</p>
-    <p>성공 정산 후 직접 추천인은 BOT에서 인정한 ILO 납입액의 10%를 BOT USDT로 청구할 수 있습니다.</p>
-  </div>
-  <p>최소 납입액은 100 USDT입니다. 배분 기준은 12 USD당 금고 3 USD, 투자풀 9 USD입니다. 투자풀의 거래 유동성 배정 방식은 확정 후 안내합니다. 목표 미달이면 2027-02-05 00:00 UTC부터, 목표 충족 후 미정산이면 2028-01-31 00:00 UTC부터 환불을 청구할 수 있습니다.</p>
+  <section class="referrals" aria-labelledby="referral-title">
+    <h3 id="referral-title">추천인</h3>
+    <p id="referral-terms">납입액 기준 1~10대 추천수당은 순서대로 5%, 2%, 1%, 0.50%, 0.40%, 0.35%, 0.30%, 0.20%, 0.15%, 0.10%입니다. 등록된 상위 추천인이 정산 후 청구할 수 있습니다.</p>
+    <div id="registration" hidden><label for="referrer">초대 링크의 추천인</label>
+      <div class="amount"><input id="referrer" readonly></div>
+      <p>기존 회원의 초대 링크로 가입할 수 있습니다. 가입 후 추천인은 변경할 수 없습니다.</p></div>
+    <div id="my-referrals" hidden>
+      <p id="share-info">한 번 서명한 링크는 이 네트워크에서 여러 사람에게 공유할 수 있습니다.</p>
+      <label for="invite-link">내 초대 링크</label><div class="amount"><input id="invite-link" readonly></div>
+      <div class="actions"><button type="button" id="copy-invite">초대 링크 발급 및 복사</button></div>
+      <details><summary>추천 계보 보기</summary>
+        <p><b id="branch-address"></b></p>
+        <div class="actions"><button type="button" id="branch-up">직상위로</button><button type="button" id="branch-home">내 지갑으로</button></div>
+        <p>직추천 목록 <output id="child-count"></output></p>
+        <ol id="children"></ol><div class="actions">
+        <button type="button" id="children-prev" aria-label="이전">←</button>
+        <button type="button" id="children-next" aria-label="다음">→</button></div></details>
+    </div><p id="ref-note" role="status"></p>
+  </section>
   <details class="investment-policy"><summary>투자풀 운용 기준 · 담보 비율 확인 중</summary>
     <p>바이비트·바이낸스와 Polygon·BOT의 온체인 운용처에 분산할 계획입니다. 같은 기준일의 미회수 원금과 인출 가능한 예치금을 대조하고, 사업 담보는 선순위 채권과 처분 비용을 뺀 회수 가능액만 반영합니다. 중복 담보를 제외한 뒤 평가 기준일과 실측 담보 비율을 공개합니다.</p>
     <p>투자·회수·증액 중 한 가지라도 방법을 확인할 수 없는 시스템은 위험 대상으로 분류합니다.</p>
   </details>
-  <p id="sale-price" hidden class="intro">24 USD = 2 AGR</p>
   <div class="fields">
     <div><label for="amount">참여 금액</label><div class="amount"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="예: 120" maxlength="25"><b data-unit>USDT</b></div></div>
-    <div><span class="label">예상 배정량</span><div class="quote"><output id="quote" for="amount">—</output><b id="quote-token">AGR</b></div></div>
+    <div><span class="label">예상 배정량</span><div class="quote"><output id="quote" for="amount">—</output><b id="output-symbol">AGR</b></div></div>
   </div>
   <section id="vesting" class="vesting" aria-labelledby="vesting-title">
     <h3 id="vesting-title">AGR 지급 일정</h3>
     <dl class="ilo-allocations">
-      <div><dt>성공 정산 시 사용 가능 · 50%</dt><dd><output id="ilo-immediate">—</output> AGR</dd></div>
+      <div><dt>정산 시 사용 가능 · 50%</dt><dd><output id="ilo-immediate">—</output> AGR</dd></div>
       <div><dt>360일간 일일 해제량 증가 · 25%</dt><dd><output id="ilo-daily">—</output> AGR</dd></div>
       <div><dt>2년 뒤 일괄 해제 · 25%</dt><dd><output id="ilo-cliff">—</output> AGR</dd></div>
     </dl>
@@ -64,11 +86,31 @@
     </dl>
   </section>
   <p class="tp-line">참여 및 수령 지갑<b data-tp-address>연결 전</b></p><p class="tp-line" data-tp-status role="status"></p><dl id="terms" hidden></dl>
+  <p class="note investment-notice">투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.</p>
   <div class="actions"><button id="action" type="button" disabled>모집 준비 중</button></div>
   <p id="status" role="status" aria-live="polite">메인넷 모집 계약 연결을 기다리고 있습니다.</p><a id="tx" class="tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>
   <p class="detailp">토큰 사용 승인과 ILO 참여는 각각 지갑에서 서명합니다.</p>
-  <p id="sale-terms" class="note" hidden>최소 모집액 미달 또는 정산 기한 만료 시 납입한 자산으로 환불을 요청할 수 있습니다.</p>
-  </div></div>
+  <p id="settlement-terms" class="note">모집이 마감되거나 상한에 도달하면 실제 납입액으로 정산합니다. 최소 모집액과 별도 정산 기한은 없습니다.</p>
+  </div>
+  <details id="usdr" hidden>
+    <summary>USDR 발행 및 예치</summary>
+    <p>1 USDT 또는 1 USDC를 납입하면 해당 체인에서 1 USDR을 발행합니다.</p>
+
+    <p id="usdr-terms"></p>
+    <div class="fields">
+      <label>거래 선택<select id="usdr-op">
+        <option value="issue">USDR 발행</option><option value="stake">USDR 예치</option>
+        <option value="withdraw">예치 원금 출금</option><option value="claim">AGR 수령</option>
+        <option value="redeem">담보 자산으로 교환</option>
+      </select></label>
+      <label id="usdr-position-field" hidden>예치 번호<input type="number" min="1" step="1" id="usdr-position"></label>
+      <label>금액 <span id="usdr-unit"></span><input id="usdr-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"></label>
+    </div>
+    <p id="usdr-balances"></p><p id="usdr-net" aria-live="polite"></p>
+    <div class="actions"><button type="button" id="usdr-send" disabled>계약 확인 중</button></div>
+    <p id="usdr-status" role="status"></p>
+    <a id="usdr-tx" hidden target="_blank" rel="noopener noreferrer">거래 확인</a>
+  </details></div>
 </section>
 </main><footer>Aegora Protocol</footer>
 </body></html>
