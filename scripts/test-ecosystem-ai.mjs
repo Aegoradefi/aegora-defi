@@ -23,7 +23,7 @@ function setup() {
 }
 test('AI checks fee configuration, wallet authentication, origin and input before contacting Google',async()=>{
   const env=setup();
-  for (const [key,mode] of [['','test-agr'],['test-only','pending']]) {
+  for (const [key,mode] of [['','test-agr'],['test-only','pending'],['test-only','free']]) {
     const config={...env,GEMINI_API_KEY:key,AI_TRIAL_MODE:mode};
     assert.equal((await aiRoute(ask(payload()),config,session)).status,503);
   }
@@ -34,6 +34,8 @@ test('AI checks fee configuration, wallet authentication, origin and input befor
   assert.equal((await aiRoute(ask({...payload(),prompt:'  '}),env,session)).status,400);
   const info=await (await aiRoute(new Request(origin+'/api/ai/status'),env,async()=>null)).json();
   assert.equal(info.remaining,null);assert.equal(info.ready,true);assert.equal(info.mode,'test-agr');
+  assert.deepEqual(info.fee,{usdCents:10,agrPriceCents:1200,agrUnits:8333333});
+  assert.deepEqual(info.gpt.models.map(m=>[(info.fee.usdCents*10000)/m.input,(info.fee.usdCents*10000)/m.output]),[[50000,10000],[12500,2500]]);
   assert.ok(!JSON.stringify(info).includes('test-only'));
 });
 test('trial charges once per completed answer, including retry and simultaneous requests',async t=>{
@@ -53,8 +55,8 @@ test('trial charges once per completed answer, including retry and simultaneous 
   const call=body=>aiRoute(ask(body),env,session);
   const firstRequest=call(first);await waiting;
   assert.equal((await call(first)).status,409);resume();
-  assert.deepEqual(await (await firstRequest).json(),{answer:'반갑습니다',remaining:2});
-  assert.deepEqual(await (await call(first)).json(),{answer:'반갑습니다',remaining:2});
+  assert.deepEqual(await (await firstRequest).json(),{answer:'반갑습니다',remaining:2,trialBalanceCents:20,charged:{usdCents:10,agrPriceCents:1200,agrUnits:8333333}});
+  assert.deepEqual(await (await call(first)).json(),{answer:'반갑습니다',remaining:2,trialBalanceCents:20,charged:{usdCents:10,agrPriceCents:1200,agrUnits:8333333}});
   assert.equal(requests,1);
   assert.equal((await call({...first,prompt:'changed'})).status,409);
   fail=true;assert.equal((await call(payload())).status,502);

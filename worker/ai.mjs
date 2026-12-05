@@ -1,8 +1,19 @@
+import {answerFee,gptReference} from './ai-pricing.mjs';
 import {askGemini} from './gemini.mjs';
 
 const languages = {ko:'Korean',en:'English',zh:'Chinese',ja:'Japanese',fr:'French',ru:'Russian'};
 const dayMs = 86400000;
 const dailyWalletAllowance = 3;
+const dailyTrialCents = dailyWalletAllowance*answerFee.usdCents;
+
+function trialBalance(wallet) {
+  // Entries created before USD metering only recorded the number of answers.
+  return wallet?.trialBalanceCents ?? Math.max(0,dailyTrialCents-(wallet?.used||0)*answerFee.usdCents);
+}
+function available(wallet) {
+  const trialBalanceCents=trialBalance(wallet);
+  return {remaining:Math.floor(trialBalanceCents/answerFee.usdCents),trialBalanceCents};
+}
 const dailyServiceLimit = 100;
 const response = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 const failure = (error,status) => response({error},status);
@@ -16,10 +27,9 @@ export class AiTrial {
     const receiptKey = walletKey+':'+id;
     const storage = this.storage;
     const now = Date.now();
-    const remaining = used => dailyWalletAllowance-used;
     if (!id) {
       const wallet=await storage.get(walletKey);
-      return response({remaining:remaining(wallet?.used||0)});
+      return response(available(wallet));
     }
     const fingerprint = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(language+'\n'+prompt));
     const digest = Array.from(new Uint8Array(fingerprint),n=>n.toString(16).padStart(2,'0')).join('');
@@ -29,11 +39,11 @@ export class AiTrial {
       const receipt = await tx.get(receiptKey);
       if (receipt) {
         if (receipt.digest!==digest) return {error:'conflict',status:409};
-        return {answer:receipt.answer,remaining:remaining(wallet.used)};
+        return {answer:receipt.answer,charged:receipt.charged??null,...available(wallet)};
       }
       if (Math.floor(now/dayMs)!==day) return {error:'expired',status:409};
       if (wallet.pending?.until>now) return {error:'busy',status:409};
-      if (remaining(wallet.used)<=0) return {error:'limit',status:429};
+      if (trialBalance(wallet)<answerFee.usdCents) return {error:'limit',status:429};
       const attempts=await tx.get('attempts')||0;
       if (attempts>=dailyServiceLimit) return {error:'capacity',status:429};
       await tx.put('attempts',attempts+1);
@@ -51,11 +61,12 @@ export class AiTrial {
       if (wallet?.pending?.token!==token) return failure('expired',409);
       delete wallet.pending;
       if (answer) {
+        wallet.trialBalanceCents=trialBalance(wallet)-answerFee.usdCents;
         wallet.used+=1;
-        await tx.put(receiptKey,{digest,answer});
+        await tx.put(receiptKey,{digest,answer,charged:answerFee});
       }
       await tx.put(walletKey,wallet);
-      return answer ? response({answer,remaining:remaining(wallet.used)}) : failure('provider',502);
+      return answer ? response({answer,charged:answerFee,...available(wallet)}) : failure('provider',502);
     });
   }
   async alarm() { await this.storage.deleteAll(); }
@@ -67,17 +78,17 @@ export async function aiRoute(req,env,readSession) {
   if ((status && req.method!=='GET') || (!status && req.method!=='POST')) return failure('method',405);
   if (!status && (req.headers.get('Origin')!==url.origin || req.headers.get('Content-Type')?.split(';')[0]!=='application/json')) return failure('origin',403);
   const mode=env.AI_TRIAL_MODE || 'pending';
-  const ready=Boolean(env.GEMINI_API_KEY) && ['test-agr','free'].includes(mode);
+  const ready=Boolean(env.GEMINI_API_KEY) && mode==='test-agr';
   const day=Math.floor(Date.now()/dayMs);
   const session=await readSession(req,env);
   const ledger = index=>env.AI_TRIAL.get(env.AI_TRIAL.idFromName(String(index)));
   if (status) {
-    let remaining=null;
-    if (session) {
+    let balance={remaining:null,trialBalanceCents:null};
+    if (session && mode==='test-agr') {
       const info=await ledger(day).fetch('https://internal/balance',{method:'POST',body:JSON.stringify({address:session.address})});
-      remaining=(await info.json()).remaining;
+      balance=await info.json();
     }
-    return response({ready,mode,address:session?.address||null,day,remaining});
+    return response({ready,mode,fee:answerFee,gpt:gptReference,address:session?.address||null,day,...balance});
   }
   if (!ready) return failure('unavailable',503);
   if (!session) return failure('wallet',401);

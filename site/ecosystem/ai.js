@@ -21,11 +21,37 @@ window.AegoraAI = (() => {
     send.disabled=busy || !state?.ready || !state.address || state.address!==window.AegoraAccount?.address ||
       state.remaining<=0 || !byId('ai-question').value.trim();
   }
+  const format = (value, digits=0) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:digits}).format(value);
+  const usd = cents => new Intl.NumberFormat(document.documentElement.lang,{style:'currency',currency:'USD'}).format(cents/100);
+  function estimate() {
+    if (!state?.gpt) return;
+    const model=state.gpt.models.find(item=>item.name===byId('ai-model').value);
+    const field=byId('ai-input-tokens');
+    const budget=state.fee.usdCents*10000; // USD in millionths.
+    const tokens=field.valueAsNumber;
+    const valid=Number.isSafeInteger(tokens) && tokens>=0;
+    const left=budget-tokens*model.input;
+    field.setAttribute('aria-invalid',String(!valid || left<0));
+    byId('ai-output-tokens').textContent=!valid ? '—' : left<0 ? tr('입력만으로 예산 초과') : format(Math.floor(left/model.output));
+    byId('ai-rates').textContent=state.gpt.asOf+' · '+tr('100만 토큰당')+' '+tr('입력')+' '+usd(model.input*100)+' / '+tr('출력')+' '+usd(model.output*100);
+  }
+  function showPricing() {
+    if (!state?.fee) return;
+    const fee=state.fee;
+    byId('ai-fee').textContent=tr('답변 1건당')+' '+usd(fee.usdCents)+' ≈ '+format(fee.agrUnits/1e9,9)+' AGR · '+
+      tr('일반 판매 기준가')+' 1 AGR = '+usd(fee.agrPriceCents);
+    if (state.gpt?.models?.length) {
+      byId('ai-model').replaceChildren(...state.gpt.models.map(model=>new Option(model.name,model.name)));
+      byId('ai-token-reference').hidden=false;
+      estimate();
+    }
+  }
   function terms() {
     if (!byId('ai-terms')) return;
-    const label=tr(state?.mode==='test-agr' ? '하루 테스트 AGR 3개 · 답변 1건당 테스트 AGR 1개' :
-      state?.mode==='free' ? '테스트 기간 무료 · 지갑당 하루 3회' : '테스트 이용 조건 준비 중');
-    byId('ai-terms').textContent=state?.remaining!=null ? label+' · '+tr('오늘 남은 횟수')+' '+state.remaining : label;
+    const label=tr(state?.mode==='test-agr' ? '테스트 잔액에서 답변을 받을 때 차감합니다.' :
+      '테스트 이용 조건 준비 중');
+    byId('ai-terms').textContent=state?.trialBalanceCents!=null ?
+      label+' · '+tr('테스트 잔액')+' '+usd(state.trialBalanceCents)+' · '+tr('오늘 남은 횟수')+' '+state.remaining : label;
   }
   async function mount() {
     const panel=byId('ai-panel');
@@ -39,7 +65,7 @@ window.AegoraAI = (() => {
       if (!res.ok) throw Error();
       const data=await res.json();
       if (turn!==generation || !panel.isConnected) return;
-      state=data;
+      state=data;showPricing();
       status(!data.ready ? messages.unavailable : !data.address || data.address!==window.AegoraAccount?.address ? messages.wallet :
         data.remaining===0 ? messages.limit : '');
     } catch { if (turn===generation) status(messages.unavailable); }
@@ -66,7 +92,7 @@ window.AegoraAI = (() => {
         if (data.error==='limit') state.remaining=0;
         status(messages[data.error]||messages.provider);return;
       }
-      state.remaining=data.remaining;pending=null;
+      state.remaining=data.remaining;state.trialBalanceCents=data.trialBalanceCents;pending=null;
       byId('ai-reply').textContent=data.answer;status('');
     } catch { if (turn===generation) status(messages.provider); }
     finally {
@@ -75,7 +101,11 @@ window.AegoraAI = (() => {
       terms();update();
     }
   }
-  document.addEventListener('input',e=>{if(e.target.id==='ai-question')update();});
+  document.addEventListener('input',e=>{
+    if(e.target.id==='ai-question')update();
+    if(e.target.id==='ai-input-tokens')estimate();
+  });
+  document.addEventListener('change',e=>{if(e.target.id==='ai-model')estimate();});
   document.addEventListener('click',e=>{if(e.target.closest('#ai-send'))void send();});
   window.addEventListener('aegora:account',()=>{pending=null;if (byId('ai-panel'))void mount();});
   return {mount};
