@@ -111,7 +111,7 @@ const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-s
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
-  if (path==='/api/ai/status' || path==='/api/ai/ask') return aiRoute(req,env,readSession);
+  if (path==='/api/ai/status' || path==='/api/ai/ask' || path==='/api/ai/payment') return aiRoute(req,env,readSession);
   if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
   if (path === '/operator/rwa-launch.json' || path === '/ilo-launch/artifacts.json') {
     if (!['GET','HEAD'].includes(req.method)) return json(null,405);
