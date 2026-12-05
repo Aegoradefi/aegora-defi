@@ -97,7 +97,7 @@ function header(k){
 const root=k.split('/')[0];
 const nav=(key)=>{
   const selected=k===key;
-  return '<a href="#'+key+'" class="nav '+(selected||root===key?'on':'')+'" '+(selected?'aria-current="page"':'')+'>'+icon(key)+pages[key]+'</a>';
+  return '<a href="'+(beta?.panels?.[key]?.href || '#'+key)+'" class="nav '+(selected||root===key?'on':'')+'" '+(selected?'aria-current="page"':'')+'>'+icon(key)+pages[key]+'</a>';
 };
 function catalogNav(key){
   const categories=Object.keys(beta.catalogs[key].categories);

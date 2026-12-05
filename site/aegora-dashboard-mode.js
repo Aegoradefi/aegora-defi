@@ -1,5 +1,9 @@
 'use strict';
 const dashboardCatalogs = {
+  tokenomics: {
+    title:'토크노믹스', icon:'coins', intro:'토큰별 이율과 지급 방식을 확인하세요.', navLabel:'토크노믹스 카테고리',
+    categories: {aegora:{title:'Aegora',icon:'portfolio',intro:'USDR 보유 이자와 AGR 기간별 보상',href:'/tokenomics/aegora/'}}
+  },
   rwa: {
     title:'RWA', icon:'realAssets', intro:'실물자산을 분야별로 살펴보세요.',
     navLabel:'RWA 카테고리', listTitle:'등록 자산', empty:'이 카테고리에 등록된 자산이 없습니다.',
@@ -141,13 +145,14 @@ function catalogScreen(key) {
   const terms = root === 'rwa' ? rwaLockupScreen() : '';
   if (!slug) {
     const cards = entries.map(([id,category]) =>
-      '<a class="catalog-card" href="#'+root+'/'+id+'"><span class="catalog-symbol">'+icon(category.icon)+'</span>'+
+      '<a class="catalog-card" href="'+(category.href || '#'+root+'/'+id)+'"><span class="catalog-symbol">'+icon(category.icon)+'</span>'+
       '<span class="catalog-copy"><strong>'+category.title+'</strong><small>'+category.intro+'</small></span>'+
       icon('right')+'</a>');
     return '<nav class="catalog-cards" aria-label="'+catalog.navLabel+'">'+cards.join('')+'</nav>'+terms;
   }
   const links = entries.map(([id,category]) =>
     '<a href="#'+root+'/'+id+'"'+(slug===id ? ' aria-current="page"' : '')+'>'+category.title+'</a>');
+  if (catalog.categories[slug].href) return '<a class="catalog-card" href="'+catalog.categories[slug].href+'">'+catalog.categories[slug].intro+' 보기</a>';
   const groups = catalog.categories[slug].groups;
   const list = groups
     ? '<div class="finance-groups">'+groups.map(financeGroup).join('')+'</div>'
