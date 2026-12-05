@@ -13,5 +13,6 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
+  'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf','whitepapers/Aegora_DeFi_Whitepaper_KO_v0.1.pdf'
 ];

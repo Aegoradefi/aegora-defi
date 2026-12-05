@@ -3,7 +3,7 @@ const path = require('node:path');
 const solc = require('solc');
 const root=path.resolve(__dirname,'../..');
 const entries={'BotSettlement':'contracts/settlement/BotSettlement.sol','ClosedBetaLaunch':'contracts/ClosedBetaLaunch.sol'};
-const usdrEntries = {OperatingTerms:'contracts/usdr/OperatingTerms.sol',USDRVault:'contracts/usdr/USDRVault.sol',USDREpochTerms:'contracts/usdr/USDREpochTerms.sol'};
+const usdrEntries = {OperatingCashSettlement:'contracts/settlement/OperatingCashSettlement.sol',OperatingTerms:'contracts/usdr/OperatingTerms.sol',USDRVault:'contracts/usdr/USDRVault.sol',USDREpochTerms:'contracts/usdr/USDREpochTerms.sol'};
 function compile(polygon = false, usdr = false) {
   const selected = usdr ? usdrEntries : polygon ? {
     PolygonInventorySettlement:'contracts/settlement/PolygonInventorySettlement.sol',

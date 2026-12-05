@@ -103,6 +103,7 @@ test('BOT RWA signing page serves deployment bytecode only to its signed BOT ope
   const t=fixture();
   assert.equal((await t.request('/rwa-launch/')).status,200);
   const path='/operator/rwa-launch.json';
+  assert.equal((await t.request('/settlement/contract.json')).status,403);
   assert.equal((await t.request(path)).status,403);
   const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C', key='c'.repeat(64);
   const headers={Cookie:'__Host-aegora_session='+key};
@@ -142,4 +143,13 @@ test('current public terms are reachable and superseded documents stay unpublish
     const name='Aegora_Whitepaper';
     assert.equal((await t.request('/whitepapers/'+name+'_KO_v'+v+'.pdf')).status,404);
   }
+});
+
+test('settlement is readable before deployment and registration requires the signed BOT operator', async()=>{
+  const t=fixture();
+  const state=await t.request('/api/operating-settlement/status');
+  assert.equal(state.status,200);assert.equal((await state.json()).status,'awaiting_deployment');
+  assert.equal((await t.request('/api/operating-settlement/status?after=xyz')).status,400);
+  assert.equal((await t.request('/api/operating-settlement/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'})).status,403);
+  assert.equal((await t.request('/settlement/')).status,200);
 });

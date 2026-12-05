@@ -1,3 +1,4 @@
+import {settlementRoute} from './operating-settlement.mjs';
 import {aiRoute} from './ai.mjs';
 export {AiTrial} from './ai.mjs';
 import {sharedDashboardFiles,siteFiles} from './site-files.mjs';
@@ -29,6 +30,17 @@ export class WalletAccess {
   constructor(ctx){ this.storage=ctx.storage; }
   async fetch(req) {
     const op=new URL(req.url).pathname;
+    if(op==='/settlement/read')return json(await this.storage.get('settlement') || null);
+    if(op==='/settlement/register') {
+      const entry=await req.json();
+      const accepted=await this.storage.transaction(async tx=>{
+        const registered=await tx.get('settlement');
+        if(registered)return registered.deploymentTx===entry.deploymentTx;
+        await tx.put('settlement',entry);
+        return true;
+      });
+      return accepted?json(entry):json({error:'already_registered'},409);
+    }
     if(op==='/put') {
       const data=await req.json();
       await this.storage.put('record',data);
@@ -105,15 +117,16 @@ async function auth(req,env,url) {
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
   '/ilo-launch/','/ilo-launch/index.html','/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
-  '/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
+  '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if (path==='/api/operating-settlement/status'||path==='/api/operating-settlement/register') return settlementRoute(req,env,readSession);
   if (path==='/api/ai/status' || path==='/api/ai/ask' || path==='/api/ai/payment') return aiRoute(req,env,readSession);
   if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
-  if (path === '/operator/rwa-launch.json' || path === '/ilo-launch/artifacts.json') {
+  if (path === '/operator/rwa-launch.json' || path === '/ilo-launch/artifacts.json' || path === '/settlement/contract.json') {
     if (!['GET','HEAD'].includes(req.method)) return json(null,405);
     const session = await readSession(req,env);
     if (session?.origin !== url.origin || session.chainId !== '677' ||
