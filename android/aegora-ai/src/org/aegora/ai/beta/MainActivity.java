@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.view.Gravity;
 import android.widget.*;
 import org.json.*;
 import javax.net.ssl.HttpsURLConnection;
@@ -35,26 +36,66 @@ public final class MainActivity extends Activity {
   LinearLayout bar=row();ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.logo);bar.addView(logo,new LinearLayout.LayoutParams(dp(36),dp(36)));
   TextView brand=text("aegora",24,light,true);brand.setPadding(dp(8),0,0,0);bar.addView(brand,new LinearLayout.LayoutParams(0,dp(46),1));brand.setGravity(17|3);
   Button key=button("Gemini 설정",false);bar.addView(key,new LinearLayout.LayoutParams(-2,dp(46)));key.setOnClickListener(v->settings());
-  add(page,bar,0);add(page,text("Aegora AI  /  BETA 0.1",12,accent,true),26);
-  add(page,text("아고라에 대해\n무엇이 궁금한가요?",32,light,true),6);
-  add(page,text("참여 조건과 자산 구조를 살펴보고, 필요하면 Gemini에 직접 물어볼 수 있어요.",15,muted,false),12);
-  mode=text("●  오프라인 기본 안내",13,accent,true);add(page,mode,18);
-  for(int i=0;i<AegoraGuide.FAQ.length;i+=2){
-   LinearLayout group=row();for(int j=i;j<i+2&&j<AegoraGuide.FAQ.length;j++){
-    final String[] faq=AegoraGuide.FAQ[j];Button b=button(faq[0],false);
-    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(48),1);p.rightMargin=(j==i&&j+1<AegoraGuide.FAQ.length)?dp(7):0;group.addView(b,p);
-    b.setOnClickListener(v->showAnswer(faq[0],faq[1],"기본 안내"));
-   }add(page,group,6);
+  add(page,bar,0);add(page,text("Aegora AI  /  BETA 0.2.1",12,accent,true),20);
+  add(page,text("아고라 이용 안내와 AI",30,light,true),6);
+  add(page,text("인터넷 없이 매뉴얼을 읽고, 궁금한 점은 AI에게 물어보세요.",15,muted,false),10);
+  LinearLayout sections=row();
+  Button manualJump=button("이용 매뉴얼",true);
+  Button aiJump=button("AI에게 질문",false);
+  LinearLayout.LayoutParams navA=new LinearLayout.LayoutParams(0,dp(48),1);
+  navA.rightMargin=dp(8);
+  sections.addView(manualJump,navA);
+  sections.addView(aiJump,new LinearLayout.LayoutParams(0,dp(48),1));
+  add(page,sections,16);
+  TextView manualHeader=text("이용 매뉴얼",23,light,true);
+  add(page,manualHeader,22);
+  add(page,text("읽을 항목을 선택하세요. 인터넷 연결 없이 열립니다.",13,muted,false),4);
+  for(final String[] entry:AegoraGuide.MANUAL){
+    Button chapter=button(entry[0],false);chapter.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+    add(page,chapter,6);
+    chapter.setOnClickListener(v->new AlertDialog.Builder(this).setTitle(entry[0])
+      .setMessage(entry[1]).setPositiveButton("닫기",null).show());
   }
+  TextView aiHeader=text("AI에게 질문",23,light,true);
+  add(page,aiHeader,26);
+  add(page,text("기본 안내에서 검색하거나, Gemini를 연결해 요약·번역·질문을 요청할 수 있어요.",13,muted,false),4);
+  mode=text("●  오프라인 기본 안내",13,accent,true);add(page,mode,8);
+  manualJump.setOnClickListener(v->jumpTo(manualHeader));
+  aiJump.setOnClickListener(v->jumpTo(aiHeader));
   thread=new LinearLayout(this);thread.setOrientation(LinearLayout.VERTICAL);add(page,thread,10);
   input=new EditText(this);input.setTextColor(light);input.setHintTextColor(muted);input.setHint("질문을 입력하세요");input.setSingleLine(false);input.setMinLines(2);
   input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
   input.setPadding(dp(14),dp(10),dp(14),dp(10));input.setBackground(card(panel,line));input.setSaveEnabled(false);if(android.os.Build.VERSION.SDK_INT>=26)input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);add(page,input,8);
   local=button("기본 안내에서 찾기",true);add(page,local,8);local.setOnClickListener(v->{String q=getQuestion();if(q!=null)showAnswer(q,AegoraGuide.answer(q),"기본 안내");});
   ai=button("Gemini에 질문 보내기",false);add(page,ai,8);ai.setOnClickListener(v->ask());
-  add(page,text("Gemini는 선택 기능이에요. 비밀번호, 복구 구문, 개인키, 지갑 주소를 질문에 넣지 마세요. 이 베타는 지갑 연결, 송금, AGR 차감을 지원하지 않아요.",12,muted,false),12);
-  Button docs=button("공식 백서 열기",false);add(page,docs,14);docs.setOnClickListener(v->open("https://aegora-defi.com/whitepapers/terms/"));
+  add(page,text("Gemini는 선택 기능이에요. 비밀번호, 복구 구문, 개인키, 지갑 주소를 질문에 넣지 마세요. 이 앱은 직접 서명·송금하거나 AGR을 차감하지 않아요.",12,muted,false),12);
+  add(page,text("공식 자료 및 외부 지갑",18,light,true),24);
+  Button docs=button("공식 백서 열기",false);add(page,docs,8);docs.setOnClickListener(v->open("https://aegora-defi.com/whitepapers/terms/"));
   Button site=button("아고라 홈페이지 열기",false);add(page,site,7);site.setOnClickListener(v->open("https://aegora-defi.com/"));
+  Button dapp=button("TokenPocket에서 아고라 DApp 열기",false);
+  add(page,dapp,7);dapp.setOnClickListener(v->chooseDapp());
+  add(page,text("지갑이 필요할 때만 사용하세요. 지갑 개인키와 복구 구문은 앱에서 받거나 저장하지 않습니다.",12,muted,false),6);
+ }
+ private void jumpTo(View heading){scroll.post(()->scroll.smoothScrollTo(0,heading.getTop()));}
+ private void chooseDapp(){
+  final DappLauncher.Page[] pages=DappLauncher.Page.values();
+  final String[] choices=new String[pages.length];
+  for(int i=0;i<pages.length;i++)choices[i]=pages[i].label;
+  new AlertDialog.Builder(this).setTitle("TokenPocket에서 열 페이지")
+   .setItems(choices,(dialog,index)->openInTokenPocket(pages[index]))
+   .setNegativeButton("취소",null).show();
+ }
+ private void openInTokenPocket(DappLauncher.Page chosen){
+  Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(DappLauncher.tokenPocketLink(chosen)));
+  intent.addCategory(Intent.CATEGORY_BROWSABLE);
+  intent.setPackage(DappLauncher.TOKENPOCKET_PACKAGE);
+  try{startActivity(intent);}
+  catch(ActivityNotFoundException|SecurityException unavailable){
+    new AlertDialog.Builder(this).setTitle("TokenPocket을 열 수 없어요")
+     .setMessage("TokenPocket이 설치되어 있는지 확인하세요. 일반 브라우저로 열면 페이지는 볼 수 있지만, 이 앱에서 지갑을 연결하거나 서명할 수는 없어요.")
+     .setPositiveButton("일반 브라우저로 보기",(dialog,which)->open(chosen.url))
+     .setNegativeButton("취소",null).show();
+  }
  }
  private void settings(){
   EditText k=new EditText(this);k.setHint("Gemini API 키");k.setSingleLine(true);k.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);k.setSaveEnabled(false);if(android.os.Build.VERSION.SDK_INT>=26)k.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);

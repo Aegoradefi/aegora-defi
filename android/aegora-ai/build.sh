@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 B="${BUILD_TOOLS:?Set path to Android build-tools}"
 P="${ANDROID_JAR:?Set path to Android platform android.jar}"
-out="${1:-$PWD/aegora-ai-beta-v0.1.0.apk}"
+out="${1:-$PWD/aegora-ai-beta-v0.2.1.apk}"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/gen" "$scratch/classes" "$scratch/dex"
