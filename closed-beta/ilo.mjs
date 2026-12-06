@@ -1,4 +1,4 @@
-import {athGrossValue, readSale, phase, decision, inviteFrom, inviteLink, signInvite, pageSize} from './sale.mjs';
+import {athGrossValue, readSale, phase, decision, inviteFrom, pageSize} from './sale.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -285,37 +285,8 @@ action.onclick=async()=>{
   finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
 };
 amount.addEventListener('input',paint);
-el('copy-invite').onclick=async()=>{
-  if (busy || !loaded?.inviteOnly || !loaded.member?.level) return;
-  const who=account, tag=sessionVersion, registry=loaded.registry;
-  busy=true; paint();
-  try {
-    if (!shareLink) {
-      const signer=await (await wallet()).getSigner(who);
-      assertSession(who,tag);
-      const signature=await signInvite(signer,chain.id,registry.target,who);
-      assertSession(who,tag);
-      if (!await registry.validInvite(who,signature)) throw Error('추천인 서명을 확인할 수 없습니다.');
-      assertSession(who,tag);
-      shareLink=inviteLink(location.href,selected,who,signature);
-    }
-    const field=el('invite-link'); field.value=shareLink;
-    try {
-      await navigator.clipboard.writeText(shareLink);
-      if (tag===sessionVersion) el('ref-note').textContent='링크를 복사했습니다.';
-    } catch {
-      if (tag===sessionVersion) { field.select(); el('ref-note').textContent='초대 링크를 선택해 복사하세요.'; }
-    }
-  } catch(err) {
-    if (tag===sessionVersion) status(err.shortMessage || err.message);
-  } finally {
-    busy=false;
-    if (tag!==sessionVersion) await refresh();
-    else {
-      const feedback=el('ref-note').textContent;
-      paint(); el('ref-note').textContent=feedback;
-    }
-  }
+el('copy-invite').onclick=()=>{
+  if(!busy && loaded?.member?.level)location.assign('/membership/');
 };
 function movePage(step) {
   if (busy || !loaded?.member?.level) return;

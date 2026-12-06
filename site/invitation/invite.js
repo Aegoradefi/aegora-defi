@@ -16,14 +16,27 @@
     return { inviter, invalid: refs.length > 0 && !inviter };
   }
 
-  function myLink() {
-    const owner = address(window.AegoraAccount?.address);
-    if (!owner) return '';
-    const url = new URL('/dashboard/', location.origin);
-    url.searchParams.set('ref', owner);
+  let issuedFor='',lookup=0;
+  function myLink(){
+    const owner=address(window.AegoraAccount?.address);
+    if(!owner || owner!==issuedFor)return '';
+    const url=new URL('/membership/',location.origin);
+    url.searchParams.set('ref',owner);
     return url.href;
   }
-
+  async function loadIssued(){
+    const tag=++lookup,owner=address(window.AegoraAccount?.address);
+    issuedFor='';
+    paint();
+    if(!owner || !document.getElementById('invite-panel'))return;
+    try{
+      const state=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:'{}'});
+      if(!state.ok)return;
+      const data=await state.json();
+      if(tag===lookup && data.address===owner && data.canIssue && data.issued)issuedFor=owner;
+    }catch{}finally{if(tag===lookup)paint();}
+  }
   function paint() {
     const root = document.getElementById('invite-panel');
     if (!root) return;
@@ -111,7 +124,7 @@
       anchor.removeAttribute('data-invite-ilo');
     });
     carryRef();
-    paint();
+    void loadIssued();
   }
 
   window.AegoraInvite = Object.freeze({sync});

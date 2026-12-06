@@ -46,22 +46,20 @@ test('previews bind wallet sessions to their own WalletAccess namespace', async 
   assert.ok(config.migrations.some(step => step.new_sqlite_classes?.includes(binding.class_name)));
 });
 
-test('public introduction, dashboard and localized ILO are available',async()=>{
+test('public introduction, signup and gated member entry points',async()=>{
   const t=fixture();
   const home=await t.request('/');
   assert.equal(home.status,200);
   assert.match(await home.text(),/href="\/dashboard\/"/);
-  const dashboard=await t.request('/dashboard/');
-  assert.equal(dashboard.status,200);
-  const dashboardHtml=await dashboard.text();
-  assert.match(dashboardHtml,/id="invite-content"/);
-  assert.doesNotMatch(dashboardHtml,/data-show-lab|src="\/(?:lab|scenarios)\.js/);
-  for(const path of ['/fr/ilo/','/ko/','/ilo/','/ru/index.html']){
-    const response=await t.request(path);
-    assert.equal(response.status,200);
-    assert.match(await response.text(),/id="ilo-title"/);
+  for(const path of ['/dashboard/','/fr/ilo/','/ko/','/ilo/','/ru/index.html','/settlement/','/rwa-launch/']){
+    const response=await t.request(path+'?ref=bad');
+    assert.equal(response.status,303);
+    const dest=new URL(response.headers.get('Location'),origin);
+    assert.equal(dest.pathname,'/membership/');
+    assert.equal(dest.searchParams.get('ref'),'bad');
     assert.match(response.headers.get('Cache-Control'),/no-store/);
   }
+  assert.match(await (await t.request('/membership/')).text(),/추천인 확인 후 가입/);
   const before=t.calls.length;
   for(const path of ['/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
     '/l/ko/app.js','/lab.js','/scenarios.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){
@@ -101,7 +99,7 @@ test('an invalid signature never grants access; private resources stay unavailab
 
 test('BOT RWA signing page serves deployment bytecode only to its signed BOT operator',async()=>{
   const t=fixture();
-  assert.equal((await t.request('/rwa-launch/')).status,200);
+  assert.equal((await t.request('/rwa-launch/')).status,303);
   const path='/operator/rwa-launch.json';
   assert.equal((await t.request('/settlement/contract.json')).status,403);
   assert.equal((await t.request(path)).status,403);
@@ -132,7 +130,7 @@ test('BOT RWA signing page serves deployment bytecode only to its signed BOT ope
 
 test('current public terms are reachable and superseded documents stay unpublished',async()=>{
   const t=fixture();
-  for (const path of ['/','/dashboard/','/rwa-launch/','/whitepapers/terms/','/ko/ilo/','/zh/ilo/','/ja/ilo/','/fr/ilo/','/ru/ilo/']) {
+  for (const path of ['/','/whitepapers/terms/']) {
     const response=await t.request(path);
     assert.equal(response.status,200,path);
     const html=await response.text();
@@ -151,7 +149,7 @@ test('settlement is readable before deployment and registration requires the sig
   assert.equal(state.status,200);assert.equal((await state.json()).status,'awaiting_deployment');
   assert.equal((await t.request('/api/operating-settlement/status?after=xyz')).status,400);
   assert.equal((await t.request('/api/operating-settlement/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'})).status,403);
-  assert.equal((await t.request('/settlement/')).status,200);
+  assert.equal((await t.request('/settlement/')).status,303);
 });
 
 test('only the BOT deployment signer can read the operator page and its release resources',async()=>{
@@ -162,7 +160,7 @@ test('only the BOT deployment signer can read the operator page and its release 
   const gate=await t.request('/ilo-access/');
   assert.match(await gate.clone().text(),/운영 지갑 인증/);
   assert.doesNotMatch(await gate.text(),/AGR 정산 계약|id="review"|id="operating"/);
-  for(const shared of ['/ilo-access/login.mjs','/ilo-access/wallet.mjs','/bot.mjs','/operator.css','/settlement/'])
+  for(const shared of ['/ilo-access/login.mjs','/ilo-access/wallet.mjs','/bot.mjs','/operator.css'])
     assert.equal((await t.request(shared)).status,200,shared);
   for(const [address,chainId,expiry,allowed] of [
     [null,'677',0,false],

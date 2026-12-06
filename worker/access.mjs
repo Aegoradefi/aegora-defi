@@ -1,3 +1,5 @@
+import {referralsRoute,admitted} from './referrals.mjs';
+import {hasStake} from './referral-stake.mjs';
 import {operator,chainId} from '../closed-beta/bot.mjs';
 import {settlementRoute} from './operating-settlement.mjs';
 import {aiRoute} from './ai.mjs';
@@ -31,6 +33,18 @@ export class WalletAccess {
   constructor(ctx){ this.storage=ctx.storage; }
   async fetch(req) {
     const op=new URL(req.url).pathname;
+    if(op==='/referrals/invite'){
+      if(req.method==='POST'){
+        const signature=await req.json();
+        return json(await this.storage.transaction(async tx=>{
+          const current=await tx.get('iloInvite');
+          if(current)return current;
+          await tx.put('iloInvite',signature);
+          return signature;
+        }));
+      }
+      return json(await this.storage.get('iloInvite') || null);
+    }
     if(op==='/settlement/read')return json(await this.storage.get('settlement') || null);
     if(op==='/settlement/register') {
       const entry=await req.json();
@@ -67,7 +81,7 @@ async function signed(p,sig) {
   if(typeof sig!=='string'||!ethers.isHexString(sig)||sig.length>16386)return false;
   const text=message(p);
   // ERC-1271 authority must be looked up on the signed chain using a server-chosen RPC.
-  try { if(ethers.verifyMessage(text,sig)===p.address)return true; } catch {}
+  try { if(ethers.verifyMessage(text,sig)===p.address)return 'owner-key'; } catch {}
   const rpc=chainRPC[p.chainId];
   if(!rpc)return false;
   const data=contractABI.encodeFunctionData('isValidSignature',[ethers.hashMessage(text),sig]);
@@ -107,9 +121,11 @@ async function auth(req,env,url) {
   }
   const key=token(req,challengeCookie);if(!key)return json(null,401);
   const p=await (await record(env,key,'take')).json();
-  if(p?.kind!=='challenge'||p.origin!==url.origin||p.nonce!==body?.nonce||!await signed(p,body.signature))return json(null,401);
+  if(p?.kind!=='challenge'||p.origin!==url.origin||p.nonce!==body?.nonce)return json(null,401);
+  const authority=await signed(p,body.signature);
+  if(!authority)return json(null,401);
   const session=random(32),expiry=p.issued+duration;
-  await record(env,session,'put',{kind:'session',origin:p.origin,address:p.address,chainId:p.chainId,expiry});
+  await record(env,session,'put',{kind:'session',origin:p.origin,address:p.address,chainId:p.chainId,ownerKey:authority==='owner-key',expiry});
   const previous=token(req,sessionCookie);if(previous)await record(env,previous,'clear');
   const res=json({address:p.address,chainId:p.chainId,expiry});
   res.headers.append('Set-Cookie',cookie(sessionCookie,session,Math.floor((expiry-Date.now())/1000)));
@@ -117,7 +133,7 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
-  '/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
+  '/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
   '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
@@ -126,6 +142,8 @@ const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-s
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
+  if (path.startsWith('/api/referrals/'))return referralsRoute(req,env,readSession,hasStake);
   if (path==='/api/operating-settlement/status'||path==='/api/operating-settlement/register') return settlementRoute(req,env,readSession);
   if (path==='/api/ai/status' || path==='/api/ai/ask' || path==='/api/ai/payment') return aiRoute(req,env,readSession);
   if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
@@ -146,6 +164,30 @@ export default {async fetch(req,env) {
   }
   if (!iloPage.test(path) && !publicFiles.has(path) && !localizedAsset.test(path)) return json(null,404);
   if (!['GET','HEAD'].includes(req.method)) return json(null,405);
+  if((path==='/' || path==='/index.html') && ['ref','recommId','sig'].some(key=>url.searchParams.has(key))){
+    return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
+  }
+  const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
+    /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
+  if(memberPage){
+    const session=await readSession(req,env);
+    try{
+      if(!await admitted(env,session)){
+        const gate=new URL('/membership/',url);
+        gate.searchParams.set('next',url.pathname+url.search);
+        for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
+        return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
+      }
+    }catch{return json({error:'membership_verification_unavailable'},503);}
+    const asset=await env.ASSETS.fetch(req);
+    const headers=new Headers(asset.headers);
+    for(const [key,value] of Object.entries(noStore))headers.set(key,value);
+    headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
+    if(req.method==='HEAD' || !asset.ok)return new Response(req.method==='HEAD'?null:asset.body,{status:asset.status,headers});
+    const html=(await asset.text()).replace(/<html\b/i,'<html data-access data-member data-account="'+session.address+'" data-chain="'+session.chainId+'" data-expires="'+session.expiry+'"')
+      .replace(/<body\b/i,'<body hidden inert');
+    return new Response(html,{headers});
+  }
   const response = await env.ASSETS.fetch(req);
   const result = new Response(response.body,response);
   result.headers.set('X-Content-Type-Options','nosniff');

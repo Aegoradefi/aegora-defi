@@ -8,14 +8,14 @@ const token=new ethers.Interface(['function balanceOf(address) view returns(uint
 const hashOk=value=>typeof value==='string' && /^0x[0-9a-f]{64}$/i.test(value);
 const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const min=(a,b)=>a<b?a:b;
-async function rpc(method,params) {
+export async function rpc(method,params) {
   const res=await fetch('https://rpc.botchain.ai',{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
   if(!res.ok) throw Error('rpc');
   const data=await res.json();
   if(data.error || !Object.hasOwn(data,'result'))throw Error('rpc');
   return data.result;
 }
-async function finalized(query) {
+export async function finalized(query) {
   const [network,block]=await Promise.all([query('eth_chainId',[]),query('eth_getBlockByNumber',['finalized',false])]);
   if(BigInt(network)!==677n || !hashOk(block?.hash) || !/^0x[0-9a-f]+$/i.test(block.number)||!/^0x[0-9a-f]+$/i.test(block.timestamp))throw Error('finality');
   return block;

@@ -174,5 +174,16 @@ window.AegoraAccount = (() => {
     await selected.request({method:'wallet_switchEthereumChain',params:[{chainId:ethers.toQuantity(id)}]});
     if (session?.proof) await session.check();
   }
-  return {paint,connect,switchNetwork,resumeAccess,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
+  async function signReferral(registry){
+    const checked=session;
+    const proof=await checked?.check();
+    if(!proof || proof.chainId!=='677' || registry!=='0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2')
+      throw Error('TokenPocket · BOT (677)');
+    const signer=await new ethers.BrowserProvider(selected).getSigner(proof.address);
+    const signature=await signer.signTypedData({name:'Aegora ILO',version:'1',chainId:677,verifyingContract:registry},
+      {ReferralInvite:[{name:'referrer',type:'address'}]},{referrer:proof.address});
+    if(session!==checked || await checked.check()!==proof)throw checked.invalid();
+    return signature;
+  }
+  return {paint,connect,switchNetwork,resumeAccess,signReferral,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
 })();

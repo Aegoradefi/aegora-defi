@@ -18,6 +18,7 @@ window.AegoraAccess = (() => {
     leaving=true;hide();
     try{await api('logout');}catch{}
     // Always show the login page, including when a connection to the edge fails.
+    if(root.hasAttribute('data-member')){location.replace('/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
     location.replace('/'+(root.lang.split('-')[0]||'ko')+'/signin/?return='+encodeURIComponent(location.pathname+location.search+location.hash));
   }
   function destination(){

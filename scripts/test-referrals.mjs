@@ -59,7 +59,7 @@ test('invited wallet confirms the parent, signs once, and can browse and share i
     branch,branchParent:branch===owner?parent:owner,children:{total:branch===owner?1n:0n,page:branch===owner?children:[]}
   });
   const wallet={address:owner,chainId:677n,provider:{request:async()=> '0x2a5'},paint(){}};
-  const location={href:'https://example.com/ko/?asset=bot-usdt&recommId='+parent+'&sig='+signature};
+  const location={assign(url){written=url;},href:'https://example.com/ko/?asset=bot-usdt&recommId='+parent+'&sig='+signature};
   let written;
   const context=vm.createContext({URL,location,inviteFrom,inviteLink,signInvite,readSale,decision,phase,pageSize,
     document:{documentElement:{lang:'ko'},getElementById:element,querySelectorAll:q=>q.startsWith('.asset-tabs')?tabs:[],
@@ -82,7 +82,7 @@ test('invited wallet confirms the parent, signs once, and can browse and share i
   assert.equal(element('registration').hidden,true);
   assert.equal(element('my-referrals').hidden,false);
   await element('copy-invite').onclick();
-  assert.equal(written,'https://example.com/ko/?asset=bot-usdt&ref='+owner+'&sig='+signature);
+  assert.equal(written,'/membership/');
   element('children').items[0].items[0].onclick();
   await tick();
   assert.equal(element('branch-address').textContent,other);
