@@ -1,8 +1,10 @@
 import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, operatingWallet, exitReserveWallet, saleEnd} from './transactions.mjs';
 
+import {walletSession,walletProvider,authorize,stage,connectionError,handoffKey} from '../ilo-access/wallet.mjs';
+
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();
-let session, artifacts, provider, who, draft, busy=false, record;
+let session, artifacts, provider, who, draft, busy=false, record, leaving=false;
 function message(s){ el('status').textContent=s.shortMessage || s.message || s; }
 function connection(text){el('connection-status').textContent=text;}
 function key(address=who){return 'aegora.bot-launch.ilo-dec06:'+address;}
@@ -18,18 +20,29 @@ function addresses(pairs) {
   }
 }
 async function current(){
+  if(leaving)throw Error('운영 페이지가 잠겼습니다.');
   const proof=await session?.check();
   if(!proof || BigInt(proof.chainId)!==chainId || proof.address!==who)
     throw Error('운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.');
 }
 async function run(fn, report=message){
-  if(busy)return;
+  if(busy || leaving)return;
   busy=true;
   for(const id of ['review','sign','recover','connect'])el(id).disabled=true;
   try{await fn();}catch(e){clearReview();report(e);}
-  finally{busy=false;el('connect').disabled=false;el('review').disabled=el('recover').disabled=!who;el('sign').disabled=!draft;}
+  finally{busy=false;el('connect').disabled=leaving;el('review').disabled=el('recover').disabled=!who;el('sign').disabled=!draft;}
+}
+function closePanel(){
+  el('operator-panel').hidden=true;
+  if(leaving)return;
+  leaving=true;
+  who=null;draft=null;
+  el('review-link').hidden=true;
+  el('wallet').textContent='';
+  void AegoraAccess.logout().catch(()=>{}).finally(()=>location.replace('/ilo-access/'));
 }
 function invalidate(){
+  if(who)closePanel();
   who=null;provider=null;record=null;clearReview();addresses([]);link(null);
   el('wallet').textContent='';
   el('review-link').hidden=true;
@@ -38,105 +51,18 @@ function invalidate(){
   message('운영 계정 연결 후 거래를 검토할 수 있습니다.');
 }
 
-let announced;
-window.addEventListener('eip6963:announceProvider',({detail})=>{
-  if(detail?.provider?.isTokenPocket || ['pro.tokenpocket','com.tokenpocket'].includes(detail?.info?.rdns))
-    announced=detail.provider;
-});
-function walletProvider(){
-  window.dispatchEvent(new Event('eip6963:requestProvider'));
-  const injected=window.ethereum;
-  const candidates=[window.tokenpocket?.ethereum,announced,
-    injected?.providers?.find(wallet=>wallet?.isTokenPocket && typeof wallet.request==='function'),injected];
-  return candidates.find(wallet=>typeof wallet?.request==='function');
-}
-// Only stateless BOT reads can move to a different transport. Wallet permissions,
-// identity, signatures and broadcasts always use the selected wallet.
-const botReads=new Set(['eth_getCode','eth_call','eth_estimateGas','eth_blockNumber','eth_gasPrice',
-  'eth_maxPriorityFeePerGas','eth_feeHistory','eth_getBlockByNumber','eth_getBlockByHash',
-  'eth_getTransactionByHash','eth_getTransactionReceipt','eth_getTransactionCount','eth_getBalance']);
-function transportFailure(error){
-  const code=Number(error?.code);
-  if(code===4001 || code===-32002 || code===3 || error?.revert || error?.data?.startsWith?.('0x'))return false;
-  return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
-    .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
-}
-async function readBot(method,params=[]){
-  const response=await fetch(AegoraChains.bot.rpc,{method:'POST',credentials:'omit',redirect:'error',
-    headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
-    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-  if(!response.ok)throw Error('BOT 조회 서버가 응답하지 않았습니다 (HTTP '+response.status+').');
-  const reply=await response.json();
-  if(reply.jsonrpc!=='2.0' || reply.id!==1)throw Error('BOT 조회 응답을 확인할 수 없습니다.');
-  if(reply.error)throw Object.assign(Error(reply.error.message || 'BOT 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
-  if(!Object.hasOwn(reply,'result'))throw Error('BOT 조회 결과를 확인할 수 없습니다.');
-  return reply.result;
-}
-function operatorWallet(wallet,onSigned){
-  return {
-    on:wallet.on?.bind(wallet),
-    removeListener:wallet.removeListener?.bind(wallet),
-    async request(request){
-      try{
-        const result=await wallet.request(request);
-        if(request.method==='personal_sign')onSigned();
-        return result;
-      }
-      catch(error){
-        if(!botReads.has(request.method) || !transportFailure(error))throw error;
-        if(BigInt(await readBot('eth_chainId'))!==chainId)throw Error('BOT 조회 서버의 체인 ID가 677과 다릅니다.');
-        return readBot(request.method,request.params);
-      }
-    }
-  };
-}
-let connectionStage;
-function connectionError(error){
-  const code=Number(error.code);
-  if(code===4001) connection('지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.');
-  else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
-  else if(transportFailure(error) || error?.name==='TimeoutError')
-    connection(connectionStage+' 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
-  else if(error.message==='Authentication unavailable')
-    connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
-  else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
-}
-el('connect').onclick=()=>run(async()=>{
+async function connect(candidate){
   session?.dispose();
   invalidate();
-  const wallet=walletProvider();
-  el('wallet-help').hidden=!!wallet;
-  if(!wallet) throw Error('지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.');
-  connectionStage='지갑 계정 연결';
-  const transport=operatorWallet(wallet,()=>{
-    connectionStage='운영 지갑 서명 검증';
-    connection('BOT 메인넷에서 운영 지갑의 서명을 검증하는 중입니다.');
-  });
-  const attempt=new AegoraWalletSession(transport,invalidate);
+  const attempt=walletSession(invalidate);
   session=attempt;
-  // Request wallet permission on the tap, before any network or contract reads.
-  const signing=attempt.sign(async identity=>{
-    if(BigInt(identity.chainId)!==chainId)
-      throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
-    if(identity.address!==operator)
-      throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
-    connectionStage='서명 메시지 발급';
-    connection('계정 확인 메시지를 불러오는 중입니다.');
-    const challenge=await AegoraAccess.challenge(identity);
-    connectionStage='TokenPocket 메시지 서명';
-    connection('TokenPocket에서 계정 확인 메시지에 서명해 주세요.');
-    return challenge;
-  });
-  connection('TokenPocket에서 계정 연결을 승인해 주세요. 요청이 보이지 않으면 지갑의 대기 중인 요청을 확인해 주세요.');
-  const proof=await signing;
-  connectionStage='아고라 서버의 서명 확인';
-  connection('아고라 서버에서 계정 서명을 확인하는 중입니다.');
-  await AegoraAccess.verify(proof);
+  if(candidate && (candidate.address!==operator || candidate.chainId!==String(chainId)))throw attempt.invalid();
+  const proof=candidate ? await attempt.restore(candidate) : await authorize(attempt);
   const p=new ethers.BrowserProvider(attempt.transport,undefined,{cacheTimeout:-1});
-  connectionStage='BOT 메인넷 USDT 조회';
+  stage('BOT 메인넷 USDT 조회');
   connection('BOT 메인넷의 USDT 계약을 확인하는 중입니다.');
   await network(p);
-  connectionStage='배포 파일 다운로드';
+  stage('배포 파일 다운로드');
   connection('서명한 계정으로 배포 파일을 불러오는 중입니다.');
   const raw=await fetch('/ilo-launch/artifacts.json',{cache:'no-store'});
   if(!raw.ok)throw Error('배포 파일 다운로드에 실패했습니다 (HTTP '+raw.status+'). 운영 계정을 다시 연결해 주세요.');
@@ -144,7 +70,7 @@ el('connect').onclick=()=>run(async()=>{
   if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0xd4264fd67af35222279949509136d5a3e13e691273fae01c9945d73043273895')
     throw Error('운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.');
   const bundle=JSON.parse(new TextDecoder().decode(bytecodeBundle));
-  connectionStage='운영 지갑 재확인';
+  stage('운영 지갑 재확인');
   if(await attempt.check()!==proof)throw attempt.invalid();
   const storageKey=key(proof.address);
   const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
@@ -152,10 +78,13 @@ el('connect').onclick=()=>run(async()=>{
   el('recoverFirst').value=saved.first||'';el('recoverSecond').value=saved.second||'';
   who=proof.address;provider=p;artifacts=bundle;record=saved;
   el('wallet').textContent=who;
+  el('operator-panel').hidden=document.hidden;
+  el('connect').textContent='운영 페이지 잠금';
   el('review-link').hidden=false;
   connection('운영 계정이 연결됐습니다. 다음 거래를 검토할 수 있습니다.');
   message('운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.');
-},connectionError);
+}
+el('connect').onclick=()=>run(()=>who ? closePanel() : connect(null),connectionError);
 el('connect').disabled=false;
 el('wallet-help').hidden=!!walletProvider();
 connection('TokenPocket에서 BOT 메인넷을 선택한 뒤 운영 계정 연결을 눌러 주세요.');
@@ -242,4 +171,35 @@ el('sign').onclick=()=>run(async()=>{
   message('거래를 보냈습니다. 블록 확인을 기다리고 있습니다.');
   await tx.wait();await current();delete saved.pending;save();await restore(record);
   message('거래가 확인됐습니다. 다음 거래 검토로 계속할 수 있습니다.');
+});
+
+// The login proof is transferred once within this tab. Revalidate it against
+// the active wallet before showing the protected page or enabling transactions.
+let handoff;
+try{
+  const value=sessionStorage.getItem(handoffKey);
+  sessionStorage.removeItem(handoffKey);
+  if(value)handoff=JSON.parse(value);
+}catch{}
+if(handoff)void run(()=>connect(handoff),error=>{
+  connectionError(error);
+  // A saved proof is no longer usable after a wallet or chain switch.
+  if(!session?.proof)closePanel();
+});
+async function resumePanel(){
+  if(!who || leaving)return;
+  const active=session;
+  el('operator-panel').hidden=true;
+  try{
+    const status=await AegoraAccess.status();
+    if(status?.address!==operator || status.chainId!==String(chainId))throw active.invalid();
+    await current();
+    if(session===active && who && !leaving && !document.hidden)el('operator-panel').hidden=false;
+  }catch{closePanel();}
+}
+window.addEventListener('pagehide',()=>{el('operator-panel').hidden=true;});
+window.addEventListener('pageshow',event=>{if(event.persisted)void resumePanel();});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)el('operator-panel').hidden=true;
+  else void resumePanel();
 });

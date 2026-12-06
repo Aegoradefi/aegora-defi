@@ -1,21 +1,12 @@
-export const USDT='0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C';
-export const chainId=677n;
-export const treasury='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4';
-export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+import {operator,USDT,chainId,tokenABI} from '../bot.mjs';
+export {operator,USDT,chainId,tokenABI,treasury,network} from '../bot.mjs';
 export const operatingWallet='0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489';
 export const exitReserveWallet='0x04BB135F464671d5F61Dc10b3348C13aFa4d80bb';
 export const saleEnd=1801785600;
-export const tokenABI=['function balanceOf(address) view returns(uint256)','function decimals() view returns(uint8)',
-  'function allowance(address,address) view returns(uint256)','function approve(address,uint256) returns(bool)'];
 export const saleABI=['function gsAGR() view returns(address)','function settlement() view returns(address)',
   'function sponsor() view returns(address)','function endsAt() view returns(uint64)','function settleBy() view returns(uint64)',
   'function poolBps() view returns(uint256)','function totalRaised() view returns(uint256)','function HARD_CAP() view returns(uint256)','function SOFT_CAP() view returns(uint256)',
   'function rewardBudget() view returns(uint256)','function fundRewards()','function finalized() view returns(bool)','function finalize()'];
-export async function network(provider) {
-  if ((await provider.getNetwork()).chainId !== chainId) throw Error('TokenPocket에서 BOT 메인넷(677)을 선택해 주세요.');
-  const token = new ethers.Contract(USDT, tokenABI, provider);
-  if (await token.decimals() !== 6n) throw Error('BOT USDT의 소수 자릿수를 확인할 수 없습니다.');
-}
 export async function deployed(provider,hash,artifact,argumentCount,expectedSender=operator) {
   if (!ethers.isHexString(hash,32)) throw Error('배포 거래 해시를 확인해 주세요.');
   const [tx,r]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)]);

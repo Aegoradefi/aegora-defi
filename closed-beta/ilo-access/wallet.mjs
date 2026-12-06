@@ -1,0 +1,109 @@
+import {chainId,operator} from '../bot.mjs';
+export const handoffKey='aegora.ilo.operator.handoff';
+const el=id=>document.getElementById(id);
+const connection=text=>{el('connection-status').textContent=text;};
+let announced;
+window.addEventListener('eip6963:announceProvider',({detail})=>{
+  if(detail?.provider?.isTokenPocket || ['pro.tokenpocket','com.tokenpocket'].includes(detail?.info?.rdns))
+    announced=detail.provider;
+});
+export function walletProvider(){
+  window.dispatchEvent(new Event('eip6963:requestProvider'));
+  const injected=window.ethereum;
+  const candidates=[window.tokenpocket?.ethereum,announced,
+    injected?.providers?.find(wallet=>wallet?.isTokenPocket && typeof wallet.request==='function'),injected];
+  return candidates.find(wallet=>typeof wallet?.request==='function');
+}
+// Only stateless BOT reads can move to a different transport. Wallet permissions,
+// identity, signatures and broadcasts always use the selected wallet.
+const botReads=new Set(['eth_getCode','eth_call','eth_estimateGas','eth_blockNumber','eth_gasPrice',
+  'eth_maxPriorityFeePerGas','eth_feeHistory','eth_getBlockByNumber','eth_getBlockByHash',
+  'eth_getTransactionByHash','eth_getTransactionReceipt','eth_getTransactionCount','eth_getBalance']);
+function transportFailure(error){
+  const code=Number(error?.code);
+  if(code===4001 || code===-32002 || code===3 || error?.revert || error?.data?.startsWith?.('0x'))return false;
+  return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
+    .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
+}
+async function readBot(method,params=[]){
+  const response=await fetch(AegoraChains.bot.rpc,{method:'POST',credentials:'omit',redirect:'error',
+    headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
+    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+  if(!response.ok)throw Error('BOT 조회 서버가 응답하지 않았습니다 (HTTP '+response.status+').');
+  const reply=await response.json();
+  if(reply.jsonrpc!=='2.0' || reply.id!==1)throw Error('BOT 조회 응답을 확인할 수 없습니다.');
+  if(reply.error)throw Object.assign(Error(reply.error.message || 'BOT 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
+  if(!Object.hasOwn(reply,'result'))throw Error('BOT 조회 결과를 확인할 수 없습니다.');
+  return reply.result;
+}
+function operatorWallet(wallet,onSigned){
+  return {
+    on:wallet.on?.bind(wallet),
+    removeListener:wallet.removeListener?.bind(wallet),
+    async request(request){
+      try{
+        const result=await wallet.request(request);
+        if(request.method==='personal_sign')onSigned();
+        return result;
+      }
+      catch(error){
+        if(!botReads.has(request.method) || !transportFailure(error))throw error;
+        if(BigInt(await readBot('eth_chainId'))!==chainId)throw Error('BOT 조회 서버의 체인 ID가 677과 다릅니다.');
+        return readBot(request.method,request.params);
+      }
+    }
+  };
+}
+let connectionStage;
+export function stage(label){connectionStage=label;}
+
+export function connectionError(error){
+  const code=Number(error.code);
+  if(code===4001) connection('지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.');
+  else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
+  else if(transportFailure(error) || error?.name==='TimeoutError')
+    connection(connectionStage+' 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+  else if(error.message==='Authentication unavailable')
+    connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
+  else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
+}
+export function walletSession(onInvalidate){
+  const wallet=walletProvider();
+  el('wallet-help').hidden=!!wallet;
+  if(!wallet) throw Error('지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.');
+  connectionStage='지갑 계정 연결';
+  const transport=operatorWallet(wallet,()=>{
+    connectionStage='운영 지갑 서명 검증';
+    connection('BOT 메인넷에서 운영 지갑의 서명을 검증하는 중입니다.');
+  });
+  return new AegoraWalletSession(transport,onInvalidate);
+}
+export async function authorize(attempt){
+  // Request wallet permission on the tap, before any network or contract reads.
+  const signing=attempt.sign(async identity=>{
+    if(BigInt(identity.chainId)!==chainId)
+      throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
+    if(identity.address!==operator)
+      throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
+    connectionStage='서명 메시지 발급';
+    connection('계정 확인 메시지를 불러오는 중입니다.');
+    const challenge=await AegoraAccess.challenge(identity);
+    connectionStage='TokenPocket 메시지 서명';
+    connection('TokenPocket에서 계정 확인 메시지에 서명해 주세요.');
+    return challenge;
+  });
+  connection('TokenPocket에서 계정 연결을 승인해 주세요. 요청이 보이지 않으면 지갑의 대기 중인 요청을 확인해 주세요.');
+  const proof=await signing;
+  connectionStage='아고라 서버의 서명 확인';
+  connection('아고라 서버에서 계정 서명을 확인하는 중입니다.');
+  await AegoraAccess.verify(proof);
+  try{
+    const status=await AegoraAccess.status();
+    if(status?.address!==operator || status.chainId!==String(chainId) || await attempt.check()!==proof)
+      throw attempt.invalid();
+  }catch(error){
+    await AegoraAccess.logout().catch(()=>{});
+    throw error;
+  }
+  return proof;
+}

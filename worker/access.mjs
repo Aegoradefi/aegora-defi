@@ -1,3 +1,4 @@
+import {operator,chainId} from '../closed-beta/bot.mjs';
 import {settlementRoute} from './operating-settlement.mjs';
 import {aiRoute} from './ai.mjs';
 export {AiTrial} from './ai.mjs';
@@ -116,9 +117,11 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
-  '/ilo-launch/','/ilo-launch/index.html','/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
+  '/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
   '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
+const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
+  '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 export default {async fetch(req,env) {
@@ -126,13 +129,20 @@ export default {async fetch(req,env) {
   if (path==='/api/operating-settlement/status'||path==='/api/operating-settlement/register') return settlementRoute(req,env,readSession);
   if (path==='/api/ai/status' || path==='/api/ai/ask' || path==='/api/ai/payment') return aiRoute(req,env,readSession);
   if (/^\/auth\/(challenge|verify|status|logout)$/.test(path)) return auth(req,env,url);
-  if (path === '/operator/rwa-launch.json' || path === '/ilo-launch/artifacts.json' || path === '/settlement/contract.json') {
-    if (!['GET','HEAD'].includes(req.method)) return json(null,405);
-    const session = await readSession(req,env);
-    if (session?.origin !== url.origin || session.chainId !== '677' ||
-        session.address.toLowerCase() !== '0x4697f6d7f01e04d2ae066c3f8183415cafe10d0c') return json(null,403);
-    const asset = await env.ASSETS.fetch(req);
-    return new Response(asset.body,{status:asset.status, headers:{...noStore,'Content-Type':'application/json'}});
+  const operatorPage=['/ilo-launch','/ilo-launch/','/ilo-launch/index','/ilo-launch/index.html'].includes(path);
+  if(operatorPage || operatorResources.has(path)){
+    if(!['GET','HEAD'].includes(req.method))return json(null,405);
+    const session=await readSession(req,env);
+    if(session?.address!==operator || session.chainId!==String(chainId)){
+      if(operatorPage)return new Response(null,{status:303,headers:{...noStore,Location:'/ilo-access/'}});
+      return json(null,403);
+    }
+    const target=operatorPage ? new URL('/ilo-launch/',url) : url;
+    const asset=await env.ASSETS.fetch(new Request(target,req));
+    const result=new Response(req.method==='HEAD'?null:asset.body,asset);
+    for(const [name,value] of Object.entries(noStore))result.headers.set(name,value);
+    if(path.endsWith('.json'))result.headers.set('Content-Type','application/json');
+    return result;
   }
   if (!iloPage.test(path) && !publicFiles.has(path) && !localizedAsset.test(path)) return json(null,404);
   if (!['GET','HEAD'].includes(req.method)) return json(null,405);
@@ -145,6 +155,6 @@ export default {async fetch(req,env) {
     result.headers.set('Content-Disposition','attachment; filename="'+path.slice('/downloads/'.length)+'"');
     result.headers.set('Cache-Control','public, max-age=3600');
   }
-  if (iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
+  if (path.startsWith('/ilo-access/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
 }};

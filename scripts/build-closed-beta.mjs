@@ -9,7 +9,7 @@ const stage = await mkdtemp(join(root, '.beta-build-'));
 try {
   const sources = {
     public: [...sharedDashboardFiles,'mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
-    'closed-beta': ['account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','operator/rwa-launch.json','usdr.mjs','sale.mjs','polygon-order.mjs','ilo.mjs','ilo-config.json']
+    'closed-beta': ['bot.mjs','ilo-access/index.html','ilo-access/wallet.mjs','ilo-access/login.mjs','account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','operator/rwa-launch.json','usdr.mjs','sale.mjs','polygon-order.mjs','ilo.mjs','ilo-config.json']
   };
   for (const [folder, files] of Object.entries(sources)) {
     for (const name of files) {
@@ -17,6 +17,7 @@ try {
       await cp(join(root,folder,name),join(stage,name));
     }
   }
+  await cp(join(root,'closed-beta/operator/operator.css'),join(stage,'operator.css'));
   const launchDir = join(stage,'ilo-launch');
   await mkdir(launchDir);
   for (const name of ['index.html','operator.css','operator.mjs','transactions.mjs','deploy-artifacts.json']) {

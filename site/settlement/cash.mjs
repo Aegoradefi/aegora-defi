@@ -1,4 +1,4 @@
-import {operator,treasury,USDT,network,tokenABI} from '/ilo-launch/transactions.mjs';
+import {operator,treasury,USDT,network,tokenABI} from '/bot.mjs';
 const operating=ethers.getAddress('0x1fb7376be2fcf9c02d4f59f6a8f46d023ba66489');
 const revenue=window.AegoraRevenueWallet;
 const $=id=>document.getElementById(id);

@@ -119,7 +119,7 @@ test('BOT RWA signing page serves deployment bytecode only to its signed BOT ope
   assert.match(signed.headers.get('Cache-Control'),/private, no-store/);
   assert.match((await signed.json()).bytecode,/^0x[0-9a-f]+$/);
   const ilo='/ilo-launch/artifacts.json';
-  assert.match(await (await t.request('/ilo-launch/')).text(),/id="operating"/);
+  assert.match(await (await t.request('/ilo-launch/',{headers})).text(),/id="operating"/);
   assert.equal((await t.request(ilo)).status,403);
   await identify(developer,'677');assert.equal((await t.request(ilo,{headers})).status,403);
   await identify(operator,'137');assert.equal((await t.request(ilo,{headers})).status,403);
@@ -152,4 +152,38 @@ test('settlement is readable before deployment and registration requires the sig
   assert.equal((await t.request('/api/operating-settlement/status?after=xyz')).status,400);
   assert.equal((await t.request('/api/operating-settlement/register',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'})).status,403);
   assert.equal((await t.request('/settlement/')).status,200);
+});
+
+test('only the BOT deployment signer can read the operator page and its release resources',async()=>{
+  const t=fixture(), key='d'.repeat(64), cookie='__Host-aegora_session='+key;
+  const signer='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+  const pages=['/ilo-launch','/ilo-launch/','/ilo-launch/index','/ilo-launch/index.html?via=wallet'];
+  const assets=['/ilo-launch/operator.mjs?v=3','/ilo-launch/operator.css','/ilo-launch/transactions.mjs','/ilo-launch/artifacts.json'];
+  const gate=await t.request('/ilo-access/');
+  assert.match(await gate.clone().text(),/운영 지갑 인증/);
+  assert.doesNotMatch(await gate.text(),/AGR 정산 계약|id="review"|id="operating"/);
+  for(const shared of ['/ilo-access/login.mjs','/ilo-access/wallet.mjs','/bot.mjs','/operator.css','/settlement/'])
+    assert.equal((await t.request(shared)).status,200,shared);
+  for(const [address,chainId,expiry,allowed] of [
+    [null,'677',0,false],
+    ['0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489','677',Date.now()+60000,false],
+    [signer,'137',Date.now()+60000,false],[signer,'677',Date.now()-1,false],
+    [signer,'677',Date.now()+60000,true]
+  ]){
+    if(address)await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({
+      kind:'session',origin,address,chainId,expiry})});
+    const headers=address?{Cookie:cookie}:{};
+    for(const path of [...pages,...assets]){
+      const response=await t.request(path,{headers});
+      assert.match(response.headers.get('Cache-Control'),/private, no-store/);
+      assert.equal(response.headers.get('Vary'),'Cookie');
+      assert.equal(response.status,allowed?200:pages.includes(path)?303:403,path);
+      if(!allowed && pages.includes(path)){
+        assert.equal(response.headers.get('Location'),'/ilo-access/');
+        assert.equal(await response.text(),'');
+      }
+    }
+  }
+  await t.api('logout',{},cookie);
+  assert.equal((await t.request('/ilo-launch/',{headers:{Cookie:cookie},method:'HEAD'})).status,303);
 });

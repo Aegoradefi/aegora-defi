@@ -5,16 +5,17 @@ import {readFile} from 'node:fs/promises';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const read = path => readFile(new URL('../'+path,import.meta.url),'utf8');
-const [html,operatorModule,sessionScript,artifact] = await Promise.all([
+const [html,operatorModule,sessionScript,artifact,gateHtml,walletModule,loginModule] = await Promise.all([
   read('dist/ilo-launch/index.html'),read('dist/ilo-launch/operator.mjs'),
-  read('dist/l/ko/evm/wallet-session.js'),read('dist/ilo-launch/artifacts.json')
+  read('dist/l/ko/evm/wallet-session.js'),read('dist/ilo-launch/artifacts.json'),
+  read('dist/ilo-access/index.html'),read('dist/ilo-access/wallet.mjs'),read('dist/ilo-access/login.mjs')
 ]);
 const wallet = ethers.Wallet.createRandom();
 const location = new URL('https://aegora-defi.com/ilo-launch/');
 
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
-  failWallet=[],walletError,failFetch,upstreamChain='0x2a5',failAuth,failAfterRead}={}) {
+  failWallet=[],walletError,failFetch,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,storage=new Map()}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -34,8 +35,8 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
       }
     }
   };
-  for(const [,id] of html.matchAll(/id="([^"]+)"/g))
-    nodes.set(id,{replaceChildren(){},disabled:false,textContent:'',hidden:false});
+  for(const [,id] of (login?gateHtml:html).matchAll(/id="([^"]+)"/g))
+    nodes.set(id,{replaceChildren(){},disabled:false,textContent:'',hidden:id==='operator-panel'});
   const window={
     addEventListener(name,fn){listeners.set(name,fn);},
     dispatchEvent(event){
@@ -45,10 +46,12 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
   };
   if(source==='injected')window.ethereum=raw;
   if(source==='multiple')window.ethereum={providers:[{...raw,isTokenPocket:true}]};
-  const context=vm.createContext({window,document:{getElementById:id=>nodes.get(id),querySelectorAll:()=>[]},
-    Event,URL,location,TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
+  const context=vm.createContext({window,document:{hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:()=>[],addEventListener(){}},
+    Event,URL,location:{href:location.href,replace:path=>calls.push('navigate:'+path)},TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
     setTimeout:(fn,delay)=>setTimeout(fn,delay).unref(),clearTimeout,
+    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     AegoraAccess:{
+      async logout(){calls.push('logout');},async status(){return {address,chainId:'677'};},
       async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
       async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');}
     },
@@ -72,8 +75,11 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
     localStorage:{getItem:()=>null,setItem(){}}
   });
   vm.runInContext(sessionScript,context);
-  vm.runInContext(operatorModule.slice(operatorModule.indexOf('\n')+1),context);
-  return {calls,handlers,node:id=>nodes.get(id),connect:()=>nodes.get('connect').onclick(),
+  const noImports=code=>code.replace(/^import .*;$/gm,'');
+  const walletApi='walletProvider,walletSession,operatorWallet,stage,connectionError,handoffKey,authorize';
+  vm.runInContext('const {'+walletApi+'}=(()=>{'+noImports(walletModule).replace(/^export /gm,'')+';return {'+walletApi+'}})()',context);
+  vm.runInContext(noImports(login?loginModule:operatorModule),context);
+  return {calls,handlers,listeners,node:id=>nodes.get(id),connect:()=>nodes.get('connect').onclick(),
     transport:()=>vm.runInContext('operatorWallet(window.ethereum,()=>{})',context)};
 }
 
@@ -181,3 +187,29 @@ for(const [options,stage] of [
     assert.ok(!f.calls.includes('eth_sendTransaction'));
   });
 }
+
+test('login transfers one signature to the protected panel and a wallet change locks it',async()=>{
+  const storage=new Map();
+  const gate=fixture({login:true,storage});
+  await gate.connect();
+  assert.ok(gate.calls.includes('navigate:/ilo-launch/'));
+  assert.equal(gate.calls.filter(m=>m==='personal_sign').length,1);
+  const panel=fixture({storage});
+  assert.equal(panel.node('operator-panel').hidden,true);
+  for(let i=0;i<100 && panel.node('operator-panel').hidden;i++)await new Promise(r=>setTimeout(r,5));
+  assert.equal(panel.node('operator-panel').hidden,false);
+  assert.equal(storage.size,0);
+  assert.ok(!panel.calls.includes('personal_sign'));
+  panel.handlers.get('accountsChanged')([]);
+  assert.equal(panel.node('operator-panel').hidden,true);
+  await new Promise(r=>setImmediate(r));
+  assert.ok(panel.calls.includes('logout'));
+  assert.ok(panel.calls.includes('navigate:/ilo-access/'));
+});
+
+test('a different wallet stays at the login screen',async()=>{
+  const gate=fixture({login:true,address:ethers.ZeroAddress});
+  await gate.connect();
+  assert.ok(!gate.calls.includes('verify'));
+  assert.ok(!gate.calls.some(m=>m.startsWith('navigate:')));
+});

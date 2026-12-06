@@ -47,6 +47,6 @@ window.AegoraAccess = (() => {
     window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recheck();});
   }
-  return {gate,protectedPage,ready,lock,challenge:identity=>api('challenge',identity),
+  return {gate,protectedPage,ready,lock,logout:()=>api('logout'),status:()=>api('status'),challenge:identity=>api('challenge',identity),
     verify:proof=>api('verify',{nonce:proof.nonce,signature:proof.signature})};
 })();

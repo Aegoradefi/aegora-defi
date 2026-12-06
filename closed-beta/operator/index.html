@@ -1,16 +1,17 @@
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'">
 <title>Aegora · BOT ILO 계약 배포</title><link rel="icon" href="/aegora-hex.png?v=2"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css"><link rel="stylesheet" href="/ilo-launch/operator.css">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js"></script><script type="module" src="/ilo-launch/operator.mjs?v=3"></script></head>
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-launch/operator.mjs?v=4"></script></head>
 <body><header><div class="bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"></a></div></header>
-<main class="ops"><h1>BOT 메인넷 계약 배포</h1><p>운영 계정에서 정산 계약 배포, ILO 계약 배포, 두 계약 연결 순서로 세 번 서명합니다. 각 거래가 블록에 포함되면 주소를 확인할 수 있습니다.</p>
-<section aria-label="운영 지갑 연결">
+<main class="ops"><section aria-label="운영 지갑 연결">
 <div class="actions"><button id="connect" type="button" disabled>운영 계정 연결</button></div>
 <p id="connection-status" role="status" aria-live="polite">연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.</p>
 <output id="wallet"></output>
 <p id="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Filo-launch%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱 안에서 직접 열 주소 <code>https://aegora-defi.com/ilo-launch/</code></p>
 <a id="review-link" href="#review" hidden>다음 거래 검토로 이동</a>
 </section>
+<div id="operator-panel" hidden><h1>BOT 메인넷 계약 배포</h1><p>운영 계정에서 정산 계약 배포, ILO 계약 배포, 두 계약 연결 순서로 세 번 서명합니다. 각 거래가 블록에 포함되면 주소를 확인할 수 있습니다.</p>
+
 <section><h2>1. AGR 정산 계약</h2><p>배포 서명 지갑 · <code>0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C</code><br>AGR 정지 권한 금고 · <code>0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4</code><br>일반 발행 · 120 USDT = 108 USDR + 10 AGR</p></section>
 <section><h2>2. ILO 및 AGR</h2><p>참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%<br>실제 사전 납입 · 2026.12.06 00:00 UTC부터 계약 연결 후 가능<br>정식 오픈 · 2026.12.14 · 모집 마감 · 2027.02.05 00:00 UTC</p><div class="inputs">
 <label>운용금 63% 수령 주소<input id="operating" value="0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489" readonly spellcheck="false" autocomplete="off"></label>
@@ -21,4 +22,4 @@
 <p>정산 계약을 모집 계약에 연결하면 정해진 기간에 참여할 수 있습니다. 실제 입금 120 USDT당 108 USDR와 20 AGR를 참여자 지갑에 즉시 발행합니다.</p>
 <section><h2>거래 검토</h2><div class="actions"><button id="review" disabled>다음 거래 검토</button><button id="sign" disabled>계정에서 서명</button></div><pre id="plan"></pre><p id="status" role="status">BOT 메인넷의 운영 계정을 연결해 주세요.</p><a id="lastTx" target="_blank" rel="noopener noreferrer" hidden>최근 거래 보기</a></section>
 <section><h2>배포한 주소</h2><dl id="addresses"></dl><details><summary>기존 배포 거래 복구</summary><p>배포 거래 해시를 입력하세요. 기존 운영 지갑에서 서명한 이번 버전의 거래를 확인합니다.</p><label>정산 계약 배포 거래<input id="recoverFirst" placeholder="0x…" spellcheck="false"></label><label>ILO 배포 거래<input id="recoverSecond" placeholder="0x…" spellcheck="false"></label><button id="recover" disabled>온체인 기록 확인</button></details></section>
-</main></body></html>
+</div></main></body></html>
