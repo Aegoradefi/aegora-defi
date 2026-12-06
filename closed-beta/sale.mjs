@@ -1,4 +1,13 @@
+// Gross participation value in six-decimal USD units, before referral allocation.
+export function athGrossValue(amount, decimals) {
+  const value = amount * (19_000_000n * 95n / 100n);
+  const tokenUnit = 10n ** BigInt(decimals);
+  return value % tokenUnit === 0n ? value / tokenUnit : 0n;
+}
+
 export const saleABI = [
+  'function subscriptionUSDR() view returns(address)', 'function subscriptionReady() view returns(bool)',
+  'function settlement() view returns(address)',
   'function referralRegistry() view returns(address)', 'function referralCredit(address) view returns(uint256)',
   'function claimReferral()', 'function regularPrice() view returns(uint256)', 'function regularOpen() view returns(bool)',
   'function directReferralBps() view returns(uint256)', 'function regularOrders(address) view returns(uint256)',
@@ -91,7 +100,7 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
   const values = await Promise.all(names.map(name=>sale[name](options)));
   const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt};
   s.assetAddress = agr;
-  s.directAgr = s.usdtPerLot===24000000n && (s.gsAgrPerLot===1000000000n || (chain.id===677n && s.gsAgrPerLot===2000000000n));
+  s.directAgr = s.usdtPerLot===24000000n && (s.gsAgrPerLot===1000000000n || (chain.id===677n && [2000000000n,4000000000n].includes(s.gsAgrPerLot)));
   if (s.directAgr) {
     [s.regularPrice,s.regularOpen,s.referralBps] = await Promise.all([
       sale.regularPrice(options),sale.regularOpen(options),sale.directReferralBps(options)
@@ -102,21 +111,41 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
       if (s.SOFT_CAP !== 0n || s.settleBy !== 0n || !expected.every((bps, i) => s.referralRates[i] === bps))
         throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
     }
-    if (s.startsAt!==1796428800n || s.regularPrice!==12000000n || (!s.referralRates && s.referralBps!==1000n) ||
+    if ((s.gsAgrPerLot===4000000000n ? s.startsAt!==1796515200n : s.startsAt!==1796428800n) || s.regularPrice!==12000000n || (!s.referralRates && s.referralBps!==1000n) ||
         s.regularOpen!==(s.finalized && s.now>=s.endsAt)) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   }
   if((!s.directAgr && (s.usdtPerLot!==12000000n || s.gsAgrPerLot!==2000000000n)) ||
      (chain.id===677n && s.treasury!=='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4') ||
      s.treasury===ethers.ZeroAddress ||
-     ![1795824000n,1796428800n].includes(s.startsAt) || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
+     ![1795824000n,1796428800n,1796515200n].includes(s.startsAt) || s.endsAt!==1801785600n) throw Error('공개한 모집 조건과 계약이 일치하지 않습니다.');
   const registryAddress = await optionalAddress(sale.referralRegistry(options));
   s.registry = registryAddress ? new ethers.Contract(registryAddress,registryABI,provider) : null;
   s.root = s.registry ? await optionalAddress(s.registry.rootReferrer(options)) : null;
   s.inviteOnly = s.root === rootReferrer;
+  s.spender = sale.target;
+  if (chain.id === 677n) {
+    s.usdr = await optionalAddress(sale.subscriptionUSDR(options));
+    if (s.usdr && s.usdr !== ethers.ZeroAddress) {
+      const settlement = new ethers.Contract(await sale.settlement(options),[
+        'function agr() view returns(address)', 'function usdr() view returns(address)', 'function USDT() view returns(address)'
+      ],provider);
+      const stable = new ethers.Contract(s.usdr,tokenABI,provider);
+      const [issuedAgr, issuedUsdr, payment, decimals, ready] = await Promise.all([
+        settlement.agr(options),settlement.usdr(options),settlement.USDT(options),stable.decimals(options),sale.subscriptionReady(options)
+      ]);
+      if (s.gsAgrPerLot !== 4000000000n || issuedAgr !== agr || issuedUsdr !== s.usdr || payment !== usdt || decimals !== 6n)
+        throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
+      s.immediate = true;
+      s.ready = ready;
+      s.spender = settlement.target;
+      if (account) s.usdrBalance = await stable.balanceOf(account,options);
+    }
+  }
+  if (s.gsAgrPerLot === 4000000000n && !s.immediate) throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
       sale.contributed(account,options), (s.finalized && s.directAgr && s.gsAgrPerLot===2000000000n ? sale.claimableReward(account,options) : sale.rewardCredit(account,options)), sale.refunded(account,options),
-      token.balanceOf(account,options), token.allowance(account,sale.target,options),receipt.balanceOf(account,options)
+      token.balanceOf(account,options), token.allowance(account,s.spender,options),receipt.balanceOf(account,options)
     ]);
     if (s.directAgr) {
       const tokenAGR=new ethers.Contract(agr,tokenABI,provider);
@@ -141,7 +170,7 @@ export function phase(s) {
   if (s.finalized) return '정산 완료';
   if ((s.settleBy !== 0n && s.now >= s.settleBy) || (s.now >= s.endsAt && s.totalRaised < s.SOFT_CAP)) return '납입금 청구 가능';
   if (s.now >= s.endsAt || s.totalRaised >= s.HARD_CAP) return '정산 대기';
-  if (s.now < s.startsAt || s.sponsor === ethers.ZeroAddress) return '모집 준비 중';
+  if (s.now < s.startsAt || (s.immediate ? !s.ready : s.sponsor === ethers.ZeroAddress)) return '모집 준비 중';
   return '모집 중';
 }
 export function decision(s, amount) {

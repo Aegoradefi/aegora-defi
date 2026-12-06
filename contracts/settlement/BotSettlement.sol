@@ -7,6 +7,8 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {USDR} from "../BotRwaLaunch.sol";
+import {ReceiptAllocation} from "../ReceiptAllocation.sol";
 import {AGR} from "../AGR.sol";
 import {DecemberOffering} from "../DecemberOffering.sol";
 import {BotNetwork} from "../BotNetwork.sol";
@@ -15,6 +17,16 @@ import {IBotSettlement} from "../interfaces/IBotSettlement.sol";
 import {OfferingPrices, ISettlementSale} from "./OfferingPrices.sol";
 import {BotDepositOrder} from "./BotDepositOrder.sol";
 
+interface IRegularReceiptAllocation {
+    function recordFundedILO(address buyer, bytes32 orderId, uint256 paid) external;
+    function allocateRegularPayment(address buyer, uint256 paid) external;
+}
+
+interface IFundingGateway {
+    function sourceChainId() external view returns (uint256);
+    function settlement() external view returns (address);
+}
+
 /// @notice Canonical AGR issuance funded by BOT USDT. A source-chain event carries no mint rights.
 contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     using SafeERC20 for IERC20;
@@ -22,11 +34,18 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     IERC20 public constant USDT = IERC20(BotNetwork.USDT);
     address public immutable treasury;
     AGR public immutable agr;
+    USDR public immutable usdr;
+
+    event SubscriptionIssued(address indexed buyer, bytes32 indexed orderId, uint256 paid, uint256 usdrOut, uint256 agrOut);
     uint256 public constant USDT_UNIT = 1e6;
     address public immutable inventorySponsor;
     address public immutable operatingWallet;
     address public immutable exitReserveWallet;
 
+    address public polygonGateway;
+    address public bnbGateway;
+    event BnbGatewayBound(address indexed gateway);
+    event PolygonGatewayBound(address indexed gateway);
     mapping(address => mapping(bytes32 => bool)) public directDeposits;
     mapping(address => mapping(bytes32 => BotDepositOrder)) public bnbOrders;
 
@@ -57,6 +76,10 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
         token.renounceRole(token.ADMIN_ROLE(), address(this));
         token.renounceRole(token.DEFAULT_ADMIN_ROLE(), address(this));
         agr = token;
+        USDR stable = new USDR();
+        stable.grantRole(stable.MINTER_ROLE(), address(this));
+        stable.renounceRole(stable.DEFAULT_ADMIN_ROLE(), address(this));
+        usdr = stable;
     }
 
     function bindSale(ISettlementSale offering) external {
@@ -64,13 +87,41 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
         _bindSale(offering, address(USDT), address(agr));
     }
 
+    function bindPolygonGateway(IFundingGateway gateway) external {
+        if (msg.sender != inventorySponsor || polygonGateway != address(0) || gateway.sourceChainId() != 137 || gateway.settlement() != address(this))
+            revert InvalidConfiguration();
+        polygonGateway = address(gateway);
+        emit PolygonGatewayBound(address(gateway));
+    }
+
+    function bindBnbGateway(IFundingGateway gateway) external {
+        if (msg.sender != inventorySponsor || bnbGateway != address(0) || gateway.sourceChainId() != 56 || gateway.settlement() != address(this))
+            revert InvalidConfiguration();
+        bnbGateway = address(gateway);
+        emit BnbGatewayBound(address(gateway));
+    }
+
+    function settleSourceOrder(address buyer, bytes32 orderId, uint256 gross, bool ilo) external nonReentrant {
+        if ((msg.sender != polygonGateway && msg.sender != bnbGateway) || address(sale) == address(0)) revert InvalidOffering();
+        uint256 previous = USDT.balanceOf(address(sale));
+        USDT.safeTransferFrom(msg.sender,address(sale),gross);
+        _issueReceived(buyer,orderId,gross,previous,ilo);
+        IRegularReceiptAllocation registry = IRegularReceiptAllocation(address(sale));
+        if (ilo) registry.recordFundedILO(buyer,orderId,gross);
+        else registry.allocateRegularPayment(buyer,gross);
+    }
+
+    /// @notice The bound sale submits an order after validating the buyer, window and limits.
+    /// Collect directly from the buyer into sale escrow and mint both outputs atomically.
+    function issueSubscription(address buyer, bytes32 orderId, uint256 paid) external nonReentrant {
+        if (msg.sender != address(sale)) revert InvalidOffering();
+        uint256 previous = USDT.balanceOf(msg.sender);
+        USDT.safeTransferFrom(buyer, msg.sender, paid);
+        _issueReceived(buyer, orderId, paid, previous, !sale.regularOpen());
+    }
+
     function _checkBuyer(address buyer) private view {
-        if (address(sale) == address(0)) revert InvalidOffering();
-        if (buyer == address(sale)) return;
-        if (sale.regularOpen()) {
-            if (sale.isMember(buyer)) return;
-        } else if (buyer == inventorySponsor && block.timestamp < DecemberOffering.END) return;
-        revert InvalidOffering();
+        if (address(sale) == address(0) || !sale.regularOpen() || !sale.isMember(buyer)) revert InvalidOffering();
     }
 
     /// @inheritdoc IBotSettlement
@@ -83,9 +134,9 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
         _checkBuyer(msg.sender);
         if (directDeposits[msg.sender][orderId_]) revert DuplicateOrder();
         directDeposits[msg.sender][orderId_] = true;
-        uint256 previousBalance = USDT.balanceOf(treasury);
-        USDT.safeTransferFrom(msg.sender, treasury, amount_);
-        _issue(msg.sender, orderId_, address(0), amount_, previousBalance);
+        uint256 previousBalance = USDT.balanceOf(address(sale));
+        USDT.safeTransferFrom(msg.sender, address(sale), amount_);
+        _completeRegular(msg.sender, orderId_, address(0), amount_, previousBalance);
     }
 
     /// @inheritdoc IBotSettlement
@@ -107,22 +158,27 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
         _checkBuyer(beneficiary_);
         BotDepositOrder order = bnbOrders[beneficiary_][orderId_];
         if (address(order) == address(0)) revert UnknownOrder();
-        uint256 previousBalance = USDT.balanceOf(treasury);
-        order.release(treasury);
-        _issue(beneficiary_, orderId_, address(order), order.netUsdt(), previousBalance);
+        uint256 previousBalance = USDT.balanceOf(address(sale));
+        order.release(address(sale));
+        _completeRegular(beneficiary_, orderId_, address(order), order.netUsdt(), previousBalance);
     }
 
-    function _issue(
-        address beneficiary_,
-        bytes32 orderId_,
-        address receiver_,
-        uint256 amount_,
-        uint256 previousBalance_
-    ) private {
-        if (USDT.balanceOf(treasury) != previousBalance_ + amount_) revert InexactReceipt();
-        uint256 agrOut = quote(amount_);
+    function _completeRegular(address buyer, bytes32 orderId, address receiver, uint256 paid, uint256 previous) private {
+        uint256 agrOut = _issueReceived(buyer, orderId, paid, previous, false);
+        IRegularReceiptAllocation(address(sale)).allocateRegularPayment(buyer, paid);
+        emit DepositSettled(buyer, orderId, receiver, paid, agrOut);
+    }
+
+    function _issueReceived(address buyer, bytes32 orderId, uint256 paid, uint256 previous, bool ilo)
+        private returns (uint256 agrOut)
+    {
+        if (USDT.balanceOf(address(sale)) != previous + paid) revert InexactReceipt();
+        agrOut = ilo ? Math.mulDiv(paid, ReceiptAllocation.BOT_ILO_AGR_PER_LOT, DecemberOffering.ILO_PRICE) : quote(paid);
         if (agrOut == 0) revert InvalidAmount();
-        agr.mint(beneficiary_, agrOut);
-        emit DepositSettled(beneficiary_, orderId_, receiver_, amount_, agrOut);
+        (uint256 referralBudget,,) = ReceiptAllocation.split(paid);
+        uint256 usdrOut = paid - referralBudget;
+        usdr.mint(buyer, usdrOut);
+        agr.mint(buyer, agrOut);
+        emit SubscriptionIssued(buyer, orderId, paid, usdrOut, agrOut);
     }
 }

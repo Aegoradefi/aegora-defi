@@ -11,9 +11,10 @@ for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with four asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
-    assert.match(html,/<time id="ilo-start" datetime="2026-12-05T00:00:00Z">2026-12-05 00:00 UTC<\/time>/);
+    assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
+    assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
-    assert.match(html,/<span id="lot-output">2 AGR<\/span>/);
+    assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.match(html,/<p id="referral-terms">[^<]*10\s*%/);
     assert.match(html,new RegExp('lang="'+tag+'"'));
@@ -28,7 +29,7 @@ for(const [lang,tag] of Object.entries(languages)){
       await assert.rejects(file(lang+'/'+path),{code:'ENOENT'});
     }
   });
-  test(lang+' changes the payment chain and disables the ATH transaction panel',async()=>{
+  test(lang+' quotes USDC at par and ATH at a five percent discount to USD 19 and keeps undeployed routes closed',async()=>{
     const nodes=new Map();
     function element(id){
       if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;},focus(){}});
@@ -45,25 +46,26 @@ for(const [lang,tag] of Object.entries(languages)){
     vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
-    assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);tabs[0].onclick();
+    assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);
+    const sourceAmount=element('ath-amount');
+    sourceAmount.value='120';sourceAmount.input();
+    assert.equal(element('ath-quote').textContent,'108');
+    assert.equal(element('source-ilo-agr').textContent,'20');
+    assert.equal(element('source-regular-agr').textContent,'10');
+    tabs[0].onclick();
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
-    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(1.05));
+    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
     assert.equal(element('output-symbol').textContent,'AGR');
-    element('vesting-days').value='0';input.value='24';input.input();assert.equal(element('quote').textContent,'2');input.value='288';input.input();
-    assert.equal(element('quote').textContent,'24');
-    assert.equal(element('ilo-available').textContent,'12');
-    let prior=0n, sum=0n;
-    for(let day=1;day<=360;day++){
-      element('vesting-days').value=String(day);element('vesting-days').input();
-      const units=ethers.parseUnits(element('ilo-dailyUnlock').textContent.replace(',','.'),9);
-      assert.ok(units>prior);prior=units;sum+=units;
-      if(day===180)assert.equal(element('ilo-available').textContent.replace(',','.'),'13.504155124');
-    }
-    assert.equal(sum,6_000_000_000n);
-    assert.equal(element('ilo-available').textContent,'18');
-    element('vesting-days').value=element('vesting-days').max;element('vesting-days').input();
-    assert.equal(element('ilo-available').textContent,'24');
+    input.value='120';input.input();
+    assert.equal(element('quote').textContent,'20');
+    assert.equal(element('issued-usdr').textContent,'108');
+    assert.equal(element('exit-reserve').textContent,new Intl.NumberFormat(tag).format(32.4));
+    assert.equal(element('immediate-issue').hidden,false);
+    assert.equal(element('vesting').hidden,true);
     tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
+    sourceAmount.value='120';sourceAmount.input();
+    assert.equal(element('ath-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
+    assert.equal(element('ath-valuation').hidden,true);
     assert.equal(element('stable-form').hidden,true);
     tabs[3].onclick();
     assert.equal(element('stable-form').hidden,true);
@@ -71,10 +73,15 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('action').disabled,true);
     assert.equal(tabs[3]['aria-selected'],'true');
     const ath=element('ath-amount'), out=element('ath-quote'), comma=['fr','ru'].includes(lang);
+    ath.value='12';ath.input();
+    assert.equal(element('source-gross').textContent,comma?'216,6':'216.6');
+    assert.equal(element('source-ilo-agr').textContent,comma?'36,1':'36.1');
+    assert.equal(element('source-regular-agr').textContent,comma?'18,05':'18.05');
     for(const [raw,expected,invalid] of [
-      ['100','1000',false],['2.5','25',false],['0.0000001','0.000001',false],
-      ['1.12500000','11.25',false],['0.00000001','—',true],['0','—',true],['-1','—',true],['1.0.0','—',true],['1e2','—',true],
-      ['10000000000000000001','100000000000000000010',false],['','—',false]]){
+      ['12','194.94',false],['1','16.245',false],['100','1624.5',false],['2.5','40.6125',false],
+      ['0.00002','0.000325',false],['0.00001','—',true],['0.0000001','—',true],
+      ['1.12500000','18.275625',false],['0.00000001','—',true],['0','—',true],['-1','—',true],['1.0.0','—',true],['1e2','—',true],
+      ['10000000000000000001','162450000000000000016.245',false],['','—',false]]){
       ath.value=comma?raw.replace('.',','):raw;ath.input();
       assert.equal(out.textContent,comma?expected.replace('.',','):expected);
       assert.equal(ath['aria-invalid'],String(invalid));

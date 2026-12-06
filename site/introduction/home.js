@@ -1,6 +1,7 @@
 'use strict';
 
 const translations = {
+  "사전 납입 시작일 · 2026-12-06 · 정식 오픈 · 2026-12-14": ["Early payments from 2026-12-06 · Official opening 2026-12-14","提前认购起始日 2026-12-06 · 正式开放 2026-12-14","事前払込開始日 2026-12-06 · 正式オープン 2026-12-14","Début des versements anticipés le 06/12/2026 · Ouverture officielle le 14/12/2026","Начало предварительных взносов 06.12.2026 · Официальное открытие 14.12.2026"],
   "아고라 AI 앱 다운로드": ["Download Aegora AI app", "下载 Aegora AI 应用", "Aegora AIアプリをダウンロード", "Télécharger l’application Aegora AI", "Скачать приложение Aegora AI"],
   "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
     "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
@@ -219,12 +220,12 @@ const translations = {
     "Vérifier l’allocation d’AGR",
     "Проверить распределение AGR"
   ],
-  "배정 수량과 해제 일정을 살펴보세요.": [
-    "Check the amount allocated and the unlock schedule.",
-    "查看分配数量和解锁时间表。",
-    "割当数量とロック解除日程を確認してください。",
-    "Consultez le montant alloué et le calendrier de déblocage.",
-    "Проверьте количество и график разблокировки."
+  "입금 시 받을 USDR와 AGR를 확인하세요.": [
+    "Check the USDR and AGR issued on deposit.",
+    "查看入金时发放的 USDR 和 AGR。",
+    "入金時に受け取るUSDRとAGRを確認します。",
+    "Consultez les montants de USDR et AGR émis au versement.",
+    "Посмотрите, сколько USDR и AGR будет зачислено."
   ],
   "아고라는 어떻게 작동하나요?": [
     "How does Aegora work?",
@@ -254,12 +255,12 @@ const translations = {
     "Offre initiale de liquidité",
     "Первичное привлечение ликвидности"
   ],
-  "공개 ILO 조건은 24 USD당 2 AGR 배정입니다. 50%는 정산 시 사용할 수 있고, 나머지는 360일과 2년에 걸쳐 해제됩니다. 실제 납입 가능 여부는 ILO 화면의 계약 상태를 확인하세요.": [
-    "The public ILO terms allocate 2 AGR per 24 USD. Half becomes usable at settlement; the rest unlocks on 360-day and two-year schedules. Check the contract status on the ILO page to see whether contributions are open.",
-    "公开 ILO 条件为每 24 USD 分配 2 AGR。50% 在结算时可用，其余按 360 天和 2 年的安排解锁。是否可以实际缴款，请以 ILO 页面上的合约状态为准。",
-    "公開ILOの条件は24 USDにつき2 AGRの割当です。50%は精算時に利用でき、残りは360日と2年のスケジュールで解除されます。入金の可否はILO画面のコントラクトの状態を確認してください。",
-    "L’ILO publique prévoit 2 AGR pour 24 USD. La moitié est utilisable au règlement ; le solde suit des calendriers de déblocage de 360 jours et deux ans. Consultez l’état du contrat sur la page ILO pour savoir si les versements sont ouverts.",
-    "Условия публичного ILO предусматривают 2 AGR за 24 USD. Половина доступна при расчёте, остаток разблокируется по графикам на 360 дней и два года. Возможность взноса проверяйте по статусу контракта на странице ILO."
+  "BOT·BNB Smart Chain의 USDT와 Polygon USDC는 1개당 1달러, Polygon ATH는 기준가 19달러에서 5% 할인한 18.05달러로 참여 가액을 계산합니다.": [
+    "Each USDT on BOT or BNB Smart Chain, or USDC on Polygon, counts as USD 1 toward a subscription. Polygon ATH counts as USD 18.05 per token, a 5% discount to the USD 19 reference price.",
+    "BOT 和 BNB Smart Chain 上的 USDT 以及 Polygon USDC 均按每枚 1 美元计算参与金额。Polygon ATH 按参考价 19 美元的 95% 计价，即每枚 18.05 美元。",
+    "参加額は BOT・BNB Smart Chain の USDT と Polygon USDC を1枚1ドル、Polygon ATH を基準価格19ドルの5%引きで1枚18.05ドルとして計算します。",
+    "Chaque USDT sur BOT ou BNB Smart Chain, ou USDC sur Polygon, compte pour 1 USD. Chaque ATH sur Polygon compte pour 18,05 USD, après une remise de 5 % sur le prix de référence de 19 USD.",
+    "Каждый USDT в BOT или BNB Smart Chain либо USDC в Polygon засчитывается как 1 доллар. Один ATH в Polygon оценивается в 18,05 доллара со скидкой 5 % от базовой цены 19 долларов."
   ],
   "참여 조건 보기": [
     "View participation terms",
@@ -275,12 +276,12 @@ const translations = {
     "Coffre de garantie",
     "Хранилище залога"
   ],
-  "BOT 금고가 수령한 USDT를 담보로 USDR를 발행하고, 상환도 BOT에서 처리하도록 설계했습니다.": [
-    "Under the design, the BOT vault issues USDR against USDT it receives as collateral; redemption is also handled on BOT.",
-    "按设计，BOT 金库以收到的 USDT 为抵押发行 USDR，赎回也在 BOT 上处理。",
-    "設計上、BOT金庫は受領したUSDTを担保にUSDRを発行し、償還もBOT上で処理します。",
-    "Le modèle prévoit que le coffre BOT émette des USDR adossés aux USDT reçus en garantie et que le remboursement s’effectue aussi sur BOT.",
-    "По проекту хранилище BOT выпускает USDR под залог полученных USDT; погашение также проводится в сети BOT."
+  "참여금 120 USDT당 출금준비금에 배정되는 금액은 32.4 USDT입니다.": [
+    "Of each 120 USDT subscription, 32.4 USDT is allocated to the withdrawal reserve.",
+    "每笔 120 USDT 的认购中有 32.4 USDT 划入提款准备金。",
+    "参加額 120 USDT ごとに 32.4 USDT を出金準備金に配分します。",
+    "Sur chaque souscription de 120 USDT, 32,4 USDT sont affectés à la réserve de retrait.",
+    "Из каждого взноса в 120 USDT на резерв для вывода выделяется 32,4 USDT."
   ],
   "토큰 구조 보기": [
     "Explore the token model",
@@ -373,19 +374,19 @@ const translations = {
     "Sert au règlement de l’offre initiale et aux récompenses de dépôt.",
     "Используется для расчётов по первичному предложению и вознаграждений за внесённые активы."
   ],
-  "담보를 상환할 권리": [
-    "Right to redeem collateral",
-    "抵押品赎回权",
-    "担保を償還する権利",
-    "Droit de récupérer la garantie",
-    "Право на погашение залога"
+  "참여금 정산 단위": [
+    "Participation settlement unit",
+    "参与结算单位",
+    "参加額の精算単位",
+    "Unité de règlement des souscriptions",
+    "Расчётная единица взноса"
   ],
-  "발행 금고에서 담보 자산을 청구할 때 소각됩니다.": [
-    "Burned when claiming collateral from the issuing vault.",
-    "从发行金库申领抵押资产时销毁。",
-    "発行金庫から担保資産を請求する際にバーンされます。",
-    "Le jeton est détruit lors de la demande de restitution de la garantie auprès du coffre émetteur.",
-    "Токен сжигается при получении залога из выпустившего его хранилища."
+  "이번 참여로 발행된 USDR에는 USDT 자동 상환 기능이 없습니다.": [
+    "USDR issued for this subscription has no automatic USDT redemption function.",
+    "本次认购发行的 USDR 无自动赎回 USDT 功能。",
+    "今回の参加で発行される USDR には USDT 自動償還機能がありません。",
+    "Les USDR émis pour cette souscription ne permettent pas de remboursement automatique en USDT.",
+    "Для выпущенных по этой подписке USDR автоматическое погашение в USDT не предусмотрено."
   ],
   "프로젝트별 참여 권리": [
     "Project-specific participation rights",

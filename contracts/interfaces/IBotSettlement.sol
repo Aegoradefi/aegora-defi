@@ -26,7 +26,7 @@ interface IBotSettlement {
     /// @notice AGR base units issued for a net amount in BOT USDT base units, rounded down.
     function quote(uint256 amount_) external view returns (uint256);
 
-    /// @notice Transfer the caller's approved BOT USDT to the treasury and issue AGR once per ID.
+    /// @notice Settle the caller's approved payment and deliver its allocation once per direct order ID.
     function depositDirect(bytes32 orderId_, uint256 amount_) external;
 
     /// @notice Create an order for the caller's expected net BOT USDT after any bridge fees.

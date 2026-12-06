@@ -6,6 +6,7 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import {ReceiptAllocation} from "./ReceiptAllocation.sol";
 import {DecemberOffering} from "./DecemberOffering.sol";
 import {BotNetwork} from "./BotNetwork.sol";
 import {IBotILO} from "./IBotILO.sol";
@@ -92,7 +93,8 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         bool directAgr_
     ) {
         usdtPerLot = directAgr_ ? DecemberOffering.ILO_PRICE : DecemberOffering.USDT_PER_AGR;
-        gsAgrPerLot = directAgr_ && block.chainid != BotNetwork.CHAIN_ID ? 1e9 : DecemberOffering.GSAGR_PER_LOT;
+        bool botOffering = directAgr_ && block.chainid == BotNetwork.CHAIN_ID;
+        gsAgrPerLot = directAgr_ ? (botOffering ? ReceiptAllocation.BOT_ILO_AGR_PER_LOT : 1e9) : DecemberOffering.GSAGR_PER_LOT;
         address stable;
         if (block.chainid == BotNetwork.CHAIN_ID) {
             stable = BotNetwork.USDT;
@@ -114,7 +116,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             (address(membership_) != address(0) && address(membership_).code.length == 0) ||
             (block.chainid == BotNetwork.CHAIN_ID && settlement_.treasury() != DecemberOffering.TREASURY) ||
             settlement_.treasury() == address(0) ||
-            settlement_.quote(usdtPerLot) != (directAgr_ ? gsAgrPerLot : 1e9) ||
+            settlement_.quote(usdtPerLot) != (botOffering ? ReceiptAllocation.BOT_ILO_AGR_PER_LOT / 2 : 1e9) ||
             (directAgr_ ? settleBy_ != 0 : DecemberOffering.END >= settleBy_) ||
             block.timestamp >= DecemberOffering.END
         ) revert InvalidConfiguration();
@@ -132,7 +134,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
         nft = nft_;
         membership = membership_;
         poolBps = poolBps_;
-        startsAt = DecemberOffering.START;
+        startsAt = botOffering ? 1796515200 : DecemberOffering.START; // BOT ILO: 2026-12-06 00:00 UTC.
         endsAt = DecemberOffering.END;
         settleBy = settleBy_;
     }
@@ -155,42 +157,56 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
     /// @inheritdoc IBotILO
     function fundRewards() external nonReentrant {
         if (sponsor != address(0) || block.timestamp >= endsAt) revert SaleClosed();
-        sponsor = msg.sender;
         uint256 amount = rewardBudget();
+        if (amount == 0) revert SaleClosed();
+        sponsor = msg.sender;
         _collect(agr, amount);
         emit RewardsFunded(msg.sender, amount);
     }
 
     /// @inheritdoc IBotILO
     function subscribe(bytes32 orderId_, uint256 amount_) external nonReentrant {
+        _subscribe(msg.sender, orderId_, amount_, false);
+    }
+
+    function _subscribe(address buyer, bytes32 orderId_, uint256 amount_, bool funded) internal {
         if (
-            sponsor == address(0) ||
+            !subscriptionReady() ||
             finalized ||
             block.timestamp < startsAt ||
             block.timestamp >= endsAt
         ) revert SaleClosed();
-        if (usedOrder[msg.sender][orderId_]) revert DuplicateOrder();
-        uint256 prior = contributed[msg.sender];
+        if (usedOrder[buyer][orderId_]) revert DuplicateOrder();
+        uint256 prior = contributed[buyer];
         if (
             amount_ < MIN_PER_CALL ||
             amount_ > MAX_PER_ADDRESS - prior ||
             amount_ > HARD_CAP - totalRaised
         ) revert ContributionLimit();
-        usedOrder[msg.sender][orderId_] = true;
-        _collect(paymentToken, amount_);
+        usedOrder[buyer][orderId_] = true;
+        bool issued = funded || _takeSubscription(orderId_, amount_);
         if (prior == 0) ++participantCount;
-        contributed[msg.sender] = prior + amount_;
+        contributed[buyer] = prior + amount_;
         totalRaised += amount_;
         uint256 base = quoteReward(amount_);
-        (address ref, uint256 bonus) = _allocateReferral(amount_, base);
-        rewardCredit[msg.sender] += base;
+        (address ref, uint256 bonus) = _allocateReferral(buyer, amount_, base);
+        if (!issued) rewardCredit[buyer] += base;
         if (bonus != 0) rewardCredit[ref] += bonus;
         totalRewardsAllocated += base + bonus;
-        emit Subscribed(msg.sender, orderId_, ref, amount_, base, bonus);
+        emit Subscribed(buyer, orderId_, ref, amount_, base, bonus);
     }
 
-    function _allocateReferral(uint256, uint256 base) internal virtual returns (address ref, uint256 bonus) {
-        ref = _referrer(msg.sender);
+    function subscriptionReady() public view virtual returns (bool) {
+        return sponsor != address(0);
+    }
+
+    function _takeSubscription(bytes32, uint256 amount) internal virtual returns (bool issued) {
+        _collect(paymentToken, amount);
+        return false;
+    }
+
+    function _allocateReferral(address buyer, uint256, uint256 base) internal virtual returns (address ref, uint256 bonus) {
+        ref = _referrer(buyer);
         bonus = ref == address(0) ? 0 : base / 10;
     }
 
