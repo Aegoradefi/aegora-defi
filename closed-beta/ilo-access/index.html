@@ -1,14 +1,23 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'">
-<title>Aegora · 운영 지갑 인증</title><link rel="icon" href="/aegora-hex.png?v=2"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css"><link rel="stylesheet" href="/operator.css">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs"></script></head>
-<body><header><div class="bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"></a></div></header>
-<main class="ops"><h1>운영 지갑 인증</h1><p>BOT 메인넷의 지정된 배포 지갑으로 서명해 주세요.</p>
+<title>Aegora · 운영 지갑 인증</title><link rel="icon" href="/aegora-hex.png?v=2">
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs"></script><meta name="theme-color" content="#050d20">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
+</head>
+<body>
+<header class="service-top">
+  <div class="service-bar">
+    <a class="aegora-wordmark" href="/" aria-label="Aegora 홈"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>
+    <nav aria-label="주요 메뉴"><a href="/">소개</a><a href="/whitepapers/terms/">참여 약관</a></nav>
+  </div>
+</header>
+
+<main class="ops"><div class="page-lead"><h1>운영 지갑 인증</h1><p>BOT 메인넷의 지정된 배포 지갑으로 서명해 주세요.</p></div>
 <section aria-label="운영 지갑 연결">
 <div class="actions"><button id="connect" type="button" disabled>운영 계정 연결</button></div>
 <p id="connection-status" role="status" aria-live="polite">연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.</p>
 
-<p id="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Filo-launch%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱 안에서 직접 열 주소 <code>https://aegora-defi.com/ilo-launch/</code></p>
+<p id="wallet-help" class="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Filo-launch%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱에서 열 주소 <code>https://aegora-defi.com/ilo-launch/</code></p>
 
 </section>
 </main></body></html>

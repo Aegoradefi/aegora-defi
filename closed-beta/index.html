@@ -7,17 +7,20 @@
   <meta name="theme-color" content="#050d20">
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
-  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=25">
+  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=26">
   <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/polygon-order.mjs"></script><script type="module" src="/ilo.mjs"></script>
   <link rel="stylesheet" href="/invitation/invite.css"><script defer src="/invitation/invite.js"></script>
-<link rel="stylesheet" href="/introduction/brand.css?v=1"></head>
+<link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1"></head>
 <body>
 <header class="ilo-brand-header"><div class="bar ilo-bar"><a class="brand aegora-wordmark" href="/dashboard/#dashboard" aria-label="대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a><button id="connect" type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button></div></header>
 <main class="ilo-main">
-<section id="ilo" aria-labelledby="ilo-title">
-  <div class="heading"><h1 id="ilo-title">1차 ILO 모집</h1></div>
+<div class="page-lead ilo-lead"><h1 id="ilo-title">1차 ILO 모집</h1>
+  <div class="ilo-dates">
   <p><strong>정식 오픈</strong> · <time id="ilo-official" datetime="2026-12-14">2026-12-14</time></p>
   <p><span>사전 납입 시작일</span> · <time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC</time></p>
+  </div>
+</div>
+<section id="ilo" aria-labelledby="ilo-title">
   <p class="note">사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.</p>
   <div class="asset-tabs" role="tablist" aria-label="참여 자산">
     <button type="button" role="tab" id="bot-usdt" aria-selected="true" aria-controls="asset-panel">BOT USDT</button>
@@ -85,7 +88,7 @@
   <section id="immediate-issue" class="vesting">
     <h3>입금 즉시 지급</h3>
     <dl class="ilo-allocations">
-      <div><dt>참여 가액</dt><dd><output id="source-gross">—</output> USD</dd></div>
+      <div><dt>참여 가액</dt><dd><output id="bot-gross" for="amount">—</output> USD</dd></div>
       <div><dt>예상 수령량</dt><dd><output id="issued-usdr" for="amount">—</output> USDR</dd></div>
       <div><dt>정산 시 출금준비금 배정액</dt><dd><output id="exit-reserve" for="amount">—</output> USDT</dd></div>
     </dl>

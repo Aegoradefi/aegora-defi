@@ -1,4 +1,5 @@
 import ethers from '../public/evm/ethers.umd.min.js';
+import stakePolicy from '../closed-beta/referral-policy.json' with {type:'json'};
 import {rpc,finalized} from './operating-settlement.mjs';
 
 export const rootReferrer='0xfba46849FF30982b7cF1747780f4B13669f122Cb';
@@ -56,7 +57,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc){
     if(route==='status'){
       const canIssue=joined && session.chainId==='677' && await eligibility(who,block,query);
       const issued=joined && !!await entry(env,who);
-      return reply({address:who,joined,registry,root:rootReferrer,canIssue,issued,
+      return reply({address:who,joined,registry,root:rootReferrer,canIssue,issued,stakeConfigured:Boolean(stakePolicy.sagrStaking),
         needsDefault:who===rootReferrer && joined && !await entry(env,who,'GET',undefined,'default')});
     }
     const bootstrap=route==='default';

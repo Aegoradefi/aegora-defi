@@ -1,0 +1,97 @@
+/* Wallet, operations and reading pages share the introduction's palette and wordmark. */
+.service-theme { --content-width: 65rem; }
+.service-theme *, .service-theme *::before, .service-theme *::after { box-sizing: border-box; }
+.service-theme [hidden] { display: none !important; }
+.service-theme body { margin: 0; background: var(--canvas); color: var(--navy); font: 1rem/1.65 var(--ui-font); word-break: keep-all; overflow-wrap: anywhere; }
+.service-theme a { color: var(--blue-ink); text-underline-offset: .2em; }
+.service-theme :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.service-top { background: var(--brand-night); border-bottom: 1px solid var(--brand-line); }
+.service-bar, .ops { width: min(calc(100% - 2rem), var(--content-width)); margin-inline: auto; }
+.service-bar { min-height: 4.4rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.service-bar nav { display: flex; gap: clamp(.55rem, 2.5vw, 2rem); align-items: center; }
+.service-bar nav a { display: inline-flex; align-items: center; min-height: 44px; color: #e2def3; text-decoration: none; font-size: .92rem; font-weight: 600; }
+.service-bar nav a:is(:hover, :focus-visible) { color: white; text-decoration: underline; }
+.service-top :focus-visible { outline-color: #c3b7ff; }
+.ops { padding-block: clamp(1rem, 3.3vw, 2.8rem) 4rem; }
+.ops h1, .ops h2, .ops p, .ops dl, .ops dd { margin: 0; }
+.ops h1 { font-size: clamp(1.95rem, 4.3vw, 3.25rem); letter-spacing: -.055em; line-height: 1.2; }
+.ops h2 { font-size: clamp(1.17rem, 2vw, 1.48rem); line-height: 1.35; letter-spacing: -.04em; }
+.page-lead {
+  border-radius: 1.4rem; color: #fff; padding: clamp(1.4rem, 4.4vw, 3.6rem);
+  background: linear-gradient(92deg, #080f28 6%, #121a39f0 37%, #1e24447d 72%, #13162b1c),
+    #0a132b url('/introduction/orbital-dawn.webp') center 52% / cover no-repeat;
+}
+.page-lead p { max-width: min(37rem, 75%); margin-top: .65rem; color: #e2dfef; line-height: 1.65; }
+.ops section, .ops .document-nav, .ops .resource-links {
+  margin-top: 1.05rem; padding: clamp(1.15rem, 3vw, 2.15rem);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 1.2rem;
+  box-shadow: 0 5px 22px #20163e05;
+}
+.ops section > * + *, .ops details > * + *, .ops form > * + * { margin-top: 1rem; }
+.ops p { color: var(--slate); }
+.ops .page-lead p { color: #e2dfef; }
+.ops button, .ops .button-link {
+  min-height: 44px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--blue); border: 1px solid transparent; border-radius: .75rem; color: white;
+  padding: .68rem 1.15rem; font: 650 .97rem/1.35 var(--ui-font); text-decoration: none; cursor: pointer;
+}
+.ops button:hover:enabled, .ops .button-link:hover { background: var(--blue-hover); }
+.ops button:disabled { color: #605b70; background: #eae7f1; border-color: #e0dce8; cursor: default; }
+.ops .actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.ops .secondary { background: white; color: var(--blue-ink); border-color: var(--input-border); }
+.ops .secondary:hover:enabled { background: var(--blue-soft); }
+.ops [role="status"]:not(:empty), .ops .status-note, .ops pre:not(:empty) {
+  padding: .75rem 1rem; color: #43385d; background: #f3f0fa;
+  border-inline-start: 3px solid #ad99db; border-radius: .2rem .65rem .65rem .2rem;
+}
+.ops [role="status"]:empty, .ops output:empty, .ops pre:empty, .ops dl:empty { display: none; }
+.ops .inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ops label { display: block; color: var(--slate); font-weight: 600; font-size: .9rem; }
+.ops input, .ops select { display: block; margin-top: .3rem; width: 100%; min-width: 0; min-height: 44px; padding: .6rem .8rem; border: 1px solid var(--input-border); background: white; color: var(--navy); border-radius: .65rem; font: inherit; font-size: 1rem; }
+.ops input[readonly] { background: var(--surface-soft); }
+.ops code, .ops pre, .ops dd, .ops output { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ops code, .ops pre, .ops output:not(:empty) { font: .92em/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.ops output:not(:empty) { display: block; }
+.ops pre { white-space: pre-wrap; }
+.ops dl { display: grid; grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr); gap: 0 1.5rem; }
+.ops :is(dt,dd) { padding-block: .6rem; border-bottom: 1px solid var(--border); }
+.ops dt { color: var(--slate); }.ops dd { font-weight: 600; }
+.ops details { padding-top: .65rem; border-top: 1px solid var(--border); }
+.ops summary { color: var(--blue-ink); font-weight: 650; cursor: pointer; padding-block: .45rem; }
+.ops .wallet-help { border-top: 1px solid var(--border); padding-top: 1rem; font-size: .92rem; }
+.ops .wallet-help code { display: block; }
+.ops .card-grid { display: grid; gap: 0 1rem; align-items: start; }
+.ops .card-grid:has(> section:nth-child(2):not([hidden])) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ops .foot-link { margin-block: 1.2rem; }
+.ops .document-layout { display: grid; grid-template-columns: 14rem minmax(0,1fr); gap: 0 1rem; align-items: start; }
+.ops .document-nav { position: sticky; top: 1rem; padding: 1.15rem; }
+.ops .document-nav h2 { font-size: 1.05rem; margin-bottom: .5rem; }
+.ops .document-nav a, .ops .resource-links a { display: flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 600; }
+.ops .document-nav a { color: var(--slate); font-size: .9rem; }
+.ops .document-nav a:hover, .ops .resource-links a:hover { color: var(--blue-ink); text-decoration: underline; }
+.ops .document-body section { scroll-margin-top: 1rem; }
+.ops .document-body p { line-height: 1.85; }
+@media (max-width: 44rem) {
+  .ops .card-grid:has(> section:nth-child(2):not([hidden])), .ops .inputs, .ops .document-layout { grid-template-columns: minmax(0,1fr); }
+  .ops .document-nav { position: static; }
+  .ops .document-nav nav { display: flex; flex-wrap: wrap; column-gap: 1rem; }
+  .service-bar { min-height: 3.65rem; }
+  .page-lead { background-image: linear-gradient(92deg,#080f28f5 8%,#121a39dc 55%,#121a3990),url('/introduction/orbital-dawn-mobile.webp'); }
+  .page-lead p { max-width: 100%; }
+}
+@media (max-width: 32rem) {
+  .service-bar, .ops { width: calc(100% - 1.75rem); }
+  .service-bar nav a { font-size: .84rem; }
+  .ops dl { grid-template-columns: minmax(0,1fr); }
+  .ops dt { border: 0; padding-bottom: 0; font-size: .86rem; }
+  .ops dd { padding-top: .12rem; }
+}
+/* The participation page keeps its localized controls and shares the same masthead. */
+.ilo-lead h1 { margin: 0; font-size: clamp(1.95rem, 4.3vw, 3.25rem); letter-spacing: -.055em; line-height: 1.2; }
+.ilo-dates { display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-top: .75rem; }
+.ilo-dates p { margin: 0; max-width: 100%; }
+.ilo-dates time { color: #fff; font-variant-numeric: tabular-nums; }
+.ilo-main #ilo > .note:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.ilo-brand-header button[data-tp-connect] { background: var(--blue-soft); color: var(--blue-ink); }
+.ilo-brand-header button[data-tp-connect]:hover:enabled { background: white; }
+#enrollment > * + * { margin-top: .75rem; }

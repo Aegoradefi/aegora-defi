@@ -1,10 +1,22 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'">
-<title>Aegora · 추천 가입</title><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css"><link rel="stylesheet" href="/account.css"><link rel="stylesheet" href="/operator.css">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/access.js"></script><script defer src="/l/ko/tokenpocket.js"></script><script type="module" src="/membership/member.mjs"></script></head>
-<body><main class="ops"><h1>아고라 회원 가입</h1>
-<section><button data-tp-connect>지갑 연결</button><p id="notice" role="status">BOT 메인넷 지갑을 연결해 주세요.</p>
+<title>Aegora · 추천 가입</title><link rel="stylesheet" href="/account.css">
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/access.js"></script><script defer src="/l/ko/tokenpocket.js"></script><script type="module" src="/membership/member.mjs?v=2"></script><link rel="icon" href="/aegora-hex.png?v=2"><meta name="theme-color" content="#050d20">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
+</head>
+<body>
+<header class="service-top">
+  <div class="service-bar">
+    <a class="aegora-wordmark" href="/" aria-label="Aegora 홈"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>
+    <nav aria-label="주요 메뉴"><a href="/">소개</a><a href="/whitepapers/terms/">참여 약관</a></nav>
+  </div>
+</header>
+<main class="ops"><div class="page-lead"><h1>아고라 회원 가입</h1><p>지갑을 연결하고 추천인을 확인하면 ILO 참여와 대시보드를 이용할 수 있습니다.</p></div>
+<div class="card-grid">
+<section aria-labelledby="member-wallet"><h2 id="member-wallet">가입 지갑</h2>
+<button type="button" data-tp-connect>지갑 연결</button><p id="notice" role="status">BOT 메인넷 지갑을 연결해 주세요.</p>
 <div id="enrollment" hidden><p>등록할 추천인 <code id="parent"></code></p><p>가입 후 추천인을 변경할 수 없습니다. 지갑에서 BOT 네트워크 수수료를 확인해 주세요.</p><button id="join" disabled>추천인 확인 후 가입</button></div>
-<a id="enter" href="/dashboard/" hidden>회원 페이지 열기</a></section>
-<section id="invites" hidden><h2>내 추천 링크</h2><p>AGR을 스테이킹한 회원이 추천 링크를 발급할 수 있습니다.</p>
-<button id="bootstrap" hidden>기본 추천인 1회 등록</button><button id="issue" disabled>추천 링크 발급</button><output id="issued"></output></section></main></body></html>
+<a class="button-link" id="enter" href="/dashboard/" hidden>회원 페이지 열기</a></section>
+<section id="invites" hidden><h2>내 추천 링크</h2><p>sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.</p>
+<p id="stake-setup" class="status-note" hidden>sAGR 스테이킹 계약 연결을 기다리고 있습니다. 연결 후 추천 코드를 발급할 수 있습니다.</p>
+<div class="actions"><button id="bootstrap" class="secondary" hidden>기본 추천인 1회 등록</button><button id="issue" disabled>추천 링크 발급</button></div><output id="issued"></output></section></div></main></body></html>

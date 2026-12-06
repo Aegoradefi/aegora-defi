@@ -4,7 +4,7 @@ const api=async(path,data)=>{
   if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const res=await fetch('/api/referrals/'+path,options);
   const result=await res.json();
-  if(!res.ok)throw Error(({root_setup:'기본 추천인의 초대 서명 등록을 기다리고 있습니다.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 AGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'BOT 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
+  if(!res.ok)throw Error(({root_setup:'기본 추천인의 초대 서명 등록을 기다리고 있습니다.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'BOT 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
   return result;
 };
 const params=new URL(location.href).searchParams;
@@ -31,6 +31,7 @@ async function refresh(){
     if(data.joined){
       el('enter').hidden=el('invites').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || account.chainId!==677n;
+      el('stake-setup').hidden=data.stakeConfigured;
       el('issue').disabled=!data.canIssue || account.chainId!==677n;
       el('notice').textContent='가입한 지갑입니다.';
       return;

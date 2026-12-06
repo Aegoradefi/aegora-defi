@@ -171,6 +171,8 @@ function paint() {
   el('immediate-issue').hidden=!immediate;
   if (immediate) {
     const net = n - n / 10n;
+    const grossOutput = el('bot-gross');
+    if (grossOutput) grossOutput.textContent = n ? fmt(n,6) : '—';
     el('issued-usdr').textContent=n ? fmt(net,6) : '—';
     el('exit-reserve').textContent=n ? fmt(net - net * 70n / 100n,6) : '—';
     el('quote').textContent=n ? fmt(n*lot/price,9) : '—';

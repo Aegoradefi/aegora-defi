@@ -1,7 +1,16 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'"><title>운용 월 정산 · Aegora</title><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css"><link rel="stylesheet" href="/operator.css">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/access.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script type="module" src="./cash.mjs?v=2"></script><script defer src="/l/ko/tokenpocket.js"></script></head><body><main class="ops">
-<a href="/dashboard/#reward">보상 센터</a><h1>운용 월 정산</h1><p>실제 들어온 BOT USDT를 30일 단위로 정산합니다. 지급 재원을 먼저 확보한 뒤 남은 금액을 수익계좌로 보냅니다. 부족액은 수익계좌, ILO 발행대금 금고 순서로 충당합니다.</p>
-<section><h2>정산 상태</h2><p id="state" role="status">조회 중</p><dl id="figures"></dl><button id="refresh" type="button">상태 갱신</button></section>
+<!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'"><title>운용 월 정산 · Aegora</title>
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/access.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script type="module" src="./cash.mjs?v=2"></script><script defer src="/l/ko/tokenpocket.js"></script><link rel="icon" href="/aegora-hex.png?v=2"><meta name="theme-color" content="#050d20">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
+</head><body>
+<header class="service-top">
+  <div class="service-bar">
+    <a class="aegora-wordmark" href="/" aria-label="Aegora 홈"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>
+    <nav aria-label="주요 메뉴"><a href="/dashboard/#reward">보상 센터</a><a href="/whitepapers/terms/">참여 약관</a></nav>
+  </div>
+</header>
+<main class="ops">
+<div class="page-lead"><h1>운용 월 정산</h1><p>실제 들어온 BOT USDT를 30일 단위로 정산합니다. 지급 재원을 먼저 확보한 뒤 남은 금액을 수익계좌로 보냅니다. 부족액은 수익계좌, ILO 발행대금 금고 순서로 충당합니다.</p></div>
+<section><h2>정산 상태</h2><p id="state" role="status">조회 중</p><dl id="figures"></dl><button class="secondary" id="refresh" type="button">상태 갱신</button></section>
 <section><h2>운영 지갑</h2><button id="connect" type="button">TokenPocket 연결 및 서명</button><p id="wallet"></p>
 <form id="actions" hidden><div class="inputs">
 <label>작업 <select id="action"></select></label>
@@ -16,5 +25,5 @@
 <label data-field="statement">검증한 정산 원장 해시 (32바이트) <input id="statement" autocomplete="off" placeholder="0x…"></label>
 </div><button id="prepare" type="button">정산 내용 검토</button><p id="preview"></p><button id="send" type="button" disabled>확인 후 실행</button>
 </form><p id="result" role="status"></p><a id="last-tx" hidden target="_blank" rel="noopener noreferrer">BOT 탐색기에서 확인</a></section>
-<p><a href="/whitepapers/terms/#operating-interest">백서의 운용 정산 기준</a></p>
+<p class="foot-link"><a href="/whitepapers/terms/#operating-interest">백서의 운용 정산 기준</a></p>
 </main></body></html>

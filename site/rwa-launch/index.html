@@ -1,16 +1,26 @@
 <!doctype html>
-<html class="aegora-brand" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
 <meta name="robots" content="noindex"><title>USDR·RWA 계약 배포 · Aegora</title>
-<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/rwa-launch/launch.css">
+
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/access.js"></script>
-<script type="module" src="/rwa-launch/launch.mjs"></script><link rel="stylesheet" href="/introduction/brand.css?v=1"><script defer src="/chains.js"></script><script defer src="/l/ko/tokenpocket.js"></script></head>
-<body><header class="rwa-brand-header"><div class="rwa-brand-header-inner"><a class="aegora-wordmark" href="/" aria-label="Aegora"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div></header><main><a href="/dashboard/#rwa">← RWA 대시보드</a><h1>USDR·RWA 계약 배포</h1>
-<p>BOT 메인넷(677)의 운영 지갑으로 연결하세요. 연결 서명 후 배포 거래와 예상 가스비를 확인할 수 있습니다.</p>
+<script type="module" src="/rwa-launch/launch.mjs"></script><script defer src="/chains.js"></script><script defer src="/l/ko/tokenpocket.js"></script><link rel="icon" href="/aegora-hex.png?v=2"><meta name="theme-color" content="#050d20">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
+</head>
+<body>
+<header class="service-top">
+  <div class="service-bar">
+    <a class="aegora-wordmark" href="/" aria-label="Aegora 홈"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>
+    <nav aria-label="주요 메뉴"><a href="/dashboard/#rwa">RWA 대시보드</a><a href="/whitepapers/terms/">참여 약관</a></nav>
+  </div>
+</header>
+<main class="ops"><div class="page-lead"><h1>USDR·RWA 계약 배포</h1><p>BOT 메인넷(677)의 운영 지갑으로 연결하세요. 연결 서명 후 배포 거래와 예상 가스비를 확인할 수 있습니다.</p></div>
+<section aria-labelledby="rwa-wallet"><h2 id="rwa-wallet">운영 지갑</h2>
 <button id="connect" type="button">운영 지갑 연결</button>
+<p id="status" role="status"></p><dl id="addresses"></dl></section>
 <section hidden id="review"><h2>배포 거래</h2>
 <dl><dt>관리 지갑</dt><dd id="admin"></dd><dt>최초 USDR 발행량</dt><dd>0 USDR</dd>
 <dt>발행 권한</dt><dd>신규 RWA 락업 계약 · 만기 증가분만 발행</dd><dt>전송액</dt><dd>0 BOT</dd><dt>예상 네트워크 수수료</dt><dd id="fee">—</dd></dl>
 <button id="send" type="button" disabled>지갑에서 배포 거래 검토</button>
 <details><summary>기존 배포 확인</summary><label for="hash">BOT 배포 거래 해시</label><input id="hash" spellcheck="false" placeholder="0x…"><button type="button" id="recover">배포 주소 확인</button></details></section>
-<p id="status" role="status"></p><dl id="addresses"></dl><p class="investment-notice">투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.</p></main></body></html>
+<p class="foot-link investment-notice">투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.</p></main></body></html>

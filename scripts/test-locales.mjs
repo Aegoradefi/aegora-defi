@@ -58,6 +58,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('output-symbol').textContent,'AGR');
     input.value='120';input.input();
     assert.equal(element('quote').textContent,'20');
+    assert.equal(element('bot-gross').textContent,'120');
     assert.equal(element('issued-usdr').textContent,'108');
     assert.equal(element('exit-reserve').textContent,new Intl.NumberFormat(tag).format(32.4));
     assert.equal(element('immediate-issue').hidden,false);

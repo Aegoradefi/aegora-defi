@@ -1,6 +1,8 @@
 'use strict';
 window.AegoraInviteStrings = {
   "zh": {
+    "sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.": "在 sAGR 质押合约中有质押余额的会员可以生成邀请码。",
+    "추천 링크 발급": "生成邀请链接",
     "친구 초대": "邀请好友",
     "지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.": "用包含钱包地址的链接邀请好友加入 Aegora。",
     "내 초대 링크": "我的邀请链接",
@@ -21,6 +23,8 @@ window.AegoraInviteStrings = {
     "링크에 담긴 주소입니다. ILO 추천 등록은 모집 계약에서 별도로 확인합니다.": "这是链接中的地址。ILO 推荐关系由认购合约另行验证。"
   },
   "ja": {
+    "sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.": "sAGR ステーキング契約に預入残高があると、紹介コードを発行できます。",
+    "추천 링크 발급": "紹介リンクを発行",
     "친구 초대": "友達を招待",
     "지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.": "ウォレットアドレスを含むリンクで友達を Aegora に招待しましょう。",
     "내 초대 링크": "自分の招待リンク",
@@ -41,6 +45,8 @@ window.AegoraInviteStrings = {
     "링크에 담긴 주소입니다. ILO 추천 등록은 모집 계약에서 별도로 확인합니다.": "リンクに含まれるアドレスです。ILO の紹介登録は募集コントラクトで別途確認します。"
   },
   "fr": {
+    "sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.": "Vous pouvez créer un code de parrainage si vous avez des sAGR déposés dans le contrat de staking.",
+    "추천 링크 발급": "Créer un lien de parrainage",
     "친구 초대": "Inviter des amis",
     "지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.": "Invitez vos amis sur Aegora avec un lien contenant l’adresse de votre portefeuille.",
     "내 초대 링크": "Mon lien d’invitation",
@@ -61,6 +67,8 @@ window.AegoraInviteStrings = {
     "링크에 담긴 주소입니다. ILO 추천 등록은 모집 계약에서 별도로 확인합니다.": "Cette adresse provient du lien. Le contrat de souscription valide séparément le parrainage ILO."
   },
   "ru": {
+    "sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.": "Вы можете создать реферальный код, если у вас есть депозит в контракте стейкинга sAGR.",
+    "추천 링크 발급": "Создать реферальную ссылку",
     "친구 초대": "Пригласить друзей",
     "지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.": "Пригласите друзей в Aegora по ссылке с адресом вашего кошелька.",
     "내 초대 링크": "Моя ссылка-приглашение",
