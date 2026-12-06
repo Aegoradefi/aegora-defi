@@ -12,12 +12,15 @@ const [html,operatorModule,sessionScript,artifact] = await Promise.all([
 const wallet = ethers.Wallet.createRandom();
 const location = new URL('https://aegora-defi.com/ilo-launch/');
 
-function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false}={}) {
+const botRpc='https://rpc.botchain.ai';
+function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
+  failWallet=[],walletError,failFetch,upstreamChain='0x2a5',failAuth,failAfterRead}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
     async request({method,params}){
       calls.push(method);
+      if(failWallet.includes(method))throw walletError || TypeError('Failed to fetch');
       switch(method){
         case 'eth_requestAccounts': return [address];
         case 'eth_accounts': return [address];
@@ -43,22 +46,35 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
   if(source==='injected')window.ethereum=raw;
   if(source==='multiple')window.ethereum={providers:[{...raw,isTokenPocket:true}]};
   const context=vm.createContext({window,document:{getElementById:id=>nodes.get(id),querySelectorAll:()=>[]},
-    Event,URL,location,TextDecoder,Uint8Array,ethers,operator:wallet.address,chainId:677n,
+    Event,URL,location,TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
     setTimeout:(fn,delay)=>setTimeout(fn,delay).unref(),clearTimeout,
     AegoraAccess:{
-      async challenge(identity){calls.push('challenge');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
-      async verify(){calls.push('verify');}
+      async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
+      async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');}
     },
     async network(provider){
       assert.equal((await provider.getNetwork()).chainId,677n);
       await provider.call({to:wallet.address,data:'0x313ce567'});
     },
-    async fetch(){return new Response(damaged?'{}':artifact);},
+    async fetch(url,options){
+      if(failFetch===url)throw TypeError('Failed to fetch');
+      if(url==='/ilo-launch/artifacts.json')return new Response(damaged?'{}':artifact);
+      assert.equal(url,botRpc);
+      assert.equal(options.credentials,'omit');
+      assert.equal(options.redirect,'error');
+      const {method,id}=JSON.parse(options.body);
+      calls.push('rpc:'+method);
+      const results={eth_chainId:upstreamChain,eth_getCode:'0x',eth_call:ethers.toBeHex(6,32)};
+      assert.ok(Object.hasOwn(results,method),'only the expected reads should reach the public RPC');
+      if(method===failAfterRead)handlers.get('chainChanged')('0x38');
+      return Response.json({jsonrpc:'2.0',id,result:results[method]});
+    },
     localStorage:{getItem:()=>null,setItem(){}}
   });
   vm.runInContext(sessionScript,context);
   vm.runInContext(operatorModule.slice(operatorModule.indexOf('\n')+1),context);
-  return {calls,handlers,node:id=>nodes.get(id),connect:()=>nodes.get('connect').onclick()};
+  return {calls,handlers,node:id=>nodes.get(id),connect:()=>nodes.get('connect').onclick(),
+    transport:()=>vm.runInContext('operatorWallet(window.ethereum,()=>{})',context)};
 }
 
 test('operator page puts connection feedback beside its button and offers a direct TokenPocket link',async()=>{
@@ -110,5 +126,58 @@ for(const [options,feedback,signature] of [
     assert.equal(f.node('sign').disabled,true);
     assert.equal(f.calls.includes('personal_sign'),signature);
     assert.equal(f.calls.includes('eth_sendTransaction'),false);
+  });
+}
+
+
+test('BOT reads can reach the pinned RPC when TokenPocket reports Failed to fetch after signing',async()=>{
+  assert.match(html,/connect-src 'self' https:\/\/rpc\.botchain\.ai;/);
+  const f=fixture({failWallet:['eth_getCode','eth_call']});
+  await f.connect();
+  assert.ok(f.calls.includes('rpc:eth_getCode'));
+  assert.ok(f.calls.includes('rpc:eth_call'));
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.equal(f.node('review').disabled,false);
+  assert.equal(f.node('sign').disabled,true);
+});
+
+test('connection fails closed on a changed wallet chain or an unexpected RPC chain',async()=>{
+  for(const options of [{upstreamChain:'0x38'},{failAfterRead:'eth_getCode'}]){
+    const f=fixture({failWallet:['eth_getCode'],...options});
+    await f.connect();
+    assert.equal(f.node('review').disabled,true);
+    assert.equal(f.calls.includes('verify'),false);
+  }
+});
+
+test('wallet identity, signatures and broadcasts are never retried on the public RPC',async()=>{
+  const methods=['eth_accounts','eth_chainId','eth_requestAccounts','personal_sign','eth_sendTransaction'];
+  const f=fixture({failWallet:methods});
+  for(const method of methods)await assert.rejects(f.transport().request({method}),/Failed to fetch/);
+  assert.deepEqual(f.calls,methods);
+});
+
+test('a contract revert is returned without replaying the read',async()=>{
+  const error=Object.assign(new Error('execution reverted: Failed to fetch'),{code:3,data:'0x08c379a0'});
+  const f=fixture({failWallet:['eth_call'],walletError:error});
+  await assert.rejects(f.transport().request({method:'eth_call',params:[]}),e=>e===error);
+  assert.deepEqual(f.calls,['eth_call']);
+});
+
+for(const [options,stage] of [
+  [{failAuth:'challenge'},'서명 메시지 발급'],
+  [{failWallet:['personal_sign']},'TokenPocket 메시지 서명'],
+  [{failWallet:['eth_getCode'],failFetch:botRpc},'운영 지갑 서명 검증'],
+  [{failAuth:'verify'},'아고라 서버의 서명 확인'],
+  [{failWallet:['eth_call'],failFetch:botRpc},'BOT 메인넷 USDT 조회'],
+  [{failFetch:'/ilo-launch/artifacts.json'},'배포 파일 다운로드']
+]){
+  test('the button identifies a network failure at '+stage,async()=>{
+    const f=fixture(options);
+    await f.connect();
+    assert.match(f.node('connection-status').textContent,new RegExp(stage+' 단계'));
+    assert.equal(f.node('review').disabled,true);
+    assert.equal(f.node('sign').disabled,true);
+    assert.ok(!f.calls.includes('eth_sendTransaction'));
   });
 }
