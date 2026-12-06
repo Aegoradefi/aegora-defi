@@ -2,18 +2,18 @@ import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, op
 
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();
-const explorer=AegoraChains.bot.explorer;
 let session, artifacts, provider, who, draft, busy=false, record;
-function message(s){ el('status').textContent=s; }
-function key(){return 'aegora.bot-launch.ilo-dec06:'+who;}
+function message(s){ el('status').textContent=s.shortMessage || s.message || s; }
+function connection(text){el('connection-status').textContent=text;}
+function key(address=who){return 'aegora.bot-launch.ilo-dec06:'+address;}
 function save(){localStorage.setItem(key(),JSON.stringify(record));}
 function clearReview(){draft=null;el('plan').textContent='';el('sign').disabled=true;}
-function link(hash){const a=el('lastTx');a.hidden=!hash;if(hash)a.href=explorer+'/tx/'+hash;}
+function link(hash){const a=el('lastTx');a.hidden=!hash;if(hash)a.href=AegoraChains.bot.explorer+'/tx/'+hash;}
 function addresses(pairs) {
   const list=el('addresses');list.replaceChildren();
   for(const [label,address] of pairs){
     const dt=document.createElement('dt'),dd=document.createElement('dd'),a=document.createElement('a');
-    dt.textContent=label;a.textContent=address;a.href=explorer+'/address/'+address;a.target='_blank';a.rel='noopener noreferrer';
+    dt.textContent=label;a.textContent=address;a.href=AegoraChains.bot.explorer+'/address/'+address;a.target='_blank';a.rel='noopener noreferrer';
     dd.append(a);list.append(dt,dd);
   }
 }
@@ -22,41 +22,85 @@ async function current(){
   if(!proof || BigInt(proof.chainId)!==chainId || proof.address!==who)
     throw Error('운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.');
 }
-async function run(fn){
+async function run(fn, report=message){
   if(busy)return;
   busy=true;
   for(const id of ['review','sign','recover','connect'])el(id).disabled=true;
-  try{await fn();}catch(e){clearReview();message(e.shortMessage||e.message);}
+  try{await fn();}catch(e){clearReview();report(e);}
   finally{busy=false;el('connect').disabled=false;el('review').disabled=el('recover').disabled=!who;el('sign').disabled=!draft;}
 }
-function invalidate(){who=null;provider=null;record=null;clearReview();addresses([]);link(null);el('wallet').textContent='';
-  el('review').disabled=el('recover').disabled=true;message('운영 계정을 다시 연결해 주세요.');}
+function invalidate(){
+  who=null;provider=null;record=null;clearReview();addresses([]);link(null);
+  el('wallet').textContent='';
+  el('review-link').hidden=true;
+  el('review').disabled=el('recover').disabled=true;
+  connection('BOT 메인넷의 운영 계정을 다시 연결해 주세요.');
+  message('운영 계정 연결 후 거래를 검토할 수 있습니다.');
+}
+
+let announced;
+window.addEventListener('eip6963:announceProvider',({detail})=>{
+  if(detail?.provider?.isTokenPocket || ['pro.tokenpocket','com.tokenpocket'].includes(detail?.info?.rdns))
+    announced=detail.provider;
+});
+function walletProvider(){
+  window.dispatchEvent(new Event('eip6963:requestProvider'));
+  const injected=window.ethereum;
+  const candidates=[window.tokenpocket?.ethereum,announced,
+    injected?.providers?.find(wallet=>wallet?.isTokenPocket && typeof wallet.request==='function'),injected];
+  return candidates.find(wallet=>typeof wallet?.request==='function');
+}
+function connectionError(error){
+  const code=Number(error.code);
+  if(code===4001) connection('지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.');
+  else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
+  else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
+}
 el('connect').onclick=()=>run(async()=>{
-  invalidate();const wallet=window.tokenpocket?.ethereum || window.ethereum;
-  if(!wallet)throw Error('TokenPocket DApp 브라우저에서 열어 주세요.');
   session?.dispose();
-  session=new AegoraWalletSession(wallet,invalidate);
-  const p=new ethers.BrowserProvider(session.transport,undefined,{cacheTimeout:-1});
-  await network(p);
-  const proof=await session.sign(identity=>{
-    if (identity.address!==operator || BigInt(identity.chainId)!==chainId)
-      throw Error('지정된 BOT 운영 지갑에서 연결해 주세요.');
-    return AegoraAccess.challenge(identity);
+  invalidate();
+  const wallet=walletProvider();
+  el('wallet-help').hidden=!!wallet;
+  if(!wallet) throw Error('지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.');
+  const attempt=new AegoraWalletSession(wallet,invalidate);
+  session=attempt;
+  // Request wallet permission on the tap, before any network or contract reads.
+  const signing=attempt.sign(async identity=>{
+    if(BigInt(identity.chainId)!==chainId)
+      throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
+    if(identity.address!==operator)
+      throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
+    connection('계정 확인 메시지를 불러오는 중입니다.');
+    const challenge=await AegoraAccess.challenge(identity);
+    connection('TokenPocket에서 계정 확인 메시지에 서명해 주세요.');
+    return challenge;
   });
+  connection('TokenPocket에서 계정 연결을 승인해 주세요. 요청이 보이지 않으면 지갑의 대기 중인 요청을 확인해 주세요.');
+  const proof=await signing;
+  connection('서명을 확인하고 BOT 메인넷의 배포 정보를 읽는 중입니다.');
   await AegoraAccess.verify(proof);
+  const p=new ethers.BrowserProvider(attempt.transport,undefined,{cacheTimeout:-1});
+  await network(p);
   const raw=await fetch('/ilo-launch/artifacts.json',{cache:'no-store'});
-  if(!raw.ok)throw Error('배포 코드를 읽을 수 없습니다.');
+  if(!raw.ok)throw Error('배포 코드를 읽을 수 없습니다. 운영 계정을 다시 연결해 주세요.');
   const bytecodeBundle=await raw.arrayBuffer();
   if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0xd4264fd67af35222279949509136d5a3e13e691273fae01c9945d73043273895')
     throw Error('운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.');
-  artifacts=JSON.parse(new TextDecoder().decode(bytecodeBundle));
-  if(await session.check()!==proof)throw session.invalid();
-  who=proof.address;provider=p;
-  record=JSON.parse(localStorage.getItem(key())||'{}');save();
+  const bundle=JSON.parse(new TextDecoder().decode(bytecodeBundle));
+  if(await attempt.check()!==proof)throw attempt.invalid();
+  const storageKey=key(proof.address);
+  const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');
+  localStorage.setItem(storageKey,JSON.stringify(saved));
+  el('recoverFirst').value=saved.first||'';el('recoverSecond').value=saved.second||'';
+  who=proof.address;provider=p;artifacts=bundle;record=saved;
   el('wallet').textContent=who;
-  el('recoverFirst').value=record.first||'';el('recoverSecond').value=record.second||'';
+  el('review-link').hidden=false;
+  connection('운영 계정이 연결됐습니다. 다음 거래를 검토할 수 있습니다.');
   message('운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.');
-});
+},connectionError);
+el('connect').disabled=false;
+el('wallet-help').hidden=!!walletProvider();
+connection('TokenPocket에서 BOT 메인넷을 선택한 뒤 운영 계정 연결을 눌러 주세요.');
 document.querySelectorAll('input').forEach(node=>node.addEventListener('input',clearReview));
 
 async function restore(state) {
