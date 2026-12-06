@@ -1,7 +1,7 @@
 {
   "bot-usdt": {
-    "sale": null,
-    "gsAGR": null,
+    "sale": "0x4E35c3aa6F0890CCF971eb99EF92a7D024C1c94F",
+    "gsAGR": "0xA64409E4921995bDD805586aE8c91C0c4Bf8FA8a",
     "vault": null,
     "agr": null
   },
