@@ -3,16 +3,16 @@
 <title>Aegora · BOT ILO 계약 배포</title><link rel="icon" href="/aegora-hex.png?v=2"><link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css"><link rel="stylesheet" href="/ilo-launch/operator.css">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js"></script><script type="module" src="/ilo-launch/operator.mjs"></script></head>
 <body><header><div class="bar"><a class="brand" href="/" aria-label="Aegora 홈"><img src="/mark.svg?v=2" alt="" width="34" height="34"></a></div></header>
-<main class="ops"><h1>BOT 메인넷 계약 배포</h1><p>운영 계정으로 두 번의 배포 거래에 서명합니다. 주소는 각 거래가 블록에 포함된 뒤 표시됩니다.</p>
+<main class="ops"><h1>BOT 메인넷 계약 배포</h1><p>운영 계정에서 정산 계약 배포, ILO 계약 배포, 두 계약 연결 순서로 세 번 서명합니다. 각 거래가 블록에 포함되면 주소를 확인할 수 있습니다.</p>
 <section><div class="actions"><button id="connect">운영 계정 연결</button></div><output id="wallet"></output></section>
-<section><h2>1. AGR 정산 계약</h2><p>배포 서명 지갑 · <code>0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C</code><br>AGR 발행 대금 수령 금고 · <code>0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4</code><br>일반 발행 · 12 USDT = 1 AGR</p></section>
-<section><h2>2. ILO 및 AGR</h2><p>참여 가격 · 24 USDT = 2 AGR · 1~10대 추천수당 합계 최대 10%<br>모집 · 2026.12.05 00:00 ~ 2027.02.05 00:00 (UTC)</p><div class="inputs">
-<label>운용금 63% 수령 주소<input id="operating" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
-<label>출금준비금 27% 수령 주소<input id="reserve" placeholder="0x…" spellcheck="false" autocomplete="off"></label>
+<section><h2>1. AGR 정산 계약</h2><p>배포 서명 지갑 · <code>0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C</code><br>AGR 정지 권한 금고 · <code>0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4</code><br>일반 발행 · 120 USDT = 108 USDR + 10 AGR</p></section>
+<section><h2>2. ILO 및 AGR</h2><p>참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%<br>실제 사전 납입 · 2026.12.06 00:00 UTC부터 계약 연결 후 가능<br>정식 오픈 · 2026.12.14 · 모집 마감 · 2027.02.05 00:00 UTC</p><div class="inputs">
+<label>운용금 63% 수령 주소<input id="operating" value="0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489" readonly spellcheck="false" autocomplete="off"></label>
+<label>출금준비금 27% 수령 주소<input id="reserve" value="0x04BB135F464671d5F61Dc10b3348C13aFa4d80bb" readonly spellcheck="false" autocomplete="off"></label>
 <p>두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.</p>
 <p>모집이 마감되거나 상한에 도달하면 실제 납입액으로 정산합니다. 최소 모집액과 별도 정산 기한은 없습니다.</p></div>
 <p>최소 납입액은 100 USDT, 계정당 한도는 50,000 USDT, 모집 상한은 200,000 USDT입니다. 모집 기간과 발행 비율은 배포 후 고정됩니다.</p></section>
-<p>모집 상한 200,000 USDT에 해당하는 16,666.666666666 AGR를 사전 예치해야 납입이 열립니다. 스폰서가 AGR를 추가 취득하면 표시된 USDT가 AGR 발행 금고로 실제 이체됩니다.</p>
+<p>정산 계약을 모집 계약에 연결하면 정해진 기간에 참여할 수 있습니다. 실제 입금 120 USDT당 108 USDR와 20 AGR를 참여자 지갑에 즉시 발행합니다.</p>
 <section><h2>거래 검토</h2><div class="actions"><button id="review" disabled>다음 거래 검토</button><button id="sign" disabled>계정에서 서명</button></div><pre id="plan"></pre><p id="status" role="status">BOT 메인넷의 운영 계정을 연결해 주세요.</p><a id="lastTx" target="_blank" rel="noopener noreferrer" hidden>최근 거래 보기</a></section>
 <section><h2>배포한 주소</h2><dl id="addresses"></dl><details><summary>기존 배포 거래 복구</summary><p>배포 거래 해시를 입력하세요. 기존 운영 지갑에서 서명한 이번 버전의 거래를 확인합니다.</p><label>정산 계약 배포 거래<input id="recoverFirst" placeholder="0x…" spellcheck="false"></label><label>ILO 배포 거래<input id="recoverSecond" placeholder="0x…" spellcheck="false"></label><button id="recover" disabled>온체인 기록 확인</button></details></section>
 </main></body></html>

@@ -39,8 +39,8 @@ window.AegoraAccount = (() => {
     }
     setAll('[data-tp-address]',account || '연결 전');
     setAll('[data-tp-balance]',balance);
-    setAll('[data-tp-network]',network === chain.id ? 'BOT 메인넷' : network === 137n ? 'Polygon PoS' : network !== null ? '체인 ID '+network : '연결 전');
-    setAll('[data-tp-status]',message || (account && network !== chain.id && network !== 137n ? 'BOT Chain · Polygon PoS' : ''));
+    setAll('[data-tp-network]',network === chain.id ? 'BOT 메인넷' : network === 137n ? 'Polygon PoS' : network === 56n ? 'BNB Smart Chain' : network !== null ? '체인 ID '+network : '연결 전');
+    setAll('[data-tp-status]',message || (account && ![chain.id,137n,56n].includes(network) ? 'BOT Chain · Polygon PoS · BNB Smart Chain' : ''));
   }
   function setSession(nextAccount, nextNetwork, note = '') {
     const changed = account !== nextAccount || network !== nextNetwork;
@@ -170,7 +170,7 @@ window.AegoraAccount = (() => {
     access?.ready(await session.check());
   }
   async function switchNetwork(id) {
-    if (!account || ![677n,137n].includes(id) || !selected) throw Error('참여 네트워크를 확인해 주세요.');
+    if (!account || ![677n,137n,56n].includes(id) || !selected) throw Error('참여 네트워크를 확인해 주세요.');
     await selected.request({method:'wallet_switchEthereumChain',params:[{chainId:ethers.toQuantity(id)}]});
     if (session?.proof) await session.check();
   }

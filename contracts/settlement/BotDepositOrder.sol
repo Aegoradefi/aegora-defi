@@ -6,7 +6,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {BotNetwork} from "../BotNetwork.sol";
 
 /// @notice A single BNB order's BOT-side receive address. Funds always belong to its beneficiary
-/// until forwarded to the protocol treasury in the same transaction as issuance.
+/// until forwarded to the settlement destination in the same transaction as issuance.
 contract BotDepositOrder {
     using SafeERC20 for IERC20;
 
@@ -25,11 +25,11 @@ contract BotDepositOrder {
         netUsdt = netUsdt_;
     }
 
-    function release(address treasury_) external {
+    function release(address destination) external {
         if (msg.sender != settlement) revert OnlySettlement();
         if (settled) revert AlreadySettled();
         settled = true;
-        IERC20(BotNetwork.USDT).safeTransfer(treasury_, netUsdt);
+        IERC20(BotNetwork.USDT).safeTransfer(destination, netUsdt);
     }
 
     /// @notice Return a partial payment, overpayment, late payment or unintended ERC20 to its owner.

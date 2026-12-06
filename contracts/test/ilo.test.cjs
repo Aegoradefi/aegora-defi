@@ -52,7 +52,7 @@ async function localInvites(rpc,provider,admin,registry) {
 
 test('BOT subscriptions, ten referral tiers, actual-receipts settlement and claims', async t => {
   const rpc = ganache.provider({chain:{chainId:677,hardfork:'shanghai',time:new Date('2026-11-26T00:00:00Z')},
-    miner:{timestampIncrement:0}, wallet:{deterministic:true,totalAccounts:16}, logging:{quiet:true}});
+    miner:{timestampIncrement:0}, wallet:{deterministic:true,totalAccounts:16,unlockedAccounts:['0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4']}, logging:{quiet:true}});
   const provider = new ethers.BrowserProvider(rpc,undefined,{cacheTimeout:-1,pollingInterval:20});
   t.after(async () => { provider.destroy(); await rpc.disconnect(); });
   const [admin,alice,bob] = await Promise.all([0,1,2].map(i=>provider.getSigner(i)));
@@ -81,7 +81,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await rpc.request({method:'evm_setAccountCode',params:[historicalFactory,await provider.getCode(factoryFixture.target)]});
   const factory=factoryFixture.attach(historicalFactory);
   await ops.network(provider);
-  const start=Date.parse('2026-12-05T00:00:00Z')/1000;
+  const start=Date.parse('2026-12-06T00:00:00Z')/1000;
   const end=Date.parse('2027-02-05T00:00:00Z')/1000,deadline=end+360*86400;
   assert.equal(ops.saleEnd,end);
   assert.equal(ethers.getAddress(ops.operator),'0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C');
@@ -92,8 +92,8 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await nft.hasRole(await nft.MINTER_ROLE(),ilo.target),true);
   assert.equal(await receipt.issuer(),ilo.target);
   assert.equal(await receipt.ballotAuthority(),ops.treasury);
-  assert.equal(await ilo.quoteReward(u('24')),g('2'));
-  assert.equal(await ilo.quoteReward(u('240')),g('20'));
+  assert.equal(await ilo.quoteReward(u('24')),g('4'));
+  assert.equal(await ilo.quoteReward(u('240')),g('40'));
   assert.equal(await ilo.operatingWallet(),operating.address);
   assert.equal(await ilo.exitReserveWallet(),reserve.address);
   assert.equal(await ilo.poolBps(),0n);assert.equal(await ilo.settleBy(),0n);assert.equal(await ilo.SOFT_CAP(),0n);
@@ -117,22 +117,30 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await ilo.referralReserve(),0n);
   await assert.rejects(ilo.finalize.staticCall());
   await rpc.request({method:'evm_revert',params:[emptySnapshot]});
-  assert.equal(await ilo.rewardBudget(),16666666666666n);
-  const sponsorAmount=u('200000');
+  const usdr = new ethers.Contract(await gate.usdr(),[
+    'function balanceOf(address) view returns(uint256)', 'function totalSupply() view returns(uint256)',
+    'function decimals() view returns(uint8)', 'function MINTER_ROLE() view returns(bytes32)',
+    'function hasRole(bytes32,address) view returns(bool)', 'function mint(address,uint256)'
+  ],admin);
+  assert.equal(await usdr.decimals(),6n);
+  assert.equal(await usdr.hasRole(await usdr.MINTER_ROLE(),gate.target),true);
+  await assert.rejects(usdr.mint.staticCall(alice.address,1n));
+  await assert.rejects(gate.issueSubscription.staticCall(alice.address,ethers.ZeroHash,u('120')));
+  assert.equal(await ilo.subscriptionReady(),false);
+  assert.equal(await ilo.rewardBudget(),0n);
+  await assert.rejects(ilo.fundRewards.staticCall());
   await assert.rejects(gate.connect(bob).bindSale.staticCall(ilo.target));
-  await mined(usdt.mint(admin.address,sponsorAmount));
-  const labels=[];
-  for(let i=0;i<5;i++){
-    const plan=await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1));
-    labels.push(plan.label); assert.ok(plan.tx); await mined(admin.sendTransaction(plan.tx));
-  }
-  assert.equal(await ilo.sponsor(),admin.address);
-  assert.equal(await agr.balanceOf(ilo.target),await ilo.rewardBudget());
-  assert.equal(await usdt.balanceOf(ops.treasury),sponsorAmount);
+  const binding = await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1));
+  await mined(admin.sendTransaction(binding.tx));
+  assert.equal(await ilo.subscriptionReady(),true);
+  assert.ok((await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1))).done);
+  assert.equal(await ilo.sponsor(),ethers.ZeroAddress);
+  assert.equal(await agr.totalSupply(),0n);
+  assert.equal(await usdr.totalSupply(),0n);
   await mined(usdt.mint(alice.address,u('50000')));
-  await mined(usdt.connect(alice).approve(ilo.target,u('50000')));
+  await mined(usdt.connect(alice).approve(gate.target,u('50000')));
   await mined(usdt.mint(bob.address,u('100')));
-  await mined(usdt.connect(bob).approve(ilo.target,u('100')));
+  await mined(usdt.connect(bob).approve(gate.target,u('100')));
   const sale=ilo.connect(alice);
   globalThis.ethers=ethers;
   const {readSale,phase,decision}=await import('../../closed-beta/sale.mjs');
@@ -185,7 +193,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal((await registry.childrenOf(ref.address,0,0)).page.length,0);
   const isolated=await rpc.request({method:'evm_snapshot',params:[]});
   await mined(usdt.mint(outsider.address,u('240')));
-  await mined(usdt.connect(outsider).approve(ilo.target,u('240')));
+  await mined(usdt.connect(outsider).approve(gate.target,u('240')));
   const referredSale = ilo.connect(outsider);
   await assert.rejects(referredSale.subscribe.staticCall(order,u('240')),
     error => error.revert?.name === 'SaleClosed');
@@ -194,7 +202,9 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal((await provider.getBlock(firstPurchase.blockNumber)).timestamp,start);
   assert.equal(await ilo.referralCredit(rootAddress),u('12'));
   assert.equal(await ilo.referralReserve(),u('12'));
-  assert.equal(await ilo.rewardCredit(outsider.address),g('20'));
+  assert.equal(await ilo.rewardCredit(outsider.address),0n);
+  assert.equal(await agr.balanceOf(outsider.address),g('40'));
+  assert.equal(await usdr.balanceOf(outsider.address),u('216'));
   await assert.rejects(ilo.connect(outsider).subscribe.staticCall(order,u('240')));
   // The leaf has eleven ancestors. Only the nearest ten earn credit.
   let parent = outsider;
@@ -207,8 +217,10 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   }
   const paid = u('1000.123456');
   await mined(usdt.mint(parent.address,paid));
-  await mined(usdt.connect(parent).approve(ilo.target,paid));
+  await mined(usdt.connect(parent).approve(gate.target,paid));
   const receiptDeep = await mined(ilo.connect(parent).subscribe(order,paid));
+  assert.equal(await usdr.balanceOf(parent.address),paid-paid/10n);
+  assert.equal(await agr.balanceOf(parent.address),paid*2000000000n/u('12'));
   const accruals = receiptDeep.logs.filter(l => l.address === ilo.target)
     .map(l => ilo.interface.parseLog(l)).filter(e => e?.name === 'ReferralAccrued');
   const bps = [500n,200n,100n,50n,40n,35n,30n,20n,15n,10n];
@@ -243,7 +255,43 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await assert.rejects(gate.connect(alice).openBnbOrder.staticCall(order,u('240')));
   const open=await view();
   assert.equal(phase(open),'모집 중');
+  assert.equal(open.spender,gate.target);
+  assert.equal(open.usdr,usdr.target);
   assert.equal(decision(open,u('100'))[0],'subscribe');
+  const initialOrder = ethers.id('120 USDT on receipt');
+  const issuanceSnapshot = await rpc.request({method:'evm_snapshot',params:[]});
+  await mined(usdt.connect(alice).approve(gate.target,0n));
+  await assert.rejects(sale.subscribe.staticCall(initialOrder,u('120')));
+  assert.equal(await ilo.usedOrder(alice.address,initialOrder),false);
+  assert.equal(await usdr.totalSupply(),0n);
+  await mined(usdt.connect(alice).approve(gate.target,u('120')));
+  // A late AGR mint failure must also roll back the stable transfer, the USDR mint and the order.
+  await rpc.request({method:'evm_setAccountBalance',params:[ops.treasury,'0xde0b6b3a7640000']});
+  const guardian = await provider.getSigner(ops.treasury);
+  await mined(agr.connect(guardian).pause());
+  const beforeFailedPayment = await usdt.balanceOf(alice.address);
+  await assert.rejects(mined(sale.subscribe(initialOrder,u('120'),{gasLimit:1500000})));
+  assert.equal(await usdt.balanceOf(alice.address),beforeFailedPayment);
+  assert.equal(await usdt.balanceOf(ilo.target),0n);
+  assert.equal(await usdt.allowance(alice.address,gate.target),u('120'));
+  assert.equal(await usdr.totalSupply(),0n);
+  assert.equal(await agr.totalSupply(),0n);
+  assert.equal(await ilo.totalRaised(),0n);
+  assert.equal(await ilo.usedOrder(alice.address,initialOrder),false);
+  await mined(agr.connect(guardian).unpause());
+  await mined(sale.subscribe(initialOrder,u('120')));
+  assert.equal(await usdt.balanceOf(ilo.target),u('120'));
+  assert.equal(await usdr.balanceOf(alice.address),u('108'));
+  assert.equal(await agr.balanceOf(alice.address),g('20'));
+  assert.equal(await ilo.claimableReward(alice.address),0n);
+  assert.equal((await view()).usdrBalance,u('108'));
+  await assert.rejects(sale.subscribe.staticCall(initialOrder,u('120')));
+  await jump(end);
+  await mined(ilo.finalize());
+  assert.equal(await usdt.balanceOf(ilo.target),u('12'));
+  assert.equal(await usdt.balanceOf(operating.address),u('75.6'));
+  assert.equal(await usdt.balanceOf(reserve.address),u('32.4'));
+  await rpc.request({method:'evm_revert',params:[issuanceSnapshot]});
   assert.equal(decision(open,u('99'))[0],null);
   assert.equal(decision({...open,allowance:0n},u('100'))[0],'approve');
   assert.equal(decision({...open,allowance:1n},u('100'))[0],'reset');
@@ -255,7 +303,8 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await ilo.referralCredit(rootAddress),u('1'));
   assert.equal(await ilo.referralReserve(),u('8'));
   await assert.rejects(ilo.connect(ref).claimReferral.staticCall());
-  assert.equal(await ilo.rewardCredit(alice.address),await ilo.quoteReward(u('100')));
+  assert.equal(await ilo.rewardCredit(alice.address),0n);
+  assert.equal(await agr.balanceOf(alice.address),await ilo.quoteReward(u('100')));
   await assert.rejects(sale.subscribe.staticCall(order,u('100')));
   await assert.rejects(sale.claimRewards.staticCall());
   await assert.rejects(receipt.connect(alice).issueBacked.staticCall(alice.address,1));
@@ -300,13 +349,9 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(pairAddress,ethers.ZeroAddress);
   assert.equal(await usdt.balanceOf(operating.address),u('31563'));
   assert.equal(await usdt.balanceOf(reserve.address),u('13527'));
-  assert.equal(await usdt.balanceOf(ops.treasury),sponsorAmount);
+  assert.equal(await usdt.balanceOf(ops.treasury),0n);
   await assert.rejects(sale.refund.staticCall());
-  assert.equal(decision(await view(),0n)[0],'claimRewards');
-  const availableAtClose = await ilo.claimableReward(alice.address);
-  assert.ok(availableAtClose > 0n && availableAtClose < await ilo.rewardCredit(alice.address));
-  await mined(sale.claimRewards());
-  assert.equal(await agr.balanceOf(alice.address),availableAtClose);
+  assert.equal(await ilo.claimableReward(alice.address),0n);
   await assert.rejects(sale.claimRewards.staticCall());
   assert.equal(await usdt.balanceOf(ilo.target),u('5010'));
   assert.equal(decision(await view(),0n)[0],'claimReferral');
@@ -321,30 +366,48 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await usdt.balanceOf(ilo.target),u('1001.5'));
   assert.equal(await ilo.referralReserve(),0n);
   assert.equal(decision(await view(),0n)[0],null);
-  await mined(ilo.connect(bob).claimRewards());
+  await assert.rejects(ilo.connect(bob).claimRewards.staticCall());
   await jump(end + 731 * 86400);
-  await mined(sale.claimRewards());
-  await mined(ilo.connect(bob).claimRewards());
   assert.equal(await agr.balanceOf(alice.address),(await ilo.quoteReward(u('100')))+(await ilo.quoteReward(u('49900'))));
   assert.equal(await agr.balanceOf(bob.address),await ilo.quoteReward(u('100')));
   assert.equal(await receipt.totalSupply(),0n);
   await assert.rejects(sale.claimRewards.staticCall());
   assert.equal(await gate.usdtPerAgr(),u('12'));
   assert.equal(await ilo.regularOpen(),true);
-  await mined(usdt.mint(bob.address,u('240')));
-  await mined(usdt.connect(bob).approve(ilo.target,u('240')));
-  const previousBalance=await agr.balanceOf(bob.address);
-  const previousSupply=await agr.totalSupply();
+  // Every regular BOT route issues half the ILO AGR and the same USDR and USDT allocations.
+  await mined(usdt.mint(bob.address,u('360')));
+  await mined(usdt.connect(bob).approve(gate.target,u('240')));
   const regularView=await readSale(provider,cfg,chain,bob.address);
-  assert.equal(decision(regularView,u('240'))[0],'buyRegular');
-  await mined(ilo.connect(bob).buyRegular(0,u('240')));
-  assert.equal(await agr.balanceOf(bob.address)-previousBalance,g('20'));
-  assert.equal(await agr.totalSupply()-previousSupply,g('20'));
-  assert.equal(await ilo.referralReserve(),0n);
-  await assert.rejects(ilo.connect(bob).buyRegular.staticCall(0,u('240')));
+  assert.equal(regularView.spender,gate.target);
+  assert.equal(decision(regularView,u('120'))[0],'buyRegular');
+  async function checkRegular(send) {
+    const balances = () => Promise.all([
+      agr.balanceOf(bob.address),usdr.balanceOf(bob.address),usdt.balanceOf(ilo.target),
+      usdt.balanceOf(operating.address),usdt.balanceOf(reserve.address),ilo.referralCredit(alice.address)
+    ]);
+    const before = await balances();
+    await mined(send());
+    const after = await balances();
+    assert.deepEqual(after.map((value,i)=>value-before[i]),[g('10'),u('108'),u('12'),u('75.6'),u('32.4'),u('6')]);
+  }
+  await checkRegular(()=>ilo.connect(bob).buyRegular(0,u('120')));
+  await assert.rejects(ilo.connect(bob).buyRegular.staticCall(0,u('120')));
+  await assert.rejects(ilo.connect(bob).allocateRegularPayment.staticCall(bob.address,u('120')));
+  const directId = ethers.id('direct regular');
+  await checkRegular(()=>gate.connect(bob).depositDirect(directId,u('120')));
+  await assert.rejects(gate.connect(bob).depositDirect.staticCall(directId,u('120')));
+  const remoteId = ethers.id('BOT-side order');
+  await mined(gate.connect(bob).openBnbOrder(remoteId,u('120')));
+  await assert.rejects(gate.settleBnbOrder.staticCall(bob.address,remoteId));
+  await mined(usdt.connect(bob).transfer(await gate.bnbOrders(bob.address,remoteId),u('120')));
+  await checkRegular(()=>gate.settleBnbOrder(bob.address,remoteId));
+  await assert.rejects(gate.settleBnbOrder.staticCall(bob.address,remoteId));
+  const beforeReferral = await usdt.balanceOf(alice.address);
+  await mined(ilo.connect(alice).claimReferral());
+  assert.equal(await usdt.balanceOf(alice.address)-beforeReferral,u('18'));
   await mined(sale.claimNFT({gasLimit:6500000}));
   assert.equal(await nft.balanceOf(alice.address),50n);
-  await mined(ilo.releaseUnusedRewards());
+  await assert.rejects(ilo.releaseUnusedRewards.staticCall());
   assert.equal(await agr.balanceOf(ilo.target),0n);
 });
 

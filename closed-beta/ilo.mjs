@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom, inviteLink, signInvite, pageSize} from './sale.mjs';
+import {athGrossValue, readSale, phase, decision, inviteFrom, inviteLink, signInvite, pageSize} from './sale.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -11,8 +11,6 @@ const invitation = inviteFrom(entry);
 const referrer = el('referrer');
 const tieredReferralTerms = '납입액 기준 1~10대 추천수당은 순서대로 5%, 2%, 1%, 0.50%, 0.40%, 0.35%, 0.30%, 0.20%, 0.15%, 0.10%입니다. 등록된 상위 추천인이 정산 후 청구할 수 있습니다.';
 const actualReceiptsTerms = '모집이 마감되거나 상한에 도달하면 실제 납입액으로 정산합니다. 최소 모집액과 별도 정산 기한은 없습니다.';
-const opening = el('ilo-start');
-const scheduledOpening = {iso:opening.dateTime, label:opening.textContent};
 let childOffset = 0n, branchAccount = null, shareLink = '';
 function activeInvite() { return invitation?.asset === selected; }
 function selectedInvite() { return activeInvite() ? invitation : null; }
@@ -108,7 +106,7 @@ el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다
 function updateIloQuote() {
   const amount = parseAmount(el('amount').value);
   const price = loaded?.regularOpen ? loaded.regularPrice : (loaded?.usdtPerLot ?? 24000000n);
-  const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 2000000000n);
+  const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 4000000000n);
   const total = amount !== null && amount > 0n ? amount*lot/(1000n*price) : null;
   el('quote').textContent = formatAmount(total);
   const elapsed = el('vesting-days').value;
@@ -126,22 +124,29 @@ function quantity() {
   const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
   return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
 }
-// One 0.0000001 ATH unit converts to one 0.000001 USDR unit at the fixed 10:1 intake rate.
-function quoteAth() {
-  const input=el('ath-amount');
-  const raw=input.value.trim();
-  const decimal=['fr','ru'].includes(document.documentElement.lang)?raw.replace(',','.'):raw;
-  // Permit insignificant trailing zeroes without rounding an unrepresentable order up or down.
-  const value=decimal.includes('.')?decimal.replace(/0+$/,'').replace(/\.$/,''):decimal;
-  const valid=/^\d{1,24}(?:\.\d*)?$/.test(decimal) && /^\d+(?:\.\d{1,7})?$/.test(value);
-  const units=valid?ethers.parseUnits(value,7):0n;
-  const invalid=raw!=='' && units===0n;
+function quotePolygon() {
+  const input = el('ath-amount');
+  const raw = input.value.trim();
+  const comma = ['fr','ru'].includes(document.documentElement.lang);
+  const normalized = comma ? raw.replace(',','.') : raw;
+  const value = normalized.includes('.') ? normalized.replace(/0+$/,'').replace(/\.$/,'') : normalized;
+  const parts = value.split('.');
+  const valid = /^\d{1,24}(?:\.\d*)?$/.test(normalized) && (parts[1]?.length || 0) <= 6;
+  const quantity = valid ? ethers.parseUnits(value,6) : 0n;
+  const gross = selected === 'pol-ath' ? athGrossValue(quantity,6) : quantity;
+  const invalid = raw !== '' && gross === 0n;
   input.setAttribute('aria-invalid',String(invalid));
-  el('ath-error').hidden=!invalid;
-  const result=units?ethers.formatUnits(units,6).replace(/\.0$/,''):'—';
-  el('ath-quote').textContent=['fr','ru'].includes(document.documentElement.lang)?result.replace('.',','):result;
+  el('ath-error').hidden = !invalid;
+  function show(id,units,decimals) {
+    let result = gross ? ethers.formatUnits(units,decimals).replace(/\.0$/,'') : '—';
+    el(id).textContent = comma ? result.replace('.',',') : result;
+  }
+  show('source-gross',gross,6);
+  show('ath-quote',gross - gross/10n,6);
+  show('source-ilo-agr',gross*1000000000n/6000000n,9);
+  show('source-regular-agr',gross*1000000000n/12000000n,9);
 }
-el('ath-amount').addEventListener('input',quoteAth);
+el('ath-amount').addEventListener('input',quotePolygon);
 function status(message) { el('status').textContent=message; }
 function showTx(hash) {
   const link=el('tx'); link.hidden=!hash;
@@ -160,20 +165,21 @@ function paint() {
   const s=loaded, n=quantity();
   const unit=s && !s.directAgr?'gsAGR':'AGR';
   const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
-  const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 2000000000n : 1000000000n));
-  el('vesting').hidden=Boolean(s?.regularOpen);
+  const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 4000000000n : 1000000000n));
+  const immediate = selected === 'bot-usdt' && (s ? s.immediate : !cfg?.sale);
+  el('vesting').hidden=Boolean(immediate || s?.regularOpen);
+  el('immediate-issue').hidden=!immediate;
+  if (immediate) {
+    const net = n - n / 10n;
+    el('issued-usdr').textContent=n ? fmt(net,6) : '—';
+    el('exit-reserve').textContent=n ? fmt(net - net * 70n / 100n,6) : '—';
+    el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
+  }
   el('regular-price-info').hidden=!!s && (!s.directAgr || s.regularOpen);
   el('unit-price').textContent=fmt(price,6);
-  el('lot-output').textContent=fmt(lot,9)+' '+unit;
+  el('lot-output').textContent=fmt(lot,9)+' '+unit+(immediate ? ' + '+fmt(price-price/10n,6)+' USDR' : '');
   el('output-symbol').textContent=unit;
-  if (!s) {
-    opening.dateTime=scheduledOpening.iso;
-    opening.textContent=scheduledOpening.label;
-    if (!chain) return;
-    return;
-  }
-  opening.dateTime=new Date(Number(s.startsAt)*1000).toISOString();
-  opening.textContent=date(s.startsAt);
+  if (!s) return;
   const p=phase(s);
   showReferralAccount(s);
   el('referral-terms').hidden = !s.registry;
@@ -190,13 +196,14 @@ function paint() {
     ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' '+unit]];
   if (s.directAgr) rows.push(['일반 판매 가격',fmt(s.regularPrice,6)+' '+symbol+' / AGR']);
   if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' '+symbol],
-    ['보유 '+unit,fmt(s.directAgr?s.agrBalance:s.receipts,9)],['정산 후 청구할 '+unit,p==='납입금 청구 가능'?'0':fmt(s.credit,9)]);
+    ['보유 '+unit,fmt(s.directAgr?s.agrBalance:s.receipts,9)],...(s.immediate ? [['USDR',fmt(s.usdrBalance,6)]] : [['정산 후 청구할 '+unit,p==='납입금 청구 가능'?'0':fmt(s.credit,9)]]));
   if (s.inviteOnly) rows.push(['최상위 추천인',s.root]);
   if (s.member?.level) {
     rows.push(['계보 단계',String(s.member.level)],['직접 추천인',s.member.referrer===ethers.ZeroAddress?'—':s.member.referrer],
       ['상위 추천인',s.grandparent===ethers.ZeroAddress?'—':s.grandparent],
       [s.finalized?'수령 가능 수당':'정산 대기 수당',(p==='납입금 청구 가능'?'0':fmt(s.referralCredit,6))+' '+symbol]);
   }
+  if (s.immediate) rows.push(['USDR',s.usdr]);
   rows.push(['ILO 계약',cfg.sale],[unit+' 계약',s.directAgr?s.assetAddress:cfg.gsAGR]); showTerms(rows);
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
@@ -246,13 +253,13 @@ action.onclick=async()=>{
     const provider=await wallet(), signer=await provider.getSigner(who);
     const s=await readSale(provider,cfg,chain,who,0n,who,selectedInvite());
     assertSession(who,tag);
-    if (decision(s,n)[0]!==expected) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
+    if (decision(s,n)[0]!==expected || s.spender!==loaded.spender || s.regularOpen!==loaded.regularOpen) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
     const sale=s.sale.connect(signer), token=s.token.connect(signer);
     let method,args;
     if (expected==='join') {
       method=s.registry.connect(signer).join; args=[invitation.address,invitation.signature];
     } else if (expected==='approve' || expected==='reset') {
-      method=token.approve; args=[cfg.sale,expected==='reset'?0n:n];
+      method=token.approve; args=[s.spender,expected==='reset'?0n:n];
     } else if (expected==='buyRegular') {
       if (loaded.regularOrder!==s.regularOrder) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
       method=sale.buyRegular; args=[s.regularOrder,n];
@@ -271,7 +278,7 @@ action.onclick=async()=>{
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
-      buyRegular:'AGR 구매가 완료됐습니다.',subscribe:s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
+      buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
       claimRewards:s.directAgr?'AGR 수령이 확인됐습니다.':'gsAGR 발행이 확인됐습니다.',
       refund:symbol+ ' ' + '납입금 수령이 확인됐습니다.'}[expected];
   } catch(err) { result=err.shortMessage || err.message; }
@@ -338,7 +345,7 @@ function accountChanged() {
 function select(id, updateUrl=false) {
   if (busy || !tabs.some(tab=>tab.id===id)) return;
   if (reader) reader.destroy();
-  if (selected!==id) amount.value='';
+  if (selected!==id) { amount.value=''; el('ath-amount').value=''; }
   selected=id; chain=routes[id]; symbol=id==='pol-usdc'?'USDC':id==='pol-ath'?'ATH':'USDT';
   window.AegoraUSDR?.select(id,config?.[id]);
   cfg=config?.[id]; reader=null; loaded=null; amount.disabled=false;
@@ -350,9 +357,13 @@ function select(id, updateUrl=false) {
   el('asset-panel').setAttribute('aria-labelledby',id);
   el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
-  el('stable-form').hidden=!chain; el('ath-note').hidden=id!=='pol-ath';
-  el('bnb-note').hidden=id!=='bnb-usdt' && id!=='pol-usdc';
-  el('vesting').hidden=false;
+  el('stable-form').hidden=!chain; el('ath-note').hidden=!['pol-ath','pol-usdc','bnb-usdt'].includes(id);
+  el('ath-valuation').hidden=id!=='pol-ath';
+  el('polygon-unit').textContent=symbol;
+  quotePolygon();
+  window.AegoraPolygonOrder?.select(id,config);
+  el('bnb-note').hidden=id!=='bnb-usdt';
+  el('vesting').hidden=true; el('immediate-issue').hidden=true;
   el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
     const url=new URL(location.href); url.searchParams.set('asset',id);
@@ -362,7 +373,7 @@ function select(id, updateUrl=false) {
   el('referral-terms').hidden=false;
   el('referral-terms').textContent=tieredReferralTerms;
   el('settlement-terms').textContent=actualReceiptsTerms;
-  if (!chain) { el('phase').textContent='준비 중'; return; }
+  if (!chain) { el('phase').textContent=config?.[id==='bnb-usdt'?'bnb-usdt':'pol-usdc']?.intake && !el('ath-note').hidden ? '주문 확인' : '준비 중'; return; }
   el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
   action.textContent='납입 계약 미연결';
   status('납입 계약이 연결되면 이 화면에서 참여할 수 있습니다.');

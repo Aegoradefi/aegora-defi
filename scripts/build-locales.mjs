@@ -2,7 +2,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {join, dirname} from 'node:path';
 
 const languages = {ko:['ko','한국어'], zh:['zh-Hans','简体中文'], ja:['ja','日本語'], fr:['fr','Français'], ru:['ru','Русский']};
-const scripts = ['tokenpocket.js','evm/wallet-session.js','ilo.mjs','usdr.mjs','sale.mjs'];
+const scripts = ['tokenpocket.js','evm/wallet-session.js','ilo.mjs','usdr.mjs','sale.mjs','polygon-order.mjs'];
 function translator(messages) {
   const keys = Object.keys(messages).sort((a,b) => b.length-a.length);
   const pattern = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gu');

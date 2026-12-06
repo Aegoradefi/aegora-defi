@@ -2,6 +2,8 @@ export const USDT='0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C';
 export const chainId=677n;
 export const treasury='0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4';
 export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+export const operatingWallet='0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489';
+export const exitReserveWallet='0x04BB135F464671d5F61Dc10b3348C13aFa4d80bb';
 export const saleEnd=1801785600;
 export const tokenABI=['function balanceOf(address) view returns(uint256)','function decimals() view returns(uint8)',
   'function allowance(address,address) view returns(uint256)','function approve(address,uint256) returns(bool)'];
@@ -43,12 +45,13 @@ export async function fundingPlan(who,provider,settle,saleAddr,now) {
     }
     if (linked && linked!==saleAddr) throw Error('정산 계약에 연결된 모집 주소가 다릅니다.');
   }
-  if(await sale.sponsor()!==ethers.ZeroAddress) {
+  const immediate = settle.interface.hasFunction('issueSubscription');
+  if(immediate || await sale.sponsor()!==ethers.ZeroAddress) {
     const [raised,soft,hard]=await Promise.all([sale.totalRaised(),sale.SOFT_CAP(),sale.HARD_CAP()]);
     const expired=limit!==0n && now>=limit;
     if(raised>=soft && !expired && (now>=end || raised===hard))
       return {label:'실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%',tx:await sale.finalize.populateTransaction()};
-    return {done:expired || (now>=end && raised<soft)?'모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
+    return {done:expired || (now>=end && raised<soft)?'모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.':immediate?'계약 연결이 완료됐습니다. ILO 납입 시 USDR와 AGR가 즉시 발행됩니다.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
   }
   if(now>=await sale.endsAt())return {done:'모집이 마감되어 신규 담보 예치를 할 수 없습니다.'};
   const agr=new ethers.Contract(await settle.agr(),tokenABI,provider);

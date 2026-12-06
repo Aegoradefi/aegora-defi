@@ -1,11 +1,11 @@
-import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, saleEnd, USDT} from './transactions.mjs';
+import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, operatingWallet, exitReserveWallet, saleEnd} from './transactions.mjs';
 
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();
 const explorer=AegoraChains.bot.explorer;
 let session, artifacts, provider, who, draft, busy=false, record;
 function message(s){ el('status').textContent=s; }
-function key(){return 'aegora.bot-launch.allocation.v2:'+who;}
+function key(){return 'aegora.bot-launch.ilo-dec06:'+who;}
 function save(){localStorage.setItem(key(),JSON.stringify(record));}
 function clearReview(){draft=null;el('plan').textContent='';el('sign').disabled=true;}
 function link(hash){const a=el('lastTx');a.hidden=!hash;if(hash)a.href=explorer+'/tx/'+hash;}
@@ -46,7 +46,10 @@ el('connect').onclick=()=>run(async()=>{
   await AegoraAccess.verify(proof);
   const raw=await fetch('/ilo-launch/artifacts.json',{cache:'no-store'});
   if(!raw.ok)throw Error('배포 코드를 읽을 수 없습니다.');
-  artifacts=await raw.json();
+  const bytecodeBundle=await raw.arrayBuffer();
+  if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0xd4264fd67af35222279949509136d5a3e13e691273fae01c9945d73043273895')
+    throw Error('운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.');
+  artifacts=JSON.parse(new TextDecoder().decode(bytecodeBundle));
   if(await session.check()!==proof)throw session.invalid();
   who=proof.address;provider=p;
   record=JSON.parse(localStorage.getItem(key())||'{}');save();
@@ -58,7 +61,11 @@ document.querySelectorAll('input').forEach(node=>node.addEventListener('input',c
 
 async function restore(state) {
   let settle,launch, sale, gsAGR;
-  if(state.first)settle=await deployed(provider,state.first,artifacts.BotSettlement,2);
+  if(state.first){
+    settle=await deployed(provider,state.first,artifacts.BotSettlement,2);
+    if(await settle.operatingWallet()!==operatingWallet || await settle.exitReserveWallet()!==exitReserveWallet)
+      throw Error('배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.');
+  }
   if(state.second){
     if(!settle)throw Error('정산 계약 배포 거래도 입력해 주세요.');
     launch=await deployed(provider,state.second,artifacts.ClosedBetaLaunch,1);
@@ -67,7 +74,7 @@ async function restore(state) {
     if(await s.settlement()!==settle.target || await s.gsAGR()!==gsAGR)throw Error('두 배포 거래가 같은 모집에 속하지 않습니다.');
   }
   const pairs=[];
-  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['AGR 발행 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
+  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['ILO USDR',await settle.usdr()],['AGR 정지 권한 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
   if(launch)pairs.push(['ILO',sale],['gsAGR',gsAGR],['Senator NFT',await launch.nft()]);
   addresses(pairs);return {settle,launch,sale,gsAGR};
 }
@@ -93,7 +100,7 @@ async function nextPlan() {
   if (!launch && block.timestamp >= saleEnd) return {done:'모집 기간이 끝났습니다.'};
   if (!settle) {
     const operating=ethers.getAddress(input('operating')), reserve=ethers.getAddress(input('reserve'));
-    if ([operating,reserve].some(address=>address===ethers.ZeroAddress || address===USDT))
+    if (operating!==operatingWallet || reserve!==exitReserveWallet)
       throw Error('운용금과 출금준비금의 수령 지갑 주소를 확인해 주세요.');
     const factory=new ethers.ContractFactory(artifacts.BotSettlement.abi,artifacts.BotSettlement.bytecode);
     return {stage:'first',label:'BOT 정산 계약 배포',details:'운용금 63% '+operating+' · 출금준비금 27% '+reserve+' · 배포 후 수령 주소 변경 불가',
