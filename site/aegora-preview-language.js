@@ -10,6 +10,13 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "사업별 자금 배분 투표":["项目资金分配投票", "事業別の資金配分投票", "Vote sur le financement des projets", "Голосование по финансированию проектов"],
+    "운용처와 회수 조건을 공개하고 DAO 투표를 거친 뒤, 개인이 참여할 사업을 선택하는 절차를 준비하고 있습니다.":["计划先公开资金用途和退出条件，再由 DAO 投票，每人自行选择是否参与项目。", "運用先と回収条件を公開し、DAO投票を経て、各自が参加する事業を選ぶ仕組みを準備しています。", "Le processus envisagé prévoit de publier le placement et les modalités de sortie, de les soumettre au vote de la DAO et de laisser chacun choisir son projet.", "Планируется публиковать направления вложений и условия выхода, выносить их на голосование DAO и предоставлять каждому выбор проекта."],
+    "호텔 건설과 회원권":["酒店建设与会员权益", "ホテル建設と会員権", "Construction hôtelière et adhésion", "Строительство отеля и клубное членство"],
+    "구상 예시입니다. 참여금액에 따라 숙박 서비스나 회원권을 제공하는 조건을 검토합니다.":["此为构想示例，拟按参与金额提供住宿服务或会员权益。", "参加額に応じて宿泊サービスや会員権を提供する構想例です。", "Cet exemple envisage des séjours ou une adhésion selon le montant engagé.", "Это пример проекта, в котором возможны проживание или клубное членство соразмерно взносу."],
+    "자금 배분과 참여 원칙":["资金分配与参与原则", "資金配分と参加原則", "Répartition des fonds et participation", "Распределение средств и принципы участия"],
+    "소개 덱 PDF 다운로드":["下载介绍 PDF（韩文）", "紹介資料PDFをダウンロード（韓国語）", "Télécharger la présentation PDF (en coréen)", "Скачать презентацию в PDF (на корейском)"],
+
     '월 정산 상태':['月度结算状态','月次精算状況','État du règlement mensuel','Статус месячного расчёта'],
     'USDR 운용 정적수당':['USDR 运营静态奖励','USDR 運用の固定報酬','Rémunération fixe sur le capital USDR géré','Фиксированное вознаграждение на капитал в управлении в USDR'],
     '8시간당 단리 · 30일 2.70%':['每8小时计单利，30天为2.70%','8時間ごとの単利、30日で2.70%','Intérêts simples toutes les 8 h, soit 2,70 % sur 30 jours','Простые проценты каждые 8 часов, 2,70% за 30 дней'],

@@ -152,7 +152,8 @@ function catalogScreen(key) {
   const list = groups
     ? '<div class="finance-groups">'+groups.map(financeGroup).join('')+'</div>'
     : '<section class="card catalog-list"><h2>'+catalog.listTitle+'</h2><p class="empty">'+catalog.empty+'</p></section>';
-  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+list;
+  return '<nav class="catalog-categories" aria-label="'+catalog.navLabel+'"><a href="#'+root+'">전체 카테고리</a>'+links.join('')+'</nav>'+terms+list+
+    (key==='rwa/real-estate' ? '<section class="card"><h2>호텔 건설과 회원권</h2><p>구상 예시입니다. 참여금액에 따라 숙박 서비스나 회원권을 제공하는 조건을 검토합니다.</p><a href="/whitepapers/terms/#finance-and-rwa">자금 배분과 참여 원칙</a></section>' : '');
 }
 
 window.AegoraBeta = {

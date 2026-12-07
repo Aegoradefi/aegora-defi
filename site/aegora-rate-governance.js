@@ -20,7 +20,7 @@
       +'<section class="card"><h2>투표 현황</h2><div class="summary"><div class="sumrow"><span>현재 에포크 금리</span><b>—</b></div>'
       +'<div class="sumrow"><span>제안 금리</span><b>—</b></div><div class="sumrow"><span>투표 기간</span><b>—</b></div>'
       +'<div class="sumrow"><span>전환으로 집계된 수량</span><b>—</b></div></div>'
-      +'<p class="detailp">현재 설계안에서 전환을 되돌릴 수 없으며, gsAGR를 AGR로 상환할 때 5%를 소각합니다. 전환 자체에 적용되는 소각률은 아닙니다.</p></section></div>';
+      +'<p class="detailp">현재 설계안에서 전환을 되돌릴 수 없으며, gsAGR를 AGR로 상환할 때 5%를 소각합니다. 전환 자체에 적용되는 소각률은 아닙니다.</p></section><section class="card"><h2>사업별 자금 배분 투표</h2><p class="detailp">운용처와 회수 조건을 공개하고 DAO 투표를 거친 뒤, 개인이 참여할 사업을 선택하는 절차를 준비하고 있습니다.</p><a href="/whitepapers/terms/#vault-governance">자금 배분과 참여 원칙</a></section></div>';
   }
   document.addEventListener('input',event=>{
     if(event.target.id!=='rate-conversion-amount')return;
