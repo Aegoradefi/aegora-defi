@@ -1,10 +1,11 @@
+import {refreshGas,setGasInvite} from './gas.mjs';
 const el=id=>document.getElementById(id);
 const api=async(path,data)=>{
   const options={credentials:'same-origin',cache:'no-store'};
   if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const res=await fetch('/api/referrals/'+path,options);
   const result=await res.json();
-  if(!res.ok)throw Error(({root_setup:'기본 추천인의 초대 서명 등록을 기다리고 있습니다.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'BOT 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
+  if(!res.ok)throw Error(({root_setup:'기본 추천인의 초대 서명이 아직 등록되지 않았습니다. 기본 추천인 지갑으로 1회 등록하거나 발급받은 추천 링크를 열어 주세요.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'BOT 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
   return result;
 };
 const params=new URL(location.href).searchParams;
@@ -14,21 +15,26 @@ const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|i
 el('enter').href=local?dest.href:'/dashboard/';
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
 const sigs=params.getAll('sig');
-let version=0, busy=false, state, invite;
+let version=0, busy=false, state, invite, fundedOrder;
 const account=window.AegoraAccount;
 async function refresh(){
   const tag=++version;
-  state=invite=null;
+  state=invite=fundedOrder=null;
   el('enrollment').hidden=el('enter').hidden=el('invites').hidden=true;
   el('join').disabled=el('issue').disabled=true;
   el('bootstrap').hidden=true;
   el('issued').textContent='';
+  const gasState=refreshGas();
+  el('gas-networks').hidden=!account?.address;
+  for(const choice of el('gas-networks').querySelectorAll('button'))choice.disabled=account?.chainId===BigInt(choice.dataset.signupChain);
   if(!account?.address){el('notice').textContent='지갑을 연결해 주세요.';return;}
   try{
-    const data=await api('status',{});
+    const [data,gasOrder]=await Promise.all([api('status',{}),gasState]);
     if(tag!==version || data.address!==account.address)return;
     state=data;
     if(data.joined){
+      el('gas-networks').hidden=true;
+      setGasInvite(null,true);
       el('enter').hidden=el('invites').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || account.chainId!==677n;
       el('stake-setup').hidden=data.stakeConfigured;
@@ -39,15 +45,20 @@ async function refresh(){
     const invalid=refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) ||
       sigs.length>1 || (sigs.length && (!refs.length || !ethers.isHexString(sigs[0]) || sigs[0]==='0x'));
     if(invalid)throw Error('추천 링크 형식이 잘못되었습니다.');
-    const ref=refs.length?ethers.getAddress(refs[0]):data.root;
+    const funded=gasOrder?.stage==='funded' && account.chainId===677n;
+    fundedOrder=funded?gasOrder:null;
+    const ref=funded?gasOrder.referrer:refs.length?ethers.getAddress(refs[0]):data.root;
+    const kind=funded?gasOrder.invitation:refs.length?'issued':'default';
     el('parent').textContent=ref;
     el('enrollment').hidden=false;
-    const resolved=await api(refs.length?'resolve?ref='+encodeURIComponent(ref):'resolve');
+    el('join').hidden=[56n,137n].includes(account.chainId);
+    const resolved=await api(kind==='issued'?'resolve?ref='+encodeURIComponent(ref):'resolve');
     if(tag!==version)return;
-    if(sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
+    if(!funded && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
     invite=resolved;
+    setGasInvite({ref:resolved.ref,kind});
     el('join').disabled=account.chainId!==677n || ref===account.address;
-    el('notice').textContent=account.chainId!==677n?'BOT 메인넷(677)을 선택해 주세요.':refs.length?'링크의 추천인을 확인해 주세요.':'추천 코드가 없어 기본 추천인을 적용했습니다.';
+    el('notice').textContent=[56n,137n].includes(account.chainId)?'추천인을 확인했습니다. 아래에서 가입비 견적을 요청해 주세요.':funded?'BOT 가스비 지급을 확인했습니다. 결제 때 지정한 추천인으로 가입해 주세요.':account.chainId!==677n?'BOT 메인넷(677)을 선택해 주세요.':refs.length?'링크의 추천인을 확인해 주세요.':'추천 코드가 없어 기본 추천인을 적용했습니다.';
   }catch(e){if(tag===version)el('notice').textContent=e.message;}
 }
 async function run(fn){
@@ -56,14 +67,31 @@ async function run(fn){
   try{await fn();}catch(e){el('notice').textContent=e.shortMessage || e.message;}
   finally{busy=false;el('join').disabled=!invite || account.chainId!==677n;el('issue').disabled=!state?.canIssue || account.chainId!==677n;}
 }
+el('gas-networks').onclick=async event=>{
+  const choice=event.target.closest('[data-signup-chain]');
+  if(!choice || !account?.address)return;
+  try{await account.switchNetwork(BigInt(choice.dataset.signupChain));}
+  catch(e){if(account.address)el('notice').textContent=e.shortMessage||e.message;}
+};
 el('join').onclick=()=>run(async()=>{
   if(!invite || !state || account.chainId!==677n)return;
   const tag=version,who=state.address,{ref,registry,signature}=invite;
-  const signer=await new ethers.BrowserProvider(account.provider).getSigner(who);
+  const provider=new ethers.BrowserProvider(account.provider);
+  const signer=await provider.getSigner(who);
   const contract=new ethers.Contract(registry,['function join(address,bytes)'],signer);
-  await contract.join.staticCall(ref,signature);
+  const overrides={chainId:677n};
+  if(fundedOrder){
+    const [gasLimit,price,balance]=await Promise.all([
+      contract.join.estimateGas(ref,signature),provider.send('eth_gasPrice',[]),provider.getBalance(who,'pending')
+    ]);
+    const gasPrice=BigInt(price), cost=gasLimit*gasPrice;
+    if(balance<cost)throw Error('현재 가스비가 지급 시점보다 높습니다. 가입 지갑에 '+ethers.formatEther(cost-balance)+' BOT가 더 필요합니다.');
+    Object.assign(overrides,{gasLimit,gasPrice,type:0});
+  }else{
+    await contract.join.staticCall(ref,signature);
+  }
   if(tag!==version || account.address!==who)throw Error('연결한 지갑이 변경되었습니다.');
-  const tx=await contract.join(ref,signature,{chainId:677n});
+  const tx=await contract.join(ref,signature,overrides);
   el('notice').textContent='가입 거래가 확정되기를 기다리고 있습니다.';
   await tx.wait();
   for(let i=0;i<15 && tag===version;i++){

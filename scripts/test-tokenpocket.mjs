@@ -81,6 +81,22 @@ function fixture({mobile=false,storage=new Map(),injected=true,origin='https://a
   return {clock,calls,rpc,state,account:events.AegoraAccount,element,storage,location,click};
 }
 
+test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
+  const t=fixture();
+  for (const [chain,name] of [[56n,'BNB Smart Chain'],[137n,'Polygon PoS']]) {
+    t.state.chain=ethers.toQuantity(chain);
+    t.rpc.emit('chainChanged',t.state.chain);
+    assert.equal(t.account.address,null);
+    await t.click();
+    assert.equal(t.account.address,first);
+    assert.equal(t.account.chainId,chain);
+    assert.equal(t.element('[data-tp-network]').textContent,name);
+    assert.ok(t.state.lastMessage.includes('\nChain ID: '+chain+'\n'));
+  }
+  assert.equal(t.calls.filter(method=>method==='personal_sign').length,2);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
 test('connection requires a fresh domain-, account- and chain-bound signature before reading the balance',async()=>{
   const t=fixture();
   assert.deepEqual(t.calls,[]);

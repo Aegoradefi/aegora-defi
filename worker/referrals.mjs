@@ -18,6 +18,14 @@ function entry(env,address,method='GET',signature,kind='invite'){
     method,body:method==='POST'?JSON.stringify(signature):undefined
   }).then(r=>{if(!r.ok)throw Error('store');return r.json();});
 }
+
+export async function enrollmentInvite(env,ref,kind) {
+  if (!ethers.isAddress(ref) || !['default','issued'].includes(kind)) return null;
+  const who=ethers.getAddress(ref);
+  if (kind==='default' && who!==rootReferrer) return null;
+  return entry(env,who,'GET',undefined,kind==='default'?'default':'invite');
+}
+
 async function read(method,args,block,query){
   const data=abi.encodeFunctionData(method,args);
   return abi.decodeFunctionResult(method,await query('eth_call',[{to:registry,data},block.number]));
@@ -43,7 +51,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc){
       const refs=url.searchParams.getAll('ref');
       if(refs.length>1 || (refs.length===1 && (!ethers.isAddress(refs[0]) || ethers.getAddress(refs[0])===ethers.ZeroAddress)))return reply({error:'invalid_ref'},400);
       const ref=refs.length?ethers.getAddress(refs[0]):rootReferrer;
-      const signature=await entry(env,ref,'GET',undefined,refs.length?'invite':'default');
+      const signature=await enrollmentInvite(env,ref,refs.length?'issued':'default');
       if(!signature)return reply({ref,error:refs.length?'unissued':'root_setup'},409);
       return reply({ref,registry,signature});
     }

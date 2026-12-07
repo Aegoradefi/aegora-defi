@@ -1,3 +1,4 @@
+import {gasDesk,gasRoute} from './membership-gas.mjs';
 import {referralsRoute,admitted} from './referrals.mjs';
 import {hasStake} from './referral-stake.mjs';
 import {operator,chainId} from '../closed-beta/bot.mjs';
@@ -30,9 +31,10 @@ function record(env,key,method,body) {
 
 // Each opaque challenge or session token has its own object. Taking a challenge is atomic.
 export class WalletAccess {
-  constructor(ctx){ this.storage=ctx.storage; }
+  constructor(ctx,env){ this.storage=ctx.storage; this.env=env; }
   async fetch(req) {
     const op=new URL(req.url).pathname;
+    if(op==='/membership-gas')return gasDesk(this.storage,this.env,await req.json());
     if(op==='/referrals/invite'){
       if(req.method==='POST'){
         const signature=await req.json();
@@ -143,6 +145,7 @@ const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.htm
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
+  if (path.startsWith('/api/membership-gas/'))return gasRoute(req,env,readSession);
   if (path.startsWith('/api/referrals/'))return referralsRoute(req,env,readSession,hasStake);
   if (path==='/api/operating-settlement/status'||path==='/api/operating-settlement/register') return settlementRoute(req,env,readSession);
   if (path==='/api/ai/status' || path==='/api/ai/ask' || path==='/api/ai/payment') return aiRoute(req,env,readSession);
