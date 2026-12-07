@@ -2,7 +2,7 @@
 
 ## December BOT offering
 
-The new offering runs on BOT mainnet (677). Record subscriptions, reserve referral payments, allocate AGR and process claims there. The predeployment Polygon intake accepts native USDC and the configured Aegis ATH through reserved orders. Its gateway funds each order in BOT USDT. The BNB Smart Chain (56) path accepts the 18-decimal Binance-Peg USDT and settles reserved six-decimal USDT on BOT. External routes require separate verified contract pairs and provider funding.
+The new offering runs on BOT mainnet (677). Record subscriptions, reserve referral payments, allocate AGR and process claims there. The predeployment Polygon intake accepts only native USDC through reserved orders. Its gateway funds each order in BOT USDT. The BNB Smart Chain (56) path accepts the 18-decimal Binance-Peg USDT and settles reserved six-decimal USDT on BOT. External routes require separate verified contract pairs and provider funding.
 
 The BOT ILO issues net USDR and AGR together as soon as its bound settlement contract receives the exact BOT USDT payment into sale escrow. A 120 USDT subscription mints 108 USDR and 20 AGR to the buyer. USDR equals gross payment less the 10% referral budget rounded down to six decimals. The ILO grants twice the regular AGR quantity for the gross payment (1 AGR per 6 USDT during the ILO, 1 AGR per 12 USDT in the regular sale). Round once to nine decimals. The regular sale charges 12 BOT USDT per AGR. At 240 USDT the ILO issues 216 USDR and 40 AGR. The regular sale delivers 216 USDR and 20 AGR. At 240 BOT USDT the direct referrer accrues 12 BOT USDT. With ten registered ancestors the combined commission is 24 BOT USDT. The regular sale credits the same referral tiers and settles its 10% / 63% / 27% allocation in each purchase.
 
@@ -38,7 +38,7 @@ Generate artifacts from the contracts directory with `node operator/compile.cjs 
 
 ## Polygon and BNB participation
 
-120 native USDC has a gross participation value of 120 USD. Each Aegis ATH is valued at 18.05 USD (19 USD less 5%). For 12 ATH the provider reserves 216.60 BOT USDT and the buyer receives 194.94 USDR plus 36.1 AGR during the ILO or 18.05 AGR in the regular sale. Quotes are visible before deployment. A configured pair of contracts and a certified, funded reservation are required to submit a Polygon deposit. See [ATH-INTAKE.md](usdr/ATH-INTAKE.md) for order fields, deployment, settlement and refund procedures.
+120 native USDC has a gross participation value of 120 USD. A configured pair of contracts and a certified, funded reservation are required before a participant can deposit.
 
 ## Regular sale
 

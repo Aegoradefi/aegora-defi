@@ -41,7 +41,7 @@ try {
     throw Error('Polygon is a source-network route. The ILO contract must settle on BOT.');
   }
   const intake=config['pol-usdc'].intake;
-  if (intake != null && (!valid(config['bot-usdt'].sale) || ![intake.source,intake.gateway,intake.ath,intake.settlement].every(valid)))
+  if (intake != null && (!valid(config['bot-usdt'].sale) || ![intake.source,intake.gateway,intake.settlement].every(valid)))
     throw Error('Incomplete Polygon intake deployment');
   const bnb=config['bnb-usdt'].intake;
   if (bnb != null && (!valid(config['bot-usdt'].sale) || ![bnb.source,bnb.gateway,bnb.settlement].every(valid) ||

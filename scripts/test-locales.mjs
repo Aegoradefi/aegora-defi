@@ -6,9 +6,9 @@ import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
-const ids=['bot-usdt','pol-usdc','bnb-usdt','pol-ath'];
+const ids=['bot-usdt','pol-usdc','bnb-usdt'];
 for(const [lang,tag] of Object.entries(languages)){
-  test(lang+' serves a localized ILO with four asset tabs and a dashboard link',async()=>{
+  test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
     assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
@@ -18,7 +18,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.match(html,/<p id="referral-terms">[^<]*10\s*%/);
     assert.match(html,new RegExp('lang="'+tag+'"'));
-    assert.doesNotMatch(html,/operator|\/core|<aside/);
+    assert.doesNotMatch(html,/Polygon ATH|operator|\/core|<aside/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'#dashboard"'));
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
     assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,5);
@@ -29,7 +29,7 @@ for(const [lang,tag] of Object.entries(languages)){
       await assert.rejects(file(lang+'/'+path),{code:'ENOENT'});
     }
   });
-  test(lang+' quotes USDC at par and ATH at a five percent discount to USD 19 and keeps undeployed routes closed',async()=>{
+  test(lang+' quotes stablecoins at par and keeps undeployed routes closed',async()=>{
     const nodes=new Map();
     function element(id){
       if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;},focus(){}});
@@ -47,9 +47,9 @@ for(const [lang,tag] of Object.entries(languages)){
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
     assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);
-    const sourceAmount=element('ath-amount');
+    const sourceAmount=element('source-amount');
     sourceAmount.value='120';sourceAmount.input();
-    assert.equal(element('ath-quote').textContent,'108');
+    assert.equal(element('source-quote').textContent,'108');
     assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('source-regular-agr').textContent,'10');
     tabs[0].onclick();
@@ -65,28 +65,8 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('vesting').hidden,true);
     tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
     sourceAmount.value='120';sourceAmount.input();
-    assert.equal(element('ath-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
-    assert.equal(element('ath-valuation').hidden,true);
+    assert.equal(element('source-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('stable-form').hidden,true);
-    tabs[3].onclick();
-    assert.equal(element('stable-form').hidden,true);
-    assert.equal(element('ath-note').hidden,false);
-    assert.equal(element('action').disabled,true);
-    assert.equal(tabs[3]['aria-selected'],'true');
-    const ath=element('ath-amount'), out=element('ath-quote'), comma=['fr','ru'].includes(lang);
-    ath.value='12';ath.input();
-    assert.equal(element('source-gross').textContent,comma?'216,6':'216.6');
-    assert.equal(element('source-ilo-agr').textContent,comma?'36,1':'36.1');
-    assert.equal(element('source-regular-agr').textContent,comma?'18,05':'18.05');
-    for(const [raw,expected,invalid] of [
-      ['12','194.94',false],['1','16.245',false],['100','1624.5',false],['2.5','40.6125',false],
-      ['0.00002','0.000325',false],['0.00001','—',true],['0.0000001','—',true],
-      ['1.12500000','18.275625',false],['0.00000001','—',true],['0','—',true],['-1','—',true],['1.0.0','—',true],['1e2','—',true],
-      ['10000000000000000001','162450000000000000016.245',false],['','—',false]]){
-      ath.value=comma?raw.replace('.',','):raw;ath.input();
-      assert.equal(out.textContent,comma?expected.replace('.',','):expected);
-      assert.equal(ath['aria-invalid'],String(invalid));
-    }
     await element('action').onclick();
     tabs[0].onclick();
     assert.equal(unit.textContent,'USDT');

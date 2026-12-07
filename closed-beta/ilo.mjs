@@ -1,4 +1,4 @@
-import {athGrossValue, readSale, phase, decision, inviteFrom, pageSize} from './sale.mjs';
+import {readSale, phase, decision, inviteFrom, pageSize} from './sale.mjs';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -125,28 +125,27 @@ function quantity() {
   return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
 }
 function quotePolygon() {
-  const input = el('ath-amount');
+  const input = el('source-amount');
   const raw = input.value.trim();
   const comma = ['fr','ru'].includes(document.documentElement.lang);
   const normalized = comma ? raw.replace(',','.') : raw;
   const value = normalized.includes('.') ? normalized.replace(/0+$/,'').replace(/\.$/,'') : normalized;
   const parts = value.split('.');
   const valid = /^\d{1,24}(?:\.\d*)?$/.test(normalized) && (parts[1]?.length || 0) <= 6;
-  const quantity = valid ? ethers.parseUnits(value,6) : 0n;
-  const gross = selected === 'pol-ath' ? athGrossValue(quantity,6) : quantity;
+  const gross = valid ? ethers.parseUnits(value,6) : 0n;
   const invalid = raw !== '' && gross === 0n;
   input.setAttribute('aria-invalid',String(invalid));
-  el('ath-error').hidden = !invalid;
+  el('source-error').hidden = !invalid;
   function show(id,units,decimals) {
     let result = gross ? ethers.formatUnits(units,decimals).replace(/\.0$/,'') : '—';
     el(id).textContent = comma ? result.replace('.',',') : result;
   }
   show('source-gross',gross,6);
-  show('ath-quote',gross - gross/10n,6);
+  show('source-quote',gross - gross/10n,6);
   show('source-ilo-agr',gross*1000000000n/6000000n,9);
   show('source-regular-agr',gross*1000000000n/12000000n,9);
 }
-el('ath-amount').addEventListener('input',quotePolygon);
+el('source-amount').addEventListener('input',quotePolygon);
 function status(message) { el('status').textContent=message; }
 function showTx(hash) {
   const link=el('tx'); link.hidden=!hash;
@@ -318,8 +317,8 @@ function accountChanged() {
 function select(id, updateUrl=false) {
   if (busy || !tabs.some(tab=>tab.id===id)) return;
   if (reader) reader.destroy();
-  if (selected!==id) { amount.value=''; el('ath-amount').value=''; }
-  selected=id; chain=routes[id]; symbol=id==='pol-usdc'?'USDC':id==='pol-ath'?'ATH':'USDT';
+  if (selected!==id) { amount.value=''; el('source-amount').value=''; }
+  selected=id; chain=routes[id]; symbol=id==='pol-usdc'?'USDC':'USDT';
   window.AegoraUSDR?.select(id,config?.[id]);
   cfg=config?.[id]; reader=null; loaded=null; amount.disabled=false;
   accountChanged();
@@ -330,8 +329,7 @@ function select(id, updateUrl=false) {
   el('asset-panel').setAttribute('aria-labelledby',id);
   el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
-  el('stable-form').hidden=!chain; el('ath-note').hidden=!['pol-ath','pol-usdc','bnb-usdt'].includes(id);
-  el('ath-valuation').hidden=id!=='pol-ath';
+  el('stable-form').hidden=!chain; el('source-note').hidden=!['pol-usdc','bnb-usdt'].includes(id);
   el('polygon-unit').textContent=symbol;
   quotePolygon();
   window.AegoraPolygonOrder?.select(id,config);
@@ -346,7 +344,7 @@ function select(id, updateUrl=false) {
   el('referral-terms').hidden=false;
   el('referral-terms').textContent=tieredReferralTerms;
   el('settlement-terms').textContent=actualReceiptsTerms;
-  if (!chain) { el('phase').textContent=config?.[id==='bnb-usdt'?'bnb-usdt':'pol-usdc']?.intake && !el('ath-note').hidden ? '주문 확인' : '준비 중'; return; }
+  if (!chain) { el('phase').textContent=config?.[id==='bnb-usdt'?'bnb-usdt':'pol-usdc']?.intake && !el('source-note').hidden ? '주문 확인' : '준비 중'; return; }
   el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
   action.textContent='납입 계약 미연결';
   status('납입 계약이 연결되면 이 화면에서 참여할 수 있습니다.');

@@ -1,9 +1,7 @@
-import {athGrossValue} from './sale.mjs';
-
 const el=id=>document.getElementById(id);
 const orderType='(address payer,address beneficiary,address provider,address asset,uint256 amount,uint64 depositBy,uint64 settleBy,bool ilo,bytes32 nonce)';
 const proofType='(bytes32 blockHash,bytes32 txHash,uint256 logIndex,bytes[] signatures)';
-const common=['function sourceChainId() view returns(uint256)','function peer() view returns(address)','function ath() view returns(address)',
+const common=['function sourceChainId() view returns(uint256)','function peer() view returns(address)','function paymentAsset() view returns(address)',
   'function grossValue(address,uint256) view returns(uint256)','function status(bytes32) view returns(uint8)',
   'function orderId('+orderType+') view returns(bytes32)'];
 const sourceABI=[...common,'function verifyReservation('+orderType+','+proofType+') view','function deposit('+orderType+','+proofType+')'];
@@ -18,18 +16,17 @@ function select(id,config) {
   const bnb=id==='bnb-usdt';
   const chain=bnb?AegoraChains.bnb:AegoraChains.polygon;
   const setup=config?.[bnb?'bnb-usdt':'pol-usdc']?.intake;
-  context=setup && config?.['bot-usdt']?.sale && ['pol-usdc','pol-ath','bnb-usdt'].includes(id) ? {id,setup,chain,bnb,symbol:bnb?'USDT':id==='pol-ath'?'ATH':'USDC',sale:config['bot-usdt'].sale} : null;
+  context=setup && config?.['bot-usdt']?.sale && ['pol-usdc','bnb-usdt'].includes(id) ? {id,setup,chain,bnb,symbol:bnb?'USDT':'USDC',sale:config['bot-usdt'].sale} : null;
   packageData=null;file.value='';button.disabled=true;button.textContent=review;status.textContent='';detail.textContent='';
   el('polygon-tx').hidden=true;el('polygon-order').hidden=!context;
-  for (const tab of ['pol-usdc','pol-ath','bnb-usdt']) el(tab).querySelector('small').hidden=Boolean(config?.['bot-usdt']?.sale && config?.[tab==='bnb-usdt'?tab:'pol-usdc']?.intake);
+  for (const tab of ['pol-usdc','bnb-usdt']) el(tab).querySelector('small').hidden=Boolean(config?.['bot-usdt']?.sale && config?.[tab==='bnb-usdt'?tab:'pol-usdc']?.intake);
 }
 window.AegoraPolygonOrder={select};
 
 async function inspect(ctx,data) {
   const {order:o, reservation}=data;
   if (!o || !reservation || typeof o.ilo!=='boolean' || !/^[0-9]+$/.test(o.amount) ||
-      typeof o.amount !== 'string' || ethers.getAddress(o.asset)!==ethers.getAddress(ctx.id==='pol-ath'?ctx.setup.ath:
-        ctx.chain.assets.find(a=>a.symbol===ctx.symbol).address)) throw Error(retry);
+      typeof o.amount !== 'string' || ethers.getAddress(o.asset)!==ethers.getAddress(ctx.chain.assets.find(a=>a.symbol===ctx.symbol).address)) throw Error(retry);
   const sourceRpc=new ethers.JsonRpcProvider(ctx.chain.rpc);
   const bot=new ethers.JsonRpcProvider(AegoraChains.bot.rpc);
   try {
@@ -40,15 +37,14 @@ async function inspect(ctx,data) {
       'function MIN_PER_CALL() view returns(uint256)','function MAX_PER_ADDRESS() view returns(uint256)','function HARD_CAP() view returns(uint256)',
       'function contributed(address) view returns(uint256)','function totalRaised() view returns(uint256)'],bot);
     const token=new ethers.Contract(o.asset,tokenABI,sourceRpc);
-    const [pn,bn,pg,gp,target,bound,linked,ath,id,botId,gross,decimals,member,regular,botBlock,sourceId,gatewayId] = await Promise.all([
+    const [pn,bn,pg,gp,target,bound,linked,sourceAsset,gateAsset,id,botId,gross,decimals,member,regular,botBlock,sourceId,gatewayId] = await Promise.all([
       sourceRpc.getNetwork(),bot.getNetwork(),source.peer(),gate.peer(),gate.settlement(),(ctx.bnb?settle.bnbGateway():settle.polygonGateway()),settle.sale(),
-      source.ath(),source.orderId(o),gate.orderId(o),gate.grossValue(o.asset,o.amount),token.decimals(),sale.isMember(o.beneficiary),sale.regularOpen(),bot.getBlock('latest'),source.sourceChainId(),gate.sourceChainId()
+      source.paymentAsset(),gate.paymentAsset(),source.orderId(o),gate.orderId(o),gate.grossValue(o.asset,o.amount),token.decimals(),sale.isMember(o.beneficiary),sale.regularOpen(),bot.getBlock('latest'),source.sourceChainId(),gate.sourceChainId()
     ]);
     if (pn.chainId!==ctx.chain.id || sourceId!==ctx.chain.id || gatewayId!==ctx.chain.id || bn.chainId!==677n || pg!==ethers.getAddress(gate.target) || gp!==ethers.getAddress(source.target) || target!==ethers.getAddress(settle.target) ||
-        bound!==ethers.getAddress(gate.target) || linked!==ethers.getAddress(sale.target) || ath!==(ctx.bnb?ethers.ZeroAddress:ethers.getAddress(ctx.setup.ath)) || id!==botId || !member ||
+        bound!==ethers.getAddress(gate.target) || linked!==ethers.getAddress(sale.target) || sourceAsset!==ethers.getAddress(o.asset) || gateAsset!==sourceAsset || id!==botId || !member ||
         o.ilo===regular || !botBlock || BigInt(botBlock.timestamp)>=BigInt(o.settleBy) || await gate.status(id)!==1n) throw Error(retry);
-    if (ctx.id!=='pol-ath' && (decimals!==(ctx.bnb?18n:6n) || gross<=0n || gross*(ctx.bnb?10n**12n:1n)!==BigInt(o.amount))) throw Error(retry);
-    if (ctx.id==='pol-ath' && (gross===0n || gross!==athGrossValue(BigInt(o.amount),decimals))) throw Error(retry);
+    if (decimals!==(ctx.bnb?18n:6n) || gross<=0n || gross*(ctx.bnb?10n**12n:1n)!==BigInt(o.amount)) throw Error(retry);
     if (o.ilo) {
       const [closed,start,end,min,max,cap,prior,raised]=await Promise.all([
         sale.finalized(),sale.startsAt(),sale.endsAt(),sale.MIN_PER_CALL(),sale.MAX_PER_ADDRESS(),

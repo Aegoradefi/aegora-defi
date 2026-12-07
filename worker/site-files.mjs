@@ -15,5 +15,5 @@ export const siteFiles = [
   'invitation/QR-LICENSE.txt','invitation/strings.js',
   'membership/index.html','membership/member.mjs','membership/gas.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
-  'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf','whitepapers/Aegora_DeFi_Whitepaper_KO_v0.1.pdf'
+  'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'
 ];

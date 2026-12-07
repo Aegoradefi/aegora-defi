@@ -63,5 +63,5 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   op.value='withdraw';op.onchange();await ready();amount.value='100';await amount.oninput();
   assert.equal(send.disabled,true);
   select('pol-usdc',{vault:null,agr:null});await ready();assert.equal(send.disabled,true);
-  select('pol-ath');assert.equal(element('usdr').hidden,true);
+  select('bnb-usdt');assert.equal(element('usdr').hidden,true);
 });

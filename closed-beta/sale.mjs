@@ -1,10 +1,3 @@
-// Gross participation value in six-decimal USD units, before referral allocation.
-export function athGrossValue(amount, decimals) {
-  const value = amount * (19_000_000n * 95n / 100n);
-  const tokenUnit = 10n ** BigInt(decimals);
-  return value % tokenUnit === 0n ? value / tokenUnit : 0n;
-}
-
 export const saleABI = [
   'function subscriptionUSDR() view returns(address)', 'function subscriptionReady() view returns(bool)',
   'function settlement() view returns(address)',

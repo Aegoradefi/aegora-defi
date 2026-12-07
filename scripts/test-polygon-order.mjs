@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
-import {athGrossValue} from '../closed-beta/sale.mjs';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 test('a Polygon participant signs only a funded order for the selected asset, payer and active offering',async()=>{
   const code=await readFile(new URL('../dist/l/ko/polygon-order.mjs',import.meta.url),'utf8');
   const addr=i=>ethers.getAddress(ethers.toBeHex(i,20));
-  const [source,gateway,settlement,sale,usdc,ath,payer,beneficiary,lp]=Array.from({length:9},(_,i)=>addr(170+i));
-  const setup={source:source.toLowerCase(),gateway:gateway.toLowerCase(),settlement:settlement.toLowerCase(),ath};
+  const [source,gateway,settlement,sale,usdc,otherAsset,payer,beneficiary,lp]=Array.from({length:9},(_,i)=>addr(170+i));
+  const setup={source:source.toLowerCase(),gateway:gateway.toLowerCase(),settlement:settlement.toLowerCase()};
   const bscUsdt=addr(181);
   const config={'pol-usdc':{intake:setup},'bnb-usdt':{intake:{source,gateway,settlement}},'bot-usdt':{sale:sale.toLowerCase()}};
   const id=ethers.id('order'),nodes=new Map(),sent=[];
@@ -27,9 +26,9 @@ test('a Polygon participant signs only a funded order for the selected asset, pa
     return {hash:id,wait:async()=>{}};
   },{staticCall:async()=>{}});
   const contracts={
-    [source]:{sourceChainId:()=>137n,peer:()=>gateway,ath:()=>ath,orderId:()=>id,deposit:spend('deposit'),
+    [source]:{sourceChainId:()=>137n,peer:()=>gateway,paymentAsset:()=>usdc,orderId:()=>id,deposit:spend('deposit'),
       verifyReservation:(_order,proof)=>{assert.equal(proof.valid,true);}},
-    [gateway]:{sourceChainId:()=>137n,peer:()=>source,settlement:()=>settlement,orderId:()=>id,status:()=>reserved?1n:2n,grossValue:()=>120000000n},
+    [gateway]:{paymentAsset:()=>usdc,sourceChainId:()=>137n,peer:()=>source,settlement:()=>settlement,orderId:()=>id,status:()=>reserved?1n:2n,grossValue:()=>120000000n},
     [settlement]:{bnbGateway:()=>gateway,polygonGateway:()=>gateway,sale:()=>sale},[usdc]:{allowance:()=>allowance,decimals:()=>6n,approve:spend('approve')},
     [sale]:{regularOpen:()=>regular,finalized:()=>false,startsAt:()=>1n,endsAt:()=>2000n,isMember:()=>true,
       MIN_PER_CALL:()=>100000000n,MAX_PER_ADDRESS:()=>50000000000n,HARD_CAP:()=>200000000000n,contributed:()=>0n,totalRaised:()=>0n}
@@ -42,20 +41,14 @@ test('a Polygon participant signs only a funded order for the selected asset, pa
     getSigner(){return wallet;} send(method){return method==='eth_chainId'?ethers.toQuantity(wallet.chainId):[wallet.address];}
   }
   const window={AegoraAccount:wallet};
-  vm.runInNewContext(code.replace(/^import [^;]+;/,''),{window,athGrossValue,document:{getElementById:el},ethers:{...ethers,Contract,JsonRpcProvider,BrowserProvider},
+  vm.runInNewContext(code.replace(/^import [^;]+;/,''),{window,document:{getElementById:el},ethers:{...ethers,Contract,JsonRpcProvider,BrowserProvider},
     AegoraChains:{bnb:{id:56n,rpc:56n,name:'BNB',assets:[{symbol:'USDT',address:bscUsdt}]},polygon:{id:137n,rpc:137n,name:'Polygon',assets:[{symbol:'USDC',address:usdc}],explorer:'https://example.invalid'},bot:{rpc:677n}}});
   const select=window.AegoraPolygonOrder.select,button=el('polygon-submit'),file=el('polygon-package');
   async function load(o=order,proof=reservation){
     file.files=[{size:300,text:async()=>JSON.stringify({order:o,reservation:proof})}];await file.onchange();
   }
   select('pol-usdc',null);await load();assert.equal(el('polygon-order').hidden,true);assert.equal(button.disabled,true);
-  contracts[ath]={...contracts[usdc],decimals:()=>9n};
-  const athOrder={...order,asset:ath,amount:'12000000000'};
-  select('pol-ath',config);await load(athOrder);assert.equal(button.disabled,true);
-  contracts[gateway].grossValue=()=>216600000n;await load(athOrder);
-  assert.equal(button.disabled,false);assert.match(el('polygon-details').textContent,/194\.94 USDR \+ 36\.1 AGR/);
-  contracts[gateway].grossValue=()=>120000000n;
-  select('pol-usdc',config);await load({...order,asset:ath});assert.equal(button.disabled,true);
+  select('pol-usdc',config);await load({...order,asset:otherAsset});assert.equal(button.disabled,true);
   await load(order,{valid:false});assert.equal(button.disabled,true);
   await load();assert.equal(button.disabled,false);assert.match(el('polygon-details').textContent,/108\.0 USDR \+ 20\.0 AGR/);
   wallet.address=beneficiary;await button.onclick();assert.equal(sent.length,0);wallet.address=payer;
@@ -65,7 +58,7 @@ test('a Polygon participant signs only a funded order for the selected asset, pa
   await button.onclick();assert.equal(sent[1][0],'deposit');assert.equal(sent[1][1].beneficiary,beneficiary);assert.equal(button.disabled,true);
   const bnbOrder={...order,asset:bscUsdt,amount:ethers.parseUnits('120',18).toString()};
   contracts[bscUsdt]={...contracts[usdc],decimals:()=>18n};
-  contracts[source].ath=()=>ethers.ZeroAddress;
+  contracts[gateway].paymentAsset=contracts[source].paymentAsset=()=>bscUsdt;
   contracts[source].sourceChainId=()=>56n;contracts[gateway].sourceChainId=()=>56n;
   wallet.chainId=56n;allowance=0n;
   select('bnb-usdt',config);

@@ -3,7 +3,6 @@ pragma solidity 0.8.24;
 
 import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IERC20Metadata.sol";
 import {IERC20, SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.sol";
 import {BotNetwork} from "../BotNetwork.sol";
@@ -20,9 +19,7 @@ abstract contract PolygonOrderTerms is ReentrancyGuard {
     uint256 public immutable sourceChainId;
     address public constant BSC_USDT = 0x55d398326f99059fF775485246999027B3197955;
     address public constant USDC = 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359;
-    uint256 public constant ATH_VALUE_USD6 = 19_000_000 * 95 / 100;
-    address public immutable ath;
-    uint8 public immutable athDecimals;
+    address public immutable paymentAsset;
     address public immutable peer;
     uint256 public immutable threshold;
     mapping(address => bool) public validator;
@@ -51,16 +48,13 @@ abstract contract PolygonOrderTerms is ReentrancyGuard {
     error InexactTransfer();
     error WrongState();
 
-    constructor(uint256 sourceChain, address peer_, address ath_, uint8 decimals_, address[] memory validators, uint256 quorum) {
-        if (sourceChain == 56) {
-            if (ath_ != address(0) || decimals_ != 0) revert InvalidOrder();
-        } else if (sourceChain != 137 || ath_ == address(0) || ath_ == USDC || decimals_ > 36) revert InvalidOrder();
+    constructor(uint256 sourceChain, address peer_, address[] memory validators, uint256 quorum) {
+        if (sourceChain != 56 && sourceChain != 137) revert InvalidOrder();
         sourceChainId = sourceChain;
         if (peer_ == address(0) ||
             quorum < 2 || quorum > validators.length || quorum <= validators.length / 2) revert InvalidOrder();
         peer = peer_;
-        ath = ath_;
-        athDecimals = decimals_;
+        paymentAsset = sourceChain == 56 ? BSC_USDT : USDC;
         threshold = quorum;
         for (uint256 i; i < validators.length; ++i) {
             address signer = validators[i];
@@ -73,21 +67,17 @@ abstract contract PolygonOrderTerms is ReentrancyGuard {
         (address source, address bot) = block.chainid == sourceChainId ? (address(this),peer) : (peer,address(this));
         if (sourceChainId == 56)
             return keccak256(abi.encode("Aegora.BnbUsdtParticipation.v1", sourceChainId, source, uint256(677), bot, BSC_USDT, order));
-        return keccak256(abi.encode("Aegora.PolygonParticipation.v2", sourceChainId, source, uint256(677), bot, ath, athDecimals, ATH_VALUE_USD6, order));
+        return keccak256(abi.encode("Aegora.PolygonUsdcParticipation.v3", sourceChainId, source, uint256(677), bot, USDC, order));
     }
 
     /// @return gross Participation value in 6-decimal BOT USDT units, before the referral deduction.
     function grossValue(address asset, uint256 amount) public view returns (uint256 gross) {
-        if (amount == 0) revert InvalidOrder();
+        if (amount == 0 || asset != paymentAsset) revert InvalidOrder();
         if (sourceChainId == 56) {
-            if (asset != BSC_USDT || amount % 1e12 != 0) revert InvalidOrder();
+            if (amount % 1e12 != 0) revert InvalidOrder();
             return amount / 1e12; // BEP-20 USDT has 18 decimals; BOT USDT has 6.
         }
-        if (asset == USDC) return amount;
-        if (asset != ath) revert InvalidOrder();
-        uint256 tokenUnit = 10 ** uint256(athDecimals);
-        if (mulmod(amount, ATH_VALUE_USD6, tokenUnit) != 0) revert InvalidOrder();
-        return Math.mulDiv(amount, ATH_VALUE_USD6, tokenUnit);
+        return amount;
     }
 
     function _check(Order calldata o) internal view returns (uint256) {
@@ -127,13 +117,13 @@ abstract contract SourceEscrow is PolygonOrderTerms {
     event SourceDeposited(bytes32 indexed id, address indexed payer, address asset, uint256 amount);
     event SourceClosed(bytes32 indexed id, State result);
 
-    constructor(uint256 sourceChain, address botGateway, address ath_, uint8 decimals_, address[] memory signers, uint256 quorum)
-        PolygonOrderTerms(sourceChain,botGateway,ath_,decimals_,signers,quorum)
+    constructor(uint256 sourceChain, address botGateway, address[] memory signers, uint256 quorum)
+        PolygonOrderTerms(sourceChain,botGateway,signers,quorum)
     {
         if (block.chainid != sourceChain) revert InvalidOrder();
         if (sourceChain == 56) {
             if (IERC20Metadata(BSC_USDT).decimals() != 18) revert InvalidOrder();
-        } else if (IERC20Metadata(USDC).decimals() != 6 || IERC20Metadata(ath_).decimals() != decimals_) revert InvalidOrder();
+        } else if (IERC20Metadata(USDC).decimals() != 6) revert InvalidOrder();
     }
 
     function verifyReservation(Order calldata o, Proof calldata reservation) public view {
@@ -177,8 +167,8 @@ abstract contract FundedGateway is PolygonOrderTerms {
     event Settled(bytes32 indexed id, address indexed beneficiary, uint256 gross);
     event Cancelled(bytes32 indexed id);
 
-    constructor(uint256 sourceChain, address source, address ath_, uint8 decimals_, address[] memory signers, uint256 quorum, IFundedParticipation target)
-        PolygonOrderTerms(sourceChain,source,ath_,decimals_,signers,quorum)
+    constructor(uint256 sourceChain, address source, address[] memory signers, uint256 quorum, IFundedParticipation target)
+        PolygonOrderTerms(sourceChain,source,signers,quorum)
     {
         BotNetwork.requireBot();
         if (address(target).code.length == 0 || IERC20Metadata(address(USDT)).decimals() != 6) revert InvalidOrder();
@@ -215,18 +205,18 @@ abstract contract FundedGateway is PolygonOrderTerms {
 }
 
 contract PolygonSourceEscrow is SourceEscrow {
-    constructor(address bot, address ath_, uint8 decimals_, address[] memory signers, uint256 quorum)
-        SourceEscrow(137,bot,ath_,decimals_,signers,quorum) {}
+    constructor(address bot, address[] memory signers, uint256 quorum)
+        SourceEscrow(137,bot,signers,quorum) {}
 }
 contract BotPolygonGateway is FundedGateway {
-    constructor(address source, address ath_, uint8 decimals_, address[] memory signers, uint256 quorum, IFundedParticipation target)
-        FundedGateway(137,source,ath_,decimals_,signers,quorum,target) {}
+    constructor(address source, address[] memory signers, uint256 quorum, IFundedParticipation target)
+        FundedGateway(137,source,signers,quorum,target) {}
 }
 contract BnbUsdtSourceEscrow is SourceEscrow {
     constructor(address bot, address[] memory signers, uint256 quorum)
-        SourceEscrow(56,bot,address(0),0,signers,quorum) {}
+        SourceEscrow(56,bot,signers,quorum) {}
 }
 contract BotBnbUsdtGateway is FundedGateway {
     constructor(address source, address[] memory signers, uint256 quorum, IFundedParticipation target)
-        FundedGateway(56,source,address(0),0,signers,quorum,target) {}
+        FundedGateway(56,source,signers,quorum,target) {}
 }

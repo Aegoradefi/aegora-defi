@@ -18,15 +18,15 @@ async function finalizedEvidence(rpc, deployment, order, eventName, txHash) {
   const origin = ethers.getAddress(chain === sourceChain ? deployment.source : deployment.gateway);
   const peer = ethers.getAddress(chain === sourceChain ? deployment.gateway : deployment.source);
   const contract = new ethers.Contract(origin,[event,
-    'function sourceChainId() view returns(uint256)','function peer() view returns(address)','function ath() view returns(address)',
+    'function sourceChainId() view returns(uint256)','function peer() view returns(address)','function paymentAsset() view returns(address)',
     'function orderId('+orderType+') view returns(bytes32)',
     'function evidence(bytes32,uint8,bytes32,bytes32,uint256) pure returns(bytes32)'
   ],rpc);
   const [network,linked,asset,id,receipt,finalized,configuredSource] = await Promise.all([
-    rpc.getNetwork(),contract.peer(),contract.ath(),contract.orderId(order),
+    rpc.getNetwork(),contract.peer(),contract.paymentAsset(),contract.orderId(order),
     rpc.getTransactionReceipt(txHash),rpc.getBlock('finalized'),contract.sourceChainId()
   ]);
-  if (network.chainId !== chain || configuredSource !== sourceChain || linked !== peer || asset !== (sourceChain === 56n ? ethers.ZeroAddress : ethers.getAddress(deployment.ath)))
+  if (network.chainId !== chain || configuredSource !== sourceChain || linked !== peer || asset !== ethers.getAddress(sourceChain === 56n ? "0x55d398326f99059ff775485246999027b3197955" : "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359") || asset !== ethers.getAddress(order.asset))
     throw Error('Deployment or chain mismatch');
   if (!receipt || receipt.status !== 1 || !finalized || receipt.blockNumber > finalized.number)
     throw Error('A finalized successful transaction is required');

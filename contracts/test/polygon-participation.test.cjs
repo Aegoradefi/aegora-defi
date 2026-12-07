@@ -13,7 +13,7 @@ const unit = value => ethers.parseUnits(String(value),6);
 const confirmed = async result => (await result).wait();
 const artifact = compile(false,false,true);
 
-test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund after certified cancellation',async t=>{
+test('Polygon USDC and BNB USDT settle funded BOT ILO and regular orders, or refund after certified cancellation',async t=>{
   const start = Date.parse('2026-12-06T00:00:00Z')/1000;
   async function chain(id) {
     const rpc = ganache.provider({chain:{chainId:id,time:new Date(start*1000)},wallet:{deterministic:true,unlockedAccounts:[beneficiary]},miner:{timestampIncrement:0},logging:{quiet:true}});
@@ -37,7 +37,6 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   }
   const pol=await chain(137), bot=await chain(677);
   const usdc=await pol.mock(USDC,6), usdt=await bot.mock(USDT,6);
-  const ath=await pol.mock('0x0000000000000000000000000000000000aa7711',9);
   const target=await bot.deploy(launchArtifacts.BotSettlement,bot.operations.address,bot.reserve.address);
   const launch=await bot.deploy(launchArtifacts.ClosedBetaLaunch,target.target);
   const sale=new ethers.Contract(await launch.sale(),[
@@ -47,8 +46,8 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   const wallets=Array.from({length:3},()=>ethers.Wallet.createRandom()).sort((a,b)=>BigInt(a.address)<BigInt(b.address)?-1:1);
   const validators=wallets.map(w=>w.address);
   const nextBot=ethers.getCreateAddress({from:bot.admin.address,nonce:await bot.admin.getNonce()});
-  const source=await pol.deploy(artifact.PolygonSourceEscrow,nextBot,ath.target,9,validators,2);
-  const gateway=await bot.deploy(artifact.BotPolygonGateway,source.target,ath.target,9,validators,2,target.target);
+  const source=await pol.deploy(artifact.PolygonSourceEscrow,nextBot,validators,2);
+  const gateway=await bot.deploy(artifact.BotPolygonGateway,source.target,validators,2,target.target);
   assert.equal(gateway.target,nextBot);
   await confirmed(target.bindPolygonGateway(gateway.target));
   await assert.rejects(target.bindPolygonGateway.staticCall(gateway.target));
@@ -57,8 +56,7 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   await confirmed(usdt.mint(bot.lp.address,unit(1000)));
   await confirmed(usdt.connect(bot.lp).approve(gateway.target,unit(1000)));
   await confirmed(usdc.mint(pol.payer.address,unit(600)));
-  await confirmed(ath.mint(pol.payer.address,ethers.parseUnits('60',9)));
-  for (const token of [usdc,ath]) await confirmed(token.connect(pol.payer).approve(source.target,ethers.MaxUint256));
+  await confirmed(usdc.connect(pol.payer).approve(source.target,ethers.MaxUint256));
   async function attest(contract,receipt,name,kind,id) {
     const log=receipt.logs.find(l=>l.address===contract.target && contract.interface.parseLog(l)?.name===name);
     assert.equal(contract.interface.parseLog(log).args.id,id);
@@ -70,18 +68,18 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   let seq=0;
   function order(asset,ilo) {
     return {payer:pol.payer.address,beneficiary,provider:bot.lp.address,asset:asset.target,
-      amount:asset===usdc?unit(120):ethers.parseUnits('12',9),depositBy:clock+600,settleBy:clock+3600,ilo,nonce:ethers.id(String(++seq))};
+      amount:unit(120),depositBy:clock+600,settleBy:clock+3600,ilo,nonce:ethers.id(String(++seq))};
   }
   async function acquire(o) {
     const id=await source.orderId(o);
     assert.equal(await gateway.orderId(o),id);
-    const expectedGross=unit(o.asset===usdc.target?'120':'216.6');
+    const expectedGross=unit(120);
     assert.equal(await source.grossValue(o.asset,o.amount),expectedGross);
     assert.equal(await gateway.grossValue(o.asset,o.amount),expectedGross);
     const beforeReserve=await usdt.balanceOf(gateway.target);
     const reserve=await confirmed(gateway.connect(bot.lp).reserve(o));
     assert.equal(await usdt.balanceOf(gateway.target)-beforeReserve,expectedGross);
-    const deployment={source:source.target,gateway:gateway.target,ath:ath.target};
+    const deployment={source:source.target,gateway:gateway.target};
     const evidence=await finalizedEvidence(bot.provider,deployment,o,'Reserved',reserve.hash);
     assert.equal(evidence.orderId,id);
     const proof=await attest(gateway,reserve,'Reserved',0,id);
@@ -110,8 +108,7 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
     await assert.rejects(source.close.staticCall(o,true,done));
   }
   await paid(usdc,true,'108','20');
-  await paid(ath,true,'194.94','36.1');
-  assert.equal(await sale.totalRaised(),unit('336.6'));
+  assert.equal(await sale.totalRaised(),unit(120));
   const bsc=await chain(56);
   const bscUsdt=await bsc.mock('0x55d398326f99059fF775485246999027B3197955',18);
   const nextGateway=ethers.getCreateAddress({from:bot.admin.address,nonce:await bot.admin.getNonce()});
@@ -146,7 +143,7 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   await assert.rejects(bnbGateway.settle.staticCall(bnbOrder,depositProof));
   await confirmed(bnbSource.close(bnbOrder,true,await attest(bnbGateway,issued,'Settled',2,bnbID)));
   assert.equal(await bscUsdt.balanceOf(bnbOrder.provider),amount);
-  const early=order(ath,false);
+  const early=order(usdc,false);
   const locked=await acquire(early);
   await assert.rejects(gateway.settle.staticCall(early,locked.proof));
   assert.equal(await gateway.status(locked.id),1n);
@@ -156,24 +153,19 @@ test('Polygon USDC and ATH settle funded BOT ILO and regular orders, or refund a
   await assert.rejects(gateway.settle.staticCall(early,locked.proof));
   const prev=await usdt.balanceOf(bot.lp.address);
   const cancelled=await confirmed(gateway.cancel(early));
-  assert.equal(await usdt.balanceOf(bot.lp.address)-prev,unit('216.6'));
+  assert.equal(await usdt.balanceOf(bot.lp.address)-prev,unit(120));
   const cancelProof=await attest(gateway,cancelled,'Cancelled',3,locked.id);
   await assert.rejects(source.close.staticCall(early,true,cancelProof));
-  const prevSource=await ath.balanceOf(pol.payer.address);
+  const prevSource=await usdc.balanceOf(pol.payer.address);
   await confirmed(source.close(early,false,cancelProof));
-  assert.equal(await ath.balanceOf(pol.payer.address)-prevSource,early.amount);
+  assert.equal(await usdc.balanceOf(pol.payer.address)-prevSource,early.amount);
   clock=Number(await sale.endsAt());
   await bot.move(clock); await pol.move(clock);
   await confirmed(sale.finalize());
   await paid(usdc,false,'108','10');
-  await paid(ath,false,'194.94','18.05');
-  assert.equal(await usdt.balanceOf(sale.target),unit('79.32'));
-  assert.equal(await usdt.balanceOf(bot.operations.address),unit('499.716'));
-  assert.equal(await usdt.balanceOf(bot.reserve.address),unit('214.164'));
-  assert.equal(await source.grossValue(ath.target,ethers.parseUnits('1',9)),unit('18.05'));
-  assert.equal(await source.grossValue(ath.target,ethers.parseUnits('0.00002',9)),361n);
-  await assert.rejects(source.grossValue(ath.target,ethers.parseUnits('0.00001',9)));
-  await assert.rejects(source.grossValue(ath.target,1n));
+  assert.equal(await usdt.balanceOf(sale.target),unit(36));
+  assert.equal(await usdt.balanceOf(bot.operations.address),unit('226.8'));
+  assert.equal(await usdt.balanceOf(bot.reserve.address),unit('97.2'));
   await assert.rejects(source.grossValue(pol.admin.address,unit(120)));
 
 });

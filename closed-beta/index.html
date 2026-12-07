@@ -26,22 +26,20 @@
     <button type="button" role="tab" id="bot-usdt" aria-selected="true" aria-controls="asset-panel">BOT USDT</button>
     <button type="button" role="tab" id="pol-usdc" tabindex="-1" aria-selected="false" aria-controls="asset-panel">Polygon USDC <small>준비 중</small></button>
     <button type="button" role="tab" id="bnb-usdt" tabindex="-1" aria-selected="false" aria-controls="asset-panel">BNB USDT <small>준비 중</small></button>
-    <button type="button" role="tab" id="pol-ath" tabindex="-1" aria-selected="false" aria-controls="asset-panel">Polygon ATH <small>준비 중</small></button>
   </div>
   <div id="asset-panel" role="tabpanel" aria-labelledby="bot-usdt" tabindex="0">
   <div class="heading"><h2 id="network-name">BOT Chain · USDT</h2><span id="phase" class="badge" aria-live="polite">계약 확인 중</span></div>
   <p id="bnb-note" hidden>BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.</p>
-  <div id="ath-note" hidden>
-    <p id="ath-valuation">ATH 1개의 참여 가액은 기준가 19달러에서 5% 할인한 18.05달러입니다. 12 ATH를 납입하면 194.94 USDR와 함께 ILO는 36.1 AGR, 일반 참여는 18.05 AGR를 받습니다.</p>
-    <label for="ath-amount">참여 금액</label>
-    <div class="amount"><input id="ath-amount" inputmode="decimal" autocomplete="off" maxlength="32" aria-describedby="ath-error"><b id="polygon-unit"></b></div>
+  <div id="source-note" hidden>
+    <label for="source-amount">참여 금액</label>
+    <div class="amount"><input id="source-amount" inputmode="decimal" autocomplete="off" maxlength="32" aria-describedby="source-error"><b id="polygon-unit"></b></div>
     <dl class="ilo-allocations">
       <div><dt>참여 가액</dt><dd><output id="source-gross">—</output> USD</dd></div>
-      <div><dt>예상 수령량</dt><dd><output id="ath-quote">—</output> USDR</dd></div>
+      <div><dt>예상 수령량</dt><dd><output id="source-quote">—</output> USDR</dd></div>
       <div><dt>ILO</dt><dd><output id="source-ilo-agr">—</output> AGR</dd></div>
       <div><dt>일반 참여</dt><dd><output id="source-regular-agr">—</output> AGR</dd></div>
     </dl>
-    <p id="ath-error" hidden>참여 금액을 확인하세요.</p>
+    <p id="source-error" hidden>참여 금액을 확인하세요.</p>
     <div id="polygon-order" hidden>
       <label>예약 주문 파일 <input id="polygon-package" type="file" accept=".json,application/json"></label>
       <pre id="polygon-details"></pre>

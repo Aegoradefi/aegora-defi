@@ -33,7 +33,7 @@ test('an unregistered wallet cannot enroll or subscribe without a verified invit
 });
 
 test('invited wallet confirms the parent, signs once, and can browse and share its own tree',async()=>{
-  const nodes=new Map(), tabs=['bot-usdt','pol-usdc','pol-ath'].map(element);
+  const nodes=new Map(), tabs=['bot-usdt','pol-usdc','bnb-usdt'].map(element);
   function element(id){
     if(!nodes.has(id)) nodes.set(id,{id,value:'',setAttribute(){},addEventListener(){},
       replaceChildren(...items){this.items=items;},append(...items){this.items=(this.items||[]).concat(items);}});
