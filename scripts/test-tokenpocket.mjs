@@ -15,13 +15,13 @@ const savedKey='aegora.tokenpocket.signed.v1';
 const valid1271=new ethers.Interface(['function isValidSignature(bytes32,bytes) view returns(bytes4)']);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({mobile=false,storage=new Map(),injected=true,origin='https://aegora-defi.com',offset=0}={}) {
+function fixture({mobile=false,storage=new Map(),injected=true,access,startingAddress=first,origin='https://aegora-defi.com',offset=0}={}) {
   const calls=[], elements=new Map(), rpc=new EventEmitter(), events=new EventTarget(), document=new EventTarget();
   function element(key) {
     if (!elements.has(key)) elements.set(key,{textContent:'',setAttribute(){},querySelector:element,showModal(){this.open=true;}});
     return elements.get(key);
   }
-  const state={address:first,chain:'0x2a5',balance:12_345_678n,reject:false};
+  const state={address:startingAddress,chain:'0x2a5',balance:12_345_678n,reject:false};
   rpc.request=async ({method,params})=>{
     calls.push(method);
     switch(method) {
@@ -75,6 +75,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,origin='https://a
     clearTimeout,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),navigator:{userAgent:mobile?'Android':'desktop'},
     AegoraChains:{bnb:{id:56n},polygon:{id:137n,name:'Polygon PoS',gas:'POL',rpc:'https://example.org',explorer:'https://example.org'},bot:{id:677n,assets:[{address:token,decimals:6}]}},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
+  events.AegoraAccess=access;
   events.ethereum={request(){assert.fail('Unrelated extension was selected');}};
   if (injected) events.addEventListener('eip6963:requestProvider',()=>{
     events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}}));
@@ -86,7 +87,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,origin='https://a
     document.dispatchEvent(event);
     return settle();
   }
-  return {clock,calls,rpc,state,account:events.AegoraAccount,element,storage,location,click};
+  return {clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
 }
 
 test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
@@ -200,4 +201,34 @@ test('network switches authenticate the real chain from a disconnected or existi
   assert.equal(t.account.chainId,677n);
   assert.equal(t.calls.filter(m=>m==='personal_sign').length,3);
   assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
+
+test('member navigation waits for a late TokenPocket provider and reuses the verified signature',async()=>{
+  const t=fixture();await t.click();
+  let unlocks=0,logouts=0;
+  const access={protectedPage:true,memberPage:true,ready(){unlocks++;},lock(){logouts++;}};
+  const next=fixture({storage:new Map(t.storage),injected:false,access});
+  await new Promise(resolve=>setTimeout(resolve,1900));
+  assert.equal(logouts,0);assert.equal(unlocks,0);
+  next.announce();await settle();
+  assert.equal(unlocks,1);assert.equal(next.account.address,first);
+  assert.ok(!next.calls.includes('personal_sign'));
+});
+
+test('an empty wallet during member startup can recover, while a different wallet stays locked',async()=>{
+  const t=fixture();await t.click();
+  let unlocks=0,logouts=0;
+  const access={protectedPage:true,memberPage:true,ready(){unlocks++;},lock(){logouts++;}};
+  const cold=fixture({storage:new Map(t.storage),startingAddress:null,access});
+  await settle();
+  assert.ok(cold.storage.has(savedKey));
+  assert.equal(unlocks,0);assert.equal(logouts,0);
+  cold.state.address=first;
+  await new Promise(resolve=>setTimeout(resolve,380));
+  assert.equal(cold.account.address,first);assert.equal(unlocks,1);
+  const changed=fixture({storage:new Map(t.storage),startingAddress:second,access});
+  await settle();
+  assert.equal(changed.account.address,null);assert.equal(changed.storage.has(savedKey),false);
+  assert.equal(logouts,1);assert.equal(unlocks,1);
 });

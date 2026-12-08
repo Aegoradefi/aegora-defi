@@ -46,3 +46,8 @@ button[data-tp-connect]:disabled { opacity: .66; cursor: wait; }
   button[data-tp-connect] { padding-inline:.7rem; }
   button[data-tp-connect]::before { display:none; }
 }
+
+#member-content[hidden], #member-connection[hidden] { display:none !important; }
+#member-content:not([hidden]) { display:contents; }
+#member-connection { max-width:28rem; margin:15vh auto; padding:1.5rem; color:var(--navy); font-family:var(--ui-font),sans-serif; }
+#member-connection a { display:inline-block; padding:.65rem 0; text-decoration:underline; }

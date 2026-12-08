@@ -89,7 +89,13 @@ window.AegoraAccount = (() => {
       bind(provider);
       const proof = await session.restore(candidate);
       if (session.proof === proof) showProof(proof);
-    } catch { session?.invalidate();void access?.lock(); }
+    } catch (error) {
+      // A newly injected mobile wallet can return an empty account list or a temporary RPC error.
+      // The member page stays locked until the saved signature verifies against the live wallet.
+      if(access?.memberPage && saved===candidate && candidate.issued+AegoraWalletSession.duration>Date.now() &&
+          error?.code!=='INVALID_WALLET_PROOF')return;
+      session?.invalidate();void access?.lock();
+    }
     finally { restoring = false; paint(); }
   }
   const dialog = document.createElement('dialog');
@@ -161,7 +167,16 @@ window.AegoraAccount = (() => {
   });
   restore();
   // Providers can arrive after deferred scripts in mobile DApp browsers.
-  if(access?.protectedPage) setTimeout(()=>{
+  if(access?.memberPage){
+    let delay=300;
+    function retryMember(){
+      if(account || !saved)return;
+      if(!document.hidden)void restore();
+      delay=Math.min(delay*2,4000);
+      setTimeout(retryMember,delay);
+    }
+    setTimeout(retryMember,delay);
+  } else if(access?.protectedPage) setTimeout(()=>{
     if (!saved || !detect()) void access.lock();
     else void restore();
   },1800);
