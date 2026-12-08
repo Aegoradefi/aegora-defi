@@ -39,8 +39,10 @@ export async function buildLocales(stage) {
     }
     let html = translate(sourceHtml,true).replace('lang="ko"','lang="'+tag+'"')
       .replace('href="/dashboard/#dashboard"','href="/dashboard/?lang='+code+'#dashboard"');
+    html = html.replace('href="/dashboard/?view=invite"','href="/dashboard/?lang='+code+'&amp;view=invite"');
     if (code!=='ko' && /[가-힣]/u.test(html)) throw Error('Missing '+code+' translation in ILO HTML');
     for (const name of scripts) html = html.replace('src="/'+name+'"','src="/l/'+code+'/'+name+'"');
+    html = html.replace('src="/l/'+code+'/ilo.mjs"','src="/l/'+code+'/ilo.mjs?v=invite-menu"');
     html = html.replace('</head>','<script src="/access.js"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script></head>')
       .replace('</div></header>',select+'</div></header>');
     for (const dest of ['index.html','ilo/index.html']) {

@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#050d20">
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
-  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=26">
+  <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=27">
   <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/tokenpocket.js"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/polygon-order.mjs"></script><script type="module" src="/ilo.mjs"></script>
   <link rel="stylesheet" href="/invitation/invite.css"><script defer src="/invitation/invite.js"></script>
 <link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1"></head>
@@ -20,6 +20,7 @@
   <p><span>사전 납입 시작일</span> · <time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC</time></p>
   </div>
 </div>
+<nav class="ilo-menu" aria-label="Aegora"><a href="/dashboard/?view=invite">내 초대 링크</a></nav>
 <section id="ilo" aria-labelledby="ilo-title">
   <p class="note">사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.</p>
   <div class="asset-tabs" role="tablist" aria-label="참여 자산">
@@ -62,18 +63,7 @@
     <div id="registration" hidden><label for="referrer">초대 링크의 추천인</label>
       <div class="amount"><input id="referrer" readonly></div>
       <p>기존 회원의 초대 링크로 가입할 수 있습니다. 가입 후 추천인은 변경할 수 없습니다.</p></div>
-    <div id="my-referrals" hidden>
-      <p id="share-info">한 번 서명한 링크는 이 네트워크에서 여러 사람에게 공유할 수 있습니다.</p>
-      <label for="invite-link">내 초대 링크</label><div class="amount"><input id="invite-link" readonly></div>
-      <div class="actions"><button type="button" id="copy-invite">초대 링크 발급 및 복사</button></div>
-      <details><summary>추천 계보 보기</summary>
-        <p><b id="branch-address"></b></p>
-        <div class="actions"><button type="button" id="branch-up">직상위로</button><button type="button" id="branch-home">내 지갑으로</button></div>
-        <p>직추천 목록 <output id="child-count"></output></p>
-        <ol id="children"></ol><div class="actions">
-        <button type="button" id="children-prev" aria-label="이전">←</button>
-        <button type="button" id="children-next" aria-label="다음">→</button></div></details>
-    </div><p id="ref-note" role="status"></p>
+    <p id="ref-note" role="status"></p>
   </section>
   <details class="investment-policy"><summary>투자풀 운용 기준 · 담보 비율 확인 중</summary>
     <p>신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다. <a href="/whitepapers/terms/#participation-model">자금 배분과 참여 원칙</a></p>
@@ -111,7 +101,7 @@
       <div><dt>남은 잠금 수량</dt><dd><output id="ilo-locked">—</output> AGR</dd></div>
     </dl>
   </section>
-  <p class="tp-line">참여 및 수령 지갑<b data-tp-address>연결 전</b></p><p class="tp-line" data-tp-status role="status"></p><dl id="terms" hidden></dl>
+  <p class="tp-line" data-tp-status role="status"></p>
   <p class="note investment-notice">투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.</p>
   <div class="actions"><button id="action" type="button" disabled>모집 준비 중</button></div>
   <p id="status" role="status" aria-live="polite">메인넷 모집 계약 연결을 기다리고 있습니다.</p><a id="tx" class="tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>

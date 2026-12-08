@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom, pageSize} from './sale.mjs';
+import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=invite-menu';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -11,14 +11,11 @@ const invitation = inviteFrom(entry);
 const referrer = el('referrer');
 const tieredReferralTerms = '납입액 기준 1~10대 추천수당은 순서대로 5%, 2%, 1%, 0.50%, 0.40%, 0.35%, 0.30%, 0.20%, 0.15%, 0.10%입니다. 등록된 상위 추천인이 정산 후 청구할 수 있습니다.';
 const actualReceiptsTerms = '모집이 마감되거나 상한에 도달하면 실제 납입액으로 정산합니다. 최소 모집액과 별도 정산 기한은 없습니다.';
-let childOffset = 0n, branchAccount = null, shareLink = '';
 function activeInvite() { return invitation?.asset === selected; }
 function selectedInvite() { return activeInvite() ? invitation : null; }
 function hideReferralAccount() {
   el('registration').hidden = true;
-  el('my-referrals').hidden = true;
   el('ref-note').textContent = '';
-  el('invite-link').value = '';
 }
 function showReferralAccount(s) {
   const member = s.member;
@@ -26,35 +23,13 @@ function showReferralAccount(s) {
   const ref = activeInvite() ? invitation.address : null;
   el('registration').hidden = !member || joined;
   referrer.value = ref || '';
-  el('my-referrals').hidden = !joined;
   if (activeInvite() && !s.registry) el('ref-note').textContent = '이 모집 계약은 추천 가입을 지원하지 않습니다.';
   else if (joined && ref && ref !== member.referrer) el('ref-note').textContent = '이미 등록된 계보가 적용됩니다.';
   else if (member && !joined && !s.inviteValid) el('ref-note').textContent = '유효한 추천 링크가 필요합니다.';
   else el('ref-note').textContent = '';
-  if (!joined) return;
-  el('invite-link').value = shareLink;
-  el('copy-invite').disabled = busy || !s.inviteOnly;
-  el('share-info').hidden = !s.inviteOnly;
-  const children = s.children;
-  el('child-count').textContent = String(children.total);
-  el('branch-address').textContent = s.branch;
-  el('branch-up').disabled = busy || s.branchParent === ethers.ZeroAddress;
-  el('branch-home').disabled = busy || s.branch === account;
-  el('children').start = Number(childOffset) + 1;
-  el('children').replaceChildren(...children.page.map(address => {
-    const item = document.createElement('li');
-    const open = document.createElement('button');
-    open.type = 'button'; open.textContent = address; open.disabled = busy;
-    open.onclick = () => browseBranch(address);
-    item.append(open);
-    return item;
-  }));
-  el('children-prev').disabled = busy || childOffset === 0n;
-  el('children-next').disabled = busy || childOffset + pageSize >= children.total;
 }
 const amount = el('amount'), action = el('action');
 const fmt = (value,places) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:places}).format(ethers.formatUnits(value,places));
-const date = value => new Date(Number(value)*1000).toLocaleString(document.documentElement.lang,{timeZone:'UTC',hourCycle:'h23'})+' UTC';
 const connection=window.AegoraAccount;
 
 const tokenScale = 1000000000n;
@@ -151,14 +126,6 @@ function showTx(hash) {
   const link=el('tx'); link.hidden=!hash;
   if (hash) link.href=chain.explorer+'/tx/'+hash;
 }
-function showTerms(rows) {
-  const list=el('terms'); list.replaceChildren();
-  for (const [key,value] of rows) {
-    const dt=document.createElement('dt'),dd=document.createElement('dd');
-    dt.textContent=key; dd.textContent=value; list.append(dt,dd);
-  }
-  list.hidden=false;
-}
 function paint() {
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
@@ -189,30 +156,13 @@ function paint() {
   el('phase').textContent=p;
   amount.disabled=busy;
   el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
-  const rows=[['모집 기간',date(s.startsAt)+' ~ '+date(s.endsAt)],
-    ...(s.settleBy ? [['정산 기한',date(s.settleBy)]] : []),
-    s.SOFT_CAP === 0n ? ['모집액 / 상한',[s.totalRaised,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol] :
-    ['모집액 / 목표 / 상한',[s.totalRaised,s.SOFT_CAP,s.HARD_CAP].map(v=>fmt(v,6)).join(' / ')+' '+symbol],
-    ['최소 참여 / 계정 상한',fmt(s.MIN_PER_CALL,6)+' / '+fmt(s.MAX_PER_ADDRESS,6)+' '+symbol],
-    ['ILO 발행 기준',fmt(s.usdtPerLot,6)+' '+symbol+' = '+fmt(s.gsAgrPerLot,9)+' '+unit]];
-  if (s.directAgr) rows.push(['일반 판매 가격',fmt(s.regularPrice,6)+' '+symbol+' / AGR']);
-  if (account) rows.push(['참여 주소',account],['누적 참여액',fmt(s.contributed,6)+' '+symbol],
-    ['보유 '+unit,fmt(s.directAgr?s.agrBalance:s.receipts,9)],...(s.immediate ? [['USDR',fmt(s.usdrBalance,6)]] : [['정산 후 청구할 '+unit,p==='납입금 청구 가능'?'0':fmt(s.credit,9)]]));
-  if (s.inviteOnly) rows.push(['최상위 추천인',s.root]);
-  if (s.member?.level) {
-    rows.push(['계보 단계',String(s.member.level)],['직접 추천인',s.member.referrer===ethers.ZeroAddress?'—':s.member.referrer],
-      ['상위 추천인',s.grandparent===ethers.ZeroAddress?'—':s.grandparent],
-      [s.finalized?'수령 가능 수당':'정산 대기 수당',(p==='납입금 청구 가능'?'0':fmt(s.referralCredit,6))+' '+symbol]);
-  }
-  if (s.immediate) rows.push(['USDR',s.usdr]);
-  rows.push(['ILO 계약',cfg.sale],[unit+' 계약',s.directAgr?s.assetAddress:cfg.gsAGR]); showTerms(rows);
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);
 }
 function clear(message) {
-  loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;el('terms').hidden=true;
+  loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;
   el('quote').textContent='—'; el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
 }
 async function refresh(message) {
@@ -220,9 +170,9 @@ async function refresh(message) {
   const tag=++serial, who=account;
   clear('모집 상태를 확인하고 있습니다.');
   try {
-    const s=await readSale(reader,cfg,chain,who,childOffset,branchAccount || who,selectedInvite());
+    const s=await readSale(reader,cfg,chain,who,0n,null,selectedInvite());
     if (tag!==serial) return;
-    loaded=s; paint();status(message || (who?'연결한 주소의 참여 내역입니다.':chain.name+' · '+ '지갑 연결'));
+    loaded=s; paint();status(message || (who?'':chain.name+' · '+ '지갑 연결'));
   } catch (err) {
     if (tag===serial) { clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요'; }
   }
@@ -252,7 +202,7 @@ action.onclick=async()=>{
   let result;
   try {
     const provider=await wallet(), signer=await provider.getSigner(who);
-    const s=await readSale(provider,cfg,chain,who,0n,who,selectedInvite());
+    const s=await readSale(provider,cfg,chain,who,0n,null,selectedInvite());
     assertSession(who,tag);
     if (decision(s,n)[0]!==expected || s.spender!==loaded.spender || s.regularOpen!==loaded.regularOpen) throw Error('모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.');
     const sale=s.sale.connect(signer), token=s.token.connect(signer);
@@ -286,28 +236,8 @@ action.onclick=async()=>{
   finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
 };
 amount.addEventListener('input',paint);
-el('copy-invite').onclick=()=>{
-  if(!busy && loaded?.member?.level)location.assign('/membership/');
-};
-function movePage(step) {
-  if (busy || !loaded?.member?.level) return;
-  const next=childOffset+step;
-  if (next<0n || next>=loaded.children.total) return;
-  childOffset=next; void refresh();
-}
-function browseBranch(address) {
-  if (busy || !loaded || !address || address === ethers.ZeroAddress) return;
-  branchAccount = address;
-  childOffset = 0n;
-  void refresh();
-}
-el('branch-up').onclick=()=>browseBranch(loaded?.branchParent);
-el('branch-home').onclick=()=>browseBranch(account);
-el('children-prev').onclick=()=>movePage(-pageSize);
-el('children-next').onclick=()=>movePage(pageSize);
 function accountChanged() {
   account=chain && connection.chainId===chain.id ? connection.address : null;
-  childOffset=0n; branchAccount=null; shareLink='';
   hideReferralAccount();
   referrer.value=activeInvite() ? invitation.address || '' : '';
   sessionVersion++; serial++;
@@ -335,7 +265,7 @@ function select(id, updateUrl=false) {
   window.AegoraPolygonOrder?.select(id,config);
   el('bnb-note').hidden=id!=='bnb-usdt';
   el('vesting').hidden=true; el('immediate-issue').hidden=true;
-  el('terms').hidden=true; el('quote').textContent='—'; action.disabled=true;
+   el('quote').textContent='—'; action.disabled=true;
   if (updateUrl) {
     const url=new URL(location.href); url.searchParams.set('asset',id);
     if (invitation) url.searchParams.set('refAsset',invitation.asset);
