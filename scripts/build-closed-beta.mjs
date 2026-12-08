@@ -48,7 +48,7 @@ try {
       (intake && (bnb.gateway.toLowerCase()===intake.gateway.toLowerCase() || bnb.settlement.toLowerCase()!==intake.settlement.toLowerCase()))))
     throw Error('Invalid BNB USDT intake deployment');
   await buildLocales(stage);
-  // The protocol introduction owns /; existing localized landing URLs still open the ILO.
+  // The protocol introduction owns /. The Worker routes localized landing URLs.
   for (const path of siteFiles) {
     const dest=join(stage,path);
     await mkdir(dirname(dest),{recursive:true});

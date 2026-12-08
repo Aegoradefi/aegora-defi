@@ -1,5 +1,6 @@
 {
   "zh": {
+    "전체 메뉴": "全部菜单",
     "자금 배분과 참여 원칙": "资金分配与参与原则",
     "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "新缴款的 27% 划入提现准备金，运营目标是持续维持至少 27%。",
     "참여 자산": "支付资产",
@@ -139,6 +140,7 @@
     "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "使用 BNB Smart Chain 上的 USDT 认购，以已预留的 BOT USDT 结算后发放至 BOT 钱包。"
   },
   "ja": {
+    "전체 메뉴": "すべてのメニュー",
     "자금 배분과 참여 원칙": "資金配分と参加原則",
     "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "新規払込額の27%を出金準備金に配分します。常時最低27%の維持が運用目標です。",
     "참여 자산": "参加資産",
@@ -278,6 +280,7 @@
     "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "BNB Smart ChainのUSDTで参加します。確保済みのBOT USDTで精算後、BOTウォレットに発行されます。"
   },
   "fr": {
+    "전체 메뉴": "Menu complet",
     "자금 배분과 참여 원칙": "Répartition des fonds et participation",
     "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "La réserve de retrait reçoit 27 % des nouveaux apports. L’objectif est de maintenir au moins 27 % en permanence.",
     "참여 자산": "Actif de souscription",
@@ -417,6 +420,7 @@
     "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "Souscrivez en USDT sur BNB Smart Chain. Les jetons sont versés sur le portefeuille BOT après règlement avec les USDT réservés sur BOT."
   },
   "ru": {
+    "전체 메뉴": "Всё меню",
     "자금 배분과 참여 원칙": "Распределение средств и принципы участия",
     "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "В резерв для вывода направляется 27% новых взносов. Цель — постоянно поддерживать не менее 27%.",
     "참여 자산": "Актив для участия",
