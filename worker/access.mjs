@@ -142,6 +142,23 @@ const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operato
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
+function memberDocument(html,session,url){
+  const labels={
+    ko:['지갑 연결을 확인하고 있습니다.','지갑 다시 연결'],
+    fr:['Vérification du portefeuille…','Reconnecter le portefeuille'],
+    ja:['ウォレットの接続を確認しています。','ウォレットを再接続'],
+    ru:['Проверяем подключение кошелька…','Подключить кошелёк снова'],
+    zh:['正在确认钱包连接…','重新连接钱包']
+  };
+  const language=url.pathname.split('/')[1];
+  const code=Object.hasOwn(labels,language)?language:url.searchParams.get('lang');
+  const [waiting,reconnect]=Object.hasOwn(labels,code)?labels[code]:labels.ko;
+  const next=encodeURIComponent(url.pathname+url.search);
+  const prompt='<section id="member-connection"><p role="status">'+waiting+'</p><a href="/membership/?next='+next+'">'+reconnect+'</a></section>';
+  return html.replace(/<html\b/i,'<html data-access data-member data-account="'+session.address+'" data-chain="'+session.chainId+'" data-expires="'+session.expiry+'"')
+    .replace(/<body\b[^>]*>/i,match=>match+prompt+'<div id="member-content" hidden inert>')
+    .replace(/<\/body>/i,'</div></body>');
+}
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
@@ -195,9 +212,7 @@ export default {async fetch(req,env) {
     for(const [key,value] of Object.entries(noStore))headers.set(key,value);
     headers.delete('Content-Length');headers.delete('Content-Encoding');headers.delete('ETag');
     if(req.method==='HEAD' || !asset.ok)return new Response(req.method==='HEAD'?null:asset.body,{status:asset.status,headers});
-    const html=(await asset.text()).replace(/<html\b/i,'<html data-access data-member data-account="'+session.address+'" data-chain="'+session.chainId+'" data-expires="'+session.expiry+'"')
-      .replace(/<body\b/i,'<body hidden inert');
-    return new Response(html,{headers});
+    return new Response(memberDocument(await asset.text(),session,url),{headers});
   }
   const response = await env.ASSETS.fetch(req);
   const result = new Response(response.body,response);

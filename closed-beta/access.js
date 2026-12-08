@@ -2,16 +2,26 @@
 window.AegoraAccess = (() => {
   const root=document.documentElement, gate=root.hasAttribute('data-signin');
   const protectedPage=root.hasAttribute('data-access');
-  let leaving=false;
+  const memberPage=root.hasAttribute('data-member');
+  const protectedContent=()=>document.getElementById('member-content') || document.body;
+  function connectionPrompt(visible){
+    const prompt=document.getElementById('member-connection');
+    if(!prompt)return;
+    prompt.hidden=!visible;
+    prompt.querySelector('a').href='/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+  }
+  let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
   async function api(op,body={}) {
     const response=await fetch('/auth/'+op,{method:'POST',credentials:'same-origin',cache:'no-store',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-    if(!response.ok)throw Error('Authentication unavailable');
+    if(!response.ok)throw Object.assign(Error('Authentication unavailable'),{status:response.status});
     return response.json();
   }
   function hide() {
     delete root.dataset.walletReady;
-    if(document.body){document.body.hidden=true;document.body.inert=true;}
+    const content=protectedContent();
+    if(content){content.hidden=true;content.inert=true;}
+    connectionPrompt(true);
   }
   async function lock() {
     if(!protectedPage||leaving)return;
@@ -29,18 +39,32 @@ window.AegoraAccess = (() => {
   }
   function ready(proof){
     if(gate){ location.replace(destination());return; }
-    if(!protectedPage)return;
+    if(!protectedPage||leaving||waitingForServer)return;
     if(!proof||proof.address!==root.dataset.account||proof.chainId!==root.dataset.chain||
         Date.now()>=Number(root.dataset.expires)){void lock();return;}
-    root.dataset.walletReady='true';document.body.hidden=false;document.body.inert=false;
+    const content=protectedContent();
+    root.dataset.walletReady='true';content.hidden=false;content.inert=false;
+    connectionPrompt(false);
   }
   async function recheck(){
-    if(!protectedPage||leaving)return;
+    if(!protectedPage||leaving||rechecking)return;
+    clearTimeout(retryTimer);
+    rechecking=true;
     try{
       const s=await api('status');
-      if(s.address!==root.dataset.account||s.chainId!==root.dataset.chain)throw Error();
+      if(!s || s.address!==root.dataset.account || s.chainId!==root.dataset.chain){void lock();return;}
+      waitingForServer=false;
       await window.AegoraAccount?.resumeAccess();
-    }catch{void lock();}
+    }catch(error){
+      if(!memberPage || error.status===401 || error.status===403){void lock();return;}
+      waitingForServer=true;
+      hide();
+      if(!document.hidden && !leaving)retryTimer=setTimeout(recheck,3000);
+    }finally{rechecking=false;}
+  }
+  if(memberPage){
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>connectionPrompt(!root.dataset.walletReady),{once:true});
+    else connectionPrompt(!root.dataset.walletReady);
   }
   if(protectedPage){
     setTimeout(lock,Math.max(0,Number(root.dataset.expires)-Date.now()));
@@ -48,6 +72,6 @@ window.AegoraAccess = (() => {
     window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recheck();});
   }
-  return {gate,protectedPage,ready,lock,logout:()=>api('logout'),status:()=>api('status'),challenge:identity=>api('challenge',identity),
+  return {gate,protectedPage,memberPage,ready,lock,logout:()=>api('logout'),status:()=>api('status'),challenge:identity=>api('challenge',identity),
     verify:proof=>api('verify',{nonce:proof.nonce,signature:proof.signature})};
 })();

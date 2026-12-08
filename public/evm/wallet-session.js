@@ -39,11 +39,11 @@ globalThis.AegoraWalletSession = class {
     const [accounts, chain] = await Promise.all([
       this.raw.request({method:'eth_accounts'}), this.raw.request({method:'eth_chainId'})
     ]);
-    if (!accounts?.[0]) throw this.invalid();
+    if (!accounts?.[0]) throw Object.assign(this.invalid(),{code:'WALLET_NOT_READY'});
     return {address:ethers.getAddress(accounts[0]),chainId:BigInt(chain).toString()};
   }
 
-  invalid() { return Error('서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.'); }
+  invalid() { return Object.assign(Error('서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.'),{code:'INVALID_WALLET_PROOF'}); }
 
   message(p) {
     const origin = new URL(location.href);
