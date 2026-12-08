@@ -16,26 +16,31 @@
     return { inviter, invalid: refs.length > 0 && !inviter };
   }
 
-  let issuedFor='',lookup=0;
+  let eligibility=null, lookup=0, issuing=false, lookupFailed=false;
+  const translate=message=>window.AegoraPreviewLocale?.translate(message) || message;
+  function canIssue(){
+    const wallet=window.AegoraAccount;
+    return wallet?.chainId===677n && eligibility?.address===address(wallet.address) && eligibility?.joined && eligibility?.canIssue;
+  }
   function myLink(){
     const owner=address(window.AegoraAccount?.address);
-    if(!owner || owner!==issuedFor)return '';
+    if(!owner || !canIssue() || !eligibility.issued)return '';
     const url=new URL('/membership/',location.origin);
     url.searchParams.set('ref',owner);
     return url.href;
   }
   async function loadIssued(){
     const tag=++lookup,owner=address(window.AegoraAccount?.address);
-    issuedFor='';
+    eligibility=null;lookupFailed=false;
     paint();
     if(!owner || !document.getElementById('invite-panel'))return;
     try{
       const state=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:'{}'});
-      if(!state.ok)return;
+      if(!state.ok)throw Error();
       const data=await state.json();
-      if(tag===lookup && data.address===owner && data.canIssue && data.issued)issuedFor=owner;
-    }catch{}finally{if(tag===lookup)paint();}
+      if(tag===lookup && data.address===owner)eligibility=data;
+    }catch{if(tag===lookup)lookupFailed=true;}finally{if(tag===lookup)paint();}
   }
   function paint() {
     const root = document.getElementById('invite-panel');
@@ -47,6 +52,16 @@
     root.querySelector('[data-inviter]').textContent = inviter;
     root.querySelector('[data-invalid]').hidden = !invalid;
     root.querySelector('[data-own-empty]').hidden = !!link;
+    const issue=root.querySelector('[data-invite-action="issue"]');
+    issue.hidden=!canIssue() || !!link;
+    issue.disabled=issuing;
+    let note='sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.';
+    if(!owner)note='지갑을 연결해 주세요.';
+    else if(window.AegoraAccount.chainId!==677n)note='BOT 메인넷에서 지갑을 연결해 주세요.';
+    else if(lookupFailed)note='발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.';
+    else if(!eligibility)note='초대 링크 발급 상태를 확인하고 있습니다.';
+    else if(!eligibility.stakeConfigured)note='sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.';
+    root.querySelector('[data-eligibility]').textContent=translate(note);
     root.querySelector('[data-own-link]').hidden = !link;
     root.querySelector('[data-own-address]').textContent = owner;
     root.querySelector('[data-link-field]').value = link;
@@ -91,7 +106,31 @@
     if (!button) return;
     const root = button.closest('#invite-panel');
     const link = myLink();
-    if (!root || !link) return;
+    if (!root) return;
+    if (button.dataset.inviteAction === 'issue') {
+      if (issuing || !canIssue() || link) return;
+      const tag=lookup, owner=eligibility.address;
+      const current=()=>tag===lookup && root.isConnected && canIssue() && eligibility.address===owner;
+      issuing=true;
+      paint();
+      status(root,'TokenPocket에서 초대 서명을 확인해 주세요.');
+      try {
+        const signature=await window.AegoraAccount.signReferral(eligibility.registry);
+        if(!current())return;
+        const response=await fetch('/api/referrals/issue',{method:'POST',credentials:'same-origin',cache:'no-store',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({signature})});
+        if(!response.ok || (await response.json()).ref!==owner)throw Error();
+        if(!current())return;
+        eligibility={...eligibility,issued:true};
+        paint();
+        status(root,'초대 링크를 발급했습니다.');
+      } catch(error) {
+        if(current())status(root,Number(error?.code)===4001 || error?.code==='ACTION_REJECTED'?
+          '지갑에서 요청을 취소했습니다.':'초대 링크 발급에 실패했습니다. 다시 시도해 주세요.');
+      } finally {issuing=false;paint();}
+      return;
+    }
+    if (!link) return;
     if (button.dataset.inviteAction === 'copy') {
       await copy(root,link);
       return;

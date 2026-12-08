@@ -83,7 +83,7 @@ const labels={deposit:'스테이킹',exit:'언스테이킹'};
 function notify(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('show'),2600)}
 function page(){
   const key=location.hash.slice(1);
-  if(!key && beta?.panels.invite && new URLSearchParams(location.search).has('ref'))return 'invite';
+  if(!key && beta?.panels.invite && (new URLSearchParams(location.search).has('ref') || new URLSearchParams(location.search).get('view')==='invite'))return 'invite';
   if(Object.hasOwn(pages,key))return key;
   const root=key.split('/')[0];
   return beta?.catalogs && Object.hasOwn(beta.catalogs,root)?root:'dashboard';
@@ -117,13 +117,13 @@ $('#rail').innerHTML=[
   '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
   ['stake','swap','reward'].map(nav).join(''),
   beta ? '<a href="'+iloPath()+'" class="nav">'+icon('wallet')+'1차 ILO 모집</a>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a>',
-  nav('gov'), '</nav>',
+  beta?.panels.invite ? nav('invite') : '', nav('gov'), '</nav>',
   beta?.catalogs ? '<div class="raillabel">투자 분야</div><nav aria-label="투자 분야">'+
     ['rwa','finance','ai-trends'].map(catalogNav).join('')+'</nav>' : '',
   beta?.panels['aegora-ai'] ? '<div class="raillabel">생태계</div><nav aria-label="생태계">'+
     ['aegora-ai','card','pay'].map(nav).join('')+'</nav>' : '',
   '<div class="raillabel">더보기</div><nav aria-label="더보기">',
-  ['activity','invite','whitepaper'].filter(key=>Object.hasOwn(pages,key)).map(nav).join(''), '</nav>',
+  ['activity','whitepaper'].filter(key=>Object.hasOwn(pages,key)).map(nav).join(''), '</nav>',
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
   !developerView ? '' : beta ? nav('lab') : '<span>'+icon('lab')+'테스트 콘솔</span>'+
   '<span>'+icon('lab')+'BOT 발행·ILO 테스트</span>', developerView ? '</nav>' : '',

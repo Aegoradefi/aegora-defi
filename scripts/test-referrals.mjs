@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
-import {inviteFrom,inviteLink,signInvite,decision,phase,pageSize} from '../closed-beta/sale.mjs';
+import {inviteFrom,inviteLink,decision,phase} from '../closed-beta/sale.mjs';
 
 globalThis.ethers=ethers;
 const owner='0x'+'1'.repeat(40), parent='0x'+'2'.repeat(40), other='0x'+'3'.repeat(40);
@@ -32,14 +32,13 @@ test('an unregistered wallet cannot enroll or subscribe without a verified invit
   assert.equal(decision({...sale,inviteOnly:false,inviteValid:true},1n)[0],null);
 });
 
-test('invited wallet confirms the parent, signs once, and can browse and share its own tree',async()=>{
+test('invited wallet confirms its parent and joins without loading the removed genealogy',async()=>{
   const nodes=new Map(), tabs=['bot-usdt','pol-usdc','bnb-usdt'].map(element);
   function element(id){
     if(!nodes.has(id)) nodes.set(id,{id,value:'',setAttribute(){},addEventListener(){},
       replaceChildren(...items){this.items=items;},append(...items){this.items=(this.items||[]).concat(items);}});
     return nodes.get(id);
   }
-  const children=[other];
   const calls=[];
   let registered=false;
   const signJoin=async (ref,sig,options)=>{
@@ -54,17 +53,17 @@ test('invited wallet confirms the parent, signs once, and can browse and share i
   const state={registry,inviteOnly:true,sale,token:sale,startsAt:1n,now:2n,endsAt:3n,settleBy:4n,sponsor:parent,
     totalRaised:0n,SOFT_CAP:100n,HARD_CAP:200n,MIN_PER_CALL:1n,MAX_PER_ADDRESS:100n,
     gsAgrPerLot:2n,usdtPerLot:12n,contributed:0n,credit:0n,receipts:0n,referralCredit:0n};
-  const readSale=async (_provider,_cfg,_chain,who,_offset,branch=who,invite)=>({...state,inviteValid:invite?.address===parent && invite?.signature===signature,
-    member:{level:registered?2n:0n,referrer:registered?parent:ethers.ZeroAddress},grandparent:ethers.ZeroAddress,
-    branch,branchParent:branch===owner?parent:owner,children:{total:branch===owner?1n:0n,page:branch===owner?children:[]}
-  });
+  const readSale=async (_provider,_cfg,_chain,who,_offset,branch,invite)=>{
+    assert.equal(branch,null);
+    return {...state,inviteValid:invite?.address===parent && invite?.signature===signature,
+      member:{level:registered?2n:0n,referrer:registered?parent:ethers.ZeroAddress}};
+  };
   const wallet={address:owner,chainId:677n,provider:{request:async()=> '0x2a5'},paint(){}};
-  const location={assign(url){written=url;},href:'https://example.com/ko/?asset=bot-usdt&recommId='+parent+'&sig='+signature};
-  let written;
-  const context=vm.createContext({URL,location,inviteFrom,inviteLink,signInvite,readSale,decision,phase,pageSize,
+  const location={href:'https://example.com/ko/?asset=bot-usdt&recommId='+parent+'&sig='+signature};
+  const context=vm.createContext({URL,location,inviteFrom,readSale,decision,phase,
     document:{documentElement:{lang:'ko'},getElementById:element,querySelectorAll:q=>q.startsWith('.asset-tabs')?tabs:[],
       createElement:tag=>({tag,append(...items){this.items=items;}})},
-    navigator:{clipboard:{writeText:async text=>{written=text;}}},setInterval(){},
+    setInterval(){},
     ethers:{...ethers,JsonRpcProvider:class {},BrowserProvider:class {
       async getSigner(){return {signTypedData:async(domain,types,value)=>{
         assert.equal(domain.verifyingContract,other);assert.equal(domain.chainId,677n);assert.equal(value.referrer,owner);return signature;
@@ -80,13 +79,5 @@ test('invited wallet confirms the parent, signs once, and can browse and share i
   await element('action').onclick();
   assert.deepEqual(calls,[parent]);
   assert.equal(element('registration').hidden,true);
-  assert.equal(element('my-referrals').hidden,false);
-  await element('copy-invite').onclick();
-  assert.equal(written,'/membership/');
-  element('children').items[0].items[0].onclick();
-  await tick();
-  assert.equal(element('branch-address').textContent,other);
-  element('branch-up').onclick();
-  await tick();
-  assert.equal(element('branch-address').textContent,owner);
+  for(const id of ['my-referrals','copy-invite','branch-up','branch-home','children','terms'])assert.equal(nodes.has(id),false);
 });

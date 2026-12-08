@@ -145,15 +145,17 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
       [s.agrBalance,s.regularOrder]=await Promise.all([tokenAGR.balanceOf(account,options),sale.regularOrders(account,options)]);
     }
     if (s.registry) {
-      [s.member,s.referralCredit,s.children] = await Promise.all([
-        s.registry.members(account,options), sale.referralCredit(account,options),
-        s.registry.childrenOf(branch,offset,pageSize,options)
+      [s.member,s.referralCredit] = await Promise.all([
+        s.registry.members(account,options), sale.referralCredit(account,options)
       ]);
       if (s.inviteOnly && s.member.level === 0n && invite?.address && invite.signature && invite.address !== account)
         s.inviteValid = await s.registry.validInvite(invite.address,invite.signature,options);
-      s.branch = branch;
-      s.branchParent = branch === account ? s.member.referrer : await s.registry.referrerOf(branch,options);
-      s.grandparent = s.member.level > 2n ? await s.registry.referrerOf(s.member.referrer,options) : ethers.ZeroAddress;
+      if (branch) {
+        s.children = await s.registry.childrenOf(branch,offset,pageSize,options);
+        s.branch = branch;
+        s.branchParent = branch === account ? s.member.referrer : await s.registry.referrerOf(branch,options);
+        s.grandparent = s.member.level > 2n ? await s.registry.referrerOf(s.member.referrer,options) : ethers.ZeroAddress;
+      }
     }
   }
   return s;

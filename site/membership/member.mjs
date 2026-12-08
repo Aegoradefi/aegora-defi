@@ -53,14 +53,12 @@ function controls(){
   const hash=id===677n && pendingHash(account?.address);
   el('join').textContent=hash?'가입 거래 상태 확인':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
-  el('issue').disabled=busy || switching || !state?.canIssue || id!==677n;
 }
 async function refresh(){
   const tag=++version;
   state=invite=inviteKind=null;
-  el('enrollment').hidden=el('enter').hidden=el('invites').hidden=true;
+  el('enrollment').hidden=el('enter').hidden=el('invite-menu').hidden=true;
   el('bootstrap').hidden=true;
-  el('issued').textContent='';
   joinStatus('');
   controls();
   const gasState=refreshGas();
@@ -73,9 +71,8 @@ async function refresh(){
     if(data.joined){
       saveHash(data.address,null);
       setGasInvite(null,true);
-      el('enter').hidden=el('invites').hidden=false;
+      el('enter').hidden=el('invite-menu').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || account.chainId!==677n;
-      el('stake-setup').hidden=data.stakeConfigured;
       el('notice').textContent='가입한 지갑입니다.';
       return;
     }
@@ -172,17 +169,6 @@ el('bootstrap').onclick=()=>run(async()=>{
   await api('default',{signature});
   await refresh();
   el('notice').textContent='기본 추천인을 등록했습니다.';
-});
-el('issue').onclick=()=>run(async()=>{
-  if(!state?.canIssue || account.chainId!==677n)return;
-  const who=state.address,tag=version;
-  const signature=await account.signReferral(state.registry);
-  if(tag!==version || who!==account.address)return;
-  const data=await api('issue',{signature});
-  if(tag!==version || data.ref!==who)return;
-  const url=new URL('/membership/',location.origin);url.searchParams.set('ref',who);
-  el('issued').textContent=url.href;
-  try{await navigator.clipboard.writeText(url.href);}catch{}
 });
 window.addEventListener('aegora:account',refresh);
 refresh();
