@@ -57,7 +57,7 @@ function controls(){
 async function refresh(){
   const tag=++version;
   state=invite=inviteKind=null;
-  el('enrollment').hidden=el('enter').hidden=el('invite-menu').hidden=true;
+  el('enrollment').hidden=el('enter').hidden=true;
   el('bootstrap').hidden=true;
   joinStatus('');
   controls();
@@ -71,7 +71,7 @@ async function refresh(){
     if(data.joined){
       saveHash(data.address,null);
       setGasInvite(null,true);
-      el('enter').hidden=el('invite-menu').hidden=false;
+      el('enter').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || account.chainId!==677n;
       el('notice').textContent='가입한 지갑입니다.';
       return;
