@@ -1,5 +1,6 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 import stakePolicy from '../closed-beta/referral-policy.json' with {type:'json'};
+import {estimateJoin} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
 
 export const rootReferrer='0xfba46849FF30982b7cF1747780f4B13669f122Cb';
@@ -60,6 +61,21 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc){
     const session=await readSession(req,env);
     if(!session)return reply(null,401);
     const who=session.address;
+    if(route==='join-cost'){
+      if(session.chainId!=='677')return reply({error:'wrong_network'},403);
+      const raw=await req.text();
+      if(raw.length>256)return reply(null,413);
+      let input;
+      try{input=JSON.parse(raw);}catch{return reply({error:'invalid_ref'},400);}
+      const {ref,kind}=input||{};
+      const signature=await enrollmentInvite(env,ref,kind);
+      if(!signature || ethers.getAddress(ref)===who)return reply({error:'invalid_ref'},409);
+      const [estimate,balance]=await Promise.all([
+        estimateJoin({send:query},{payer:who,referrer:ref},signature),
+        query('eth_getBalance',[who,'pending'])
+      ]);
+      return reply({gas:ethers.toQuantity(estimate.gas),gasPrice:ethers.toQuantity(estimate.gasPrice),balance:ethers.toQuantity(balance)});
+    }
     const block=await finalized(query);
     const joined=(session.chainId==='677' || session.ownerKey===true) && await member(env,who,block,query);
     if(route==='status'){
@@ -81,5 +97,8 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc){
     if(!valid)return reply({error:'invalid_signature'},403);
     const issued=await entry(env,who,'POST',signature,bootstrap?'default':'invite');
     return reply({ref:who,registry,signature:issued});
-  }catch{return reply({error:'verification_unavailable'},503);}
+  }catch(error){
+    if(error?.code==='ineligible_invite')return reply({error:'ineligible_invite'},409);
+    return reply({error:'verification_unavailable'},503);
+  }
 }

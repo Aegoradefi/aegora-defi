@@ -95,3 +95,10 @@
 .ilo-brand-header button[data-tp-connect] { background: var(--blue-soft); color: var(--blue-ink); }
 .ilo-brand-header button[data-tp-connect]:hover:enabled { background: white; }
 #enrollment > * + * { margin-top: .75rem; }
+
+/* Keep all three wallet networks within a single row on phones. */
+#gas-networks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin-top: 1rem; padding: .25rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); }
+#gas-networks button { padding-inline: .4rem; background: transparent; color: var(--blue-ink); }
+#gas-networks button:enabled:hover { background: var(--blue-soft); }
+#gas-networks button[aria-pressed="true"] { background: var(--blue); border-color: transparent; color: white; }
+#join-status:not(:empty) { margin-top: .75rem; }

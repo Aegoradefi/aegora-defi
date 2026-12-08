@@ -59,7 +59,7 @@ test('public introduction, signup and gated member entry points',async()=>{
     assert.equal(dest.searchParams.get('ref'),'bad');
     assert.match(response.headers.get('Cache-Control'),/no-store/);
   }
-  assert.match(await (await t.request('/membership/')).text(),/추천인 확인 후 가입/);
+  assert.match(await (await t.request('/membership/')).text(),/id="join"/);
   const before=t.calls.length;
   for(const path of ['/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
     '/l/ko/app.js','/lab.js','/scenarios.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){

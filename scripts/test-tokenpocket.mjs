@@ -30,6 +30,14 @@ function fixture({mobile=false,storage=new Map(),injected=true,origin='https://a
         return [state.address];
       case 'eth_accounts': return state.address?[state.address]:[];
       case 'eth_chainId': return state.chain;
+      case 'wallet_switchEthereumChain':
+        if(state.cancelSwitch)throw Object.assign(Error('declined'),{code:4001});
+        if(state.unknownChain)throw Object.assign(Error('unknown chain'),{code:4902});
+        state.chain=params[0].chainId;
+        if(!state.silentSwitch)rpc.emit('chainChanged',state.chain);
+        return null;
+      case 'wallet_addEthereumChain':
+        assert.equal(params[0].chainId,'0x89');state.unknownChain=false;return null;
       case 'eth_getCode': return state.code || '0x';
       case 'personal_sign': {
         const [data,address]=params;
@@ -65,7 +73,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,origin='https://a
   class Clock extends Date { static now(){return clock.now;} }
   const context={window:events,Event,URL,document,location,ethers,crypto:globalThis.crypto,Uint8Array,Date:Clock,
     clearTimeout,setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),navigator:{userAgent:mobile?'Android':'desktop'},
-    AegoraChains:{bot:{id:677n,assets:[{address:token,decimals:6}]}},
+    AegoraChains:{bnb:{id:56n},polygon:{id:137n,name:'Polygon PoS',gas:'POL',rpc:'https://example.org',explorer:'https://example.org'},bot:{id:677n,assets:[{address:token,decimals:6}]}},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}};
   events.ethereum={request(){assert.fail('Unrelated extension was selected');}};
   if (injected) events.addEventListener('eip6963:requestProvider',()=>{
@@ -175,4 +183,21 @@ test('mobile without TokenPocket opens the same route; desktop provides installa
   assert.equal(d.location.href,'https://aegora-defi.com/fr/ilo/?src=app#terms');
   assert.equal(d.element('[data-tp-install]').hidden,false);
   assert.equal(d.account.address,null);
+});
+
+test('network switches authenticate the real chain from a disconnected or existing wallet',async()=>{
+  const t=fixture();
+  await t.account.switchNetwork(56n);
+  assert.equal(t.account.chainId,56n);
+  t.state.cancelSwitch=true;
+  await assert.rejects(t.account.switchNetwork(137n),{code:4001});
+  assert.equal(t.account.chainId,56n);
+  Object.assign(t.state,{cancelSwitch:false,unknownChain:true,silentSwitch:true});
+  await t.account.switchNetwork(137n);
+  assert.equal(t.account.chainId,137n);
+  assert.ok(t.calls.includes('wallet_addEthereumChain'));
+  await t.account.switchNetwork(677n);
+  assert.equal(t.account.chainId,677n);
+  assert.equal(t.calls.filter(m=>m==='personal_sign').length,3);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
 });

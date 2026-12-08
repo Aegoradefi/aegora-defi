@@ -170,9 +170,24 @@ window.AegoraAccount = (() => {
     access?.ready(await session.check());
   }
   async function switchNetwork(id) {
-    if (!account || ![677n,137n,56n].includes(id) || !selected) throw Error('참여 네트워크를 확인해 주세요.');
-    await selected.request({method:'wallet_switchEthereumChain',params:[{chainId:ethers.toQuantity(id)}]});
-    if (session?.proof) await session.check();
+    const target = [AegoraChains.bot,AegoraChains.bnb,AegoraChains.polygon].find(chain => chain?.id === id);
+    if (!target || requesting || restoring) throw Error('참여 네트워크를 확인해 주세요.');
+    const wallet = selected || detect();
+    if (!wallet?.request) { await connect(); return; }
+    const chainId = ethers.toQuantity(id);
+    const switchChain = () => wallet.request({method:'wallet_switchEthereumChain',params:[{chainId}]});
+    if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) {
+      try { await switchChain(); }
+      catch (error) {
+        if (Number(error?.code) !== 4902) throw error;
+        await wallet.request({method:'wallet_addEthereumChain',params:[{chainId,chainName:target.name,
+          rpcUrls:[target.rpc],blockExplorerUrls:[target.explorer],nativeCurrency:{name:target.gas,symbol:target.gas,decimals:18}}]});
+        if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) await switchChain();
+      }
+    }
+    if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) throw Error('참여 네트워크를 확인해 주세요.');
+    if (account && network !== id) session.invalidate();
+    if (!account) await connect();
   }
   async function signReferral(registry){
     const checked=session;
