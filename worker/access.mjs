@@ -189,11 +189,7 @@ export default {async fetch(req,env) {
   }
   const landing=path.match(/^\/(ko|fr|ja|ru|zh)(?:\/(?:index\.html)?)?$/);
   if(landing){
-    const language=landing[1];
-    const iloLink=['asset','ref','recommId','sig'].some(key=>url.searchParams.has(key));
-    url.pathname=iloLink ? '/'+language+'/ilo/' : '/dashboard/';
-    if(!iloLink)url.searchParams.set('lang',language);
-    return new Response(null,{status:303,headers:{...noStore,Location:url.pathname+url.search}});
+    return new Response(null,{status:303,headers:{...noStore,Location:'/'+landing[1]+'/ilo/'+url.search}});
   }
   const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
     /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
