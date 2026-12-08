@@ -129,7 +129,7 @@ $('#rail').innerHTML=[
   '<span>'+icon('lab')+'BOT 발행·ILO 테스트</span>', developerView ? '</nav>' : '',
   '<div class="railfoot"><button data-action="guide">'+icon('book')+'이용 가이드</button><small>Aegora Protocol</small><a class="app-apk-link" href="/downloads/aegora-ai-beta-v0.2.3.apk" download="aegora-ai-beta-v0.2.3.apk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>'+apkMenuLabel()+'</span><small>APK · Beta</small></a></div>'
 ].join('');
-$('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="false" data-action="menu">'+icon('menu')+'</button>'+
+$('#top').innerHTML='<div class="crumb"><button class="hamb" aria-controls="rail" aria-label="메뉴" aria-expanded="'+document.body.classList.contains('menu')+'" data-action="menu">'+icon('menu')+'</button>'+
   '<a class="top-brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a></div><div class="toptools">'+(document.getElementById('language-menu')?.innerHTML || '')+(beta?'<a class="beta-ilo" href="'+iloPath()+'" aria-label="1차 ILO 모집">ILO</a>':'')+'<span class="mode">'+(beta?'':'모의 거래')+'</span>'+(beta?'<button type="button" data-tp-connect aria-label="지갑 연결"><span data-tp-label>지갑 연결</span></button>':'<button class="wallet" data-action="wallet">'+icon('wallet')+'계정 '+ledger.active+'</button>')+(window.AegoraPreviewLocale?.control()||'')+'</div>'}
 function button(txt,act,cls='primary'){return '<button class="'+cls+'" data-action="'+act+'">'+txt+'</button>'}
 function sums(items){return '<div class="summary">'+items.map(([k,v])=>'<div class="sumrow"><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'}
@@ -217,3 +217,9 @@ window.addEventListener('aegora:account',()=>{
   else window.AegoraAccount.paint();
 });
 window.addEventListener('hashchange',()=>{setMenu(false);render();window.scrollTo(0,0);$('#main').focus({preventScroll:true})});render();
+const entryUrl=new URL(location.href);
+if(entryUrl.searchParams.get('menu')==='open'){
+  if(window.matchMedia('(max-width:800px)').matches)setMenu(true);
+  entryUrl.searchParams.delete('menu');
+  history.replaceState(history.state,'',entryUrl);
+}

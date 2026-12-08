@@ -51,7 +51,7 @@ test('public introduction, signup and gated member entry points',async()=>{
   const home=await t.request('/');
   assert.equal(home.status,200);
   assert.match(await home.text(),/href="\/dashboard\/"/);
-  for(const path of ['/dashboard/','/fr/ilo/','/ko/','/ilo/','/ru/index.html','/settlement/','/rwa-launch/']){
+  for(const path of ['/dashboard/','/fr/ilo/','/ilo/','/settlement/','/rwa-launch/']){
     const response=await t.request(path+'?ref=bad');
     assert.equal(response.status,303);
     const dest=new URL(response.headers.get('Location'),origin);
@@ -67,6 +67,34 @@ test('public introduction, signup and gated member entry points',async()=>{
   }
   assert.equal(t.calls.length,before);
 });
+test('localized member entry opens the dashboard and preserves explicit ILO links',async()=>{
+  const t=fixture();
+  for(const lang of ['ko','fr','ja','ru','zh']){
+    for(const suffix of ['','/','/index.html']){
+      const response=await t.request('/'+lang+suffix+'?utm_source=tokenpocket');
+      assert.equal(response.status,303);
+      const dashboard=response.headers.get('Location');
+      assert.equal(dashboard,'/dashboard/?utm_source=tokenpocket&lang='+lang);
+      const gate=await t.request(dashboard);
+      assert.equal(gate.status,303);
+      const login=new URL(gate.headers.get('Location'),origin);
+      assert.equal(login.pathname,'/membership/');
+      assert.equal(login.searchParams.get('next'),dashboard);
+    }
+    for(const query of ['asset=pol-usdc','ref=abc&sig=123','recommId=abc']){
+      const legacy=await t.request('/'+lang+'/?'+query);
+      const ilo='/'+lang+'/ilo/?'+query;
+      assert.equal(legacy.headers.get('Location'),ilo);
+      const gate=new URL((await t.request(ilo)).headers.get('Location'),origin);
+      assert.equal(gate.pathname,'/membership/');
+      assert.equal(gate.searchParams.get('next'),ilo);
+      for(const [key,value] of new URLSearchParams(query)){
+        if(key!=='asset')assert.equal(gate.searchParams.get(key),value);
+      }
+    }
+  }
+});
+
 test('domain-bound challenge, real wallet signature, session expiry and logout',async()=>{
   const t=fixture(),w=ethers.Wallet.createRandom(),c=await challenge(t,w);
   assert.equal((await t.api('verify',c.body,'')).status,401);

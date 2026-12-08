@@ -16,7 +16,10 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,/<span id="unit-price">24<\/span>/);
     assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
-    assert.ok(html.includes('href="/dashboard/?lang='+lang+'&amp;view=invite"'));
+    const nav=html.match(/<nav class="ilo-menu"[^>]*>([\s\S]+?)<\/nav>/)[1];
+    for(const target of ['#dashboard','&amp;menu=open','&amp;view=invite']){
+      assert.ok(nav.includes('href="/dashboard/?lang='+lang+target+'"'));
+    }
     assert.doesNotMatch(html,/id="(?:terms|my-referrals|invite-link|copy-invite|branch-[^"]+|child-count|children[^"]*)"/);
     assert.match(html,/<p id="referral-terms">[^<]*10\s*%/);
     assert.match(html,new RegExp('lang="'+tag+'"'));
