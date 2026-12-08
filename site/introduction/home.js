@@ -1,6 +1,7 @@
 'use strict';
 
 const translations = {
+  "접속하기": ["Enter", "进入", "入る", "Accéder", "Войти"],
   "어느 체인에서 시작하든, 함께 모은 자금을 어디에 쓸지 참여자가 정하는 금융을 만듭니다.": ["Our goal is to let people choose how pooled funds are used, whichever chain they start on.", "我们的目标是让参与者从不同链加入，共同决定资金的用途。", "どのチェーンから参加しても、集めた資金の使い道を参加者が選べる金融を目指します。", "Notre objectif est de permettre aux participants de choisir comment utiliser les fonds communs, quelle que soit leur chaîne de départ.", "Наша цель — дать участникам возможность выбирать, куда направлять общие средства, независимо от сети входа."],
   "참여금 1,000 USDT의 쓰임": ["How a 1,000 USDT contribution is allocated", "1,000 USDT 参与资金的用途", "参加金1,000 USDTの内訳", "Répartition d’un apport de 1 000 USDT", "Как распределяется взнос в 1 000 USDT"],
   "출금준비금": ["Withdrawal reserve", "提现准备金", "出金準備金", "Réserve de retrait", "Резерв для вывода"],

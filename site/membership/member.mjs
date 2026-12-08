@@ -13,6 +13,8 @@ const params=new URL(location.href).searchParams;
 let dest;
 try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
 const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
+// Browsers carry the original fragment onto the server's membership redirect.
+if(local && params.has('next') && !dest.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
 const sigs=params.getAll('sig');

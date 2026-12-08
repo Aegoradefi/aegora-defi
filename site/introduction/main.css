@@ -207,3 +207,5 @@ footer nav a { font-size: .94rem; }
 .fund-note { max-width: 62rem; margin-top: 1.25rem; line-height: 1.75; }
 .funding .paths { row-gap: 1.4rem; }
 .funding .inline-link { margin-top: 1.2rem; }
+
+.top .wallet-link { width:auto; padding-inline:.7rem; white-space:nowrap; font-weight:600; }

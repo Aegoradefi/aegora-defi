@@ -88,3 +88,15 @@ test('the language switch preserves referral and selected payment asset',async()
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
+
+test('member navigation is available on each member page and signup keeps its single entry',async()=>{
+  const pages=['dashboard/','settlement/','rwa-launch/','ilo/',...Object.keys(languages).map(lang=>lang+'/ilo/')];
+  for(const path of pages){
+    const html=await file(path+'index.html');
+    assert.match(html,/<nav data-member-navigation\b/);
+    assert.match(html,/src="\/member-navigation\.js"/);
+    assert.match(html,/href="\/member-navigation\.css"/);
+  }
+  assert.doesNotMatch(await file('membership/index.html'),/data-member-navigation/);
+  assert.match(await file('index.html'),/<a class="wallet-link" href="\/dashboard\/" data-app-link>접속하기<\/a>/);
+});
