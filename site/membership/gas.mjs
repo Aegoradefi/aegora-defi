@@ -96,7 +96,21 @@ async function run(fn){
 function sameWallet(who,id){
   if(account.address!==who || account.chainId!==BigInt(id))throw Error('지갑 또는 네트워크가 바뀌었습니다. 다시 연결해 주세요.');
 }
+export async function openGasSignup(){
+  if(!invitation || !isSource())return;
+  const panel=get('gas-panel');
+  panel.hidden=false;
+  panel.scrollIntoView({block:'nearest'});
+  if(!get('gas-request').hidden) {
+    await get('gas-request').onclick();
+    return;
+  }
+  if(order && order.chainId!==Number(account.chainId) && order.stage!=='cancelled')
+    report('진행 중인 '+symbol(order.chainId)+' 가입비 주문이 있습니다. 해당 네트워크에서 주문 상태를 확인해 주세요.');
+  panel.querySelector('button:not([hidden]):not(:disabled)')?.focus({preventScroll:true});
+}
 get('gas-request').onclick=()=>run(async()=>{
+  report('가입비 견적을 요청하고 있습니다.');
   const tag=serial, next=await api('request',{referrer:invitation.ref,invitation:invitation.kind});
   if(tag===serial){order=next;paint();}
 });

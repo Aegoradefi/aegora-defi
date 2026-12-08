@@ -137,7 +137,7 @@ export async function estimateJoin(bot,input,inviteSignature) {
     return membership.decodeFunctionResult(fn,result);
   };
   const [member,valid]=await Promise.all([call('members',[payer]),call('validInvite',[referrer,inviteSignature])]);
-  if (member.level!==0n || !valid[0]) throw Error('Check the existing membership and referral invitation before taking payment');
+  if (member.level!==0n || !valid[0]) throw Object.assign(Error('Check the existing membership and referral invitation before taking payment'),{code:'ineligible_invite'});
   const join={from:payer,to:registry,data:membership.encodeFunctionData('join',[referrer,inviteSignature]),value:'0x0'};
   const [gas,price]=await Promise.all([bot.send('eth_estimateGas',[join]),bot.send('eth_gasPrice',[])]);
   return {gas:BigInt(gas),gasPrice:BigInt(price),estimatedWei:BigInt(gas)*BigInt(price),join};

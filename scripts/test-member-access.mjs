@@ -14,6 +14,12 @@ function fixture(){
   const query=async(method,params)=>{
     if(method==='eth_chainId')return '0x2a5';
     if(method==='eth_getBlockByNumber')return {hash:ethers.ZeroHash,number:'0x100',timestamp:'0x20'};
+    if(method==='eth_getBalance')return '0x123';
+    if(method==='eth_gasPrice')return '0x42';
+    if(method==='eth_estimateGas'){
+      assert.equal(params[0].from,stranger);
+      return '0x21000';
+    }
     assert.equal(params[1],'0x100');
     const call=abi.parseTransaction({data:params[0].data});
     return abi.encodeFunctionResult(call.name,call.name==='members'?(members.get(call.args[0])||[0,ethers.ZeroAddress]):[call.args[1]==='0x1234']);
@@ -45,4 +51,16 @@ test('root setup, explicit invitations, membership, staking and invalid inputs',
   stakes.delete(other);
   assert.equal((await route('issue',other,{signature:'0x1234'})).status,403);
   assert.equal(await admitted(env,{address:other,chainId:'677'},query),true);
+});
+
+test('direct signup quotes use the signed account and an issued or default invitation',async()=>{
+  const {route}=fixture();
+  await route('default',rootReferrer,{signature:'0x1234'});
+  const input={kind:'default',ref:rootReferrer};
+  assert.equal((await route('join-cost',null,input)).status,401);
+  assert.equal((await route('join-cost',stranger,{...input,kind:'issued'})).status,409);
+  assert.equal((await route('join-cost',rootReferrer,input)).status,409);
+  const quote=await route('join-cost',stranger,input);
+  assert.equal(quote.status,200);
+  assert.deepEqual(await quote.json(),{balance:'0x123',gas:'0x21000',gasPrice:'0x42'});
 });
