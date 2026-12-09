@@ -189,21 +189,3 @@ footer nav a { font-size: .94rem; }
   .home-language { min-height: 40px; }
 }
 :lang(zh) body, :lang(ja) body { word-break: normal; }
-
-.hero-mission { max-width: 34rem; margin-top: 1.1rem; color: #e6e6fc; font-size: clamp(1rem, 1.4vw, 1.2rem); line-height: 1.6; }
-.funding { padding-block: clamp(3.5rem, 7vw, 6rem); color: var(--ink); background: #f6f4fc; }
-.allocation-bar { display: grid; grid-template-columns: 27fr 63fr 10fr; height: 1.15rem; margin-block: 2rem 1.2rem; border-radius: .3rem; overflow: hidden; }
-.allocation-bar i:nth-child(1) { background: #51408c; }
-.allocation-bar i:nth-child(2) { background: #a493d2; }
-.allocation-bar i:nth-child(3) { background: #d0beab; }
-.fund-legend { display: flex; flex-wrap: wrap; gap: 1.1rem 3.5rem; }
-.fund-legend dt { font-weight: 650; }
-.fund-legend dt::before { content: ""; display: inline-block; width: .68rem; height: .68rem; margin-inline-end: .5rem; border-radius: 2px; background: #51408c; }
-.fund-legend > div:nth-child(2) dt::before { background: #a493d2; }
-.fund-legend > div:nth-child(3) dt::before { background: #d0beab; }
-.fund-legend dd { display: flex; align-items: baseline; gap: .5rem; }
-.fund-legend strong { font-size: clamp(1.4rem, 2.3vw, 2.2rem); }
-.fund-legend span, .fund-note { color: var(--muted); }
-.fund-note { max-width: 62rem; margin-top: 1.25rem; line-height: 1.75; }
-.funding .paths { row-gap: 1.4rem; }
-.funding .inline-link { margin-top: 1.2rem; }

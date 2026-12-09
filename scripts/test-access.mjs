@@ -67,24 +67,33 @@ test('public introduction, signup and gated member entry points',async()=>{
   }
   assert.equal(t.calls.length,before);
 });
-test('localized entry returns members to the ILO after authentication',async()=>{
+test('localized entries open the introduction, keep invitation parameters and preserve asset deep links',async()=>{
   const t=fixture();
   for(const lang of ['ko','fr','ja','ru','zh']){
     for(const suffix of ['','/','/index.html']){
-      for(const search of ['','?utm_source=tokenpocket','?asset=pol-usdc','?ref=abc&sig=123','?recommId=abc']){
+      for(const search of ['','?utm_source=tokenpocket','?ref=abc&sig=123','?recommId=abc']){
         const response=await t.request('/'+lang+suffix+search);
-        const ilo='/'+lang+'/ilo/'+search;
         assert.equal(response.status,303);
-        assert.equal(response.headers.get('Location'),ilo);
-        const gate=await t.request(ilo);
-        assert.equal(gate.status,303);
-        const login=new URL(gate.headers.get('Location'),origin);
-        assert.equal(login.pathname,'/membership/');
-        assert.equal(login.searchParams.get('next'),ilo);
-        for(const name of ['ref','recommId','sig']){
-          assert.deepEqual(login.searchParams.getAll(name),new URLSearchParams(search).getAll(name));
+        const home=new URL(response.headers.get('Location'),origin);
+        assert.equal(home.pathname,'/');
+        const expected=new URLSearchParams(search);
+        expected.set('lang',lang);
+        assert.equal(home.searchParams.toString(),expected.toString());
+        const result=await t.request(home.pathname+home.search);
+        if(expected.has('ref')||expected.has('recommId')){
+          assert.equal(result.headers.get('Location'),'/membership/'+home.search);
+        }else{
+          assert.equal(result.status,200);
+          assert.match(await result.text(),/class="hero-actions"/);
         }
       }
+      const assetLink='/'+lang+'/ilo/?asset=pol-usdc&ref=abc';
+      const asset=await t.request('/'+lang+suffix+'?asset=pol-usdc&ref=abc');
+      assert.equal(asset.headers.get('Location'),assetLink);
+      const gate=new URL((await t.request(assetLink)).headers.get('Location'),origin);
+      assert.equal(gate.pathname,'/membership/');
+      assert.equal(gate.searchParams.get('next'),assetLink);
+      assert.equal(gate.searchParams.get('ref'),'abc');
     }
   }
   const dashboard='/dashboard/?lang=ko&view=invite';

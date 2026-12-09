@@ -87,10 +87,9 @@
   .ops dd { padding-top: .12rem; }
 }
 /* The participation page keeps its localized controls and shares the same masthead. */
-.ilo-lead h1 { margin: 0; font-size: clamp(1.95rem, 4.3vw, 3.25rem); letter-spacing: -.055em; line-height: 1.2; }
-.ilo-dates { display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-top: .75rem; }
+.ilo-dates { display: flex; flex-wrap: wrap; gap: .25rem 2rem; margin-block: .75rem; }
 .ilo-dates p { margin: 0; max-width: 100%; }
-.ilo-dates time { color: #fff; font-variant-numeric: tabular-nums; }
+.ilo-dates time { font-variant-numeric: tabular-nums; }
 .ilo-main #ilo > .note:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .ilo-brand-header button[data-tp-connect] { background: var(--blue-soft); color: var(--blue-ink); }
 .ilo-brand-header button[data-tp-connect]:hover:enabled { background: white; }
