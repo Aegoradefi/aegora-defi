@@ -1,6 +1,14 @@
 'use strict';
 
 const translations = {
+  "회원 대시보드 열기": ["Open member dashboard", "打开会员仪表板", "会員ダッシュボードを開く", "Ouvrir le tableau de bord membres", "Открыть панель участника"],
+  "회원 ILO 열기": ["Open member ILO", "打开会员 ILO", "会員向けILOを開く", "Ouvrir l’ILO membres", "Открыть ILO для участников"],
+  "공개 ILO 조건 보기 (한국어)": ["Read public ILO terms (Korean)", "查看公开 ILO 条款（韩语）", "公開ILO条件を読む（韓国語）", "Lire les conditions publiques de l’ILO (coréen)", "Читать открытые условия ILO (корейский)"],
+  "참여금 배분": ["Allocation of contributions", "参与资金分配", "参加金の配分", "Répartition des apports", "Распределение взносов"],
+  "신규 BOT ILO 납입금 기준: 시스템 운영자금 17.5% (추천 재원 포함), 준비금 및 기타 운용자금 82.5%. 82.5% 전체가 출금준비금인 것은 아닙니다.": ["New BOT ILO contributions: 17.5% for system operations (including referrals); 82.5% for reserves and other allocations. The full 82.5% is not a withdrawal reserve.", "新 BOT ILO 缴款：17.5% 用于系统运营（含推荐费用），82.5% 为准备金及其他运营资金。82.5% 并非全为提现准备金。", "新規BOT ILO払込額の17.5%はシステム運営費（紹介原資を含む）、82.5%は準備金とその他の運用資金です。82.5%の全額が出金準備金ではありません。", "Nouveaux apports ILO sur BOT : 17,5 % pour le fonctionnement (parrainage compris), 82,5 % pour les réserves et autres affectations. La totalité de ces 82,5 % ne constitue pas une réserve de retrait.", "Новые взносы ILO на BOT: 17,5% на работу системы (включая рекомендации), 82,5% в резервы и на другие цели. Не все 82,5% являются резервом для вывода."],
+  "배분 내역 보기 (한국어)": ["Read allocation details (Korean)", "查看分配详情（韩语）", "配分の詳細を読む（韓国語）", "Lire le détail des affectations (coréen)", "Читать детали распределения (корейский)"],
+  "아고라는 참여 자산별 권리와 회수 조건을 확인할 수 있는 기반을 만들고자 합니다. 이번 ILO에서 발행되는 USDR에는 USDT 자동 상환 기능이 없습니다.": ["Aegora aims to make asset rights and exit terms easy to check. USDR issued in this ILO cannot be automatically redeemed for USDT.", "Aegora 旨在让参与者查看各资产的权利和退出条件。本次 ILO 发行的 USDR 不支持自动赎回为 USDT。", "Aegoraは資産ごとの権利と回収条件を確認できる仕組みを目指します。今回のILOで発行されるUSDRはUSDTに自動償還できません。", "Aegora vise à rendre vérifiables les droits et les conditions de sortie. L’USDR émis lors de cet ILO ne peut pas être converti automatiquement en USDT.", "Aegora стремится сделать права и условия выхода понятными. Автоматический выкуп USDR этого ILO за USDT не предусмотрен."],
+
   "어느 체인에서 시작하든, 함께 모은 자금을 어디에 쓸지 참여자가 정하는 금융을 만듭니다.": ["Our goal is to let people choose how pooled funds are used, whichever chain they start on.", "我们的目标是让参与者从不同链加入，共同决定资金的用途。", "どのチェーンから参加しても、集めた資金の使い道を参加者が選べる金融を目指します。", "Notre objectif est de permettre aux participants de choisir comment utiliser les fonds communs, quelle que soit leur chaîne de départ.", "Наша цель — дать участникам возможность выбирать, куда направлять общие средства, независимо от сети входа."],
   "참여금 1,000 USDT의 쓰임": ["How a 1,000 USDT contribution is allocated", "1,000 USDT 参与资金的用途", "参加金1,000 USDTの内訳", "Répartition d’un apport de 1 000 USDT", "Как распределяется взнос в 1 000 USDT"],
   "출금준비금": ["Withdrawal reserve", "提现准备金", "出金準備金", "Réserve de retrait", "Резерв для вывода"],
