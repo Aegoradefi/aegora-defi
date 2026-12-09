@@ -1,5 +1,5 @@
 # Aegora-Defi
-A decentralized savings cooperative inspired by Aegis, built for transparent reserves, collective saving, and verifiable asset protection.
+Aegora is a crypto-asset project designed to make participation terms, fund allocation, and withdrawal conditions easy to check. Crypto-asset participation can involve partial or total loss.
 
 
 Aegora records membership on BOT. Members can cover enrollment gas from BNB Smart Chain or Polygon. New BOT ILO contributions allocate 27% to withdrawal reserves, 63% to operations and 10% to marketing and referrals. The current contract earmarks the last share for referrals.
