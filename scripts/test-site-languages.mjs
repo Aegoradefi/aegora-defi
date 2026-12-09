@@ -1,5 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import worker from '../worker/access.mjs';
 const get=path=>readFile(new URL('../dist/'+path, import.meta.url),'utf8');
@@ -62,5 +63,44 @@ test('built service dictionaries contain no known raw template or misspelled BOT
         assert.doesNotMatch(value,/\{\{|Shopify\.formatMoney|filesizeHumanReadable|\bBOTM\b/i,page+' '+lang+' '+key);
       }
     }
+  }
+});
+
+test('dashboard runtime applies English wallet copy when the dialog is added',async()=>{
+  const html=await get('dashboard/index.html');
+  const dictionary=html.match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1];
+  const nodes=[], window={};
+  let change;
+  const document={
+    title:'Dashboard', documentElement:{}, body:{querySelectorAll:()=>[]},
+    querySelector(sel){return sel==='[data-site-language-messages]'?{textContent:dictionary}:null;},
+    createElement(){return {dataset:{},setAttribute(){},append(){},addEventListener(){}};},
+    createTreeWalker(){let i=0;return {nextNode:()=>nodes[i++]};},
+  };
+  // Simulate the site-language observer seeing the dialog text after the wallet UI is opened.
+  vm.runInNewContext(await get('site-language.js'),{URL,location:{href:'https://example.com/dashboard/?lang=en'},document,window,NodeFilter:{SHOW_TEXT:4},queueMicrotask,MutationObserver:class{constructor(cb){change=cb;}observe(){}}});
+  const label={nodeValue:'입금 출처 · 출금 수령 주소'}, amount={nodeValue:'사용 가능 잔액을 초과했습니다.'};
+  const address={nodeValue:'0x'+'a'.repeat(40)},network={nodeValue:'Polygon PoS'};
+  nodes.push(label,address,network,amount);
+  change();
+  await new Promise(resolve=>queueMicrotask(resolve));
+  assert.equal(label.nodeValue,'Deposit source / withdrawal recipient address');
+  assert.equal(amount.nodeValue,'The amount exceeds your available balance.');
+  assert.equal(address.nodeValue,'0x'+'a'.repeat(40));
+  assert.equal(network.nodeValue,'Polygon PoS');
+});
+test('all five signup translations retain both reasons a BOT quote cannot be used',async()=>{
+  const html=await get('membership/index.html');
+  const d=JSON.parse(html.match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1]);
+  const message='견적이 변경됐거나 운영 지갑의 BOT 지급 가능 잔액이 부족합니다.';
+  for(const [lang,quote,amount] of [
+    ['en',/quote has changed/,/does not have enough BOT/],
+    ['zh',/报价已变更/,/BOT 余额不足/],
+    ['ja',/見積もりが変更/,/BOT残高が必要額に足りません/],
+    ['fr',/devis a changé/,/pas assez de BOT/],
+    ['ru',/Расчёт изменился/,/недостаточно BOT/],
+  ]){
+    assert.match(d[lang][message],quote);
+    assert.match(d[lang][message],amount);
   }
 });
