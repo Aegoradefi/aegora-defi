@@ -189,7 +189,14 @@ export default {async fetch(req,env) {
   }
   const landing=path.match(/^\/(ko|fr|ja|ru|zh)(?:\/(?:index\.html)?)?$/);
   if(landing){
-    return new Response(null,{status:303,headers:{...noStore,Location:'/'+landing[1]+'/ilo/'+url.search}});
+    const locale=landing[1];
+    if(url.searchParams.has('asset')){
+      return new Response(null,{status:303,headers:{...noStore,Location:'/'+locale+'/ilo/'+url.search}});
+    }
+    const entry=new URL('/',url);
+    entry.search=url.search;
+    entry.searchParams.set('lang',locale);
+    return new Response(null,{status:303,headers:{...noStore,Location:entry.pathname+entry.search}});
   }
   const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
     /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);

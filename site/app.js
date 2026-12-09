@@ -113,17 +113,17 @@ function catalogNav(key){
 }
 $('#rail').innerHTML=[
   '<a class="brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>',
-  '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">'+nav('dashboard')+'</nav>',
-  '<div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
-  ['stake','swap','reward'].map(nav).join(''),
+  '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
+  ['dashboard','stake','swap','reward'].map(nav).join(''),
   beta ? '<a href="'+iloPath()+'" class="nav">'+icon('wallet')+'1차 ILO 모집</a>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a>',
-  beta?.panels.invite ? nav('invite') : '', nav('gov'), '</nav>',
+  '</nav><div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
+  ['gov','activity'].map(nav).join(''), '</nav>',
+  '<div class="raillabel">더보기</div><nav aria-label="더보기">',
+  ['invite','whitepaper'].filter(key=>Object.hasOwn(pages,key)).map(nav).join(''), '</nav>',
   beta?.catalogs ? '<div class="raillabel">투자 분야</div><nav aria-label="투자 분야">'+
     ['rwa','finance','ai-trends'].map(catalogNav).join('')+'</nav>' : '',
   beta?.panels['aegora-ai'] ? '<div class="raillabel">생태계</div><nav aria-label="생태계">'+
     ['aegora-ai','card','pay'].map(nav).join('')+'</nav>' : '',
-  '<div class="raillabel">더보기</div><nav aria-label="더보기">',
-  ['activity','whitepaper'].filter(key=>Object.hasOwn(pages,key)).map(nav).join(''), '</nav>',
   developerView ? '<div class="raillabel">개발 도구</div><nav aria-label="개발 도구">' : '',
   !developerView ? '' : beta ? nav('lab') : '<span>'+icon('lab')+'테스트 콘솔</span>'+
   '<span>'+icon('lab')+'BOT 발행·ILO 테스트</span>', developerView ? '</nav>' : '',
@@ -154,7 +154,7 @@ function explorerActivity(){
 function dashboard(){return '<section class="hero'+(beta?' wallet-balances':'')+'"><img class="art" src="/aegora-lavender-symbol.svg" width="192" height="192" alt=""><div><div class="herolabel">'+icon(beta?'wallet':'stake')+(beta?'지갑 잔액':'활성 스테이킹 잔액')+'</div>'+(beta?"<div class=\"wallet-usdr\"><p id=\"wallet-usdr-label\">USDR 예치 원금</p><div class=\"amount\" aria-labelledby=\"wallet-usdr-label\"><b data-wallet-balance=\"usdr-principal\" aria-label=\"원금 미확인\">—</b><em>USDR</em></div></div><dl class=\"wallet-breakdown\" aria-label=\"자산별 잔액\"><div><dt>AGR <small>지갑</small></dt><dd data-wallet-balance=\"agr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>sAGR <small>스테이킹</small></dt><dd data-wallet-balance=\"sagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>gsAGR <small>거버넌스</small></dt><dd data-wallet-balance=\"gsagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>채권 베스팅 <small>락업 중</small></dt><dd data-wallet-balance=\"vesting\" aria-label=\"잔액 미확인\">—</dd></div></dl><p class=\"wallet-balance-note\">잔액과 채권 정보가 연결되면 표시됩니다.</p>":'<div class="amount"><b>'+fmt(summed())+'</b><em>sAGR</em></div><div class="heroactions">'+button(icon('plus')+'스테이킹','deposit','prime')+button('언스테이킹','exit','outline')+'</div>')+'</div></section><section class="metrics" aria-label="자산 지표">'+
 metric('coins',beta?'AGR 스테이킹 원금':'예치 원금',(beta?'—':fmt(state.principal))+'<span class="unit">'+(beta?'AGR':'sAGR')+'</span>','<div class="note">리베이스 보상 제외</div>')+
 metric('growth','누적 정적 보상',(beta?'—':'+'+fmt(state.reward))+'<span class="unit">sAGR</span>','<div class="note">활성 잔액에 포함된 리베이스 보상</div>')+
-metric('clock',beta?'USDR 운용 정적수당':'다음 에포크',beta?'0.03%':'<span id="clock">--:--:--</span>',beta?'<a class="note" href="/whitepapers/terms/#operating-interest">8시간당 단리 · 30일 2.70%</a>':'<div class="epochline"><div class="meter"><i id="progress"></i></div><span class="note">8시간 주기</span></div>')+'</section><div class="deskgrid"><section class="card"><div class="titleline"><h2>리베이스 추이</h2><div class="modes" aria-label="차트 기간">'+[8,16,24].map(n=>'<button data-range="'+n+'" aria-pressed="'+(range===n)+'" class="'+(range===n?'on':'')+'">'+n+'H</button>').join('')+'</div></div><div class="legend">기준 예치 10,000 AGR · 테스트 이율 0.27%</div>'+chart()+'</section><section class="card"><h2>빠른 실행</h2><div class="actionlist">'+action('reward','보상 청구','기간별 소각률과 수령액 확인','rewards','amber')+action('swap','토큰 스왑','USDR 교환 견적','swap','violet')+action('stake','스테이킹','AGR 스테이킹 화면 열기','deposit')+'</div></section></div><section class="card activity"><div class="titleline"><h2>최근 활동</h2>'+button('전체 보기','activity','textbutton')+'</div>'+(beta?explorerActivity():logRows(state.logs.slice(0,3)))+'</section>'}
+metric('clock',beta?'에포크 주기':'다음 에포크',beta?'8시간':'<span id="clock">--:--:--</span>',beta?'':'<div class="epochline"><div class="meter"><i id="progress"></i></div><span class="note">8시간 주기</span></div>')+'</section><div class="deskgrid"><section class="card"><div class="titleline"><h2>리베이스 추이</h2><div class="modes" aria-label="차트 기간">'+[8,16,24].map(n=>'<button data-range="'+n+'" aria-pressed="'+(range===n)+'" class="'+(range===n?'on':'')+'">'+n+'H</button>').join('')+'</div></div><div class="legend">기준 예치 10,000 AGR · 테스트 이율 0.27%</div>'+chart()+'</section><section class="card"><h2>빠른 실행</h2><div class="actionlist">'+action('reward','보상 청구','기간별 소각률과 수령액 확인','rewards','amber')+action('swap','토큰 스왑','USDR 교환 견적','swap','violet')+action('stake','스테이킹','AGR 스테이킹 화면 열기','deposit')+'</div></section></div><section class="card activity"><div class="titleline"><h2>최근 활동</h2>'+button('전체 보기','activity','textbutton')+'</div>'+(beta?explorerActivity():logRows(state.logs.slice(0,3)))+'</section>'}
 function tick(){if(!$('#clock'))return;const e=8*3600,remaining=Math.ceil((ledger.nextEpoch-ledger.time)/1000);$('#clock').textContent=[Math.floor(remaining/3600),Math.floor(remaining/60)%60,remaining%60].map(x=>String(x).padStart(2,'0')).join(':');$('#progress').style.width=(100*(e-remaining)/e)+'%'}
 function tabs(items,active,type){return '<div class="formtabs">'+Object.entries(items).map(([val,label])=>'<button data-tab="'+type+'" data-value="'+val+'" aria-pressed="'+(active===val)+'" class="'+(active===val?'on':'')+'">'+label+'</button>').join('')+'</div>'}
 function field(unit,limit){return '<label>수량<div class="field"><input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="수량"><span>'+unit+'</span>'+(beta?'':'<button type="button" class="max" data-action="max">최대</button>')+'</div></label>'+(beta?'':'<span class="note">사용 가능 '+qty(limit)+' '+unit+'</span>')}

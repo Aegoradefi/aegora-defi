@@ -62,6 +62,3 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 .referrals h3,.referrals p {margin:0 0 6px}
 .referrals .amount {background:white}
 .referrals #ref-note:empty {display:none}
-
-.ilo-menu { display:flex; flex-wrap:wrap; justify-content:flex-end; margin-block:.6rem -.6rem; }
-.ilo-menu a { display:inline-flex; align-items:center; min-height:44px; padding-inline:.65rem; }
