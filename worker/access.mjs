@@ -140,11 +140,12 @@ const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
-const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
-const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
+const localizedAsset = /^\/l\/(ko|en|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
+const iloPage = /^\/(?:(?:ko|en|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 function memberDocument(html,session,url){
   const labels={
     ko:['지갑 연결을 확인하고 있습니다.','지갑 다시 연결'],
+    en:['Verifying your wallet…','Reconnect wallet'],
     fr:['Vérification du portefeuille…','Reconnecter le portefeuille'],
     ja:['ウォレットの接続を確認しています。','ウォレットを再接続'],
     ru:['Проверяем подключение кошелька…','Подключить кошелёк снова'],
@@ -172,7 +173,11 @@ export default {async fetch(req,env) {
     if(!['GET','HEAD'].includes(req.method))return json(null,405);
     const session=await readSession(req,env);
     if(session?.address!==operator || session.chainId!==String(chainId)){
-      if(operatorPage)return new Response(null,{status:303,headers:{...noStore,Location:'/ilo-access/'}});
+      if(operatorPage){
+        const lang=url.searchParams.get('lang');
+        const suffix=/^(?:ko|en|zh|ja|fr|ru)$/.test(lang||'')?'?lang='+lang:'';
+        return new Response(null,{status:303,headers:{...noStore,Location:'/ilo-access/'+suffix}});
+      }
       return json(null,403);
     }
     const target=operatorPage ? new URL('/ilo-launch/',url) : url;
@@ -187,7 +192,7 @@ export default {async fetch(req,env) {
   if((path==='/' || path==='/index.html') && ['ref','recommId','sig'].some(key=>url.searchParams.has(key))){
     return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   }
-  const landing=path.match(/^\/(ko|fr|ja|ru|zh)(?:\/(?:index\.html)?)?$/);
+  const landing=path.match(/^\/(ko|en|fr|ja|ru|zh)(?:\/(?:index\.html)?)?$/);
   if(landing){
     const locale=landing[1];
     if(url.searchParams.has('asset')){
