@@ -220,3 +220,28 @@ test('only the BOT deployment signer can read the operator page and its release 
   await t.api('logout',{},cookie);
   assert.equal((await t.request('/ilo-launch/',{headers:{Cookie:cookie},method:'HEAD'})).status,303);
 });
+
+test('member navigation offers a localized retry during a BOT lookup outage', async t => {
+  const site = fixture();
+  const key = 'e'.repeat(64);
+  await site.binding.get(key).fetch('https://internal/put', {method:'POST', body:JSON.stringify({
+    kind:'session', origin, address:developer, chainId:'677', expiry:Date.now()+60000
+  })});
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('simulated RPC outage'); });
+  const headers = {Cookie:'__Host-aegora_session='+key, Accept:'text/html'};
+  for (const [path, lang] of [['/dashboard/?lang=en','en'], ['/fr/ilo/?lang=ko','fr'], ['/ilo/','ko']]) {
+    const response = await site.request(path, {headers});
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const html = await response.text();
+    assert.ok(html.includes('<html lang="'+lang+'">'));
+    assert.match(html, /<button\b/);
+  }
+  const head = await site.request('/dashboard/', {method:'HEAD', headers});
+  assert.equal(head.status, 503);
+  assert.equal(await head.text(), '');
+  const api = await site.request('/dashboard/', {headers:{...headers, Accept:'application/json'}});
+  assert.deepEqual(await api.json(), {error:'membership_verification_unavailable'});
+  assert.equal(site.calls.length, 0);
+});
