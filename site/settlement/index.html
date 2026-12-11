@@ -1,7 +1,12 @@
 <!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'"><title>운용 월 정산 · Aegora</title>
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script><script defer src="/access.js?v=wallet-handoff"></script><script defer src="/l/ko/evm/wallet-session.js?v=wallet-handoff"></script><script type="module" src="./cash.mjs?v=2"></script><script defer src="/l/ko/tokenpocket.js?v=wallet-handoff"></script><link rel="icon" href="/aegora-hex.png?v=2"><meta name="theme-color" content="#050d20">
 <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
-</head><body>
+<script type="module" src="/settlement/surplus-form.mjs"></script>
+<style>
+#staker-surplus table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#staker-surplus th, #staker-surplus td { padding: .45rem .2rem; border-bottom: 1px solid var(--border); text-align: right; overflow-wrap: anywhere; }
+#staker-surplus output { white-space: pre-line; }
+</style></head><body>
 <header class="service-top">
   <div class="service-bar">
     <a class="aegora-wordmark" href="/" aria-label="Aegora 홈"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>
@@ -11,6 +16,16 @@
 <main class="ops">
 <div class="page-lead"><h1>운용 월 정산</h1><p>실제 들어온 BOT USDT를 30일 단위로 정산합니다. 지급 재원을 먼저 확보한 뒤 남은 금액을 수익계좌로 보냅니다. 부족액은 수익계좌, ILO 발행대금 금고 순서로 충당합니다.</p></div>
 <section><h2>정산 상태</h2><p id="state" role="status">조회 중</p><dl id="figures"></dl><button class="secondary" id="refresh" type="button">상태 갱신</button></section>
+<section id="staker-surplus"><h2>1년·2년 락업 참여자 추가 환원 계산</h2>
+<p>총모금액 100만 달러에서 30%, 650만 달러에서 250만 달러(38.4615%), 1,000만 달러에서 60%를 목표로 합니다. 두 기준점 사이에서는 모금액에 비례해 목표율이 올라갑니다.</p>
+<p>원금·준비금·기존 수당·비용을 확보한 뒤 이 모집 회차에 한 번만 쓸 수 있는 잔액을 입력하세요. 목표와 잔액 중 작은 금액을 해당 모집 참여자 중 360일 정산 시점에 AGR 1년 또는 2년 락업을 유지한 사람에게 한 몫씩 나눕니다. 당일 정상 만기인 1년 락업도 포함합니다. 6개월 락업은 대상에서 제외합니다. 초과분과 균등 배분 후 남은 끝수는 금고에 보관합니다.</p>
+<details><summary>모금액별 목표 보기</summary><table><thead><tr><th scope="col">총모금액</th><th scope="col">목표율</th><th scope="col">목표 환원액</th></tr></thead><tbody id="surplus-tiers"></tbody></table></details>
+<form id="surplus-quote"><div class="inputs">
+<label>회차 총모금액 (USD)<input name="gross" value="6500000" inputmode="decimal" required></label>
+<label>분배 가능한 만기 정산잔액 (USD)<input name="available" value="2500000" inputmode="decimal" required></label>
+<label>적격 1년·2년 락업 참여자 수 (중복 제외, 명)<input name="people" value="65000" inputmode="numeric" required></label>
+</div><output aria-live="polite"></output></form>
+<p>초기값은 계산 예시입니다. 실제 정산에는 해당 모집의 참여 명부와 스테이킹 기록 대조가 필요합니다.</p></section>
 <section><h2>운영 지갑</h2><button id="connect" type="button">TokenPocket 연결 및 서명</button><p id="wallet"></p>
 <form id="actions" hidden><div class="inputs">
 <label>작업 <select id="action"></select></label>

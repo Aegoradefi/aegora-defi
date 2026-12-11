@@ -15,5 +15,6 @@ export const siteFiles = [
   'invitation/QR-LICENSE.txt','invitation/strings.js',
   'membership/index.html','membership/member.mjs','membership/gas.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
+  'settlement/surplus.mjs','settlement/surplus-form.mjs',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'
 ];
