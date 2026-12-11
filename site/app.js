@@ -188,6 +188,7 @@ if (!developerView && ['#lab','#console','#regression','#bottest'].includes(loca
 if (beta && location.hash === '#ilo') { location.replace(iloPath()); return; }
 let k=page();header(k);document.title=pageTitles[k]+' · Aegora';const date=new Intl.DateTimeFormat(document.documentElement.lang,{year:'numeric',month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Bangkok'}).format(k==='lab'?now():Date.now());$('#main').innerHTML='<div class="inner"><div class="heading"><div>'+(k==='whitepaper'?'<p class="wp-label">문서</p>':'')+'<h1>'+pageTitles[k]+'</h1><p>'+descriptions[k]+'</p></div><span class="date">'+icon('calendar')+date+'</span></div>'+(beta && (k==='dashboard'||k==='intake')?accountLine('입금 출처 · 출금 수령 주소'):'')+(beta?'<p class="tp-line" data-tp-status role="status"></p>':'')+
 (beta && Object.hasOwn(beta.panels,k) ? beta.screen(k) : (k==='lab' && developerView ? lab() : ({dashboard,stake:staking,swap:swapPage,reward:rewards,gov:govern,activity}[k])()))+'</div>';
+if(k==='dashboard') $('#main .inner').append(document.createElement('aegora-macro'));
 if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
   if(k==='aegora-ai') void window.AegoraAI.mount();

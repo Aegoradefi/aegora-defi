@@ -22,7 +22,7 @@ function percent(numerator, denominator) {
 }
 
 const tiers = document.querySelector('#surplus-tiers');
-for (const amount of [1, 2, 3, 4, 5, 6, 6.5, 7, 8, 9, 10]) {
+for (const amount of [0.5, 1, 3, 5, 6.5, 7, 10]) {
   const gross = BigInt(amount * 1_000_000) * units;
   const result = quoteSurplus(gross, 0n, 0n);
   const row = tiers.insertRow();
@@ -34,7 +34,7 @@ for (const amount of [1, 2, 3, 4, 5, 6, 6.5, 7, 8, 9, 10]) {
 function refresh() {
   try {
     const gross = dollars(form.elements.gross);
-    if (gross < 1_000_000n * units || gross > 10_000_000n * units) throw new Error('모금액은 100만~1,000만 달러 범위에서 입력해 주세요.');
+    if (gross <= 0n || gross > 10_000_000n * units) throw new Error('모금액은 0달러 초과 1,000만 달러 이하에서 입력해 주세요.');
     const available = dollars(form.elements.available);
     const count = form.elements.people.value.trim();
     if (!/^\d{1,12}$/.test(count)) throw new Error('적격 참여자 수는 0 이상의 정수로 입력해 주세요.');

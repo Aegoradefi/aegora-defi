@@ -4,28 +4,18 @@ import {quoteSurplus} from '../site/settlement/surplus.mjs';
 
 const usd = 1_000_000n;
 
-test('uses exact rates at the anchors and interpolates the rate between them', () => {
-  for (const [gross, numerator, denominator] of [
-    [1_000_000n, 3n, 10n], [2_000_000n, 41n, 130n],
-    [6_500_000n, 5n, 13n], [8_000_000n, 31n, 65n], [10_000_000n, 3n, 5n]
-  ]) {
-    const amount = gross * usd;
-    const result = quoteSurplus(amount, amount, 1n);
-    assert.equal(result.numerator * denominator, numerator * result.denominator);
-    assert.equal(result.target, amount * numerator / denominator);
-  }
-  for (const delta of [-1n, 1n]) {
-    const gross = 6_500_000n * usd + delta;
-    const {target} = quoteSurplus(gross, gross, 1n);
-    assert.ok(target >= 2_500_000n * usd - 1n && target <= 2_500_000n * usd + 1n);
+test('uses the highest completed fundraising milestone once', () => {
+  for (const [dollars, rate] of [[1n,30n],[999_999n,30n],[1_000_000n,32n],[3_000_000n,39n],[5_000_000n,46n],[6_500_000n,46n],[7_000_000n,53n],[9_999_999n,53n],[10_000_000n,60n]]) {
+    const gross = dollars * usd;
+    assert.equal(quoteSurplus(gross, gross, 1n).target, gross * rate / 100n);
   }
 });
 
 test('never spends more than the target or free balance and retains rounding dust', () => {
   const gross = 1_000_000n * usd;
-  const capped = quoteSurplus(gross, 380_000n * usd, 10_000n);
-  assert.equal(capped.perPerson, 30n * usd);
-  assert.equal(capped.retained, 80_000n * usd);
+  const capped = quoteSurplus(gross, 360_000n * usd, 10_000n);
+  assert.equal(capped.perPerson, 32n * usd);
+  assert.equal(capped.retained, 60_000n * usd);
   const short = quoteSurplus(10n * gross, 3_000_000n * usd, 100_000n);
   assert.equal(short.target, 6_000_000n * usd);
   assert.equal(short.distributed, 3_000_000n * usd);
@@ -41,7 +31,7 @@ test('never spends more than the target or free balance and retains rounding dus
 });
 
 test('rejects amounts outside the schedule and invalid accounting inputs', () => {
-  for (const amount of [1_000_000n * usd - 1n, 10_000_000n * usd + 1n]) {
+  for (const amount of [0n, 10_000_000n * usd + 1n]) {
     assert.throws(() => quoteSurplus(amount, 0n, 0n), RangeError);
   }
   assert.throws(() => quoteSurplus(1_000_000n * usd, -1n, 0n), RangeError);
@@ -69,8 +59,8 @@ test('pays one share per contributor with a qualifying one- or two-year AGR lock
   ]};
   const result = preview(round, staking);
   assert.deepEqual(result.eligiblePersonIds, ['both', 'long']);
-  assert.equal(result.perPerson, 150_000n * usd);
-  assert.equal(result.retained, 80_000n * usd);
+  assert.equal(result.perPerson, 160_000n * usd);
+  assert.equal(result.retained, 60_000n * usd);
   assert.equal(preview(round, {...staking, positions: []}).distributed, 0n);
   assert.throws(() => preview(round, {...staking, asOfUnix: cutoff - 1}), /time mismatch/);
   assert.throws(() => preview(round, {...staking, roundId: 'r2'}), /mismatch/);
