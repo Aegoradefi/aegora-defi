@@ -526,7 +526,7 @@ selector.addEventListener('change', () => {
 // Preserve a referral and locale without introducing duplicate parameters.
 for (const link of document.querySelectorAll('[data-app-link], .home-brand-lockup')) {
   const target = new URL(link.href);
-  if (target.pathname === '/ilo/' && current !== 'en'
+  if (target.pathname === '/ilo/'
       && document.documentElement.hasAttribute('data-localized-ilo-routes')) {
     target.pathname = '/' + current + '/ilo/';
   }

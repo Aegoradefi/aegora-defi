@@ -7,6 +7,7 @@ import vm from 'node:vm';
 
 const ethers = createRequire(import.meta.url)('../dist/evm/ethers.umd.min.js');
 const source = await readFile(new URL('../dist/l/ko/tokenpocket.js',import.meta.url),'utf8');
+const english=await readFile(new URL('../dist/l/en/tokenpocket.js',import.meta.url),'utf8');
 const helper=await readFile(new URL('../dist/l/ko/evm/wallet-session.js',import.meta.url),'utf8');
 const signers=[ethers.Wallet.createRandom(),ethers.Wallet.createRandom()];
 const [first,second]=signers.map(key=>key.address);
@@ -15,7 +16,7 @@ const savedKey='aegora.tokenpocket.signed.v1';
 const valid1271=new ethers.Interface(['function isValidSignature(bytes32,bytes) view returns(bytes4)']);
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture({mobile=false,storage=new Map(),injected=true,access,startingAddress=first,origin='https://aegora-defi.com',offset=0}={}) {
+function fixture({language='ko',mobile=false,storage=new Map(),injected=true,access,startingAddress=first,origin='https://aegora-defi.com',offset=0}={}) {
   const calls=[], elements=new Map(), rpc=new EventEmitter(), events=new EventTarget(), document=new EventTarget();
   function element(key) {
     if (!elements.has(key)) elements.set(key,{textContent:'',setAttribute(){},querySelector:element,showModal(){this.open=true;}});
@@ -80,7 +81,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
   if (injected) events.addEventListener('eip6963:requestProvider',()=>{
     events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}}));
   });
-  vm.createContext(context);vm.runInContext(helper,context);vm.runInContext(source,context);
+  vm.createContext(context);vm.runInContext(helper,context);vm.runInContext(language==='en'?english:source,context);
   function click() {
     const event=new Event('click');
     Object.defineProperty(event,'target',{value:{closest:()=>element('button')}});
@@ -231,4 +232,17 @@ test('an empty wallet during member startup can recover, while a different walle
   await settle();
   assert.equal(changed.account.address,null);assert.equal(changed.storage.has(savedKey),false);
   assert.equal(logouts,1);assert.equal(unlocks,1);
+});
+
+test('reopening the English ILO wallet shows the address role, account, and network',async()=>{
+  const t=fixture({language:'en'});
+  t.state.chain='0x89';
+  await t.click();
+  await t.click();
+  assert.equal(t.element('dialog').open,true);
+  assert.equal(t.element('[data-tp-detail]').hidden,false);
+  assert.match(t.element('dialog').innerHTML,/Deposit source \/ withdrawal recipient address<br><b data-tp-address><\/b><br><span data-tp-network>/);
+  assert.equal(t.element('[data-tp-address]').textContent,first);
+  assert.equal(t.element('[data-tp-network]').textContent,'Polygon PoS');
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
 });

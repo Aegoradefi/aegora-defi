@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
-const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
+const languages={ko:'ko',en:'en',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
 const ids=['bot-usdt','pol-usdc','bnb-usdt'];
 for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
@@ -15,6 +15,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
     assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
+    if(lang==='en')assert.match(html,/USDR issued in this ILO cannot be automatically redeemed for USDT\./);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'&amp;menu=open"'));
     assert.ok(!html.includes('view=invite'));
@@ -25,7 +26,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.doesNotMatch(html,/Polygon ATH|operator|\/core|<aside/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'#dashboard"'));
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
-    assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,5);
+    assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,6);
     for(const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)){
       await access(new URL('../dist'+path+(path.endsWith('/')?'index.html':''),import.meta.url));
     }
@@ -83,7 +84,7 @@ for(const [lang,tag] of Object.entries(languages)){
 test('the language switch preserves referral and selected payment asset',async()=>{
   const source=await file('language.js');let change,result;
   const location={pathname:'/ko/ilo/',search:'?asset=pol-usdc&ref=x',hash:'',assign:url=>result=url};
-  vm.runInNewContext(source,{location,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
+  vm.runInNewContext(source,{location,URLSearchParams,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });

@@ -12,8 +12,8 @@ const api=async(path,data)=>{
 const params=new URL(location.href).searchParams;
 let dest;
 try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
-const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
-if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
+const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|en|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
+if(!params.get('next') && ['ko','en','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
