@@ -215,5 +215,8 @@ window.AegoraAccount = (() => {
     if(session!==checked || await checked.check()!==proof)throw checked.invalid();
     return signature;
   }
-  return {paint,connect,switchNetwork,resumeAccess,signReferral,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
+  function forgetConnection(){
+    session?.invalidate();
+  }
+  return {paint,connect,switchNetwork,resumeAccess,signReferral,forgetConnection,get address(){return account;},get chainId(){return network;},get provider(){return session?.proof ? session.transport : null;}};
 })();

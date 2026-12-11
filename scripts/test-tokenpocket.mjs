@@ -87,7 +87,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
     document.dispatchEvent(event);
     return settle();
   }
-  return {clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
+  return {context,clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
 }
 
 test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
@@ -231,4 +231,54 @@ test('an empty wallet during member startup can recover, while a different walle
   await settle();
   assert.equal(changed.account.address,null);assert.equal(changed.storage.has(savedKey),false);
   assert.equal(logouts,1);assert.equal(unlocks,1);
+});
+
+test('membership can reauthenticate a restored wallet after the server session changes',async t=>{
+  const member=await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8');
+  for(const failure of ['expired','different account','old response']){
+    await t.test(failure,async()=>{
+      const session=fixture();await session.click();
+      const wallet=fixture({mobile:true,storage:new Map(session.storage)});
+      await settle();
+      assert.equal(wallet.account.address,first);
+      const {context,element}=wallet;
+      context.location.origin=new URL(context.location.href).origin;
+      context.location.href=context.location.origin+'/membership/?next='+encodeURIComponent('/ko/ilo/?asset=pol-usdc#terms');
+      context.document.getElementById=element;
+      element('gas-networks').querySelectorAll=()=>[];
+      let reply;
+      Object.assign(context,{AbortSignal,refreshGas:async()=>null,setGasInvite(){},
+        fetch:async path=>{
+          assert.equal(path,'/api/referrals/status');
+          return new Promise(resolve=>{reply=resolve;});
+        }
+      });
+      vm.runInContext(member.replace(/^import [^;]+;/,''),context);
+      const oldReply=reply;
+      if(failure==='old response'){
+        context.window.dispatchEvent(new Event('aegora:account'));
+        reply(Response.json({address:first,joined:true}));
+        await settle();
+      }
+      oldReply(failure==='different account' ? Response.json({address:second,joined:true}) : Response.json(null,{status:401}));
+      await settle();
+      assert.ok(!wallet.calls.includes('personal_sign'));
+      if(failure==='old response'){
+        assert.equal(wallet.account.address,first);
+        assert.equal(element('enter').hidden,false);
+        return;
+      }
+      assert.equal(wallet.account.address,null);
+      assert.equal(wallet.storage.has(savedKey),false);
+      assert.equal(element('enter').hidden,true);
+      assert.match(element('notice').textContent,/다시 연결/);
+      await wallet.click();
+      reply(Response.json({address:first,joined:true}));
+      await settle();
+      assert.equal(wallet.account.address,first);
+      assert.equal(wallet.calls.filter(method=>method==='personal_sign').length,1);
+      assert.equal(element('enter').hidden,false);
+      assert.equal(element('enter').href,context.location.origin+'/ko/ilo/?asset=pol-usdc#terms');
+    });
+  }
 });

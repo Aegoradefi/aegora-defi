@@ -1,11 +1,19 @@
 import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=4';
 const el=id=>document.getElementById(id);
 const api=async(path,data)=>{
+  const tag=version;
   const options={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)};
   if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const res=await fetch('/api/referrals/'+path,options);
   const result=await res.json();
-  if(res.status===401)throw Error('지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.');
+  if(res.status===401 || (res.ok && path==='status' && result.address!==account.address)){
+    const message='지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.';
+    if(tag===version){
+      account.forgetConnection();
+      el('notice').textContent=message;
+    }
+    throw Error(message);
+  }
   if(!res.ok)throw Error(({wrong_network:'BOT 네트워크로 전환한 뒤 다시 연결해 주세요.',ineligible_invite:'이미 가입된 지갑이거나 유효하지 않은 추천 서명입니다. 페이지에서 가입 상태와 추천인을 다시 확인해 주세요.',root_setup:'기본 추천인의 초대 서명이 아직 등록되지 않았습니다. 기본 추천인 지갑으로 1회 등록하거나 발급받은 추천 링크를 열어 주세요.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'BOT 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
   return result;
 };
