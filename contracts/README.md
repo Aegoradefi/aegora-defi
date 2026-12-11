@@ -43,3 +43,9 @@ Generate artifacts from the contracts directory with `node operator/compile.cjs 
 ## Regular sale
 
 Registered members buy on BOT using `buyRegular`. Every 120 BOT USDT issues 108 USDR and 10 AGR. Each order through the sale uses a sequential identifier. Direct and funded BOT-side orders verify the same incoming USDT and apply the same issuance and three-way split. Regular purchases require a finalized ILO and the scheduled close.
+
+## BOT ILO USDR redemption candidate
+
+`BotIloRedemption` uses the six-decimal USDR already issued by the registered BOT offering. Its constructor reads the sale and settlement contracts and checks their reciprocal links, the BOT USDT address and token decimals. The nine-decimal AGR amount for a wallet redemption is rounded up using the settlement price. The holder supplies a maximum AGR burn with the redemption transaction. Both burns and the USDT payout must succeed together. Payment is limited to the BOT USDT balance held by the redemption contract itself. Treasury allocations recorded elsewhere do not fund this balance.
+
+From `contracts`, run `node operator/preview-ilo-redemption.cjs` to verify the live bindings and simulate deployment at a finalized block. The script only reads BOT and prints code hashes and a gas estimate. Passing a deployment transaction hash also checks the operator, exact creation code, finalized receipt and deployed runtime. A deployment receipt and an approved withdrawal policy are required before registering a participant-facing route. The historical USDR vault address field remains reserved for separately issued deposit positions.
