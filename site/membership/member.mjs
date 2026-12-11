@@ -67,17 +67,20 @@ async function refresh(){
   if(!account?.address){el('notice').textContent='지갑을 연결하거나 위에서 가입 네트워크를 선택해 주세요.';return;}
   el('notice').textContent='가입 상태와 추천인을 확인하고 있습니다.';
   try{
-    const [data,gasOrder]=await Promise.all([api('status',{}),gasState]);
+    const data=await api('status',{});
     if(tag!==version || data.address!==account.address)return;
     state=data;
     if(data.joined){
       saveHash(data.address,null);
-      setGasInvite(null,true);
       el('enter').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || account.chainId!==677n;
       el('notice').textContent='가입한 지갑입니다.';
+      await gasState;
+      if(tag===version)setGasInvite(null,true);
       return;
     }
+    const gasOrder=await gasState;
+    if(tag!==version)return;
     const invalid=refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) ||
       sigs.length>1 || (sigs.length && (!refs.length || !ethers.isHexString(sigs[0]) || sigs[0]==='0x'));
     if(invalid)throw Error('추천 링크 형식이 잘못되었습니다.');
