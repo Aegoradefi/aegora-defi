@@ -13,7 +13,7 @@ test('uses the highest completed fundraising milestone once', () => {
 
 test('never spends more than the target or free balance and retains rounding dust', () => {
   const gross = 1_000_000n * usd;
-  const capped = quoteSurplus(gross, 360_000n * usd, 10_000n);
+  const capped = quoteSurplus(gross, 380_000n * usd, 10_000n);
   assert.equal(capped.perPerson, 32n * usd);
   assert.equal(capped.retained, 60_000n * usd);
   const short = quoteSurplus(10n * gross, 3_000_000n * usd, 100_000n);
