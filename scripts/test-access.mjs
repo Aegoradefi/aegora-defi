@@ -254,8 +254,8 @@ test('admin HTML, scripts and tools require the signed operator on their own net
       if(allow)assert.match(await r.text(),/운영 대시보드/);
       else assert.equal(await r.text(),'');
     }
-    for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs']){
-      const allowed=allow && !(name==='polygon-setup.mjs' && chainId!=='137');
+    for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs','polygon-ilo.mjs']){
+      const allowed=allow && !(name.startsWith('polygon-') && chainId!=='137');
       assert.equal((await t.request('/admin/'+name,{headers})).status,allowed?200:403);
     }
     assert.equal((await t.request('/api/admin/overview',{headers,method:'HEAD'})).status,allow?200:403);

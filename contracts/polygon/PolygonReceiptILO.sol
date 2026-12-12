@@ -39,6 +39,7 @@ contract PolygonReceiptILO is ReentrancyGuard {
     address public constant treasury = DecemberOffering.TREASURY;
     address public constant operatingWallet = 0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489;
     address public constant exitReserveWallet = 0x04BB135F464671d5F61Dc10b3348C13aFa4d80bb;
+    address public constant revenueVault = 0x524b999661CA6b83d39c03c79Cb279aB634f9598;
     IERC20 public constant paymentToken = IERC20(0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359);
     ILOMembership public constant referralRegistry = ILOMembership(0xa102E3fdD64c88765A77F3a6B5DF20eef4a1512d);
     uint256 public constant MIN_PER_CALL = 100e6;
@@ -71,6 +72,7 @@ contract PolygonReceiptILO is ReentrancyGuard {
     event ReceiptSubscriptionIssued(address indexed buyer, bytes32 indexed orderId,
         uint256 paid, uint256 usdrOut, uint256 gsAgrOut);
     event ReferralAccrued(address indexed buyer, address indexed referrer, uint8 tier, uint256 amount);
+    event UnallocatedTransferred(address indexed recipient, uint256 amount);
     event ReferralClaimed(address indexed referrer, uint256 amount);
     event ReceiptsAllocated(uint256 budget, uint256 accrued, uint256 operating, uint256 reserve);
 
@@ -152,8 +154,14 @@ contract PolygonReceiptILO is ReentrancyGuard {
         assert(referralReserve <= budget);
         if (operating != 0) paymentToken.safeTransfer(operatingWallet,operating);
         if (reserve != 0) paymentToken.safeTransfer(exitReserveWallet,reserve);
-        // Keep the full referral budget in escrow, including any unallocated portion.
-        if (paymentToken.balanceOf(address(this)) < budget) revert InexactReceipt();
+        // Only the unassigned part of this offering's budget is revenue. Unclaimed
+        // referral credits and unrelated token transfers cannot be swept.
+        uint256 unallocated = budget - referralReserve;
+        if (unallocated != 0) {
+            paymentToken.safeTransfer(revenueVault,unallocated);
+            emit UnallocatedTransferred(revenueVault,unallocated);
+        }
+        if (paymentToken.balanceOf(address(this)) < referralReserve) revert InexactReceipt();
         emit ReceiptsAllocated(budget,referralReserve,operating,reserve);
     }
 

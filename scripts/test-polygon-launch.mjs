@@ -152,3 +152,42 @@ test('a POL gas transport error uses a read-only fallback, but cancellation or w
   const wrong=screen({gasError,estimate:()=>Response.json({operator,chainId:137,kind:'membership',hash:ethers.ZeroHash})});
   await tick();await wrong.id('prepare').onclick();assert.equal(wrong.id('deploy').disabled,true);
 });
+
+test('Polygon operator signing checks the exact fee contract first and never auto-submits',async()=>{
+  const source=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/m,'');
+  const dom=new Map(),sent=[],storage=new Map();
+  const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false});return dom.get(k);};
+  const at=n=>el('ilo137-'+n);
+  const wallet={chainId:137n,address:operator,provider:{request:async({method,params})=>{
+    if(method==='eth_accounts')return [operator];
+    if(method==='eth_chainId')return ethers.toQuantity(wallet.chainId);
+    assert.equal(method,'eth_sendTransaction');
+    sent.push(params[0]);return record.txHash;
+  }}};
+  let corrupt=false;
+  const fetch=async(path,{body})=>{
+    const {kind}=JSON.parse(body);
+    assert.equal(kind,'checkout');
+    const plan={...release.checkout,kind,operator,chainId:137};
+    if(path.endsWith('/estimate'))return Response.json({...plan,gas:'0x123',price:'0x11',balance:'0x10000'});
+    if(path.endsWith('/register'))return Response.json({...record,kind,codeHash:release.checkout.runtimeHash});
+    return Response.json(corrupt?{...plan,bytecode:plan.bytecode+'00'}:plan);
+  };
+  vm.runInNewContext(source,{document:{getElementById:el},window:{AegoraAccount:wallet},operator,ethers,fetch,AbortSignal,
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+  await new Promise(r=>setImmediate(r));
+  await at('prepare').onclick();await at('send').onclick();
+  assert.equal(sent.length,0);
+  at('consent').checked=true;corrupt=true;await at('send').onclick();
+  assert.equal(sent.length,0);
+  corrupt=false;await at('prepare').onclick();at('consent').checked=true;
+  wallet.chainId=677n;await at('send').onclick();assert.equal(sent.length,0);
+  wallet.chainId=137n;await at('prepare').onclick();at('consent').checked=true;await at('send').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].data===release.checkout.bytecode,true);
+  assert.equal(sent[0].nonce,'0x1');assert.equal(sent[0].value,'0x0');assert.equal(sent[0].to,undefined);
+  assert.equal(at('prepare').disabled,true);
+  await at('confirm').onclick();
+  assert.equal(at('offer').hidden,false);assert.equal(at('send').disabled,true);
+  assert.equal(sent.length,1);
+});
