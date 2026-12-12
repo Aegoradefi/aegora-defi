@@ -115,3 +115,9 @@
 .admin-signin .actions>button {flex:1; min-height:48px;}
 .admin-signin .actions>button[aria-pressed="false"] {color:var(--blue-ink);background:white;border-color:var(--input-border);}
 .admin-signin #connect {width:100%;min-height:48px;}
+
+#lineage { padding: 1rem; border-radius: .875rem; background: var(--blue-soft); }
+#lineage h3 { margin: 0 0 .35rem; font-size: 1rem; color: var(--blue-ink); }
+#lineage p { margin: 0; line-height: 1.65; }
+#lineage code:not([hidden]) { display: block; margin-top: .5rem; overflow-wrap: anywhere; }
+#lineage-refresh { margin-top: .75rem; }

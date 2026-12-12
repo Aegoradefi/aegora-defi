@@ -40,7 +40,7 @@ test('invited wallet confirms its parent and joins without loading the removed g
     return nodes.get(id);
   }
   const calls=[];
-  let registered=false;
+  let registered=false,allowQuote=false,quotes=0;
   const signJoin=async (ref,sig,options)=>{
     assert.equal(sig,signature);
     assert.equal(options.chainId,677n);
@@ -73,9 +73,21 @@ test('invited wallet confirms its parent and joins without loading the removed g
   const script=await readFile(new URL('../dist/l/ko/ilo.mjs',import.meta.url),'utf8');
   vm.runInContext(script.replace(/^import [^;]+;/,''),context);
   await tick();
+  context.fetch=async(path,init)=>{
+    if(path==='/api/referrals/join-cost'){
+      quotes++;
+      assert.deepEqual(JSON.parse(init.body),{who:owner,chainId:677,registry:other,kind:'issued',ref:parent,inviteHash:ethers.keccak256(signature)});
+      return {ok:allowQuote};
+    }
+    return {ok:true,json:async()=>({'bot-usdt':{sale:parent,gsAGR:other}})};
+  };
   assert.equal(element('referrer').value,parent);
   assert.equal(element('action').textContent,'추천인 등록');
   assert.deepEqual(calls,[]);
+  await element('action').onclick();
+  assert.deepEqual(calls,[]);
+  assert.equal(quotes,1);
+  allowQuote=true;
   await element('action').onclick();
   assert.deepEqual(calls,[parent]);
   assert.equal(element('registration').hidden,true);

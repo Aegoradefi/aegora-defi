@@ -208,6 +208,12 @@ action.onclick=async()=>{
     const sale=s.sale.connect(signer), token=s.token.connect(signer);
     let method,args;
     if (expected==='join') {
+      // Legacy signed ILO links must pass the same parent check as /membership/.
+      const quote=await fetch('/api/referrals/join-cost',{method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({who,chainId:Number(chain.id),registry:s.registry.target,
+          kind:invitation.address===s.root?'default':'issued',ref:invitation.address,inviteHash:ethers.keccak256(invitation.signature)})});
+      assertSession(who,tag);
+      if(!quote.ok)throw Error('가입 화면에서 기존 추천인과 네트워크를 확인해 주세요.');
       method=s.registry.connect(signer).join; args=[invitation.address,invitation.signature];
     } else if (expected==='approve' || expected==='reset') {
       method=token.approve; args=[s.spender,expected==='reset'?0n:n];
