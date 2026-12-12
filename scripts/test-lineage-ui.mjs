@@ -9,7 +9,7 @@ const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link',statusFailure){
+async function mount(id=137,search='',state='link',statusFailure,inviteFailure){
   const nodes=new Map(),sent=[],storage=new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
@@ -32,6 +32,9 @@ async function mount(id=137,search='',state='link',statusFailure){
     if(path==='/api/referrals/status')return statusFailure?.() ?? Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
+    if(path.startsWith('/api/referrals/resolve?') && inviteFailure){
+      const failure=inviteFailure();if(failure)return failure;
+    }
     if(path==='/api/referrals/resolve?chain=137' && id===137)
       return Response.json({chainId:id,registry,ref:root,signature:'0x1234'});
     if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
@@ -220,6 +223,59 @@ test('POL handoff can recheck membership after two unavailable reads without a n
   assert.equal(el('member-refresh').hidden,true);
   assert.equal(el('join').disabled,false);
   assert.equal(el('parent').textContent,root);
+  assert.equal(quotes(calls),0);
+  assert.equal(sent.length,0);
+});
+
+test('POL referral lookup outage offers a single manual recheck with the original signed link',async()=>{
+  for(const fail of [()=>Response.json({error:'verification_unavailable'},{status:503}),
+    ()=>new Response('unavailable',{status:502}),()=>{throw TypeError('offline');}]){
+    let count=0;
+    const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0x1234','new',null,()=>++count===1?fail():null);
+    assert.equal(el('member-refresh').hidden,false);
+    assert.equal(el('enrollment').hidden,true);
+    assert.equal(el('join').disabled,true);
+    assert.match(el('notice').textContent,/추천인 확인/);
+    await Promise.all([el('member-refresh').onclick(),el('member-refresh').onclick()]);
+    assert.equal(el('member-refresh').hidden,true);
+    assert.equal(el('join').disabled,false);
+    assert.equal(el('parent').textContent,parent);
+    assert.deepEqual(calls,Array(2).fill(['/api/referrals/status','/api/referrals/resolve?chain=137&ref='+parent]).flat());
+    assert.equal(sent.length,0);
+  }
+});
+test('a registration confirmed during a referral outage bypasses enrollment on recheck',async()=>{
+  let count=0;
+  const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+root+'&sig=0x1234','new',
+    ()=>++count===1?null:Response.json({address:owner,chainId:'137',registry,joined:true,localMember:true,root}),
+    ()=>Response.json({error:'verification_unavailable'},{status:503}));
+  await el('member-refresh').onclick();
+  assert.equal(el('enter').hidden,false);
+  assert.equal(el('enrollment').hidden,true);
+  assert.equal(el('member-refresh').hidden,true);
+  assert.equal(calls.filter(c=>c.includes('resolve')).length,1);
+  assert.equal(sent.length,0);
+});
+test('rechecking an invite never accepts a mismatched signature or a rejected referral',async()=>{
+  for(const reject of [true,false]){
+    let count=0;
+    const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0xabcd','new',null,
+      ()=>++count===1?Response.json({error:'verification_unavailable'},{status:503}):
+        reject?Response.json({error:'unissued'},{status:409}):null);
+    await el('member-refresh').onclick();
+    assert.equal(el('member-refresh').hidden,true);
+    assert.equal(el('join').disabled,true);
+    assert.equal(el('enter').hidden,true);
+    assert.equal(quotes(calls),0);
+    assert.equal(sent.length,0);
+  }
+});
+test('an optional cross-chain referral outage keeps membership access and the existing lineage refresh',async()=>{
+  const {el,calls,sent}=await mount(137,'','link',null,()=>new Response('gateway',{status:504}));
+  assert.equal(el('enter').hidden,false);
+  assert.equal(el('lineage-refresh').hidden,false);
+  assert.equal(el('member-refresh').hidden,true);
+  assert.equal(el('join').disabled,true);
   assert.equal(quotes(calls),0);
   assert.equal(sent.length,0);
 });

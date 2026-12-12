@@ -9,6 +9,7 @@ const lineageErrors={
   parent_pending:'다른 추천인으로 가입을 검토 중입니다. 기존 거래를 확인하고 2분 후 다시 시도해 주세요.',
   wrong_account:'지갑이 바뀌었습니다. 현재 지갑을 다시 연결해 주세요.'
 };
+const inviteUnavailable=()=>Object.assign(Error('추천인 확인이 지연되고 있습니다. 가입 상태 다시 확인을 눌러 주세요.'),{code:'INVITE_UNAVAILABLE'});
 const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   const tag=version;
   let res,result;
@@ -21,8 +22,14 @@ const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   }else{
     const options={credentials:'same-origin',cache:'no-store',signal};
     if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-    res=await fetch('/api/referrals/'+path,options);
-    result=await res.json();
+    try{
+      res=await fetch('/api/referrals/'+path,options);
+      result=await res.json();
+    }catch(error){
+      if(!path.startsWith('resolve?') || (res && res.status<500 && !res.ok))throw error;
+      throw inviteUnavailable();
+    }
+    if(path.startsWith('resolve?') && res.status>=500)throw inviteUnavailable();
   }
   if(res.status===401 || (res.ok && (path==='status'||path==='lineage') && (result.address!==account.address || (result.chainId && BigInt(result.chainId)!==account.chainId)))){
     const message='지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.';
@@ -253,7 +260,15 @@ async function refresh(){
     if(hash)joinStatus('제출한 가입 거래 · '+hash);
   }catch(e){
     if(tag!==version)return;
-    el('notice').textContent=walletMessage(e);
+    el('notice').textContent=e?.code==='INVITE_UNAVAILABLE' && state?.joined
+      ? '추천인 확인이 지연되고 있습니다. 추천 관계 다시 확인을 눌러 주세요.' : walletMessage(e);
+    // A missing invite leaves the signed wallet intact. On a manual retry,
+    // check membership again before trusting the original referral link.
+    if(e?.code==='INVITE_UNAVAILABLE'){
+      el('enrollment').hidden=true;
+      if(state?.joined)el('lineage-refresh').hidden=false;
+      else state=null;
+    }
     if(!state && account.address)el('member-refresh').hidden=false;
   }finally{if(tag===version)controls();}
 }
