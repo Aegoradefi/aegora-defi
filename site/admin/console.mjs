@@ -191,7 +191,10 @@ async function start(){
   el('recent-joins').onclick=()=>loadJoins(true);
   el('lookup-join').onclick=()=>loadJoins(false);
   el('join-hash').oninput=()=>{requestId++;el('join-result').textContent='';el('join-rows').replaceChildren();};
-  if(pol)await import('./polygon-setup.mjs?v=pol-proof-2');
+  if(pol){
+    await import('./polygon-setup.mjs?v=pol-proof-2');
+    await import('./polygon-ilo.mjs?v=1');
+  }
   await import('./gas-admin.mjs?v=paired-1');
   await check();
   opened=true;

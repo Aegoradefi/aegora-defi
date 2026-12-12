@@ -1,5 +1,7 @@
 import ethers from '../public/evm/ethers.umd.min.js';
-import {operator} from '../closed-beta/bot.mjs';
+import {operator,treasury,operatingWallet,exitReserveWallet,saleEnd} from '../closed-beta/operator/transactions.mjs';
+import {revenueVault} from './ai-deployment.mjs';
+import {polygon} from '../site/one-touch/polygon.mjs';
 import artifacts from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {rpc,finalized} from './operating-settlement.mjs';
 
@@ -38,7 +40,42 @@ export async function launchRecord(storage,req){
   return stored.txHash===entry.txHash?reply(stored):reply({error:'already_registered'},409);
 }
 
+// Match the reviewed creation nonce and the exact contract graph at a single finalized block.
+const expectedAddress=kind=>ethers.getCreateAddress({from:operator,nonce:artifacts[kind].nonce});
+const checkoutAbi=new ethers.Interface(['function quote(uint80) view returns(uint80,uint256,uint256,uint256)']);
+async function checkoutReady(address,block,query){
+  if(address!==expectedAddress('checkout'))return false;
+  const [code,raw]=await Promise.all([query('eth_getCode',[address,block.number]),
+    query('eth_call',[{to:address,data:checkoutAbi.encodeFunctionData('quote',[0])},block.number])]);
+  if(ethers.keccak256(code)!==artifacts.checkout.runtimeHash)return false;
+  const [round,price,until,fee]=checkoutAbi.decodeFunctionResult('quote',raw);
+  const now=BigInt(block.timestamp);
+  return round>0n && price>0n && until>now+30n && until<=now+900n && fee===(50000000n*10n**18n-1n)/price+1n;
+}
+function issuedAssets(sale){
+  const issued=nonce=>ethers.getCreateAddress({from:sale,nonce});
+  return {usdrToken:issued(1),agrToken:issued(2),gsAGR:issued(3)};
+}
+async function checkReceipts(sale,block,query){
+  if(sale!==expectedAddress('receipts'))return false;
+  const {usdrToken,agrToken,gsAGR}=issuedAssets(sale);
+  const expected={receiptVersion:1n,HARD_CAP:BigInt(artifacts.receipts.cap),endsAt:BigInt(saleEnd),
+    operator,treasury,operatingWallet,exitReserveWallet,revenueVault,paymentToken:polygon.stable,referralRegistry:polygon.registry,
+    usdr:usdrToken,agr:agrToken,gsAGR,MIN_PER_CALL:100000000n,MAX_PER_ADDRESS:50000000000n,
+    usdcPerLot:24000000n,gsAgrPerLot:4000000000n};
+  const checks=Object.entries(expected).map(([name,v])=>[sale,name,v]);
+  checks.push([gsAGR,'issuer',sale],[gsAGR,'agr',agrToken],[gsAGR,'ballotAuthority',treasury],
+    [usdrToken,'issuer',sale],[agrToken,'issuer',sale],[usdrToken,'decimals',6n],[agrToken,'decimals',9n],[gsAGR,'decimals',9n]);
+  const valid=await Promise.all(checks.map(async ([to,name,expected])=>{
+    const data=ethers.id(name+'()').slice(0,10);
+    const result=await query('eth_call',[{to,data},block]);
+    return ethers.isHexString(result,32) && BigInt(result)===BigInt(expected);
+  }));
+  return valid.every(Boolean);
+}
+
 export async function checkContract(kind,address,block,query){
+  if(kind==='receipts')return checkReceipts(address,block,query);
   const call=async(method,args=[])=>{
     const data=abi.encodeFunctionData(method,args);
     const result=await query('eth_call',[{to:address,data},block]);
@@ -68,9 +105,10 @@ export async function verifyLaunch(kind,hash,query=polygonRPC){
   if(!ethers.isAddress(receipt.contractAddress) || ethers.getAddress(receipt.contractAddress)!==address)
     return {error:'invalid_deployment'};
   const code=await query('eth_getCode',[address,block.number]);
-  if(!ethers.isHexString(code,true) || code.length<=2 || !await checkContract(kind,address,block.number,query))
+  if(!ethers.isHexString(code,true) || code.length<=2 || !(kind==='checkout'
+    ? await checkoutReady(address,block,query) : await checkContract(kind,address,block.number,query)))
     return {error:'invalid_deployment'};
-  return {address,txHash:hash.toLowerCase(),blockNumber:receipt.blockNumber,blockHash:receipt.blockHash,
+  return {address,...(kind==='receipts'?issuedAssets(address):{}),txHash:hash.toLowerCase(),blockNumber:receipt.blockNumber,blockHash:receipt.blockHash,
     codeHash:ethers.keccak256(code),chainId:137,kind};
 }
 
@@ -88,6 +126,21 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
   if(typeof kind!=='string' || !Object.hasOwn(artifacts,kind))return reply(null,400);
   try{
     const current=await deployment(env,kind);
+    if(kind==='receipts' && !current){
+      const payment=await deployment(env,'checkout');
+      if(!payment || !await checkoutReady(payment.address,await finalized(query,137n),query))
+        return reply({error:'checkout_required'},409);
+    }
+    if(kind!=='membership' && !current && ['/api/polygon/plan','/api/polygon/estimate'].includes(url.pathname)){
+      const membership=await deployment(env);
+      if(membership?.address!==polygon.registry)return reply({error:'registry_required'},409);
+      const block=await finalized(query,137n);
+      if(BigInt(block.timestamp)>=BigInt(saleEnd))return reply({error:'expired'},409);
+      const [nonce,code,valid]=await Promise.all([query('eth_getTransactionCount',[operator,'pending']),
+        query('eth_getCode',[expectedAddress(kind),'latest']),checkContract('membership',polygon.registry,block.number,query)]);
+      if(!valid)return reply({error:'registry_required'},409);
+      if(BigInt(nonce)!==BigInt(artifacts[kind].nonce) || code!=='0x')return reply({error:'nonce_changed'},409);
+    }
     if(url.pathname==='/api/polygon/plan'){
       if(current)return reply({current});
       return reply({kind,operator,rootReferrer,chainId:137,...artifacts[kind]});

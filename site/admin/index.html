@@ -69,6 +69,37 @@
   <a id="pol-tx" target="_blank" rel="noopener noreferrer" hidden>PolygonScan에서 배포 거래 확인</a>
   <button id="pol-register" disabled>거래 확정 확인 후 계약 연결</button>
 </section>
+<section id="ilo137" aria-labelledby="ilo137-title" hidden>
+  <h2 id="ilo137-title">POL 원터치 ILO · 운영 준비</h2>
+  <p id="ilo137-stage"></p>
+  <a id="ilo137-checkout" target="_blank" rel="noopener noreferrer" hidden>결제 계약 확인</a>
+  <p id="ilo137-terms">건당 0.50 USD에 해당하는 POL을 계산하는 계약을 먼저 배포합니다. 회원 결제는 전환되지 않습니다.</p>
+  <div id="ilo137-offer" hidden>
+  <p>Polygon PoS · 네이티브 USDC</p>
+  <p>모집 한도 200,000 USDC · 1회 최소 100 USDC · 지갑당 최대 50,000 USDC</p>
+  <p>2027년 2월 5일 00시 UTC 종료</p>
+  <p>납입 120 USDC 기준으로 108 USDR과 20 gsAGR을 지급합니다. 20 AGR은 gsAGR 계약에 보관합니다.</p>
+  <p>마감 정산 시 운용 63%, 준비금 27%, 추천 재원 10%로 나눕니다. 추천인에게 배정된 금액은 청구 전까지 보관하고 미배정액만 마감 시 자동 이체합니다.</p>
+  </div>
+  <p>배포 시 네트워크 가스비가 듭니다. USDC는 이동하지 않으며 판매는 별도 개시 전까지 닫혀 있습니다.</p>
+  <p id="ilo137-status" role="status"></p>
+  <div id="ilo137-review" hidden>
+    <dl>
+      <dt>운영 지갑</dt><dd id="ilo137-signer"></dd>
+      <dt>배포 코드 해시</dt><dd id="ilo137-hash"></dd>
+      <dt>지갑 잔액</dt><dd id="ilo137-balance"></dd>
+      <dt>예상 가스비</dt><dd id="ilo137-cost"></dd>
+    </dl>
+    <label><input id="ilo137-consent" type="checkbox"> 배포 대상과 지갑을 확인했습니다.</label>
+  </div>
+  <div id="ilo137-actions">
+    <div class="actions"><button id="ilo137-prepare" disabled>배포 가스비 확인</button><button id="ilo137-send" disabled>지갑에서 배포 검토</button></div>
+    <label>이미 배포한 경우 거래 해시로 확인<input id="ilo137-receipt" placeholder="0x…" autocomplete="off" spellcheck="false" maxlength="66"></label>
+    <button id="ilo137-confirm" disabled>확정된 배포 거래 검증</button>
+  </div>
+  <a id="ilo137-tx" target="_blank" rel="noopener noreferrer" hidden>PolygonScan에서 배포 거래 보기</a>
+  <dl id="ilo137-assets" hidden></dl>
+</section>
     <aside><h3>네이티브 USDC 금고</h3><p>입금 준비 중입니다. 회원 계약에 POL이나 USDC를 보내지 마세요.</p></aside>
   </div>
   <div class="view" id="view-fees" hidden>

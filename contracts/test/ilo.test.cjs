@@ -605,9 +605,55 @@ test('Polygon receipt ILO uses the existing registry, issues atomically and sett
   const cap=200000000000n;
   await assert.rejects(plan(artifacts,cap+1n));
   const draft=await plan(artifacts,cap);
+  const {revenueVault}=await import('../../worker/ai-deployment.mjs');
+  const {launchRoute,verifyLaunch}=await import('../../worker/polygon-launch.mjs');
+  const {WalletAccess}=await import('../../worker/access.mjs');
+  const stores=new Map();
+  const env={POLYGON_MEMBERSHIP:registry.target,WALLET_ACCESS:{idFromName:k=>k,get:k=>{
+    if(!stores.has(k))stores.set(k,new Map());
+    const data=stores.get(k);
+    const storage={get:name=>data.get(name),put:(name,v)=>data.set(name,v),transaction:fn=>fn(storage)};
+    const obj=new WalletAccess({storage},env);
+    return {fetch:(url,options)=>obj.fetch(new Request(url,options))};
+  }}};
+  const rpcRead=(method,params)=>rpc.request({method,params});
+  const request=(step,txHash,kind='receipts')=>launchRoute(new Request('https://example.test/api/polygon/'+step,
+    {method:'POST',headers:{Origin:'https://example.test','Content-Type':'application/json'},body:JSON.stringify({kind,txHash})}),
+    env,async()=>({address:operator,chainId:'137',ownerKey:true}),rpcRead);
+  assert.equal((await (await request('plan')).json()).error,'checkout_required');
+  const release=require('../operator/polygon-release.json');
+  const pending=await (await request('plan',undefined,'checkout')).json();
+  assert.equal(pending.hash,release.checkout.hash);
+  const pay=await mine(owner.sendTransaction({data:pending.bytecode}));
+  const {Feed}=require('../operator/checkout.cjs').compile(`pragma solidity 0.8.24;
+  contract Feed {
+    function decimals() external pure returns(uint8){return 8;}
+    function latestRoundData() external view returns(uint80,int256,uint256,uint256,uint80){return (3,12500000,0,block.timestamp,3);}
+  }`);
+  await query('evm_setAccountCode','0xAB594600376Ec9fD91F8e885dADF0CE036862dE0',Feed.runtime);
+  const registered=await (await request('register',pay.hash,'checkout')).json();
+  assert.equal(registered.address,pay.contractAddress);
+  assert.equal(registered.codeHash,release.checkout.runtimeHash);
+  const approved=await (await request('plan')).json();
+  assert.equal(approved.bytecode===draft.data,true);
+  assert.equal(approved.cap,String(cap));
+  assert.equal(approved.nonce,'0x2');
+  assert.equal(approved.hash,ethers.keccak256(draft.data));
+  assert(BigInt((await (await request('estimate')).json()).gas)>0n);
   await assert.rejects(provider.call({...draft,from:buyer.address}));
   const deployed=await mine(owner.sendTransaction(draft));
   const sale=new ethers.Contract(deployed.contractAddress,artifacts.PolygonReceiptILO.abi,buyer);
+  assert.equal((await (await request('plan')).json()).error,'nonce_changed');
+  const deployRecord=await verifyLaunch('receipts',deployed.hash,rpcRead);
+  assert.equal(deployRecord.address,sale.target);
+  assert.equal(deployRecord.gsAGR,await sale.gsAGR());
+  assert.equal(deployRecord.usdrToken,await sale.usdr());
+  assert.equal(deployRecord.agrToken,await sale.agr());
+  const wrong=await verifyLaunch('receipts',deployed.hash,(m,p)=>
+    m==='eth_call' && p[0].data===ethers.id('revenueVault()').slice(0,10)?ethers.ZeroHash:rpcRead(m,p));
+  assert.equal(wrong.error,'invalid_deployment');
+  assert.deepEqual(await (await request('register',deployed.hash)).json(),deployRecord);
+  assert.deepEqual((await (await request('plan')).json()).current,deployRecord);
   const pre=await verify(provider,artifacts,cap,deployed.hash);
   assert.equal(pre.active,false);
   assert.equal(await sale.subscriptionReady(),false);
@@ -667,10 +713,15 @@ test('Polygon receipt ILO uses the existing registry, issues atomically and sett
   await mine(sale.finalize());
   assert.equal(await usdc.balanceOf(operatingWallet),75600000n);
   assert.equal(await usdc.balanceOf(exitReserveWallet),32400000n);
-  assert.equal(await usdc.balanceOf(sale.target),12000000n);
+  assert.equal(await sale.revenueVault(),revenueVault);
+  assert.equal(await usdc.balanceOf(revenueVault),6000000n);
+  assert.equal(await usdc.balanceOf(sale.target),6000000n);
+  assert.equal(await sale.referralReserve(),6000000n);
+  await assert.rejects(sale.finalize.staticCall());
   const rootWallet=new ethers.Contract(rootAddress,['function claim(address)'],admin);
   await mine(rootWallet.claim(sale.target));
   await assert.rejects(rootWallet.claim.staticCall(sale.target));
   assert.equal(await usdc.balanceOf(rootAddress),6000000n);
-  assert.equal(await usdc.balanceOf(sale.target),6000000n);
+  assert.equal(await usdc.balanceOf(sale.target),0n);
+  assert.equal(await usdc.balanceOf(revenueVault),6000000n);
 });

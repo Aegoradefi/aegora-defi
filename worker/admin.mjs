@@ -10,7 +10,7 @@ import {enrollmentInvite} from './referrals.mjs';
 const noCache={'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
 const redirect=path=>new Response(null,{status:303,headers:{...noCache,Location:path}});
 const json=(data,status=200)=>Response.json(data,{status,headers:noCache});
-const assets=new Set(['/admin/console.mjs','/admin/console.css','/admin/polygon-setup.mjs','/admin/gas-admin.mjs']);
+const assets=new Set(['/admin/console.mjs','/admin/console.css','/admin/polygon-setup.mjs','/admin/polygon-ilo.mjs','/admin/gas-admin.mjs']);
 const pages=new Set(['/admin','/admin/','/admin/index','/admin/index.html']);
 const readAbi=new ethers.Interface(['function gsAGR() view returns(address)','function settlement() view returns(address)',
   'function sale() view returns(address)','function totalRaised() view returns(uint256)']);
@@ -64,7 +64,7 @@ export async function adminRoute(req,env,readSession){
   const authorized=session?.address===operator && (session.chainId==='677' || (session.chainId==='137' && session.ownerKey===true));
   if(!authorized || (doc && target && session.chainId!==target))
     return doc?redirect('/ilo-access/'+(target?'?chain='+target:'')):json(null,403);
-  if(path==='/admin/polygon-setup.mjs' && session.chainId!=='137')return json(null,403);
+  if((path==='/admin/polygon-setup.mjs' || path==='/admin/polygon-ilo.mjs') && session.chainId!=='137')return json(null,403);
   if(path==='/api/admin/joins'){
     if(requested!==session.chainId)return json(null,403);
     if(req.method==='HEAD')return new Response(null,{headers:noCache});

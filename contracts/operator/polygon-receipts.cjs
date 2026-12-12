@@ -12,6 +12,7 @@ async function plan(artifacts,cap){
 async function verify(provider,artifacts,cap,hash,activation){
   const {polygon,polygonSale}=await import('../../site/one-touch/polygon.mjs');
   const {operator,treasury,operatingWallet,exitReserveWallet}=await import('../../closed-beta/operator/transactions.mjs');
+  const {revenueVault}=await import('../../worker/ai-deployment.mjs');
   const block=await provider.getBlock('finalized');
   requireMatch(block?.hash && (await provider.getNetwork()).chainId===137n,'network or finality');
   const at={blockTag:block.number};
@@ -35,7 +36,7 @@ async function verify(provider,artifacts,cap,hash,activation){
   const agr=new e.Contract(route.agrToken,artifacts.PolygonIssuedAsset.abi,provider);
   const usdr=agr.attach(route.usdrToken);
   const checks=[
-    [offer,'receiptVersion',1n],[offer,'operator',operator],[offer,'treasury',treasury],
+    [offer,'receiptVersion',1n],[offer,'revenueVault',revenueVault],[offer,'operator',operator],[offer,'treasury',treasury],
     [offer,'operatingWallet',operatingWallet],[offer,'exitReserveWallet',exitReserveWallet],
     [offer,'referralRegistry',polygon.registry],[offer,'paymentToken',polygon.stable],
     [offer,'agr',route.agrToken],[offer,'usdr',route.usdrToken],[offer,'gsAGR',route.gsAGR],

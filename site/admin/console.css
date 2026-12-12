@@ -99,3 +99,8 @@ nav button{flex:1;min-width:0}
   #join-links>*{padding:9px 5px;flex:1;font-size:13px}
   #join-rows .address-row{font-size:13px}
 }
+#ilo137 dl{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;margin:16px 0}
+#ilo137 dd{overflow-wrap:anywhere;margin:0}
+#ilo137-consent{width:18px;height:18px;vertical-align:middle;display:inline-block;margin:0 5px 0 0}
+#ilo137-confirm,#ilo137-tx{margin-top:12px}
+@media(max-width:540px){#ilo137 dl{display:block}#ilo137 dd{font-size:14px}}

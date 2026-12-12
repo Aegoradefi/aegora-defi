@@ -7,7 +7,10 @@ const release=require('../operator/polygon-release.json');
 test('the Polygon init code is reproducible and pinned on the signing screen',()=>{
   assert.deepEqual(release,require('../operator/polygon-release.cjs').release());
   const ui=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../site/admin/polygon-setup.mjs'),'utf8');
-  for(const data of Object.values(release))assert.ok(ui.includes(data.hash));
+  assert.ok(ui.includes(release.membership.hash));
+  const ilo=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../site/admin/polygon-ilo.mjs'),'utf8');
+  assert.ok(ilo.includes(release.receipts.hash));
+  assert.ok(ilo.includes(release.checkout.hash));
 });
 
 test('Polygon launch verifies a real local CREATE receipt, then reads and locks the registry',async t=>{
