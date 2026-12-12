@@ -530,6 +530,12 @@ for (const link of document.querySelectorAll('[data-app-link], .home-brand-locku
   if (target.pathname==='/membership/' && !incoming.has('chain') &&
       (incoming.has('ref') || incoming.has('recommId'))) target.searchParams.delete('chain');
   if (current !== 'ko' || incoming.has('lang')) target.searchParams.set('lang', current);
+  if (target.pathname==='/membership/' && link.matches('.hero-actions .primary')) {
+    // Older signed invitations predate chain selection and belong to BOT.
+    const id = target.searchParams.get('chain') || '677';
+    const network = id==='56' ? 'BNB' : id==='677' ? 'BOT' : 'Polygon';
+    link.textContent = translate('Polygon 지갑 연결').replace('Polygon', network);
+  }
   link.href = target.href;
 }
 

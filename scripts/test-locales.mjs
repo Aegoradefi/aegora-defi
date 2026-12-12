@@ -87,3 +87,18 @@ test('the language switch preserves referral and selected payment asset',async()
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
+
+test('home wallet button names the network used for direct and legacy invitations',async()=>{
+  const source=await file('introduction/home.js');
+  for(const [search,route,label] of [['','137','Polygon'],['?ref=old&sig=proof',null,'BOT'],
+      ['?recommId=old',null,'BOT'],['?ref=new&chain=137','137','Polygon'],['?chain=677','677','BOT'],['?chain=56','56','BNB']]){
+    const button={href:'https://example.org/membership/?chain=137',matches:()=>true};
+    const element={setAttribute(){},addEventListener(){}};
+    const document={documentElement:{},querySelector:()=>element,querySelectorAll:()=>[button],addEventListener(){}};
+    vm.runInNewContext(source,{URL,URLSearchParams,document,location:{search}});
+    const url=new URL(button.href);
+    assert.equal(url.searchParams.get('chain'),route);
+    assert.equal(button.textContent,label+' 지갑 연결');
+    for(const [key,value] of new URLSearchParams(search))assert.equal(url.searchParams.get(key),value);
+  }
+});
