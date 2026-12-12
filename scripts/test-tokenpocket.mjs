@@ -462,3 +462,124 @@ test('an empty wallet event while the server rechecks the member waits for a fre
   assert.equal(opens,2);
   assert.ok(!t.calls.includes('personal_sign'));
 });
+
+function polFixture({challengeError,verifyError,recovery,unavailable=false}={}){
+  const auth=[];
+  let record;
+  const access={
+    async challenge(identity){
+      auth.push('challenge');
+      if(challengeError && auth.length===1)throw challengeError;
+      return {...identity,origin:'https://aegora-defi.com',issued:Date.now(),nonce:'b'.repeat(32)};
+    },
+    async verify(proof){
+      auth.push('verify');
+      record={address:proof.address,chainId:proof.chainId,expiry:proof.issued+1800000};
+      if(verifyError)throw verifyError;
+      return record;
+    },
+    async status(){auth.push('status');return {...record,...recovery};},
+    ready(){auth.push('ready');},lock(){}
+  };
+  const t=fixture({mobile:true,access});
+  t.state.chain='0x89';
+  const request=t.rpc.request;
+  t.rpc.request=async input=>{
+    if(input.method==='eth_getCode' && unavailable)throw TypeError('Failed to fetch');
+    return request(input);
+  };
+  return {...t,auth};
+}
+
+test('POL owner signatures survive unavailable code reads and dashboard restoration',async()=>{
+  const t=polFixture({unavailable:true});
+  await t.account.connect(137n);
+  assert.equal(t.account.address,first);
+  assert.deepEqual(t.auth,['challenge','verify','ready']);
+  assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+  const restored=fixture({mobile:true,injected:false,storage:new Map(t.storage)});
+  restored.state.chain='0x89';
+  restored.announce();await settle();
+  assert.equal(restored.account.address,first);
+  assert.ok(!restored.calls.includes('personal_sign'));
+  assert.ok(!restored.calls.includes('eth_getCode'));
+});
+
+test('a brief POL account read failure after signing retries only identity reads',async()=>{
+  for(const gap of ['empty','offline','different']){
+    const t=polFixture();
+    let once=true;
+    const request=t.rpc.request;
+    t.rpc.request=async input=>{
+      if(once && t.state.lastMessage && input.method==='eth_accounts'){
+        once=false;
+        if(gap==='offline')throw TypeError('Failed to fetch');
+        return gap==='empty'?[]:[second];
+      }
+      return request(input);
+    };
+    const keepAlive=setTimeout(()=>{},3000);
+    try{await t.account.connect(137n);}finally{clearTimeout(keepAlive);}
+    assert.equal(t.account.address,gap==='different'?null:first);
+    assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+    assert.equal(t.auth.includes('verify'),gap!=='different');
+  }
+});
+
+test('POL contract wallets still require ERC-1271 approval and a failed read cannot admit a wrong signer',async()=>{
+  const t=polFixture();
+  t.state.address='0x'+'4'.repeat(40);t.state.code='0x6000';
+  await t.account.connect(137n);
+  assert.equal(t.account.address,null);
+  assert.deepEqual(t.auth,['challenge']);
+  t.state.contractApproved=true;
+  await t.account.connect(137n);
+  assert.equal(t.account.address,t.state.address);
+  t.state.contractApproved=false;
+  await assert.rejects(t.account.provider.request({method:'eth_sendTransaction',params:[{from:t.state.address}]}));
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+  const wrong=polFixture({unavailable:true});
+  wrong.state.wrongSigner=true;
+  await wrong.account.connect(137n);
+  assert.equal(wrong.account.provider,null);
+  assert.deepEqual(wrong.auth,['challenge']);
+  assert.match(wrong.element('[data-tp-status]').textContent,/TokenPocket/);
+});
+
+test('a transient POL challenge failure retries once before the single signature',async()=>{
+  const t=polFixture({challengeError:TypeError('Failed to fetch')});
+  await t.account.connect(137n);
+  assert.deepEqual(t.auth,['challenge','challenge','verify','ready']);
+  assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+});
+
+test('lost POL verification response recovers only the matching session and never resubmits a signature',async()=>{
+  for(const recovery of [null,{address:second},{chainId:'677'},{expiry:Date.now()+80000}]){
+    const t=polFixture({verifyError:TypeError('Failed to fetch'),recovery});
+    await t.account.connect(137n);
+    assert.equal(t.account.address,recovery?null:first);
+    assert.deepEqual(t.auth,['challenge','verify','status',...recovery?[]:['ready']]);
+    assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+    assert.ok(!t.calls.includes('eth_sendTransaction'));
+  }
+});
+
+test('explicit authentication refusal cannot fall back to a previous session',async()=>{
+  for(const status of [401,403]){
+    const t=polFixture({verifyError:Object.assign(Error('Authentication unavailable'),{status})});
+    await t.account.connect(137n);
+    assert.equal(t.account.provider,null);
+    assert.deepEqual(t.auth,['challenge','verify']);
+    assert.match(t.element('[data-tp-status]').textContent,new RegExp(String(status)));
+  }
+});
+
+test('membership and all member routes refresh the same TokenPocket build',async()=>{
+  const {createHash}=await import('node:crypto');
+  const stamp=createHash('sha256').update(source).digest('hex').slice(0,12);
+  for(const area of ['membership','dashboard','rwa-launch','settlement']){
+    const html=await readFile(new URL('../dist/'+area+'/index.html',import.meta.url),'utf8');
+    assert.ok(html.includes('/l/ko/tokenpocket.js?v='+stamp+'"'),area);
+  }
+});

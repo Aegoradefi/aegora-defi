@@ -69,11 +69,41 @@ window.AegoraAccount = (() => {
     } catch { if (tag === balanceRead) balance = '조회 실패'; }
     if (tag === balanceRead) paint();
   }
+  const transient=error=>error?.status ? error.status>=500 :
+    ['TypeError','TimeoutError','NetworkError'].includes(error?.name) &&
+    ![4001,-32002].includes(Number(error?.code ?? error?.error?.code)) && error?.code!=='ACTION_REJECTED';
+
+  class MemberSession extends AegoraWalletSession {
+    async verifySigner(proof,text){
+      // Match the server's owner-key check. A signed POL login does not need
+      // an extra wallet RPC if the recovered key matches the selected address.
+      if(proof.chainId==='137'){
+        try { if(ethers.verifyMessage(text,proof.signature)===proof.address)return; } catch {}
+      }
+      // Non-owner proofs still need live contract validation on the signed chain.
+      return super.verifySigner(proof,text);
+    }
+    async identity(){
+      // Only retry reads while the mobile signing sheet is closing. A change
+      // event invalidates the whole attempt, including any outstanding retry.
+      const tag=this.generation;
+      for(const delay of [0,180,480]){
+        if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+        if(this.generation!==tag)throw this.invalid();
+        try {return await super.identity();}
+        catch(error){
+          if(delay===480 || this.proof || this.expected?.chainId!=='137' ||
+              !(error?.code==='WALLET_NOT_READY' || transient(error)))throw error;
+        }
+      }
+    }
+  }
+
   function bind(provider) {
     if (selected === provider) return;
     session?.dispose();
     selected = provider;
-    session = new AegoraWalletSession(provider, reason => {
+    session = new MemberSession(provider, reason => {
       // Invalidate the live transport immediately. Keep only the candidate for a
       // fresh verification if the wallet was still starting up or resuming.
       if (access?.memberPage && (restoring || resuming || access.waitingForServer) && reason==='WALLET_NOT_READY' &&
@@ -150,19 +180,43 @@ window.AegoraAccount = (() => {
     bind(provider);
     requesting = true;
     paint();
+    let stage='wallet';
+    const challenge=access?.challenge && (async identity=>{
+      stage='challenge';
+      if(oneTouchRef && identity.address===oneTouchRef)throw Error('Invalid self referral');
+      const request=oneTouchRef?{...identity,oneTouchRef}:identity;
+      let result;
+      try { result=await access.challenge(request); }
+      catch(error){
+        if(identity.chainId!=='137' || !transient(error))throw error;
+        result=await access.challenge(request);
+      }
+      if(oneTouchRef && result.oneTouchRef!==oneTouchRef)throw Error('Wrong referral');
+      stage='wallet';
+      return result;
+    });
     try {
-      const challenge=oneTouchRef?async identity=>{
-        if(identity.address===oneTouchRef)throw Error('Invalid self referral');
-        const result=await access.challenge({...identity,oneTouchRef});
-        if(result.oneTouchRef!==oneTouchRef)throw Error('Wrong referral');
-        return result;
-      }:access?.challenge;
       const pending = session.sign(challenge,targetChain);
       message = '토큰포켓에서 연결 메시지에 서명해 주세요.';
       paint();
       const proof = await pending;
       if (session.proof !== proof) throw session.invalid();
-      if(access) await access.verify(proof);
+      if(access){
+        stage='verify';
+        try { await access.verify(proof); }
+        catch(error){
+          // A lost reply can follow a successful cookie write. Never replay
+          // the one-use challenge, and never skip the protected-page check.
+          if(proof.chainId!=='137' || access.protectedPage || !transient(error) ||
+              session.proof!==proof || !access.status)throw error;
+          const current=await access.status().catch(()=>null);
+          if(!current || current.address!==proof.address || current.chainId!==proof.chainId ||
+              current.expiry!==proof.issued+AegoraWalletSession.duration || !session.validTime(proof))throw error;
+          stage='wallet';
+          await session.check();
+        }
+      }
+      stage='wallet';
       if (session.proof !== proof) throw session.invalid();
       showProof(proof);
     } catch (err) {
@@ -171,7 +225,14 @@ window.AegoraAccount = (() => {
       if (Number(code)===4001 || code==='ACTION_REJECTED') message='연결 요청을 취소했습니다.';
       else if (code==='WALLET_NOT_READY') message='지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.';
       else if (code==='WALLET_TIMEOUT' || Number(code)===-32002) message='TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.';
-      else if (err?.status || err?.name==='TimeoutError' || err?.name==='TypeError') message='서버 인증이 지연되고 있습니다. 잠시 후 다시 연결해 주세요.';
+      else if (stage!=='wallet'){
+        const status=Number.isInteger(err?.status)?' (HTTP '+err.status+')':'';
+        if(err?.status===401 || err?.status===403)
+          message='인증 요청이 만료되었거나 거절되었습니다. 현재 탭에서 다시 연결해 주세요.'+status;
+        else message=(stage==='challenge'?'서명 요청을 불러오지 못했습니다. 다시 연결해 주세요.':
+          '서버에서 서명 확인 결과를 받지 못했습니다. 다시 연결해 주세요.')+status;
+      }
+      else if (transient(err)) message='TokenPocket에서 계정 또는 서명을 확인하지 못했습니다. 지갑의 계정과 네트워크를 확인해 주세요.';
       else message='연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
       details('');
     } finally { requesting = false; paint(); }

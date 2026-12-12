@@ -2,8 +2,9 @@ import {oneTouchRoute,saveIntent} from './one-touch.mjs';
 import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
-import {gasDesk,gasRoute} from './membership-gas.mjs';
+import {checkedGasDesk,gasRoute} from './membership-gas.mjs';
 import {referralsRoute,admitted} from './referrals.mjs';
+import {holdParent} from './lineage.mjs';
 import {hasStake} from './referral-stake.mjs';
 import {operator,chainId} from '../closed-beta/bot.mjs';
 import {settlementRoute} from './operating-settlement.mjs';
@@ -39,7 +40,8 @@ export class WalletAccess {
   async fetch(req) {
     const op=new URL(req.url).pathname;
     if(op==='/polygon/read' || op==='/polygon/register')return launchRecord(this.storage,req);
-    if(op==='/membership-gas')return gasDesk(this.storage,this.env,await req.json());
+    if(op==='/membership-gas')return checkedGasDesk(this.storage,this.env,await req.json());
+    if(op==='/referrals/review')return json(await holdParent(this.storage,(await req.json()).ref));
     if(op==='/referrals/invite'){
       if(req.method==='POST'){
         const signature=await req.json();

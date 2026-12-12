@@ -1,3 +1,4 @@
+import {checkGasParent} from './referrals.mjs';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {operator} from '../closed-beta/bot.mjs';
 import {enrollmentInvite} from './referrals.mjs';
@@ -8,6 +9,29 @@ import {serviceFee,feeBps,registry,feeOrder,paymentRequest,estimateJoin,prepareP
 const urls={56:'https://bsc-dataseed.bnbchain.org',137:'https://polygon-bor-rpc.publicnode.com',677:'https://rpc.botchain.ai'};
 const scale=10n**18n;
 const result=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
+// Check again on checkout using the saved order, including when a user
+// resumes an older quote. Never interrupt evidence submission or recovery.
+export async function checkedGasDesk(storage,env,request,check=checkGasParent){
+  const {action,session,input}=request;
+  if(action==='request' || action==='checkout'){
+    const checkout=action==='checkout';
+    const order=checkout?await gasDesk(storage,env,{...request,action:'order'}):null;
+    if(order && !order.ok)return order;
+    const saved=checkout?await order.json():null;
+    if(checkout && (!saved || saved.payer!==session.address || saved.id!==input.id ||
+        !['quoted','checkout'].includes(saved.stage)))return result({error:'Quote expired or changed'},409);
+    const ref=checkout?saved.referrer:input.referrer;
+    if(!ethers.isAddress(ref))return result({error:'Invalid source wallet'},400);
+    const target=(checkout?saved:input).targetChainId??677;
+    if(![677,137].includes(target))return result({error:'wrong_network'},400);
+    try{
+      const mismatch=await check(env,session.address,ethers.getAddress(ref),checkout,target);
+      if(mismatch)return result({error:mismatch},409);
+    }catch{return result({error:'verification_unavailable'},503);}
+  }
+  return gasDesk(storage,env,request);
+}
+
 export function quoteAmounts(gasWei,rateWei) {
   if(gasWei<=0n || rateWei<=0n)throw Error('Invalid gas estimate or exchange rate');
   const cost=gasWei*rateWei;

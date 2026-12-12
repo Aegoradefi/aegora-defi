@@ -24,8 +24,14 @@
 <section aria-labelledby="member-wallet"><h2 id="member-wallet">가입 지갑</h2>
 <button type="button" id="connect-wallet" data-tp-connect>지갑 연결</button><p id="notice" role="status">Polygon PoS 지갑을 연결해 주세요.</p>
 <div class="pol-assets" data-polygon-wallet hidden><span>Polygon PoS · 네이티브 USDC</span><strong><span data-polygon-usdc>—</span> USDC</strong><small>네트워크 가스비는 POL로 결제합니다.</small></div>
-<div id="enrollment" hidden><p>등록할 추천인 <code id="parent"></code></p><p id="join-terms">가입 후 추천인은 고정됩니다.</p><button type="button" id="join" disabled>가입</button><p id="join-status" role="status"></p></div>
 <a class="button-link" id="enter" href="/dashboard/" hidden>접속하기</a>
+<div id="lineage" hidden aria-live="polite">
+  <h3>BOT · POL 추천인</h3>
+  <p id="lineage-state"></p>
+  <code id="lineage-ref" dir="ltr" hidden></code>
+  <button type="button" class="secondary" id="lineage-refresh">추천 관계 다시 확인</button>
+</div>
+<div id="enrollment" hidden><p>등록할 추천인 <code id="parent"></code></p><p id="join-terms">가입 후 추천인은 고정됩니다.</p><button type="button" id="join" disabled>가입</button><p id="join-status" role="status"></p></div>
 <button id="bootstrap" class="secondary" hidden>기본 추천인 1회 등록</button></section>
 <section id="gas-panel" hidden><h2 id="gas-title">가입 가스비 대행</h2>
 <p>운영자가 환율을 입력하면 15분 동안 유효한 견적이 표시됩니다. 결제가 확정되면 운영 지갑이 선택한 가입 네트워크의 가스비를 지급합니다. 신규 견적은 환산 가스비를 운영 지갑에 먼저 보냅니다. 이후 대행 가스비의 50%와 해당 결제 거래 가스비의 50%를 수익금 지갑에 보냅니다. 수수료 이체의 네트워크 비용은 별도입니다.</p>
