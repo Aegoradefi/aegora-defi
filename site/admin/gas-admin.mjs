@@ -83,7 +83,6 @@ async function loadQueue(after){
 get('gas-queue').onclick=()=>loadQueue();
 get('gas-more').onclick=()=>loadQueue(queueCursor);
 
-get('fee-address').textContent=AegoraRevenueWallet;
 get('fee-reload').onclick=async()=>{
   const balances=get('fee-balances'),rows=get('fee-transfers');
   get('fee-reload').disabled=true;
@@ -92,7 +91,7 @@ get('fee-reload').onclick=async()=>{
   try{
     sameWallet(sponsor,target);
     const report=await api('fee-report',{});
-    if(report.target!==target || report.revenueVault!==AegoraRevenueWallet)throw Error('수익금 지갑을 확인하세요.');
+    if(report.target!==target || report.revenueVault!==AegoraRevenueWallet)throw Error('정산 정보가 일치하지 않습니다. 네트워크와 설정을 확인하세요.');
     balances.replaceChildren();
     for(const id of new Set([String(target),...Object.keys(report.totals),...Object.keys(report.due)])){
       const item=document.createElement('p');

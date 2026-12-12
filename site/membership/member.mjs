@@ -204,7 +204,7 @@ async function refresh(){
     el('enrollment').hidden=false;
     const unit=networkNames.get(BigInt(target));
     el('join-terms').textContent=direct(id) ?
-      unit+'에서 가입 후 추천인이 고정됩니다. '+(funded?'가스비 대행 수수료는 이미 포함되어 있습니다.':'실제 가스비의 50%를 수익금 지갑에 별도 납부합니다. 이체 가스비는 별도입니다.') :
+      unit+'에서 가입 후 추천인이 고정됩니다. '+(funded?'가스비 대행 수수료는 이미 포함되어 있습니다.':'가입 수수료는 실제 가스비의 50%입니다. 이체 가스비는 별도입니다.') :
       'BNB로 가스비를 결제하고 같은 주소로 '+unit+'에서 가입합니다.';
     const resolved=await api('resolve?chain='+target+(kind==='issued'?'&ref='+encodeURIComponent(ref):''));
     if(tag!==version)return;

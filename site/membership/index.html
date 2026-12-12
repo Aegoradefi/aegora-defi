@@ -34,7 +34,7 @@
 <div id="enrollment" hidden><p>등록할 추천인 <code id="parent"></code></p><p id="join-terms">가입 후 추천인은 고정됩니다.</p><button type="button" id="join" disabled>가입</button><p id="join-status" role="status"></p></div>
 <button id="bootstrap" class="secondary" hidden>기본 추천인 1회 등록</button></section>
 <section id="gas-panel" hidden><h2 id="gas-title">가입 가스비 대행</h2>
-<p>운영자가 환율을 입력하면 15분 동안 유효한 견적이 표시됩니다. 결제가 확정되면 운영 지갑이 선택한 가입 네트워크의 가스비를 지급합니다. 신규 견적은 환산 가스비를 운영 지갑에 먼저 보냅니다. 이후 대행 가스비의 50%와 해당 결제 거래 가스비의 50%를 수익금 지갑에 보냅니다. 수수료 이체의 네트워크 비용은 별도입니다.</p>
+<p>견적은 15분간 유효합니다. 신규 주문은 환산 가스비를 먼저 결제한 뒤 대행 수수료(환산 가스비의 50%)와 거래 수수료(결제 가스비의 50%)를 함께 납부합니다. 이체 가스비는 별도입니다. 결제가 확정되면 선택한 네트워크에서 가입 가스비를 받습니다.</p>
 <p id="gas-status" role="status"></p><dl id="gas-terms"></dl>
 <div class="actions"><button id="gas-request" hidden>가입비 견적 요청</button><button id="gas-pay" hidden>견적 금액 결제</button><button id="gas-fee" hidden>수수료 정산</button><button id="gas-refresh" class="secondary">상태 확인</button><button id="gas-cancel" class="secondary" hidden>미결제 견적 종료</button></div>
 <div id="gas-evidence" hidden><label>결제 거래 해시<input id="gas-hash" placeholder="0x…" autocomplete="off" spellcheck="false"></label><button id="gas-confirm" hidden>결제 확인</button></div>
