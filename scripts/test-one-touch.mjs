@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
+import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
 
+const bot=route;
 const origin='https://aegora-defi.com',owner=e.Wallet.createRandom().address,signature='0x1234';
 const {orderId,transaction}=orders(e);
 const plan={owner,ref,signature,amount:'120000000',order:'0'};
@@ -28,14 +30,20 @@ test('ILO issues wallet assets only and approvals have an exact upper bound',()=
   for(const method of ['stake','buyRegular','withdraw'])assert.throws(()=>transaction(plan,method));
 });
 
-function fixture(){
-  const state={level:0,pol:0,allowed:0,open:true,paid:true,nonce:0};
+function fixture(routeOverride){
+  const active=routeOverride??bot;
+  const {transaction,orderId}=orders(e,active);
+  const polMode=active.chainId===137;
+  const route=active;
+  const state={level:0,pol:0,allowed:0,open:true,enabled:true,nonce:0};
   const store=new Map();
   const db={get:k=>store.get(k),put:(k,v)=>store.set(k,v),transaction:f=>f(db)};
   const env={WALLET_ACCESS:{idFromName:id=>id,get:id=>({fetch:async(url,init)=>{
+    if(url.endsWith('/referrals/review'))return Response.json(true);
     if(url.endsWith('/one-touch'))return saveIntent(db,new Request(url,init));
     return Response.json(id.includes('ilo-referral:default:')?signature:null);
   }})}};
+  if(polMode)env.POLYGON_MEMBERSHIP=route.registry;
   const hash=e.id('block'),number='0x12',block={hash,number,timestamp:'0x64'};
   const query=pol=>async(method,params)=>{
     const it=state.last;
@@ -51,6 +59,7 @@ function fixture(){
     const {data,to}=params[0],is=name=>data.startsWith(e.id(name).slice(0,10));
     const level=pol?state.pol:state.level;
     const word=n=>e.toBeHex(n,32);
+    if(is('members(address)') && data.endsWith(ref.slice(2).toLowerCase()))return e.concat([word(1),word(0)]);
     if(is('members(address)'))return e.concat([word(level),word(level?ref:0)]);
     if(is('validInvite(address,bytes)'))return word(1);
     if(is('usedOrder(address,bytes32)') || is('contributed(address)'))return word(0);
@@ -58,7 +67,8 @@ function fixture(){
     if(is('balanceOf(address)'))return word(120000000);
     const results={rootReferrer:ref,referralRegistry:route.registry,paymentToken:route.stable,settlement:route.settlement,
       subscriptionUSDR:route.usdrToken,agr:route.agrToken,usdr:route.usdrToken,sale:route.sale,
-      decimals:to===route.agrToken?9:6,subscriptionReady:1,regularOpen:state.open?0:1,finalized:0,paused:0,
+      issuer:state.issuer??route.sale,gsAGR:route.gsAGR,receiptVersion:1,usdcPerLot:24000000,
+      decimals:to===route.agrToken||to===route.gsAGR?9:6,subscriptionReady:state.open?1:0,regularOpen:state.open?0:1,finalized:0,paused:0,
       gsAgrPerLot:4000000000,usdtPerLot:24000000,startsAt:1,endsAt:200,MIN_PER_CALL:100000000,
       MAX_PER_ADDRESS:50000000000,HARD_CAP:200000000000,totalRaised:0};
     for(const [name,v] of Object.entries(results))if(is(name+'()'))return word(v);
@@ -69,6 +79,7 @@ function fixture(){
     'event Approval(address indexed,address indexed,uint256)',
     'event Transfer(address indexed,address indexed,uint256)',
     'event Subscribed(address indexed,bytes32 indexed,address indexed,uint256,uint256,uint256)',
+    'event ReceiptSubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)',
     'event SubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)'
   ]);
   function mine(step){
@@ -77,21 +88,25 @@ function fixture(){
     const logs=step==='join'?[log(route.registry,'MemberJoined',2,owner,ref)]:
       step==='approve'?[log(route.stable,'Approval',owner,route.settlement,plan.amount)]:[
         log(route.sale,'Subscribed',owner,id,ref,plan.amount,20000000000,0),
-        log(route.settlement,'SubscriptionIssued',owner,id,plan.amount,108000000,20000000000),
+        log(route.settlement,polMode?'ReceiptSubscriptionIssued':'SubscriptionIssued',owner,id,plan.amount,108000000,20000000000),
         log(route.stable,'Transfer',owner,route.sale,plan.amount),
-        log(route.agrToken,'Transfer',e.ZeroAddress,owner,20000000000),
+        ...(polMode?[
+          log(route.agrToken,'Transfer',e.ZeroAddress,route.sale,20000000000),
+          log(route.agrToken,'Transfer',route.sale,route.gsAGR,20000000000),
+          log(route.gsAGR,'Transfer',e.ZeroAddress,owner,20000000000)
+        ]:[log(route.agrToken,'Transfer',e.ZeroAddress,owner,20000000000)]),
         log(route.usdrToken,'Transfer',e.ZeroAddress,owner,108000000)];
     const common={blockHash:hash,blockNumber:number},txHash=e.id('tx'+n);
     state.last={tx:{...common,...tx,input:tx.data,hash:txHash,nonce:e.toQuantity(n)},
       receipt:{...common,status:'0x1',transactionHash:txHash,logs}};
-    if(step==='join')state.level=2;
+    if(step==='join')state[polMode?'pol':'level']=2;
     if(step==='approve')state.allowed=120000000;
   }
   async function api(action='review',amount='120',more={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
-      body:JSON.stringify({owner,ref,chainId:677,action,amount,...more})});
-    const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:'677',ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),()=>state.paid);
+      body:JSON.stringify({owner,ref,chainId:route.chainId,sale:route.sale,action,amount,...more})});
+    const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,oneTouchRef:ref,origin}),
+      query(false),query(true),()=>state.enabled,state.offline?null:routeOverride);
     return response.json();
   }
   return {api,state,env,mine,store};
@@ -113,9 +128,9 @@ test('reload reconciles the reserved nonce, legacy waivers and all delivery even
   assert.equal((await api()).balance,plan.amount);
   assert.equal((await api('next')).step,'join');
   state.pending=true;assert.equal((await api('next')).error,'pending');state.pending=false;
-  mine('join');state.paid=false;
+  mine('join');state.enabled=false;
   assert.equal((await api('next')).error,'paused');
-  state.paid=true;
+  state.enabled=true;
   assert.equal((await api()).joined,true);
   assert.equal((await api('next','100')).error,'changed');
   assert.equal((await api('next')).step,'approve');
@@ -126,5 +141,67 @@ test('reload reconciles the reserved nonce, legacy waivers and all delivery even
   assert.equal((await api('next')).error,'evidence');
   state.last.receipt.logs.push(missing);
   assert.deepEqual(await api(),{completed:true,hash:state.last.tx.hash,amount:plan.amount,usdr:'108000000',agr:'20000000000'});
+  assert.equal((await api('next')).error,'member');
+});
+
+const example=polygonSale({sale:'0x'+'1'.repeat(40),agrToken:'0x'+'2'.repeat(40),
+  gsAGR:'0x'+'3'.repeat(40),usdrToken:'0x'+'4'.repeat(40),cap:'200000000000'});
+test('POL is first for a new visitor, preserving explicit and historical BOT invitations',async()=>{
+  const url=q=>new URL('/one-touch/'+q,origin);
+  assert.equal(preferredNetwork(url('')),137);
+  assert.equal(preferredNetwork(url('?chain=677')),677);
+  assert.equal(preferredNetwork(url('?recommId='+ref)),677);
+  assert.equal(preferredNetwork(url('?ref='+ref+'&chain=137')),137);
+  assert.throws(()=>polygonSale({...example,sale:polygon.registry}));
+  assert.throws(()=>polygonSale({...example,cap:0}));
+  assert.deepEqual(outputs(readAmount('120'),example),{usdr:'108000000',gsAgr:'20000000000'});
+  assert.notEqual(orders(e,example).orderId(plan),orders(e,bot).orderId(plan));
+  for(const who of [ref,owner]){
+    const invite=referral(e,who,origin,137);
+    const lookup=async path=>{
+      assert.equal(path,'/api/referrals/resolve?chain=137'+(who===ref?'':'&ref='+who));
+      return Response.json({ref:who,chainId:137,registry:polygon.registry,signature});
+    };
+    const dest=new URL(await polygonSignup(e,invite,lookup),origin);
+    assert.equal(dest.pathname,'/membership/');
+    assert.deepEqual(Object.fromEntries(dest.searchParams),{chain:'137',from:'one-touch',ref:who,sig:signature});
+    await assert.rejects(polygonSignup(e,{...invite,signature:'0xffff'},lookup),/invite/);
+    await assert.rejects(polygonSignup(e,{...invite,chainId:677},lookup),/network/);
+    await assert.rejects(polygonSignup(e,invite,async()=>Response.json({ref:who,chainId:677,registry:bot.registry,signature})),/invite/);
+  }
+});
+test('Missing Polygon setup does not invalidate a referral or allow a signup redirect',async()=>{
+  const invite=referral(e,ref,origin,137);
+  for(const [status,error,expected] of [[409,'polygon_unconfigured',/setup/],[409,'root_setup',/setup/],
+    [409,'unissued',/invite/],[400,'invalid_ref',/invite/],[503,'unissued',/unavailable/],[409,'unknown',/unavailable/]]){
+    await assert.rejects(polygonSignup(e,invite,async()=>Response.json({error},{status})),expected);
+  }
+  await assert.rejects(polygonSignup(e,invite,async()=>new Response('Error',{status:502})),/unavailable/);
+});
+test('Polygon stale, unconnected and mixed-network requests cannot start a payment',async()=>{
+  const {api,state,env,store}=fixture(example);
+  state.offline=true;assert.equal((await api()).error,'polygon');state.offline=false;
+  assert.equal((await api('review','120',{sale:bot.sale})).error,'changed');
+  state.level=1;assert.equal((await api()).error,'member');state.level=0;
+  state.issuer=bot.sale;assert.equal((await api()).error,'closed');delete state.issuer;
+  state.open=false;assert.equal((await api()).error,'closed');state.open=true;
+  env.POLYGON_MEMBERSHIP=bot.registry;assert.equal((await api()).error,'closed');
+  assert.equal(store.size,0);
+});
+test('POL one-touch verifies the native USDC order, backing and both buyer receipts before completion',async()=>{
+  const {api,state,mine}=fixture(example);
+  assert.equal((await api()).balance,plan.amount);
+  assert.equal((await api('next')).step,'join');
+  mine('join');state.enabled=false;
+  assert.equal((await api('next')).error,'paused');
+  state.enabled=true;
+  assert.equal((await api('next')).step,'approve');mine('approve');
+  assert.equal(state.last.tx.to,polygon.stable);
+  assert.equal((await api('next')).step,'subscribe');mine('subscribe');
+  const receipt=state.last.receipt,full=receipt.logs;
+  receipt.logs=full.filter(l=>l.address!==example.gsAGR);
+  assert.equal((await api('next')).error,'evidence');
+  receipt.logs=full;
+  assert.deepEqual(await api(),{completed:true,sale:example.sale,hash:state.last.tx.hash,amount:plan.amount,usdr:'108000000',gsAgr:'20000000000'});
   assert.equal((await api('next')).error,'member');
 });

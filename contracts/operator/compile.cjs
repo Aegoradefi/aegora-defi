@@ -12,6 +12,13 @@ function compile(polygon = false, usdr = false) {
   } : entries;
   return compileEntries(selected);
 }
+function compilePolygonReceipts() {
+  return compileEntries({
+    PolygonReceiptILO:'contracts/polygon/PolygonReceiptILO.sol',
+    PolygonIssuedAsset:'contracts/polygon/PolygonReceiptILO.sol',
+    ILOGsAGR:'contracts/ILOGsAGR.sol'
+  });
+}
 function compileMembership() {
   return compileEntries({ILOMembership:'contracts/ILOMembership.sol'});
 }
@@ -31,11 +38,12 @@ function compileEntries(selected) {
 }
 if (require.main === module) {
   const flags=process.argv.slice(2);
-  if (flags.length && (flags.length!==1 || !['--polygon-membership','--usdr','--polygon'].includes(flags[0])))
+  if (flags.length && (flags.length!==1 || !['--polygon-receipts','--polygon-membership','--usdr','--polygon'].includes(flags[0])))
     throw Error('Unexpected compiler option');
-  if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
+  if (process.argv.includes('--polygon-receipts')) process.stdout.write(JSON.stringify(compilePolygonReceipts())+'\n');
+  else if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
   else if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
   else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
 }
-module.exports={compile,compileMembership};
+module.exports={compile,compileMembership,compilePolygonReceipts};

@@ -1,21 +1,22 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 import sales from '../closed-beta/ilo-config.json' with {type:'json'};
 import {USDT} from '../closed-beta/bot.mjs';
-import {registry,finalizedTx,transactionAtNonce} from '../contracts/operator/membership-gas.mjs';
+import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute} from './referrals.mjs';
-import {orders,route,outputs,readAmount} from '../site/one-touch/flow.mjs';
+import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
+import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const fail=(error,status=409)=>reply({error},status);
-const {transaction,verify,orderId}=orders(ethers);
+
 const abi=new ethers.Interface([
   'function members(address) view returns(uint256,address)','function validInvite(address,bytes) view returns(bool)',
   'function allowance(address,address) view returns(uint256)','function balanceOf(address) view returns(uint256)',
   'function contributed(address) view returns(uint256)','function usedOrder(address,bytes32) view returns(bool)',
-  ...['rootReferrer','referralRegistry','paymentToken','subscriptionUSDR','settlement','agr','sale','usdr'].map(x=>'function '+x+'() view returns(address)'),
-  ...['MIN_PER_CALL','MAX_PER_ADDRESS','HARD_CAP','totalRaised','startsAt','endsAt','gsAgrPerLot','usdtPerLot','decimals'].map(x=>'function '+x+'() view returns(uint256)'),
+  ...['issuer','gsAGR','rootReferrer','referralRegistry','paymentToken','subscriptionUSDR','settlement','agr','sale','usdr'].map(x=>'function '+x+'() view returns(address)'),
+  ...['usdcPerLot','receiptVersion','MIN_PER_CALL','MAX_PER_ADDRESS','HARD_CAP','totalRaised','startsAt','endsAt','gsAgrPerLot','usdtPerLot','decimals'].map(x=>'function '+x+'() view returns(uint256)'),
   ...['subscriptionReady','regularOpen','finalized','paused'].map(x=>'function '+x+'() view returns(bool)')
 ]);
 const reader=(query,block)=>async(to,name,...args)=>{
@@ -48,13 +49,13 @@ async function existingPolygon(env,owner,query){
 // JSON-RPC batches may be returned out of order. Never infer asset identity
 // from response position or fall back to a different block.
 async function snapshot(query,block,reads){
-  if(query!==rpc){
+  if(query!==rpc && query!==polygonRPC){
     const call=reader(query,block);
     return Promise.all(reads.map(async args=>(await call(...args))[0]));
   }
   const batch=reads.map(([to,name,...args],id)=>({jsonrpc:'2.0',id,method:'eth_call',
     params:[{to,data:abi.encodeFunctionData(name,args)},block.number]}));
-  const response=await fetch('https://rpc.botchain.ai',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch(query===polygonRPC?'https://polygon-bor-rpc.publicnode.com':'https://rpc.botchain.ai',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(batch),signal:AbortSignal.timeout(10000)});
   if(!response.ok)throw Error('rpc');
   const results=await response.json();
@@ -66,16 +67,23 @@ async function snapshot(query,block,reads){
     return abi.decodeFunctionResult(name,item.result)[0];
   });
 }
-async function inspect(query,block,p){
-  const {sale,stable,settlement,agrToken,usdrToken}=route;
-  if(sale!==sales['bot-usdt'].sale || stable!==USDT || registry!==route.registry)return null;
+async function inspect(query,block,p,route,orderId){
+  const {sale,stable,settlement,agrToken,usdrToken,registry,gsAGR}=route;
+  const pol=route.chainId===137;
+  if(!pol && (sale!==sales['bot-usdt'].sale || stable!==USDT || registry!==botRegistry))return null;
   const tests=[
-    [sale,'referralRegistry',registry],[sale,'settlement',settlement],[sale,'paymentToken',stable],
-    [sale,'subscriptionUSDR',usdrToken],[settlement,'sale',sale],[settlement,'agr',agrToken],
-    [settlement,'usdr',usdrToken],[stable,'decimals',6n],[usdrToken,'decimals',6n],[agrToken,'decimals',9n],
-    [sale,'subscriptionReady',true],[sale,'regularOpen',false],[sale,'finalized',false],
-    [sale,'gsAgrPerLot',4000000000n],[sale,'usdtPerLot',24000000n],
-    [agrToken,'paused',false]
+    [sale,'referralRegistry',registry],[sale,'paymentToken',stable],[sale,'agr',agrToken],
+    [stable,'decimals',6n],[usdrToken,'decimals',6n],[agrToken,'decimals',9n],
+    [sale,'subscriptionReady',true],[sale,'finalized',false],[sale,'gsAgrPerLot',4000000000n],
+    ...(pol?[
+      [registry,'rootReferrer',rootReferrer],[sale,'receiptVersion',1n],[sale,'usdcPerLot',24000000n],
+      [sale,'usdr',usdrToken],[sale,'gsAGR',gsAGR],[gsAGR,'issuer',sale],[gsAGR,'agr',agrToken],
+      [gsAGR,'decimals',9n],[usdrToken,'issuer',sale],[agrToken,'issuer',sale]
+    ]:[
+      [sale,'settlement',settlement],[sale,'subscriptionUSDR',usdrToken],[settlement,'sale',sale],
+      [settlement,'agr',agrToken],[settlement,'usdr',usdrToken],[sale,'regularOpen',false],
+      [sale,'usdtPerLot',24000000n],[agrToken,'paused',false]
+    ])
   ];
   const values=await snapshot(query,block,[
     ...tests.map(([to,name])=>[to,name]),
@@ -85,12 +93,13 @@ async function inspect(query,block,p){
   ]);
   if(tests.some(([,,expected],i)=>expected!==values[i]))return null;
   const [start,end,min,limit,cap,raised,prior,balance,allowance,used]=values.slice(tests.length);
+  if(pol && (!start || cap!==BigInt(route.cap) || min!==100000000n || limit!==50000000000n))return null;
   const now=BigInt(block.timestamp),max=limit-prior<cap-raised?limit-prior:cap-raised;
   if(now<start || now>=end || used || prior!==BigInt(p.order) || min>max)return null;
   return {min:String(min),max:String(max),balance:String(balance),allowance:String(allowance)};
 }
 
-export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,canPay=()=>false){
+export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,canPay=()=>false,polRelease=polygonRoute){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
   const raw=await req.text();
@@ -104,10 +113,20 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
   const session=await readSession(req,env);
   if(!session?.ownerKey || !session.oneTouchRef || session.oneTouchRef!==input.ref || session.address!==input.owner ||
     session.address===input.ref || !['137','677'].includes(session.chainId) || Number(session.chainId)!==input.chainId)return fail('signin',403);
-  if(session.chainId!=='677')return fail('polygon');
+  const isPol=session.chainId==='137';
+  const route=isPol?polRelease:botRoute;
+  if(!route)return fail('polygon');
+  if((isPol || input.sale!=null) && input.sale!==route.sale)return fail('changed');
+  const {registry,chainId}=route,query=isPol?polygon:bot;
+  const {transaction,verify,orderId}=orders(ethers,route);
+  const response=body=>reply(isPol?{...body,sale:route.sale}:body);
+  const networkRef={registry,chainId};
   const owner=session.address,ref=session.oneTouchRef;
   try{
-    const stub=env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName('one-touch:ilo:v1:'+owner));
+    if(isPol && (chainId!==137 || registry!==polygonInfo.registry || route.stable!==polygonInfo.stable ||
+      route.settlement!==route.sale || (await deployment(env))?.address!==registry))return fail('closed');
+    const prefix=isPol?'one-touch:ilo:137:v1:':'one-touch:ilo:v1:';
+    const stub=env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName(prefix+owner));
     const url='https://internal/one-touch';
     const stored=await stub.fetch(url);
     if(!stored.ok)throw Error('store');
@@ -121,15 +140,15 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(p && (p.owner!==owner || p.sale!==route.sale))return fail('original');
     if(p?.completed)return fail('member');
 
-    const block=await finalized(bot),call=reader(bot,block);
-    const network={send:bot};
+    const block=await finalized(query,BigInt(chainId)),call=reader(query,block);
+    const network={send:query};
     // A rejected wallet prompt must not permanently bind a nonmember.
     // Keep a short review lease, then allow a fresh signed referral only
     // before any join, with no broadcast pending for the reserved nonce.
     let priorVersion;
     if(p && p.ref!==ref){
       if(p.joined || (p.slot && (p.slot.step!=='join' || Date.now()<p.slot.until ||
-         BigInt(await bot('eth_getTransactionCount',[owner,'pending']))!==BigInt(p.slot.nonce))))return fail('original');
+         BigInt(await query('eth_getTransactionCount',[owner,'pending']))!==BigInt(p.slot.nonce))))return fail('original');
       priorVersion=p.version;
       p=null;
     }
@@ -145,33 +164,34 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
           await save({...p,slot:null});
           return fail('recheck');
         }
-        const {receipt,tx:confirmed}=await finalizedTx(network,677,tx.hash);
+        const {receipt,tx:confirmed}=await finalizedTx(network,chainId,tx.hash);
         if(ethers.getAddress(confirmed.from)!==owner || BigInt(confirmed.nonce)!==BigInt(nonce) ||
           !verify(p,step,receipt.logs))return fail('evidence');
         // Historical unpaid charges are waived. Still verify the original action and its delivery logs.
         await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:tx.hash});
-        if(p.completed)return reply({completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount))});
+        if(p.completed)return response({completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount),route)});
       }
     }
-    const [[level,parent],other]=await Promise.all([call(registry,'members',owner),existingPolygon(env,owner,polygon)]);
+    const [[level,parent],other]=await Promise.all([call(registry,'members',owner),
+      isPol?finalized(bot).then(async b=>(await reader(bot,b)(botRegistry,'members',owner))[0]>0n):existingPolygon(env,owner,polygon)]);
     if(other || (level && !p?.joined))return fail('member');
     if(p?.joined && (!level || parent!==ref))return fail('evidence');
     if(!p?.joined){
-      const issued=await enrollmentInvite(env,ref,'issued');
+      const issued=await enrollmentInvite(env,ref,'issued',networkRef);
       const signature=issued ||
-        (ref===rootReferrer && await enrollmentInvite(env,ref,'default'));
+        (ref===rootReferrer && await enrollmentInvite(env,ref,'default',networkRef));
       if(!signature || (input.signature && signature.toLowerCase()!==input.signature.toLowerCase()) ||
         (p && p.signature!==signature) || !(await call(registry,'validInvite',ref,signature))[0])return fail('invite');
       p??={owner,ref,signature,version:priorVersion,kind:issued?'issued':'default',sale:route.sale,order:'0',joined:false};
     }
-    const view=await inspect(bot,block,p);
+    const view=await inspect(query,block,p,route,orderId);
     if(!view)return fail('closed');
-    const pending=await bot('eth_getTransactionCount',[owner,'pending']);
+    const pending=await query('eth_getTransactionCount',[owner,'pending']);
     if(p.slot && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
-    if(!amount)return reply({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
+    if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
     if(p.joined && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
-    if(!canPay())return fail('paused');
+    if(!canPay(chainId))return fail('paused');
     const allowed=BigInt(view.allowance);
     const step=!p.joined?'join':allowed>=amount?'subscribe':allowed?'reset':'approve';
     if(p.slot && p.slot.step!==step)return fail('changed');
@@ -180,7 +200,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
       // registration. This also guards against conflicting cross-chain orders.
       const url=new URL('/api/referrals/join-cost',session.origin);
       const request=new Request(url,{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/json'},
-        body:JSON.stringify({ref,kind:p.kind,who:owner,inviteHash:ethers.keccak256(p.signature)})});
+        body:JSON.stringify({ref,kind:p.kind,who:owner,chainId,registry,inviteHash:ethers.keccak256(p.signature)})});
       const result=await referralsRoute(request,env,async()=>session,null,bot,polygon);
       if(!result.ok)return fail('parent');
       const {gas,gasPrice,balance}=await result.json();
@@ -189,7 +209,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
     if(!p.slot || p.amount!==String(amount))await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,until:Date.now()+120000}});
-    return reply({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
+    return response({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
   }catch(err){
     return err.message==='changed'?fail('changed'):fail('unavailable',503);
   }

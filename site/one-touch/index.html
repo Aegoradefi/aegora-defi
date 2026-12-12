@@ -18,41 +18,41 @@
 <header><nav><a class="logo" href="/" aria-label="Aegora 홈"><img src="/introduction/aegora-wordmark.webp" width="1536" height="512" alt="aegora"></a>
 <a href="/membership/">회원 가입</a><a href="/whitepapers/terms/">참여 약관</a></nav></header>
 <main>
-<div class="hero"><span>신규 회원 전용</span><h1>원터치 참여</h1><p>추천 가입부터 ILO 참여까지 한 화면에서 진행하세요.</p></div>
+<div class="hero"><span>신규 회원 전용</span><h1>원터치 참여</h1><p id="intro">Polygon에서 추천인을 확인하고 회원 가입을 진행하세요.</p></div>
 <div class="tabs" role="tablist" aria-label="참여 방식">
-<button role="tab" id="tab-ilo" aria-controls="ilo" aria-selected="true">ILO</button>
+<button role="tab" id="tab-ilo" aria-controls="ilo" aria-selected="true">가입 · ILO</button>
 <button role="tab" id="tab-staking" aria-controls="staking" tabindex="-1" aria-selected="false">스테이킹 <small>준비 중</small></button>
 </div>
 <section id="ilo" role="tabpanel" aria-labelledby="tab-ilo">
-<ol id="steps"><li aria-current="step">추천인 확인</li><li>금액 선택</li><li>참여 완료</li></ol>
+<ol id="steps"><li aria-current="step">추천인 확인</li><li>지갑 연결</li><li>가입 확인</li></ol>
 <div class="card">
 <form id="signup">
+<p class="line">참여 네트워크</p>
+<div class="networks" role="group" aria-label="참여 네트워크">
+<button type="button" id="pol" aria-pressed="true"><i>∞</i>POL <small id="pol-kind">회원 가입</small></button>
+<button type="button" id="bot" aria-pressed="false"><i>B</i>BOT <small>USDT ILO</small></button>
+</div>
 <h2>추천인 코드</h2>
 <label for="ref">추천인의 지갑 주소 또는 초대 링크를 입력하세요.</label>
 <div class="field"><input id="ref" name="ref" placeholder="0x… 또는 초대 링크" type="text" required maxlength="17000" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="paste">붙여넣기</button></div>
-<p class="line">참여 네트워크</p>
-<div class="networks" role="group" aria-label="참여 네트워크">
-<button type="button" id="bot" aria-pressed="true"><i>B</i>BOT <small>USDT</small></button>
-<button type="button" id="pol" aria-pressed="false"><i>∞</i>POL <small>준비 중</small></button>
-</div>
-<p id="pol-note" class="hint" hidden>Polygon의 USDC ILO 계약은 아직 연결되지 않았습니다. POL 초대 링크는 BOT에서 사용할 수 없습니다.</p>
-<p id="sign-note" class="hint">BOT 공식 달러 시세 확인 전까지 신규 결제는 중단됩니다. 지갑과 기존 거래 상태는 확인할 수 있습니다.</p>
-<button class="primary" id="sign">확인하고 지갑 서명</button>
+<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>네이티브 USDC 납입은 준비 중입니다. 가입 시 네트워크 가스비와 0.50달러에 해당하는 POL을 함께 결제합니다.</p><p>지금 가입하면 신규 회원 전용 원터치 ILO 대상에서 제외됩니다.</p></div>
+<p id="sign-note" class="hint" hidden>BOT 공식 달러 시세 확인 전까지 신규 결제는 중단됩니다. 지갑과 기존 거래 상태는 확인할 수 있습니다.</p>
+<button class="primary" id="sign" disabled>추천인 확인 후 POL 가입으로 이동</button>
 </form>
-<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 대시보드에서 참여 내역을 확인할 수 있습니다.</p></div>
+<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 대시보드에서 이용 가능한 참여 방식을 확인해 주세요.</p></div>
 <form id="participate" hidden>
 <div class="between"><h2>ILO 참여 금액</h2><span id="wallet"></span></div>
 <p id="limits"></p>
-<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="decimal" placeholder="직접 입력" maxlength="22" autocomplete="off" required><b>USDT</b></div>
+<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="decimal" placeholder="직접 입력" maxlength="22" autocomplete="off" required><b id="stable-symbol">USDT</b></div>
 <div id="choices"><button type="button">100</button><button type="button">120</button><button type="button">300</button><button type="button">500</button></div>
 <div class="summary">
 <h3 id="delivery">지갑으로 받을 예상 수량</h3>
-<dl><dt>USDR</dt><dd id="usdr">—</dd><dt>AGR</dt><dd id="agr">—</dd></dl>
-<p>USDR과 AGR은 모두 지갑에 지급됩니다. 자동 스테이킹은 진행하지 않습니다.</p>
+<dl><dt>USDR</dt><dd id="usdr">—</dd><dt id="reward-symbol">AGR</dt><dd id="agr">—</dd></dl>
+<p id="reward-terms">USDR과 AGR은 모두 지갑에 지급됩니다. 자동 스테이킹은 진행하지 않습니다.</p>
 </div>
 <div id="confirm">
 <p id="details"></p>
-<p class="hint">유료 거래마다 0.50달러에 해당하는 기본 코인과 네트워크 가스비를 함께 결제합니다. BOT는 공식 달러 시세를 확인할 때까지 새 결제를 받지 않습니다.</p>
+<p class="hint">가입, 필요 시 <span id="approval-symbol">USDT</span> 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 유료 거래마다 0.50달러에 해당하는 기본 코인과 네트워크 가스비를 함께 결제합니다.</p>
 <p>지갑에서 각 거래를 확인해 주세요. 중단해도 이미 완료된 가입과 승인은 유지됩니다.</p>
 <label class="accept"><input id="agree" type="checkbox" required><span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>과 아고라 수수료를 확인했습니다.</span></label>
 <button class="primary" id="go" disabled>금액 확인 후 ILO 참여</button>
@@ -67,7 +67,7 @@
 <section id="staking" class="card" role="tabpanel" aria-labelledby="tab-staking" hidden>
 <span class="tag">준비 중</span><h2>AGR 스테이킹</h2>
 <p>스테이킹에는 AGR을 사용합니다. USDR은 지갑에 남습니다.</p>
-<button id="return" class="primary">ILO 참여로 돌아가기</button>
+<button id="return" class="primary">가입 · ILO로 돌아가기</button>
 </section>
 <noscript>JavaScript를 사용할 수 있는 TokenPocket 브라우저에서 열어 주세요.</noscript>
 </main></body></html>
