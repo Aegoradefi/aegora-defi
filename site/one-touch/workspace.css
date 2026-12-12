@@ -3,18 +3,15 @@
   --ot-pad:clamp(17px,4vw,30px);
 }
 #one-touch-panel [hidden]{display:none!important}
-#one-touch-panel :is(h2,h3,p,ol){margin:0}
+#one-touch-panel :is(h2,h3,p){margin:0}
 #one-touch-panel h2{font-size:1.18rem;letter-spacing:-.04em}
 #one-touch-panel h3{font-size:.92rem;color:var(--blue-ink)}
 #one-touch-panel :is(p,label){font-size:.92rem;color:var(--slate);line-height:1.65}
 #one-touch-panel :is(button,a){font:inherit;font-weight:650;cursor:pointer;text-align:center;line-height:1.35;letter-spacing:-.02em}
-#one-touch-panel :is(button,input,a):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+#one-touch-panel :is(button,input,a,summary):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 #one-touch-panel button{min-height:44px;border:0;background:transparent;color:var(--blue-ink);padding:8px;border-radius:11px}
 #one-touch-panel button:disabled{cursor:wait;opacity:.6}
-#one-touch-panel :is(.ot-switch,.ot-values,.ot-net){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#one-touch-panel .ot-switch{border:1px solid var(--border);background:var(--surface-soft);padding:5px;border-radius:16px;margin-bottom:15px}
-#one-touch-panel .ot-switch button{color:var(--slate);font-size:.95rem}
-#one-touch-panel .ot-switch [aria-pressed=true]{background:white;color:var(--blue-ink);box-shadow:0 2px 6px #251d5315}
+#one-touch-panel :is(.ot-values,.ot-net){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #one-touch-panel .ot-card {display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:15px;background:var(--surface);border:1px solid var(--border);padding:var(--ot-pad);border-radius:21px;box-shadow:0 12px 38px #15104606;overflow:hidden}
 #one-touch-panel .ot-wallet{display:flex;align-items:center;flex-wrap:wrap;gap:10px;background:var(--hero-bg);color:white;margin:calc(-1 * var(--ot-pad)) calc(-1 * var(--ot-pad)) 6px;padding:19px var(--ot-pad);font-weight:650;font-size:.94rem;font-variant-numeric:tabular-nums}
 .ot-dot{width:8px;height:8px;background:#68e2bb;border-radius:50%;box-shadow:0 0 0 4px #68e2bb20}
@@ -40,19 +37,18 @@
 #one-touch-panel :is(a,button).ot-secondary{background:var(--blue-soft);color:var(--blue-ink)}
 #one-touch-panel .ot-default{justify-self:start;padding:0;margin:-10px 0;color:var(--blue-ink);font-size:.88rem;text-decoration:underline;text-underline-offset:4px}
 #one-touch-panel .ot-error{color:var(--error-ink)}
-#one-touch-panel .ot-progress{display:flex;list-style:none;justify-content:space-between;counter-reset:steps;padding:0 0 18px;border-bottom:1px solid var(--border);gap:8px}
-.ot-progress li{display:flex;align-items:center;gap:6px;font-size:.84rem;line-height:1.25;font-weight:600;counter-increment:steps;color:var(--slate)}
-.ot-progress li:before{content:counter(steps);flex-shrink:0;display:grid;place-items:center;width:23px;height:23px;border-radius:50%;font-size:.78rem;background:var(--surface-soft)}
-.ot-progress [aria-current]{color:var(--blue-ink)}
-.ot-progress [aria-current]:before{background:var(--blue);color:white}
+#one-touch-panel .ot-share{margin-top:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px}
+.ot-share summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:14px var(--ot-pad);font-size:.94rem;font-weight:650;color:var(--blue-ink)}
+.ot-share summary::-webkit-details-marker{display:none}
+.ot-share summary::after{content:"";width:8px;height:8px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 3px 0 0}
+.ot-share[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.ot-share-body{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:4px var(--ot-pad) var(--ot-pad)}
 .ot-invite{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:center;border-top:1px solid var(--border);padding-top:18px}
 .ot-invite bdi{font-size:.83rem;color:var(--slate);overflow-wrap:anywhere}
 .ot-invite canvas{max-width:168px;width:100%;margin:auto;image-rendering:pixelated}
 .ot-invite input{width:100%;border:1px solid var(--border);border-radius:10px;font-size:1rem;padding:12px;color:var(--slate)}
 #one-touch-panel button[data-ot=waiting]{cursor:default;opacity:1;color:var(--slate)}
 @media(max-width:490px){
-  .ot-progress li{flex:1;flex-direction:column;text-align:center;font-size:.78rem}
   #one-touch-panel .ot-wallet{font-size:.85rem}
-  #one-touch-panel .ot-switch button{font-size:.88rem}
   #one-touch-panel .ot-card{gap:13px}
 }

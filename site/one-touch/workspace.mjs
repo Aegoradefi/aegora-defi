@@ -1,16 +1,12 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {referral,readAmount,outputs,route,saveQuote} from './flow.mjs';
+import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
 import {polygon,polygonRoute} from './polygon.mjs';
 
 const names={137:'POL',677:'BOT',56:'BNB'};
 const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
-const botHold='BOT 공식 달러 시세를 확인할 때까지 신규 결제는 보류됩니다.';
-// The current release has no verified BOT/USD quote. Only an explicitly
-// enabled checkout can open a new BOT payment path from the dashboard.
-const botPaused=()=>window.AegoraCheckout?.paused?.(677)!==false;
 export function memberRoute(status,owner,id,release=polygonRoute){
   if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
@@ -54,11 +50,7 @@ export async function mount(panel){
   const live=()=>panel.isConnected && owner===wallet.address && id===Number(wallet.chainId);
   const el=key=>panel.querySelector('[data-ot="'+key+'"]');
   panel.innerHTML=`
-    <div class="ot-switch" role="group" aria-label="참여 방식">
-      <button type="button" data-ot="member" aria-pressed="true">내 지갑</button>
-      <button type="button" data-ot="signup" aria-pressed="false">신규 지갑 가입</button>
-    </div>
-    <div data-ot="current" class="ot-card">
+    <div class="ot-card">
       <div class="ot-wallet"><span class="ot-dot"></span><span data-ot="wallet"></span>
         <span data-ot="state" role="status">회원 확인 중</span></div>
       <button type="button" class="ot-secondary" data-ot="retry" hidden>다시 확인</button>
@@ -76,31 +68,31 @@ export async function mount(panel){
         <button type="button" class="ot-secondary" data-ot="waiting" disabled hidden>원터치 ILO 준비 중</button>
       </div>
     </div>
-    <div data-ot="new" class="ot-card" hidden>
-      <ol class="ot-progress"><li aria-current="step">추천인 확인</li><li>지갑 연결</li><li>가입 확인</li></ol>
-      <h2>신규 지갑 가입</h2>
-      <p>이미 가입한 지갑은 다시 가입할 수 없습니다. 새 지갑에서 초대 링크를 여세요.</p>
-      <div class="ot-net" role="group" aria-label="참여 네트워크">
-        <button type="button" data-ot="pol" aria-pressed="true">POL</button>
-        <button type="button" data-ot="bot" aria-pressed="false">BOT</button>
-      </div>
-      <p data-ot="network-note"></p>
-      <div class="ot-fields" data-ot="fields">
-        <label for="ot-ref">추천인 주소 또는 초대 링크</label>
-        <div class="ot-input ot-code"><input id="ot-ref" data-ot="ref" placeholder="0x…" maxlength="17000" autocomplete="off" spellcheck="false"></div>
-        <button type="button" class="ot-default" data-ot="default">기본 추천인 사용</button>
-        <p class="ot-error" role="status" data-ot="notice" hidden></p>
-        <button type="button" class="ot-primary" data-ot="verify">추천인 확인</button>
-        <div class="ot-invite" data-ot="link" hidden>
-          <h3>추천인 확인 완료</h3>
-          <bdi data-ot="verified"></bdi>
-          <canvas data-ot="qr" role="img" aria-label="원터치 가입 QR 코드"></canvas>
-          <input readonly data-ot="url" aria-label="원터치 가입 링크">
-          <button type="button" class="ot-primary" data-ot="copy">링크 복사</button>
-          <a class="ot-secondary" data-ot="open">새 지갑으로 계속하기</a>
+    <details data-ot="share" class="ot-share" hidden>
+      <summary>초대 링크와 QR 코드</summary>
+      <div class="ot-share-body">
+        <div class="ot-net" role="group" aria-label="참여 네트워크">
+          <button type="button" data-ot="pol" aria-pressed="true">POL</button>
+          <button type="button" data-ot="bot" aria-pressed="false">BOT</button>
+        </div>
+        <p data-ot="network-note"></p>
+        <div class="ot-fields" data-ot="fields">
+          <label for="ot-ref">추천인 주소 또는 초대 링크</label>
+          <div class="ot-input ot-code"><input id="ot-ref" data-ot="ref" placeholder="0x…" maxlength="17000" autocomplete="off" spellcheck="false"></div>
+          <button type="button" class="ot-default" data-ot="default">기본 추천인 사용</button>
+          <p class="ot-error" role="status" data-ot="notice" hidden></p>
+          <button type="button" class="ot-primary" data-ot="verify">추천인 확인</button>
+          <div class="ot-invite" data-ot="link" hidden>
+            <h3>추천인 확인 완료</h3>
+            <bdi data-ot="verified"></bdi>
+            <canvas data-ot="qr" role="img" aria-label="원터치 가입 QR 코드"></canvas>
+            <input readonly data-ot="url" aria-label="원터치 가입 링크">
+            <button type="button" class="ot-primary" data-ot="copy">링크 복사</button>
+            <a class="ot-secondary" data-ot="open">초대 링크 열기</a>
+          </div>
         </div>
       </div>
-    </div>`;
+    </details>`;
   let network=137,lookup=0;
   function clear(){
     lookup++;el('notice').hidden=el('link').hidden=true;
@@ -108,8 +100,6 @@ export async function mount(panel){
     el('verify').textContent=text('추천인 확인');
     el('open').removeAttribute('href');el('url').value='';
     el('copy').textContent=text('링크 복사');
-    el('new').querySelector('li').setAttribute('aria-current','step');
-    el('new').querySelector('li:nth-child(2)').removeAttribute('aria-current');
   }
   function choose(next){
     network=next;clear();
@@ -121,17 +111,12 @@ export async function mount(panel){
       'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
       '가입과 납입은 지갑에서 각각 승인합니다.');
   }
-  function switchMode(signup){
-    clear();el('current').hidden=signup;el('new').hidden=!signup;
-    el('member').setAttribute('aria-pressed',String(!signup));
-    el('signup').setAttribute('aria-pressed',String(signup));
-  }
-  el('signup').onclick=()=>switchMode(true);el('member').onclick=()=>switchMode(false);
   el('pol').onclick=()=>choose(137);el('bot').onclick=()=>choose(677);
   el('default').onclick=()=>{clear();el('ref').value=polygon.root;};
   el('ref').oninput=clear;
   el('ref').onkeydown=event=>{if(event.key==='Enter' && !el('verify').hidden)el('verify').click();};
   choose(network);
+  el('share').ontoggle=()=>{if(!el('share').open)clear();};
   el('verify').onclick=async()=>{
     if(network===677 && botPaused())return;
     clear();const ticket=lookup;
@@ -144,10 +129,8 @@ export async function mount(panel){
       if(result.url.length<=1000 && window.AegoraInviteQR){
         try{window.AegoraInviteQR.draw(el('qr'),result.url);el('qr').hidden=false;}catch{}
       }
-      el('new').querySelector('li').removeAttribute('aria-current');
-      el('new').querySelector('li:nth-child(2)').setAttribute('aria-current','step');
       el('verify').hidden=true;el('link').hidden=false;
-      el('link').scrollIntoView({block:'nearest'});
+      if(el('share').open)el('link').scrollIntoView({block:'nearest'});
     }catch(err){
       if(!live()||ticket!==lookup)return;
       clear();el('notice').hidden=false;
@@ -165,12 +148,10 @@ export async function mount(panel){
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
   try{
-    const res=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
-      signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:'{}'});
-    if(!res.ok)throw Error('session');
-    const current=memberRoute(await res.json(),owner,id);
+    const current=memberRoute(await participationStatus(wallet,id),owner,id);
     if(!live())return;
-    el('state').textContent=text('기존 회원');
+    el('state').textContent=text('지갑 확인 완료');
+    el('share').hidden=false;
     el('asset').textContent=current.network+' · '+symbol(id);
     el('unit').textContent=symbol(id);
     el('reward-name').textContent=id===137?'gsAGR':'AGR';

@@ -1,5 +1,5 @@
-import {polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
-import {orders,outputs,readAmount,referral,route,takeQuote} from './flow.mjs';
+import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
+import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
@@ -30,7 +30,8 @@ const messages={
   evidence:'거래와 지급 내역을 대조하지 못했습니다. 다시 보내지 말고 지갑 거래 내역을 확인하세요.',
   unavailable:'계약 조회가 지연되고 있습니다. 잠시 뒤 같은 지갑으로 다시 확인하세요.'
 };
-let selected=137,current,busy=false,receipt;
+let selected=137,current,busy=false,receipt,needsReferral;
+const matchesWallet=state=>state && state.address===wallet.address && state.chainId===String(selected) && wallet.chainId===BigInt(selected);
 function status(message='',problem=false){
   $('status').hidden=!message;$('status').textContent=message;$('status').classList.toggle('problem',problem);
 }
@@ -62,18 +63,23 @@ function network(chain){
   selected=chain;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
-  $('pol-kind').textContent=polygonRoute?'USDC ILO':'회원 가입';
-  $('intro').textContent=signup?'Polygon에서 추천인을 확인하고 회원 가입을 진행하세요.':'추천 가입부터 ILO 참여까지 한 화면에서 진행하세요.';
-  $('steps').children[1].textContent=signup?'지갑 연결':'금액 선택';
-  $('steps').children[2].textContent=signup?'가입 확인':'참여 완료';
+  if(!matchesWallet(needsReferral))needsReferral=null;
+  const ask=!!needsReferral;
+  const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  $('availability').hidden=!notice;$('availability').textContent=notice;
+  $('ref-fields').hidden=!ask;
+  $('ref').disabled=busy || !ask;
+  $('default-ref').hidden=chain!==137;
   $('sign').disabled=busy;
-  $('sign').textContent=signup?'추천인 확인 후 POL 가입으로 이동':'확인하고 지갑 서명';
+  $('sign').textContent=!ask?'지갑 확인 후 계속하기':signup?'추천인 확인 후 POL 가입으로 이동':'추천인 확인 후 서명';
   $('pol-note').hidden=!signup;$('sign-note').hidden=signup;
+  if(!current){
+    $('steps').children[1].textContent=member?'금액 선택':ask?'추천인 확인':'참여 정보';
+    $('steps').children[2].textContent=signup?(ask?'가입 확인':'확인 완료'):'참여 완료';
+    progress(ask?2:1);
+  }
   if(member){
-    $('intro').textContent='재가입 없이 기존 추천인으로 ILO에 참여하세요.';
-    $('steps').children[0].textContent='회원 확인';
-    $('steps').children[1].textContent='금액 선택';
-    $('steps').children[2].textContent='참여 완료';
+    $('intro').textContent='등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();
@@ -82,33 +88,41 @@ function network(chain){
     'Polygon의 USDR과 gsAGR은 BOT 토큰과 별개입니다. gsAGR은 양도할 수 없으며 AGR로 교환할 때 5%가 소각됩니다. USDR 자동 상환은 지원하지 않습니다.':
     'USDR과 AGR은 모두 지갑에 지급됩니다. 자동 스테이킹은 진행하지 않습니다.';
 }
-$('bot').onclick=()=>network(677);$('pol').onclick=()=>network(137);
+function selectNetwork(id){
+  if(selected===id)return;
+  status();
+  // A manual switch cannot carry an invite or signature to a different chain.
+  const next=new URL(url);
+  if(receipt?.chainId!==id){
+    for(const key of ['ref','recommId','sig'])next.searchParams.delete(key);
+  }
+  $('ref').value=receipt?.chainId===id?receipt.ref:'';
+  next.searchParams.set('chain',String(id));
+  history.replaceState(null,'',next);
+  network(id);
+}
+$('bot').onclick=()=>selectNetwork(677);$('pol').onclick=()=>selectNetwork(137);
 function reset(){
-  current=null;receipt=null;
+  current=null;needsReferral=null;
   $('signup').hidden=member;$('member-entry').hidden=!member;
-  for(const id of ['participate','existing','back','dashboard'])$(id).hidden=true;
+  for(const id of ['participate','back','dashboard'])$(id).hidden=true;
   $('agree').checked=false;$('amount').value='';$('delivery').textContent='지갑으로 받을 예상 수량';
   $('confirm').hidden=false;showHash();status();progress(1);
   if(member)$('dashboard').hidden=false;
-  else $('member-link').hidden=false;
+  network(selected);
 }
 $('back').onclick=()=>{reset();wallet.forgetConnection();};
 $('paste').onclick=async()=>{
   try{$('ref').value=await navigator.clipboard.readText();$('ref').dispatchEvent(new Event('input'));}
   catch{$('ref').focus();status('입력칸을 길게 눌러 붙여넣어 주세요.');}
 };
-$('ref').oninput=()=>{
-  status();receipt=null;
-  try{network(referral(ethers,$('ref').value,location.origin,selected).chainId);}catch{}
-};
+$('ref').oninput=()=>{status();receipt=null;};
+$('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 network(preferredNetwork(url));
 if(member){
-  $('signup').hidden=$('join-step').hidden=$('member-link').hidden=true;
+  $('signup').hidden=$('join-step').hidden=true;
   $('member-entry').hidden=$('dashboard').hidden=false;
   $('account-link').href='/dashboard/';$('account-link').textContent='대시보드';
-  $('audience').textContent='기존 회원';
-  $('tab-ilo').textContent='원터치 ILO';
-  $('return').textContent='ILO로 돌아가기';
   $('dashboard').href='/dashboard/#one-touch';
   const valid=url.searchParams.getAll('chain').length===1 && url.searchParams.get('chain')==='137' &&
     !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
@@ -148,12 +162,15 @@ $('amount').oninput=$('agree').onchange=quote;
 for(const btn of $('choices').children)btn.onclick=()=>{$('amount').value=btn.textContent;quote();};
 function lock(on){
   busy=on;
-  for(const id of ['bot','pol','back','paste','ref','tab-ilo','tab-staking','agree'])$(id).disabled=on;
+  for(const id of ['bot','pol','back','paste','default-ref','tab-ilo','tab-staking','agree'])$(id).disabled=on;
   network(selected);quote();
 }
 function live(s){return current===s && wallet.address===s?.owner && wallet.chainId===BigInt(s.chainId) && selected===s.chainId;}
 function check(s){if(!live(s))throw Error('signin');}
-window.addEventListener('aegora:account',()=>{if(current && !live(current)){reset();status(messages.signin,true);}});
+window.addEventListener('aegora:account',()=>{
+  if(current && !live(current)){reset();status(messages.signin,true);}
+  else if(needsReferral && !matchesWallet(needsReferral))network(selected);
+});
 async function api(s,action){
   check(s);
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
@@ -187,7 +204,7 @@ function display(s,v){
     $('limits').textContent='참여가 완료되었습니다.';$('delivery').textContent='지갑 지급 확인';
     showOutputs(BigInt(v.amount));showHash(v.hash);status();return;
   }
-  s.view=v;s.signature=v.signature;progress(2);
+  s.view=v;s.signature=v.signature;$('steps').children[1].textContent='금액 선택';progress(2);
   $('back').hidden=false;
   $('limits').textContent='한도 '+fmt(v.min)+' – '+fmt(v.max)+' '+token()+' · 보유 '+fmt(v.balance)+' '+token();
   $('amount').value=v.amount?fmt(v.amount):draft;
@@ -242,13 +259,7 @@ async function run(s,action){
   }
 }
 function handle(error){
-  if(error.message==='member'){
-    $('signup').hidden=$('participate').hidden=true;
-    $('dashboard').hidden=$('existing').hidden=$('back').hidden=false;
-    $('dashboard').href='/dashboard/#one-touch';$('dashboard').textContent='기존 회원 원터치 ILO로 이동';
-    $('member-link').hidden=true;
-    status();return;
-  }
+  if(error.message==='member'){location.replace('/dashboard/#one-touch');return;}
   if(error.message==='signin'){reset();wallet.forgetConnection();}
   if(error.message==='참여 네트워크를 확인해 주세요.'){
     status('지갑 연결 상태를 확인 중입니다. 잠시 후 선택한 네트워크로 다시 연결해 주세요.',true);return;
@@ -273,21 +284,35 @@ $('signup').onsubmit=async ev=>{
   ev.preventDefault();if(busy || member)return;
   lock(true);let failure;
   try{
+    status('지갑과 가입 상태를 확인하고 있습니다.');
+    const id=selected;
+    await wallet.switchNetwork(BigInt(id));
+    const state=await participationStatus(wallet,id);
+    if(!matchesWallet(state))throw Error('signin');
+    // A link is only a suggestion for a wallet that still needs to join.
+    if(state.joined){needsReferral=null;location.replace('/dashboard/#one-touch');return;}
+    if(id===677 && botPaused()){status('지갑 확인을 마쳤습니다. 현재 BOT 결제는 보류 중입니다.');return;}
+    const confirmed=matchesWallet(needsReferral);
+    needsReferral=state;
+    if(!confirmed && !(receipt?.chainId===id && id===137 && !polygonRoute)){
+      status();return;
+    }
     let invite;
-    try{invite=receipt || referral(ethers,$('ref').value,location.origin,selected);}catch{throw Error('invalid_ref');}
+    try{invite=receipt?.chainId===id?receipt:referral(ethers,$('ref').value,location.origin,selected);}catch{throw Error('invalid_ref');}
     if(invite.chainId!==selected)throw Error('network');
     if(selected===137 && !polygonRoute){
       status('Polygon 추천인 등록을 확인하고 있습니다.');
       let next;
       try{next=await polygonSignup(ethers,invite);}
       catch(err){throw Error(['invite','setup'].includes(err.message)?err.message:'unavailable');}
+      if(!matchesWallet(state))throw Error('signin');
       location.assign(next);
       return;
     }
     if(!window.AegoraGasFees)throw Error('unavailable');
     status('TokenPocket에서 추천인과 연결 지갑을 확인하고 서명하세요.');
     await wallet.switchNetwork(BigInt(invite.chainId),invite.ref,invite.signature);
-    if(!wallet.address || wallet.chainId!==BigInt(invite.chainId))throw Error('signin');
+    if(!matchesWallet(state))throw Error('signin');
     current={...invite,owner:wallet.address,route:paymentNetwork(invite.chainId)};
     await run(current,'review');
   }catch(e){failure=e;}

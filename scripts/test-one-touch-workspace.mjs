@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {memberRoute,estimate,verifyInvite} from '../site/one-touch/workspace.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
-import {route as bot,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
+import {route as bot,participationStatus,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
 
 const origin='https://aegora-defi.com';
 const owner=ethers.Wallet.createRandom().address;
@@ -93,10 +93,75 @@ test('a member amount is consumed once and stays bound to the owner, chain and s
   }finally{delete globalThis.sessionStorage;}
 });
 
-test('public entry separates existing wallets from invited signup',async()=>{
+test('one-touch has one wallet entry, optional sharing and no member selector',async()=>{
   const html=await file('one-touch/index.html'),entry=await file('one-touch/entry.mjs');
-  assert.doesNotMatch(html+await file('membership/index.html'),/신규 회원 전용|신규 전용 원터치/);
-  assert.match(html,/id="member-link" href="\/dashboard\/#one-touch"/);
+  const panel=await file('one-touch/workspace.mjs');
+  assert.doesNotMatch(panel+html+await file('membership/index.html'),/신규 회원 전용|신규 전용 원터치|신규 지갑 가입|id="member-link"|ot-switch|data-ot="(?:member|signup)"/);
+  assert.match(panel,/<details data-ot="share"/);
+  assert.match(html,/id="ref-fields" hidden/);
+  assert.match(html,/id="ref"[^>]+disabled required/);
   assert.match(entry,/mode:'member',order:s.order/);
   assert.match(entry,/data.step==='join'/);
+});
+
+test('one-touch checks the signed wallet without passing invitation data to status',async()=>{
+  for(const id of [137,677])for(const joined of [true,false]){
+    const wallet={address:owner,chainId:BigInt(id)};
+    const value={...status,chainId:String(id),joined};
+    const result=await participationStatus(wallet,id,(path,options)=>{
+      assert.equal(path,'/api/referrals/status');
+      assert.equal(options.body,'{}');
+      assert.equal(options.cache,'no-store');
+      return Response.json(value);
+    });
+    assert.deepEqual(result,value);
+  }
+});
+
+test('failed lookups and changes to wallet or network cannot trigger signup',async()=>{
+  const wallet={address:owner,chainId:137n};
+  for(const change of [{joined:'false'},{joined:null},{address:polygon.root},{chainId:'677'}])
+    await assert.rejects(participationStatus(wallet,137,()=>Response.json({...status,...change})),/signin|unavailable/);
+  for(const code of [401,503])
+    await assert.rejects(participationStatus(wallet,137,()=>new Response(null,{status:code})),code===401?/signin/:/unavailable/);
+  for(const change of [{address:polygon.root},{chainId:677n}]){
+    const active={...wallet};
+    await assert.rejects(participationStatus(active,137,()=>{
+      Object.assign(active,change);
+      return Response.json({...status,joined:false});
+    }),/signin/);
+  }
+});
+
+test('an invitation cannot route a signed member to enrollment or open signup during an outage',async t=>{
+  const html=await file('one-touch/index.html');
+  const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
+    children:[],setAttribute(){},removeAttribute(){},classList:{toggle(){}}
+  }]));
+  elements.steps.children=[1,2,3].map(()=>({...elements.steps}));
+  const wallet={address:owner,chainId:137n,async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
+  const jumps=[];
+  const globals={
+    ethers,window:{AegoraAccount:wallet,addEventListener(){}},
+    document:{getElementById:id=>elements[id],querySelector:()=>({})},
+    location:{origin,href:origin+'/one-touch/?chain=137&ref='+polygon.root,replace:path=>jumps.push(path)},
+    fetch:async()=>new Response(null,{status:503})
+  };
+  for(const [key,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+    globalThis[key]=value;
+  }
+  await import('../site/one-touch/entry.mjs');
+  const submit=()=>elements.signup.onsubmit({preventDefault(){}});
+  await submit();
+  assert.equal(elements['ref-fields'].hidden,true);
+  assert.equal(elements.sign.disabled,false);
+  assert.deepEqual(jumps,[]);
+  const lookups=[];
+  globalThis.fetch=async path=>{lookups.push(path);return Response.json(status);};
+  await submit();
+  assert.deepEqual(lookups,['/api/referrals/status']);
+  assert.deepEqual(jumps,['/dashboard/#one-touch']);
+  assert.equal(elements['ref-fields'].hidden,true);
 });

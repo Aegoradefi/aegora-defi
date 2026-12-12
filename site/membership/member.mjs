@@ -35,6 +35,10 @@ if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
 const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
+if(polHandoff && !params.has('next')){
+  el('enter').href='/dashboard/#one-touch';
+  el('enter').textContent='원터치로 계속하기';
+}
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
 const sigs=params.getAll('sig');
 const account=window.AegoraAccount;
@@ -97,7 +101,7 @@ function controls(){
   entry.searchParams.set('chain',String(inviteNetwork));
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
   el('one-touch-entry').hidden=!state?.joined && (polHandoff || (!!account?.address && !state));
-  el('one-touch-link').textContent=state?.joined?'기존 회원 원터치 ILO →':inviteNetwork===137?'원터치 · POL 가입 →':'원터치 · BOT ILO →';
+  el('one-touch-link').textContent='원터치 참여 →';
   el('one-touch-link').href=state?.joined?'/dashboard/#one-touch':entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
