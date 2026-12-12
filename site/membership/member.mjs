@@ -34,6 +34,7 @@ const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|i
 if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
+const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
 const sigs=params.getAll('sig');
 const account=window.AegoraAccount;
@@ -91,9 +92,12 @@ function controls(){
     choice.disabled=(active && !!account?.address) || switching || busy;
   }
   const entry=new URL('/one-touch/',location.href);
-  if(requestedChain || refs.length || id)entry.searchParams.set('chain',String(destination(id??chosen)));
+  // Signed links stay on their original network, even when another wallet session is restored.
+  const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
+  entry.searchParams.set('chain',String(inviteNetwork));
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
-  el('one-touch-entry').hidden=!!state?.joined;
+  el('one-touch-entry').hidden=!!state?.joined || polHandoff;
+  el('one-touch-link').textContent=inviteNetwork===137?'추천인 코드로 POL 가입하기 →':'원터치 BOT ILO 참여하기 →';
   el('one-touch-link').href=entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
@@ -198,7 +202,9 @@ async function refresh(){
     if(invalid)throw Error('추천 링크 형식이 잘못되었습니다.');
     const funded=gasOrder?.stage==='funded' && account.chainId===BigInt(target);
     const ref=funded?gasOrder.referrer:refs.length?ethers.getAddress(refs[0]):data.root;
-    const kind=funded?gasOrder.invitation:link?link.kind:refs.length?'issued':'default';
+    if(polHandoff && target!==137 && !funded)throw Error('POL 초대는 POL 네트워크에서 확인해 주세요.');
+    const defaultRef=polHandoff && ref===data.root;
+    const kind=funded?gasOrder.invitation:link?link.kind:refs.length && !defaultRef?'issued':'default';
     if(link && ref!==link.ref)throw Error(lineageErrors.gas_parent_conflict);
     el('parent').textContent=ref;
     el('enrollment').hidden=false;
