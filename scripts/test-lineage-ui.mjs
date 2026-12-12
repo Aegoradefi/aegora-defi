@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import ethers from '../public/evm/ethers.umd.min.js';
+
+const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
+const [owner,registry,parent,root]=[12,20,33,48].map(addr);
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+async function mount(id=137,search='',state='link'){
+  const nodes=new Map(),sent=[],storage=new Map(),calls=[];
+  const el=k=>{
+    if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
+    return nodes.get(k);
+  };
+  const session={address:owner,chainId:String(id),registry};
+  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
+  const window=new EventTarget();
+  window.AegoraGasFees={track(){}};
+  window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
+    if(method==='eth_chainId')return ethers.toQuantity(id);
+    if(method==='eth_accounts')return [live.active];
+    if(method==='eth_getTransactionReceipt')return null;
+    assert.equal(method,'eth_sendTransaction');
+    sent.push(params[0]);if(!live.wait)live.local=true;
+    return ethers.id('pending');
+  }}};
+  const fetch=async(path,{body})=>{
+    calls.push(path);
+    if(path==='/api/referrals/status')return Response.json({...session,joined:true,localMember:live.local,compare:true,root});
+    if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
+      local:live.local,peer:true,kind:'issued'});
+    if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
+      return Response.json({chainId:id,registry,ref:parent,signature:'0x1234'});
+    assert.equal(path,'/api/referrals/join-cost');
+    assert.deepEqual(JSON.parse(body),{who:owner,ref:parent,kind:'issued',chainId:id,registry,inviteHash:ethers.keccak256('0x1234')});
+    if(live.quoteError)return Response.json({error:live.quoteError},{status:409});
+    return Response.json({gas:'0x5000',gasPrice:'0x1',balance:'0x6000'});
+  };
+  const location=new URL('https://example.test/membership/?chain='+id+search);
+  const context=vm.createContext({location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
+    refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>fn(),
+    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
+  vm.runInContext(source,context);await tick();
+  return {el,live,sent,storage,calls,window};
+}
+for(const id of [137,677]){
+  test('optional registration on '+id+' never replaces dashboard access or sends more than one join',async()=>{
+    const {el,live,sent,storage}=await mount(id);
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('parent').textContent,parent);
+    assert.equal(el('join').disabled,false);
+    assert.equal(sent.length,0);
+    live.wait=true;
+    await el('join').onclick();
+    assert.equal(sent.length,1);
+    const [tx]=sent;
+    assert.equal(tx.to,registry);assert.equal(tx.from,owner);assert.equal(+tx.chainId,id);assert.equal(tx.value,undefined);
+    assert.deepEqual([...new ethers.Interface(['function join(address,bytes)']).decodeFunctionData('join',tx.data)],[parent,'0x1234']);
+    assert.equal(storage.size,1);
+    assert.match(el('join').textContent,/상태 확인/);
+    await el('join').onclick();
+    assert.equal(sent.length,1);
+    live.local=true;
+    await el('join').onclick();
+    assert.equal(sent.length,1);
+    assert.equal(storage.size,0);
+    assert.equal(el('enrollment').hidden,true);
+    assert.match(el('lineage-state').textContent,/같은 추천 관계/);
+    assert.equal(el('enter').hidden,false);
+  });
+}
+test('different or stale invite, missing parents and conflicts leave no usable registration button',async()=>{
+  for(const [search,state] of [['&ref='+root,'link'],['&ref='+parent+'&sig=0xabcd','link'],['','parent_missing'],
+    ['','invite_missing'],['','root_setup'],['','conflict'],['','shared']]){
+    const {el,sent,calls}=await mount(137,search,state);
+    assert.equal(el('enter').hidden,false);
+    assert.ok(el('enrollment').hidden || el('join').disabled);
+    assert.equal(el('join').disabled,true);
+    await el('join').onclick();
+    assert.equal(calls.includes('/api/referrals/join-cost'),false);
+    assert.equal(sent.length,0);
+  }
+});
+test('late account switch or a changed parent at quote time stops the wallet transaction',async()=>{
+  const {el,live,sent}=await mount();
+  live.active=parent;
+  await el('join').onclick();
+  assert.match(el('join-status').textContent,/지갑이 바뀌었습니다/);
+  live.active=owner;live.quoteError='lineage_conflict';
+  await el('join').onclick();
+  assert.match(el('join-status').textContent,/추천 관계가 다릅니다/);
+  assert.equal(sent.length,0);
+});
+
+test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
+  const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
+  const nodes={},location=new URL('https://example.test/invitation/');
+  const panel={dataset:{},querySelector:k=>nodes[k]??={}};
+  const document={getElementById:id=>id==='invite-panel'?panel:null,querySelectorAll:()=>[],addEventListener(){}};
+  const wallet={address:owner,chainId:137n};
+  const data={address:owner,canIssue:true,joined:true,issued:true,stakeConfigured:true,sharedLink:false};
+  const window={AegoraAccount:wallet,addEventListener(){},AegoraInviteQR:{draw:(canvas,url)=>canvas.url=url}};
+  vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch:async()=>Response.json(data)});
+  async function check(expected){
+    window.AegoraInvite.sync();await tick();
+    assert.equal(nodes['[data-link-field]'].value,expected);
+    assert.equal(nodes.canvas.url,expected);
+  }
+  const common=location.origin+'/membership/?ref='+owner;
+  await check(common+'&chain=137');
+  data.sharedLink=true;
+  await check(common);
+  wallet.chainId=677n;
+  await check(common);
+});

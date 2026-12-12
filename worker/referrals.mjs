@@ -1,4 +1,5 @@
 import ethers from '../public/evm/ethers.umd.min.js';
+import {compareLineage,reserveParent} from './lineage.mjs';
 import stakePolicy from '../closed-beta/referral-policy.json' with {type:'json'};
 import {estimateJoin, registry as botRegistry} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
@@ -52,8 +53,8 @@ async function checkedBlock(network){
   return block;
 }
 
-async function member(env,address,network,block){
-  const [level,parent]=await read(network,block,'members',[address]);
+async function member(env,address,network,block,record){
+  const [level,parent]=record ?? await read(network,block,'members',[address]);
   if(!level)return false;
   if(address===rootReferrer)return level===1n && parent===ethers.ZeroAddress;
   if(await entry(env,parent,network) || (parent===rootReferrer && await entry(env,parent,network,'default')))return true;
@@ -89,6 +90,63 @@ export async function admitted(env,session,query=rpc,polQuery=polygonRpc){
   return (await membership(env,session,query,polQuery)).joined;
 }
 
+// Access checks stay independent: a slow peer must never lock out a local member.
+// Only a session with a verified owner-key proof can link across networks.
+async function inspect(env,who,target,query,polQuery,ref=null){
+  const pol=target.chainId===137?target:await polygon(env,polQuery);
+  if(!pol)return {state:'single'};
+  const peer=target.chainId===137?{...bot,query}:pol;
+  const [localBlock,peerBlock]=await Promise.all([checkedBlock(target),checkedBlock(peer)]);
+  function reader(network,block){
+    const cache=new Map();
+    return address=>{
+      if(!cache.has(address))cache.set(address,read(network,block,'members',[address]));
+      return cache.get(address);
+    };
+  }
+  const here=reader(target,localBlock),there=reader(peer,peerBlock);
+  const path=await compareLineage(who,here,there,ref);
+  if(path.state==='conflict')return path;
+  if((path.peer && !await member(env,who,peer,peerBlock,await there(who))) ||
+     (path.local && !await member(env,who,target,localBlock,await here(who))))
+    return {...path,state:'unverified',ref:null};
+  return {...path,polygonRegistry:pol.registry};
+}
+
+function blocked(path){
+  if(path.local)return 'already_registered';
+  if(path.state==='parent_missing')return 'parent_missing';
+  if(path.state==='conflict' || path.state==='unverified')return 'lineage_conflict';
+  return null;
+}
+
+// Check the enrollment destination, not the chain paying for gas.
+export async function checkGasParent(env,who,ref,checkout,targetId=677,query=rpc,polQuery=polygonRpc){
+  const target=targetId===137?await polygon(env,polQuery):{...bot,query};
+  if(!target)return 'polygon_unconfigured';
+  const path=await inspect(env,who,target,query,polQuery,ref);
+  const error=blocked(path);
+  if(error)return error;
+  if(checkout && path.polygonRegistry && !await reserveParent(env,who,path.polygonRegistry,ref))return 'parent_pending';
+  return null;
+}
+
+async function lineage(env,session,query,polQuery){
+  if(!session.ownerKey || !['677','137'].includes(session.chainId))return reply(null,403);
+  const target=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
+  if(!target)return reply({error:'polygon_unconfigured'},409);
+  const who=session.address;
+  const {state,ref,local,peer}=await inspect(env,who,target,query,polQuery);
+  const result={address:who,chainId:session.chainId,registry:target.registry,state,ref,local,peer};
+  if(state!=='link')return reply(result);
+  // A default invite is valid only for the actual root. No fallback to the
+  // root if the original parent has not signed on the destination.
+  const kind=ref===rootReferrer?'default':'issued';
+  const sig=await enrollmentInvite(env,ref,kind,target);
+  if(!sig)return reply({...result,state:kind==='default'?'root_setup':'invite_missing'});
+  return reply({...result,kind});
+}
+
 export async function referralsRoute(req,env,readSession,eligibility,query=rpc,polQuery=polygonRpc){
   const url=new URL(req.url);
   const route=url.pathname.slice('/api/referrals/'.length);
@@ -110,26 +168,44 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     const session=await readSession(req,env);
     if(!session)return reply(null,401);
     const who=session.address;
+    if(route==='lineage')return await lineage(env,session,query,polQuery);
     if(route==='join-cost'){
       if(!['677','137'].includes(session.chainId))return reply({error:'wrong_network'},403);
       const network=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
       if(!network)return reply({error:'polygon_unconfigured'},409);
       const raw=await req.text();
-      if(raw.length>256)return reply(null,413);
+      if(raw.length>350)return reply(null,413);
       let input;
       try{input=JSON.parse(raw);}catch{return reply({error:'invalid_ref'},400);}
       const {ref,kind}=input||{};
+      if(input?.who!=null && input.who!==who)return reply({error:'wrong_account'},409);
       // Existing BOT clients omit the network fields. Polygon always supplies both.
       if(network.chainId===137 || input?.chainId!=null || input?.registry!=null){
         if(input?.chainId!==network.chainId || input?.registry!==network.registry)return reply({error:'wrong_network'},409);
       }
       const signature=await enrollmentInvite(env,ref,kind,network);
       if(!signature || ethers.getAddress(ref)===who)return reply({error:'invalid_ref'},409);
-      if(network.chainId===137)await checkedBlock(network);
+      const parent=ethers.getAddress(ref);
+      if(input.inviteHash!=null && input.inviteHash!==ethers.keccak256(signature))return reply({error:'invalid_ref'},409);
+      const path=session.ownerKey?await inspect(env,who,network,query,polQuery,parent):null;
+      const error=path && blocked(path);
+      if(error)return reply({error},409);
+      if(!path && network.chainId===137)await checkedBlock(network);
       const [estimate,balance]=await Promise.all([
         estimateJoin({send:network.query},{payer:who,referrer:ref},signature,{chainId:network.chainId,registryAddress:network.registry}),
         network.query('eth_getBalance',[who,'pending'])
       ]);
+      if(path?.polygonRegistry){
+        const desk=env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName('membership-gas-desk-v1'));
+        const active=await desk.fetch('https://internal/membership-gas',{method:'POST',body:JSON.stringify({
+          action:'order',input:{},session:{address:who,chainId:session.chainId}
+        })});
+        if(!active.ok)throw Error('Gas order unavailable');
+        const order=await active.json();
+        if(order && !['requested','quoted','cancelled'].includes(order.stage) && order.referrer!==parent)
+          return reply({error:'gas_parent_conflict'},409);
+        if(!await reserveParent(env,who,path.polygonRegistry,parent))return reply({error:'parent_pending'},409);
+      }
       return reply({gas:ethers.toQuantity(estimate.gas),gasPrice:ethers.toQuantity(estimate.gasPrice),balance:ethers.toQuantity(balance)});
     }
     const {joined,primary,local,block}=await membership(env,session,query,polQuery);
@@ -141,10 +217,22 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
       return eligibility(who,await finalized(query),query);
     }
     if(route==='status'){
-      const canIssue=await eligible();
+      let canIssue=await eligible();
       const issued=local && !!await entry(env,who,primary);
-      return reply({address:who,chainId:session.chainId,joined,registry:primary?.registry??null,root:rootReferrer,
-        canIssue,issued,stakeConfigured:Boolean(stakePolicy.sagrStaking),
+      let sharedLink=false;
+      if(canIssue && session.ownerKey){
+        try{
+          const path=await inspect(env,who,primary,query,polQuery);
+          canIssue=['single','local','shared'].includes(path.state);
+          if(issued && path.state==='shared'){
+            const peer=primary.chainId===137?bot:{chainId:137,registry:path.polygonRegistry};
+            sharedLink=!!await entry(env,who,peer);
+          }
+        }catch{canIssue=false;}
+      }
+      return reply({address:who,chainId:session.chainId,joined,localMember:local,
+        compare:!!session.ownerKey && !!primary && ['677','137'].includes(session.chainId),registry:primary?.registry??null,root:rootReferrer,
+        canIssue,issued,sharedLink,stakeConfigured:Boolean(stakePolicy.sagrStaking),
         needsDefault:who===rootReferrer && local && !await entry(env,who,primary,'default')});
     }
     const bootstrap=route==='default';
@@ -155,6 +243,10 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     let signature;try{signature=JSON.parse(body).signature;}catch{return reply(null,400);}
     if(!signatureOk(signature))return reply(null,400);
     if(!bootstrap && !await eligible())return reply({error:'lock_required'},403);
+    if(!bootstrap && session.ownerKey){
+      const path=await inspect(env,who,primary,query,polQuery);
+      if(!['single','shared','local'].includes(path.state))return reply({error:'lineage_conflict'},409);
+    }
     const [valid]=await read(primary,block,'validInvite',[who,signature]);
     if(!valid)return reply({error:'invalid_signature'},403);
     const issued=await entry(env,who,primary,bootstrap?'default':'invite',signature);

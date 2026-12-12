@@ -27,7 +27,7 @@
     if(!owner || !canIssue() || !eligibility.issued)return '';
     const url=new URL('/membership/',location.origin);
     url.searchParams.set('ref',owner);
-    if(window.AegoraAccount.chainId===137n)url.searchParams.set('chain','137');
+    if(window.AegoraAccount.chainId===137n && !eligibility.sharedLink)url.searchParams.set('chain','137');
     return url.href;
   }
   async function loadIssued(){
@@ -122,8 +122,8 @@
           headers:{'Content-Type':'application/json'},body:JSON.stringify({signature})});
         if(!response.ok || (await response.json()).ref!==owner)throw Error();
         if(!current())return;
-        eligibility={...eligibility,issued:true};
-        paint();
+        await loadIssued();
+        if(eligibility?.address!==owner || !eligibility.issued)return;
         status(root,'초대 링크를 발급했습니다.');
       } catch(error) {
         if(current())status(root,Number(error?.code)===4001 || error?.code==='ACTION_REJECTED'?
