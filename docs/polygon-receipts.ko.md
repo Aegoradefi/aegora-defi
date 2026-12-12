@@ -21,6 +21,10 @@
 | --- | --- |
 | Circle 네이티브 USDC | `0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359` |
 | 합산 결제 계약 | [`0x5BFc5C5c60ABeBBf48eCb078A15DB3b7e512D2b7`](https://polygonscan.com/address/0x5BFc5C5c60ABeBBf48eCb078A15DB3b7e512D2b7) |
+| ILO 납입·정산 | [`0x997FA9744DCdA60B45D6286fc0b220802e170ac3`](https://polygonscan.com/address/0x997FA9744DCdA60B45D6286fc0b220802e170ac3) |
+| USDR | [`0x23477D3a8b22ED020DD4c89e87ad1C3F718334E3`](https://polygonscan.com/address/0x23477D3a8b22ED020DD4c89e87ad1C3F718334E3) |
+| AGR | [`0xEEDff867A0005947201e364A0dDf9016ca1aef46`](https://polygonscan.com/address/0xEEDff867A0005947201e364A0dDf9016ca1aef46) |
+| gsAGR | [`0x42c71Bd598a2F52321E651c1EC5Ce714fE0bD9fD`](https://polygonscan.com/address/0x42c71Bd598a2F52321E651c1EC5Ce714fE0bD9fD) |
 | 기존 회원·추천인 계약 | `0xa102E3fdD64c88765A77F3a6B5DF20eef4a1512d` |
 | 배포 및 판매 개시 지갑 | `0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C` |
 | 운용금 | `0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489` |
@@ -44,7 +48,7 @@
 
 1. [POL 운영 화면](https://aegora-defi.com/admin/?chain=137)에서 지정된 운영 지갑을 인증한다. 기존 회원 계약을 다시 배포하지 않는다.
 2. 합산 결제 계약은 2026년 12월 12일 Polygon 블록 98,919,991에서 [배포됐다](https://polygonscan.com/tx/0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a). 1단계가 표시되면 기존 해시로 **확정된 배포 거래 검증**만 누른다. 새 거래나 가스비가 필요하지 않다. 응답이 끊겼다면 페이지를 다시 열어 등록 상태를 확인한다. 같은 해시가 이미 등록됐으면 2단계로 이동한다.
-3. 결제 계약 코드와 환산 시세 검증을 통과한 후 2단계에서 ILO와 USDR·AGR·gsAGR 생성 거래의 코드 해시 및 가스비를 검토한다. 별도 배포 결정이 있을 때만 지갑에서 계약 생성을 승인하고 거래가 확정되면 해당 해시로 검증한다. 배포 후에도 판매는 닫혀 있다.
+3. ILO와 USDR·AGR·gsAGR은 2026년 12월 12일 15시 00분 08초 UTC에 Polygon 블록 98,921,396에서 [배포됐다](https://polygonscan.com/tx/0xb6f00dade4dfdea2b46af4ae86c2c8743d845b90471dfaf80bd858edb549c757). 등록 정보가 없으면 2단계도 기존 해시로 **확정된 배포 거래 검증**만 누른다. 해시가 다르면 중단하고 PolygonScan에서 대조한다. 검증 후 재배포하지 않는다. 판매는 별도 개시 전까지 닫혀 있다.
 4. 두 생성 거래는 각각 운영 계정의 Polygon 거래 순번 1과 2에 고정했다. 다른 거래가 먼저 확정되거나 전송에 실패하면 다시 보내지 말고 운영 지갑의 거래 내역과 생성 주소를 재검토한다. 관리 화면은 서명 완료를 자동으로 가정하지 않는다.
 5. 두 계약의 배포 검증만으로 합산 결제 검증이 완료되지는 않는다. 0.50 USD 환산은 기존 MATIC / USD 명칭을 유지하는 POL 피드의 소수점 8자리 가격을 사용한다. 15분을 넘긴 가격, 잘못된 체인, 다른 수취처, 수수료가 누락된 묶음은 거부한다. 실제 사용 지갑에서 가입, 필요 시 승인 초기화, 승인, 납입 각각을 수수료와 함께 원자적으로 처리하는지 확인한다. 로그인과 조회에는 수수료를 부과하지 않는다.
 6. 회원 사이트 전환 전까지 기존 결제 정책이 작동한다. #44 초안도 ILO 납입 요청을 차단한다. 회원용 결제와 ILO 지급 증빙을 함께 검증하는 후속 변경, 지갑 지원과 취소·재시도 검증 및 운영 확인 전에 판매 개시 서명을 하지 않는다. 회원 계약과 ILO 직접 호출에는 웹의 묶음 결제가 강제되지 않는다.

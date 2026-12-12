@@ -9,6 +9,7 @@ import {launchRoute,launchRecord,rootReferrer,verifyLaunch} from '../worker/poly
 import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 const origin='https://example.test';
 const checkoutHash='0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a';
+const receiptsHash='0xb6f00dade4dfdea2b46af4ae86c2c8743d845b90471dfaf80bd858edb549c757';
 const session={address:operator,chainId:'137',ownerKey:true};
 const record={address:ethers.getCreateAddress({from:operator,nonce:1}),txHash:'0x'+'5'.repeat(64),kind:'membership',chainId:137};
 const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.json(null)})}};
@@ -41,7 +42,7 @@ test('POL status only restores saved registrations and performs no chain reads',
       const r=await launchRoute(req('status',origin,{kind}),stored,async()=>session,assert.fail);
       assert.equal(r.status,200);
       assert.match(r.headers.get('Cache-Control'),/no-store/);
-      assert.deepEqual(await r.json(),!current && kind==='checkout'?{current,candidate:checkoutHash}:{current});
+      assert.deepEqual(await r.json(),!current?{current,candidate:kind==='checkout'?checkoutHash:receiptsHash}:{current});
     }
   }
 });
@@ -170,7 +171,10 @@ const iloSource=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.m
 async function iloScreen({overrides={},planError,estimate,register,status,pending,fastTimeout=false}={}){
   const dom=new Map(),sent=[],storage=new Map();
   if(pending)storage.set('aegora.polygon.137.checkout.'+operator,pending);
-  const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false});return dom.get(k);};
+  const el=k=>{
+    if(!dom.has(k))dom.set(k,{value:'',checked:false,replaceChildren(){this.nodes=[];},append(...nodes){this.nodes.push(...nodes);}});
+    return dom.get(k);
+  };
   const at=n=>el('ilo137-'+n);
   const actions=[],requests=[];
   const wallet={chainId:137n,address:operator,provider:{request:async({method,params})=>{
@@ -199,7 +203,7 @@ async function iloScreen({overrides={},planError,estimate,register,status,pendin
     if(problem)return problem;
     return Response.json(state.corrupt?{...plan,bytecode:plan.bytecode+'00'}:plan);
   };
-  vm.runInNewContext(iloSource,{document:{getElementById:el},window:{AegoraAccount:wallet},operator,ethers,fetch,AbortSignal,
+  vm.runInNewContext(iloSource,{document:{getElementById:el,createElement:()=>({append(child){this.child=child;}})},window:{AegoraAccount:wallet},operator,ethers,fetch,AbortSignal,
     setTimeout:(cb,ms)=>setTimeout(cb,fastTimeout || ms===600?0:ms),clearTimeout,
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   await tick();
@@ -392,4 +396,43 @@ test('Polygon verification pairs out-of-order RPC replies and rejects missing, d
   assert.deepEqual(await verifyLaunch('checkout',checkoutHash),{error:'invalid_deployment'});
   result.eth_getCode=runtime;
   for(fault of ['missing','duplicate','error'])await assert.rejects(verifyLaunch('checkout',checkoutHash),/batch/i);
+});
+
+const confirmedILO={kind:'receipts',chainId:137,txHash:receiptsHash,
+  address:'0x997FA9744DCdA60B45D6286fc0b220802e170ac3',usdrToken:'0x23477D3a8b22ED020DD4c89e87ad1C3F718334E3',
+  agrToken:'0xEEDff867A0005947201e364A0dDf9016ca1aef46',gsAGR:'0x42c71Bd598a2F52321E651c1EC5Ce714fE0bD9fD',
+  codeHash:'0x616ff815d90eceb359149d8a4f4e140c74e9d5d663508b1401579e8a9885473b'};
+test('a missing ILO registration restores the final hash and cannot request another deployment',async()=>{
+  const page=await iloScreen({status:kind=>kind==='checkout'?{current:payment}:{current:null,candidate:receiptsHash}});
+  assert.equal(page.at('receipt').value,receiptsHash);
+  assert.equal(page.at('confirm').disabled,false);
+  assert.match(page.at('notice').textContent,/ILO.*추가 가스비가 필요하지 않습니다/);
+  page.at('receipt').value='';page.at('receipt').oninput();
+  await page.at('prepare').onclick();await page.at('send').onclick();
+  assert.equal(page.at('prepare').hidden,true);
+  assert.equal(page.at('send').disabled,true);
+  assert.deepEqual(page.actions,['status','status']);
+  assert.equal(page.requests.length,0);
+});
+test('registered POL sale displays all four verified addresses, never requests payment or activation',async()=>{
+  for(const fault of [null,'codeHash','gsAGR','agrToken','usdrToken']){
+    const sale=fault?{...confirmedILO,[fault]:ethers.ZeroHash}:confirmedILO;
+    const page=await iloScreen({status:kind=>({current:kind==='checkout'?payment:sale})});
+    assert.deepEqual(page.actions,['status','status']);
+    assert.equal(page.requests.length,0);
+    assert.equal(page.at('prepare').disabled,true);
+    if(fault){assert.match(page.at('status').textContent,/일치하지 않습니다/);continue;}
+    assert.equal(page.at('actions').hidden,true,page.at('status').textContent);
+    assert.equal(page.at('assets').hidden,false);
+    assert.deepEqual(page.at('assets').nodes.filter(n=>n.child).map(n=>n.child.textContent),
+      [sale.address,sale.usdrToken,sale.agrToken,sale.gsAGR]);
+    assert.match(page.at('status').textContent,/판매 개시 여부는 별도로/);
+  }
+});
+test('failed status lookup never exposes a second creation plan',async()=>{
+  const page=await iloScreen({status:()=>{throw TypeError('Failed to fetch');}});
+  assert.equal(page.at('prepare').disabled,true);
+  await page.at('prepare').onclick();
+  assert.deepEqual(page.actions,['status']);
+  assert.equal(page.requests.length,0);
 });

@@ -7,8 +7,9 @@ import {rpc,finalized} from './operating-settlement.mjs';
 
 const endpoint='https://polygon-bor-rpc.publicnode.com';
 export const polygonRPC=(method,params)=>rpc(method,params,endpoint);
-// A recovery hint only. Neither status nor this constant can register a deployment.
-const checkoutTx='0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a';
+// Confirmed creation transactions are recovery hints only. Both still require verifyLaunch.
+const recoveryTx={checkout:'0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a',
+  receipts:'0xb6f00dade4dfdea2b46af4ae86c2c8743d845b90471dfaf80bd858edb549c757'};
 
 // Only server-selected reads. Bound batch size and match by id, never by array position.
 async function readMany(query,calls){
@@ -157,7 +158,7 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
     const current=await deployment(env,kind);
     // Restore existing registrations without generating a plan or querying Polygon on page load.
     if(url.pathname==='/api/polygon/status'){
-      if(!current && kind==='checkout')return reply({current:null,candidate:checkoutTx});
+      if(!current && Object.hasOwn(recoveryTx,kind))return reply({current:null,candidate:recoveryTx[kind]});
       return reply({current});
     }
     if(kind==='receipts' && !current){
