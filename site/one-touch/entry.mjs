@@ -135,7 +135,7 @@ async function api(s,action){
   check(s);
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
-    body:JSON.stringify({action,chainId:s.chainId,sale:s.route.sale,owner:s.owner,ref:s.ref,signature:s.signature,amount:s.amount})});
+    body:JSON.stringify({action,chainId:s.chainId,sale:s.route.sale,owner:s.owner,ref:s.ref,signature:s.signature,amount:s.amount,proof:s.proof})});
   const data=await res.json();
   check(s);
   if(!res.ok)throw Error(data.error);
@@ -163,19 +163,31 @@ function display(s,v){
 async function run(s,action){
   while(live(s)){
     status('가입 상태와 ILO 계약을 확인하고 있습니다.');
-    const data=await api(s,action);
+    let data;
+    for(let attempt=0;;attempt++){
+      try{data=await api(s,action);break;}
+      catch(err){
+        if(!s.proof || err.message!=='pending' || attempt>=12)throw err;
+        status('Polygon에서 합산 결제 확정을 기다리고 있습니다. 같은 거래를 다시 보내지 마세요.');
+        await new Promise(resolve=>setTimeout(resolve,2500));
+        check(s);
+      }
+    }
+    if(s.proof && s.proof.id===data.charge?.id)throw Error('pending');
     if(data.completed)return display(s,data);
     if(action==='review')return display(s,data);
     if(data.amount!==String(readAmount(s.amount)) || data.signature!==s.signature || data.order!=='0' ||
        !Object.hasOwn(labels,data.step))throw Error('changed');
     const tx=orders(ethers,s.route).transaction({...s,order:data.order,amount:data.amount},data.step);
-    tx.nonce=ethers.toQuantity(BigInt(data.nonce));
+    if(s.chainId===137 && !data.charge)throw Error('paused');
+    if(!data.charge)tx.nonce=ethers.toQuantity(BigInt(data.nonce));
     if(data.step!=='join')s.view.amount=data.amount;
     const provider=wallet.provider;
     status(labels[data.step].replace('USDT',token())+' · 지갑에서 거래를 확인해 주세요.');
     await provider.request({method:'eth_estimateGas',params:[tx]});
     check(s);
-    const {hash}=await window.AegoraCheckout.send(provider,tx,()=>live(s));
+    const {hash}=await window.AegoraCheckout.send(provider,tx,()=>live(s),0n,data.charge);
+    if(data.charge)s.proof={id:data.charge.id,hash};
     s.view.amount=data.amount;
     check(s);showHash(hash);
     status(labels[data.step].replace('USDT',token())+' 거래 확정을 기다리고 있습니다.');

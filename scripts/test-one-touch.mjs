@@ -47,6 +47,9 @@ function fixture(routeOverride){
   const hash=e.id('block'),number='0x12',block={hash,number,timestamp:'0x64'};
   const query=pol=>async(method,params)=>{
     const it=state.last;
+    if(method==='eth_getCode')return state.code || '0x1234';
+    if(method==='eth_getLogs')return it?.receipt.logs.filter(log=>log.address===params[0].address &&
+      params[0].topics.every((t,i)=>log.topics[i]===t)).map(log=>({...log,transactionHash:it.tx.hash})) || [];
     if(method==='eth_chainId')return pol?'0x89':'0x2a5';
     if(method==='eth_getBlockByNumber')return {...block,transactions:it?[it.tx]:[]};
     if(method==='eth_getTransactionByHash')return it.tx;
@@ -62,6 +65,7 @@ function fixture(routeOverride){
     if(is('members(address)') && data.endsWith(ref.slice(2).toLowerCase()))return e.concat([word(1),word(0)]);
     if(is('members(address)'))return e.concat([word(level),word(level?ref:0)]);
     if(is('validInvite(address,bytes)'))return word(1);
+    if(is('used(address,bytes32)'))return word(state.inFlight?1:0);
     if(is('usedOrder(address,bytes32)') || is('contributed(address)'))return word(0);
     if(is('allowance(address,address)'))return word(state.allowed);
     if(is('balanceOf(address)'))return word(120000000);
@@ -106,7 +110,7 @@ function fixture(routeOverride){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,ref,chainId:route.chainId,sale:route.sale,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),()=>state.enabled,state.offline?null:routeOverride);
+      query(false),query(true),()=>state.enabled,state.offline?null:routeOverride,state.collector);
     return response.json();
   }
   return {api,state,env,mine,store};
@@ -204,4 +208,41 @@ test('POL one-touch verifies the native USDC order, backing and both buyer recei
   receipt.logs=full;
   assert.deepEqual(await api(),{completed:true,sale:example.sale,hash:state.last.tx.hash,amount:plan.amount,usdr:'108000000',gsAgr:'20000000000'});
   assert.equal((await api('next')).error,'member');
+});
+
+test('POL recovers a bundled call by its charge and action logs even when a bundler sends the transaction',async()=>{
+  const {api,state,mine}=fixture(example);
+  const collector={address:e.Wallet.createRandom().address,hash:e.keccak256('0x1234')};
+  state.collector=collector;
+  const fees=new e.Interface(['event Charged(address indexed payer,bytes32 indexed referenceId,uint256 fee,uint256 principal,uint80 round)']);
+  let next=await api('next');
+  for(const step of ['join','approve','subscribe']){
+    assert.equal(next.step,step);
+    assert.equal(next.charge.collector,collector.address);
+    const {id}=next.charge;
+    state.inFlight=true;
+    assert.equal((await api('next')).error,'pending');
+    state.inFlight=false;
+    assert.equal((await api('next')).charge.id,id);
+    mine(step);
+    const {receipt,tx}=state.last;
+    tx.from=ref;tx.nonce='0xff';tx.to=owner;tx.input='0xdeadbeef';tx.value='0xa';
+    const proof={id,hash:tx.hash};
+    const event=(payer=owner,principal=0n,slot=id)=>({address:collector.address,
+      ...fees.encodeEventLog('Charged',[payer,slot,10n,principal,3n])});
+    const logs=receipt.logs;
+    for(const extra of [[],[event(ref)],[event(owner,1n)],[event(owner,0n,e.ZeroHash)],[event(),event()]]){
+      receipt.logs=[...logs,...extra];
+      assert.equal((await api('next','120',{proof})).error,'evidence');
+    }
+    receipt.logs=[event()];
+    assert.equal((await api('next','120',{proof})).error,'evidence');
+    receipt.logs=[...logs,event()];
+    state.code='0x1245';
+    assert.equal((await api('next','120',{proof})).error,'evidence');
+    delete state.code;
+    next=await api('next','120',step==='approve'?{}:{proof});
+  }
+  assert.equal(next.completed,true);
+  assert.equal(next.gsAgr,'20000000000');
 });

@@ -6,6 +6,7 @@ import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute} from './referrals.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
+import {contracts as collectors,runtimeHash,abi as feeAbi} from '../site/membership/checkout.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
@@ -99,7 +100,42 @@ async function inspect(query,block,p,route,orderId){
   return {min:String(min),max:String(max),balance:String(balance),allowance:String(allowance)};
 }
 
-export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,canPay=()=>false,polRelease=polygonRoute){
+const payments=new ethers.Interface(feeAbi);
+const collectorFor=id=>id===137 && collectors[137]?{address:ethers.getAddress(collectors[137]),hash:runtimeHash}:null;
+// Bundlers and smart accounts need not be the transaction origin. Match the
+// pinned collector and the action logs inside ONE canonical transaction.
+async function bundled(query,block,collector,p,verify,submitted){
+  const {step,first,charge}=p.slot;
+  if(!collector || collector.address!==charge.collector || !ethers.isHexString(charge.id,32))return 'evidence';
+  const topics=payments.encodeFilterTopics('Charged',[p.owner,charge.id]);
+  let hash=submitted;
+  if(!hash){
+    const logs=await query('eth_getLogs',[{address:collector.address,fromBlock:first,toBlock:block.number,topics}]);
+    if(!logs.length){
+      const used=new ethers.Interface(['function used(address,bytes32) view returns(bool)']);
+      const data=used.encodeFunctionData('used',[p.owner,charge.id]);
+      const result=await query('eth_call',[{to:collector.address,data},'latest']);
+      return used.decodeFunctionResult('used',result)[0]?'pending':null;
+    }
+    if(logs.length!==1 || logs[0].removed)return 'evidence';
+    hash=logs[0].transactionHash;
+  }
+  if(!ethers.isHexString(hash,32))return 'evidence';
+  const tx=await query('eth_getTransactionReceipt',[hash]);
+  if(!tx || BigInt(tx.blockNumber)>BigInt(block.number))return 'pending';
+  const {receipt}=await finalizedTx({send:query},137,hash);
+  if(BigInt(receipt.blockNumber)<BigInt(first))return 'evidence';
+  const code=await query('eth_getCode',[collector.address,receipt.blockNumber]);
+  if(ethers.keccak256(code)!==collector.hash || !verify(p,step,receipt.logs))return 'evidence';
+  const events=receipt.logs.filter(log=>!log.removed && log.address.toLowerCase()===collector.address.toLowerCase() &&
+    log.topics[0]===topics[0] && log.topics[1]===topics[1] && log.topics[2]===topics[2]);
+  if(events.length!==1)return 'evidence';
+  const event=payments.parseLog(events[0]).args;
+  if(event.principal!==0n || event.fee===0n || !event.round)return 'evidence';
+  return hash;
+}
+// Release still requires reviewed addresses on both sides and a verified wallet.
+export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,canPay=()=>false,polRelease=polygonRoute,collector=collectorFor(137)){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
   const raw=await req.text();
@@ -154,7 +190,17 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     }
     // Recover an already broadcast transaction even if TokenPocket closed or
     // its hash changed on repricing. Never advance on an unrelated transaction.
-    if(p?.slot){
+    if(p?.slot?.charge){
+      if(!isPol)return fail('evidence');
+      const {step,charge}=p.slot;
+      const submitted=input.proof?.id===charge.id?input.proof.hash:null;
+      const result=await bundled(query,block,collector,p,verify,submitted);
+      if(result && !ethers.isHexString(result,32))return fail(result);
+      if(result){
+        await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:result});
+        if(p.completed)return response({completed:true,hash:result,amount:p.amount,...outputs(BigInt(p.amount),route)});
+      }
+    }else if(p?.slot){
       const {step,nonce,first}=p.slot;
       const found=await transactionAtNonce(network,owner,BigInt(nonce),first,block);
       if(found){
@@ -187,7 +233,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     const view=await inspect(query,block,p,route,orderId);
     if(!view)return fail('closed');
     const pending=await query('eth_getTransactionCount',[owner,'pending']);
-    if(p.slot && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
+    if(p.slot && !p.slot.charge && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
     if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
     if(p.joined && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
@@ -208,8 +254,15 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     }
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
-    if(!p.slot || p.amount!==String(amount))await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,until:Date.now()+120000}});
-    return response({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
+    if(!p.slot || p.amount!==String(amount)){
+      const slot={nonce:pending,step,first:block.number,until:Date.now()+120000};
+      if(isPol && collector){
+        slot.charge={collector:collector.address,id:ethers.hexlify(ethers.randomBytes(32))};
+      }
+      await save({...p,amount:String(amount),slot});
+    }
+    return response({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount,
+      ...(p.slot.charge?{charge:p.slot.charge}:{})});
   }catch(err){
     return err.message==='changed'?fail('changed'):fail('unavailable',503);
   }
