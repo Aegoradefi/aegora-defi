@@ -43,7 +43,7 @@ export async function buildLocales(stage) {
     if (code!=='ko' && /[가-힣]/u.test(html)) throw Error('Missing '+code+' translation in ILO HTML');
     for (const name of scripts) html = html.replace('src="/'+name,'src="/l/'+code+'/'+name);
     html = html.replace('src="/l/'+code+'/ilo.mjs"','src="/l/'+code+'/ilo.mjs?v=invite-menu"');
-    html = html.replace('</head>','<script src="/access.js?v=wallet-handoff"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script></head>')
+    html = html.replace('</head>','<script src="/access.js?v=member-resume-v1"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script></head>')
       .replace('</div></header>',select+'</div></header>');
     for (const dest of ['index.html','ilo/index.html']) {
       await save(join(stage,code,dest),html);
