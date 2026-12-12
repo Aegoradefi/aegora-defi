@@ -1,7 +1,6 @@
 'use strict';
 
 const translations = {
-  "Polygon 지갑 연결": ["Connect Polygon wallet", "连接 Polygon 钱包", "Polygon ウォレットを接続", "Connecter Polygon", "Подключить Polygon"],
   "Polygon 또는 BOT 지갑으로 연결하세요. 가입 가능 여부는 연결 후 확인할 수 있습니다.": ["Connect with Polygon or BOT to check enrollment availability.", "连接 Polygon 或 BOT 钱包，查看是否可以注册。", "Polygon または BOT で接続して登録状況を確認します。", "Connectez Polygon ou BOT pour vérifier les inscriptions.", "Подключите Polygon или BOT, чтобы проверить доступность регистрации."],
   "어느 체인에서 시작하든, 함께 모은 자금을 어디에 쓸지 참여자가 정하는 금융을 만듭니다.": ["Our goal is to let people choose how pooled funds are used, whichever chain they start on.", "我们的目标是让参与者从不同链加入，共同决定资金的用途。", "どのチェーンから参加しても、集めた資金の使い道を参加者が選べる金融を目指します。", "Notre objectif est de permettre aux participants de choisir comment utiliser les fonds communs, quelle que soit leur chaîne de départ.", "Наша цель — дать участникам возможность выбирать, куда направлять общие средства, независимо от сети входа."],
   "참여금 1,000 USDT의 쓰임": ["How a 1,000 USDT contribution is allocated", "1,000 USDT 参与资金的用途", "参加金1,000 USDTの内訳", "Répartition d’un apport de 1 000 USDT", "Как распределяется взнос в 1 000 USDT"],
@@ -531,10 +530,7 @@ for (const link of document.querySelectorAll('[data-app-link], .home-brand-locku
       (incoming.has('ref') || incoming.has('recommId'))) target.searchParams.delete('chain');
   if (current !== 'ko' || incoming.has('lang')) target.searchParams.set('lang', current);
   if (target.pathname==='/membership/' && link.matches('.hero-actions .primary')) {
-    // Older signed invitations predate chain selection and belong to BOT.
-    const id = target.searchParams.get('chain') || '677';
-    const network = id==='56' ? 'BNB' : id==='677' ? 'BOT' : 'Polygon';
-    link.textContent = translate('Polygon 지갑 연결').replace('Polygon', network);
+    link.textContent = translate('지갑 연결');
   }
   link.href = target.href;
 }
