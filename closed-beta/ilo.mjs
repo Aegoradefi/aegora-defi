@@ -306,36 +306,11 @@ const connectedChain=String(connection.chainId ?? document.documentElement.datas
 const preferredAsset=invitation?.asset || (connectedChain==='677'?'bot-usdt':connectedChain==='56'?'bnb-usdt':'pol-usdc');
 select([pending,preferredAsset].find(id=>tabs.some(tab=>tab.id===id)) || 'pol-usdc');
 connection.paint();
-// The marker selects a short-lived, same-tab draft. Never read an amount
-// from a URL or start an approval when restoring the quote.
-function restoreOneTouchQuote() {
-  if (entry.searchParams.get('from')!=='one-touch') return;
-  const key='aegora.ilo-prefill.v1';
-  let draft;
-  try {
-    const raw=sessionStorage.getItem(key);
-    sessionStorage.removeItem(key);
-    draft=JSON.parse(raw);
-  } catch { return; }
-  const identity=document.documentElement.dataset;
-  const asset={'137':'pol-usdc','677':'bot-usdt','56':'bnb-usdt'}[identity?.chain];
-  if (invitation || !draft || !identity?.account || draft.address!==identity.account ||
-      draft.chain!==identity.chain || selected!==asset || selected!==pending || draft.asset!==selected ||
-      (connection.address && (connection.address!==draft.address || String(connection.chainId)!==draft.chain)) ||
-      !Number.isSafeInteger(draft.at) || Date.now()<draft.at || Date.now()-draft.at>120000 ||
-      typeof draft.value!=='string' || !/^(0|[1-9]\d{0,14})(?:\.\d{1,6})?$/.test(draft.value) ||
-      !parseAmount(draft.value)) return;
-  const input=chain ? amount : el('source-amount');
-  if (input.value) return;
-  input.value=formatAmount(parseAmount(draft.value));
-  if (chain) paint(); else quotePolygon();
-}
 async function init() {
   const response=await fetch('/ilo-config.json',{cache:'no-store'});
   if (!response.ok) throw Error('모집 설정을 확인할 수 없습니다.');
   config=await response.json();
   select(selected);
-  restoreOneTouchQuote();
 }
 init().catch(err=>{if (chain) {clear(err.message);el('phase').textContent='연결 확인 필요';}});
 setInterval(()=>{if(reader && !busy && !document.hidden) void refresh();},30000);

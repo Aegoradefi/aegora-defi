@@ -10,8 +10,13 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "원터치 ILO 준비 중":["一键 ILO 尚未开放","ワンタッチILO 準備中","ILO en un geste à venir","ILO в одно касание пока не открыто"],
+    "BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.":["此钱包已在 BOT 注册。请切换到注册网络。","BOTに登録済みです。登録したネットワークに切り替えてください。","Ce portefeuille est inscrit sur BOT. Passez sur ce réseau.","Кошелёк зарегистрирован в BOT. Переключитесь на эту сеть."],
+    "POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.":["此钱包已在 POL 注册。请切换到注册网络。","POLに登録済みです。登録したネットワークに切り替えてください。","Ce portefeuille est inscrit sur POL. Passez sur ce réseau.","Кошелёк зарегистрирован в POL. Переключитесь на эту сеть."],
+    "POL 납입 개시 후 기존 추천인으로 바로 참여할 수 있습니다.":["POL 开放支付后，可直接使用原推荐人参与。","POLの入金開始後は現在の紹介者のまま参加できます。","Dès l’ouverture des versements sur POL, vous pourrez participer avec votre parrain actuel.","После открытия взносов в POL вы сможете участвовать с прежним пригласившим."],
+    "기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.":["将保留原推荐人，无需重新注册。","紹介者は変わりません。再登録は不要です。","Votre parrain reste le même. Aucune réinscription nécessaire.","Пригласивший сохранится. Повторная регистрация не требуется."],
+    "원터치 ILO 참여":["一键参与 ILO","ワンタッチでILOに参加","Participer à l’ILO en un geste","Участвовать в ILO в одно касание"],
     "BOT 공식 달러 시세를 확인할 때까지 신규 결제는 보류됩니다.":["在确认 BOT 官方美元价格之前，暂停新的支付。","BOTの公式ドル価格を確認できるまで、新規決済は停止中です。","Les nouveaux paiements sont suspendus jusqu’à confirmation du cours officiel du BOT en dollars.","Новые платежи приостановлены до подтверждения официального курса BOT к доллару."],
-    "지금은 POL 가입만 가능합니다. 가입하면 이후 신규 회원 전용 원터치 ILO에 참여할 수 없습니다.":["POL 目前仅支持注册。注册后将无法参加仅限新会员的一键 ILO。","現在POLは登録のみ可能です。登録すると、新規会員限定のワンタッチILOには参加できなくなります。","Seule l’inscription est ouverte sur POL. Une fois inscrit, vous ne pourrez plus participer à l’ILO en un geste réservée aux nouveaux membres.","В сети POL пока доступна только регистрация. После неё вы не сможете участвовать в ILO в одно касание для новых участников."],
     '원터치':['一键参与','ワンタッチ','En un geste','В одно касание'],
     '연결된 지갑으로 참여 절차를 진행하세요.':['使用已连接的钱包继续参与。','接続中のウォレットで参加手続きを進めてください。','Continuez avec le portefeuille connecté.','Продолжите с подключённым кошельком.'],
     "참여 방식":["参与方式", "参加方法", "Mode de participation", "Способ участия"],
@@ -42,11 +47,6 @@
     "지갑 연결 중":["正在连接钱包", "ウォレット接続中", "Connexion du portefeuille", "Подключение кошелька"],
     "기존 회원":["已注册", "登録済み", "Déjà inscrit", "Уже зарегистрирован"],
     "BNB의 USDT 납입은 준비 중입니다.":["暂未开放 BNB 网络的 USDT 支付。", "BNBのUSDT入金は準備中です。", "Les versements en USDT sur BNB ne sont pas encore disponibles.", "Взносы в USDT в сети BNB пока недоступны."],
-    "BOT 등록 여부를 회원 가입 화면에서 확인하세요.":["请前往注册页面检查 BOT 注册状态。", "登録画面でBOTの登録状況を確認してください。", "Vérifiez votre inscription sur BOT à la page d’inscription.", "Проверьте статус регистрации в сети BOT на странице регистрации."],
-    "기존 회원은 일반 ILO에서 한도와 승인 금액을 확인하세요.":["已注册会员请在常规 ILO 页面查看限额和授权金额。", "登録済みの方は通常のILOで上限と承認額を確認してください。", "Vérifiez votre plafond et le montant à approuver dans l’ILO standard.", "Проверьте лимит и сумму разрешения на основной странице ILO."],
-    "일반 ILO에서 계속하기":["前往常规 ILO", "通常のILOに進む", "Continuer vers l’ILO standard", "Перейти к обычному ILO"],
-    "ILO 조건 확인":["查看 ILO 条件", "ILOの条件を確認", "Voir les conditions de l’ILO", "Посмотреть условия ILO"],
-    "가입 상태 확인":["查看注册状态", "登録状況を確認", "Vérifier l’inscription", "Проверить регистрацию"],
     "회원 확인 실패":["会员身份验证失败", "登録を確認できません", "Vérification impossible", "Не удалось проверить регистрацию"],
     "사업별 자금 배분 투표":["项目资金分配投票", "事業別の資金配分投票", "Vote sur le financement des projets", "Голосование по финансированию проектов"],
     "운용처와 회수 조건을 공개하고 DAO 투표를 거친 뒤, 개인이 참여할 사업을 선택하는 절차를 준비하고 있습니다.":["计划先公开资金用途和退出条件，再由 DAO 投票，每人自行选择是否参与项目。", "運用先と回収条件を公開し、DAO投票を経て、各自が参加する事業を選ぶ仕組みを準備しています。", "Le processus envisagé prévoit de publier le placement et les modalités de sortie, de les soumettre au vote de la DAO et de laisser chacun choisir son projet.", "Планируется публиковать направления вложений и условия выхода, выносить их на голосование DAO и предоставлять каждому выбор проекта."],

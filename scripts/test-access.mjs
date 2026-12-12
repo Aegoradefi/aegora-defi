@@ -312,7 +312,7 @@ test('member and operator gas controls reference only their own page elements',a
   }
 });
 
-test('public one-touch page, signup-bound challenge and no access by an ordinary session',async context=>{
+test('public one-touch page and signup still require an invitation-bound challenge for new registration',async context=>{
   context.mock.method(globalThis,'fetch',async()=>Response.json({result:'0x'}));
   const t=fixture(),w=ethers.Wallet.createRandom(),ref=ethers.Wallet.createRandom().address;
   for(const path of ['/one-touch/','/one-touch/entry.mjs','/one-touch/flow.mjs','/one-touch/polygon.mjs','/one-touch/style.css','/one-touch/workspace.mjs','/one-touch/workspace.css']){

@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {memberRoute,estimate,verifyInvite} from '../site/one-touch/workspace.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
-import {route as bot} from '../site/one-touch/flow.mjs';
+import {route as bot,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
 
 const origin='https://aegora-defi.com';
 const owner=ethers.Wallet.createRandom().address;
@@ -21,17 +20,17 @@ test('one-touch opens inside the member dashboard next to the dashboard link',as
   assert.doesNotMatch(await file('one-touch/workspace.mjs'),/eth_sendTransaction|personal_sign|\/api\/one-touch/);
 });
 
-test('member routes respect the authenticated address, chain, language and peer membership',()=>{
-  for(const [id,asset] of [[137,'pol-usdc'],[677,'bot-usdt'],[56,'bnb-usdt']]){
-    const current=memberRoute({...status,chainId:String(id)},owner,id,'fr');
-    assert.equal(current.url,'/fr/ilo/?asset='+asset+'&from=one-touch');
-    assert.equal(current.local,false);
-    assert.equal(current.asset,asset);
-  }
-  assert.equal(memberRoute({...status,localMember:true},owner,137,'../').url,'/ko/ilo/?asset=pol-usdc&from=one-touch');
+test('only a local member on a released sale gets a referral-free one-touch link',()=>{
+  const local={...status,localMember:true,registry:polygon.registry};
+  const release={...polygon,sale:owner};
+  assert.equal(memberRoute(local,owner,137,null).url,null);
+  assert.equal(memberRoute(status,owner,137,release).url,null);
+  assert.equal(memberRoute({...local,registry:bot.registry},owner,137,release).url,null);
+  assert.equal(memberRoute(local,owner,137,release).url,'/one-touch/?mode=member&chain=137');
+  for(const id of [677,56])assert.equal(memberRoute({...local,chainId:String(id)},owner,id,release).url,null);
   for(const change of [{address:polygon.root},{chainId:'677'},{joined:false},{joined:'true'}])
-    assert.throws(()=>memberRoute({...status,...change},owner,137,'ko'),/session/);
-  assert.throws(()=>memberRoute({...status,chainId:'1'},owner,1,'ko'),/session/);
+    assert.throws(()=>memberRoute({...status,...change},owner,137),/session/);
+  assert.throws(()=>memberRoute({...status,chainId:'1'},owner,1),/session/);
 });
 
 test('amount shortcuts and localized decimals use payment units without floating point rounding',()=>{
@@ -73,54 +72,31 @@ test('unexpected referral source, wrong network, unissued or replaced invites fa
     await assert.rejects(verifyInvite(ethers,owner,677,origin,()=>new Response(null,{status})),status===409?/invite/:/unavailable/);
 });
 
-const draft={address:owner,chain:'137',asset:'pol-usdc',value:'120',at:Date.now()};
-async function openIlo(data,{lang='ko',address=owner,chain='137',query='asset=pol-usdc&from=one-touch'}={}){
-  const nodes=new Map();
-  function el(id){
-    if(!nodes.has(id))nodes.set(id,{id,value:'',setAttribute(){},addEventListener(){}});
-    return nodes.get(id);
-  }
-  const tabs=['pol-usdc','bot-usdt','bnb-usdt'].map(el);
-  const document={documentElement:{lang,dataset:{account:owner,chain}},getElementById:el,
-    querySelectorAll:s=>s.startsWith('.asset-tabs')?tabs:[]};
-  const sessionStorage=new Map([['aegora.ilo-prefill.v1',JSON.stringify(data)]]);
-  sessionStorage.getItem=sessionStorage.get;
-  sessionStorage.removeItem=sessionStorage.delete;
-  const context=vm.createContext({document,sessionStorage,URL,ethers,location:{href:origin+'/'+lang+'/ilo/?'+query},
-    AegoraChains:{bot:{name:'BOT',id:677n}},setInterval(){},
-    window:{AegoraAccount:{address,chainId:BigInt(chain),paint(){}},addEventListener(){}},
-    fetch:async path=>{assert.equal(path,'/ilo-config.json');return Response.json({});}});
-  vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
-  vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(el('action').disabled,true);
-  return {el,sessionStorage};
-}
-
-test('a draft fills only the matching ordinary ILO amount once and never submits it',async()=>{
-  const pol=await openIlo(draft);
-  assert.equal(pol.el('source-amount').value,'120');
-  assert.equal(pol.el('source-quote').textContent,'108');
-  assert.equal(pol.el('source-ilo-agr').textContent,'20');
-  assert.equal(pol.sessionStorage.size,0);
-  const bot=await openIlo({...draft,chain:'677',asset:'bot-usdt',value:'120.5'},
-    {chain:'677',lang:'fr',query:'asset=bot-usdt&from=one-touch'});
-  assert.equal(bot.el('amount').value,'120,5');
-  assert.equal(bot.el('source-amount').value,'');
-  assert.equal(bot.sessionStorage.size,0);
+test('a member amount is consumed once and stays bound to the owner, chain and sale',()=>{
+  const store=new Map();
+  globalThis.sessionStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+  try{
+    saveQuote(owner,bot,'120.5');
+    assert.equal(takeQuote(owner,bot),'120.5');
+    assert.equal(takeQuote(owner,bot),'');
+    for(const [account,route] of [[polygon.root,bot],[owner,{...bot,chainId:137}],[owner,{...bot,sale:polygon.registry}]]){
+      saveQuote(owner,bot,'120');
+      assert.equal(takeQuote(account,route),'');
+      assert.equal(store.size,0);
+    }
+    for(const patch of [{value:'-1'},{value:'1e5'},{at:Date.now()-120001},{at:Date.now()+10000}]){
+      saveQuote(owner,bot,'120');
+      const [[k,v]]=store;
+      store.set(k,JSON.stringify({...JSON.parse(v),...patch}));
+      assert.equal(takeQuote(owner,bot),'');
+    }
+  }finally{delete globalThis.sessionStorage;}
 });
 
-test('stale, switched and malformed quotes and URL amounts never populate the ILO form',async()=>{
-  for(const patch of [{at:Date.now()-120001},{at:Date.now()+600000},{at:null},{chain:'677'},{asset:'bot-usdt'},
-    {address:polygon.root},{value:'0'},{value:'1e3'},{value:'1.0000001'}]){
-    const {el,sessionStorage}=await openIlo({...draft,...patch});
-    assert.equal(el('source-amount').value,'');
-    assert.equal(sessionStorage.size,0);
-  }
-  for(const opts of [{address:polygon.root},{query:'asset=pol-usdc&amount=120'},{query:'asset=pol-usdc&from=one-touch&ref='+owner},
-    {query:'asset=bot-usdt&from=one-touch'}]){
-    const {el}=await openIlo(draft,opts);
-    assert.equal(el('source-amount').value,'');
-    assert.equal(el('amount').value,'');
-  }
+test('public entry separates existing wallets from invited signup',async()=>{
+  const html=await file('one-touch/index.html'),entry=await file('one-touch/entry.mjs');
+  assert.doesNotMatch(html+await file('membership/index.html'),/신규 회원 전용|신규 전용 원터치/);
+  assert.match(html,/id="member-link" href="\/dashboard\/#one-touch"/);
+  assert.match(entry,/mode:'member',order:s.order/);
+  assert.match(entry,/data.step==='join'/);
 });

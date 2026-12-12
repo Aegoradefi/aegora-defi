@@ -1,28 +1,26 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {referral,readAmount,outputs,route} from './flow.mjs';
+import {referral,readAmount,outputs,route,saveQuote} from './flow.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
-const assets={137:'pol-usdc',677:'bot-usdt',56:'bnb-usdt'};
 const names={137:'POL',677:'BOT',56:'BNB'};
 const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
-const draftKey='aegora.ilo-prefill.v1';
 const botHold='BOT 공식 달러 시세를 확인할 때까지 신규 결제는 보류됩니다.';
 // The current release has no verified BOT/USD quote. Only an explicitly
 // enabled checkout can open a new BOT payment path from the dashboard.
 const botPaused=()=>window.AegoraCheckout?.paused?.(677)!==false;
-export function memberRoute(status,owner,id,language){
-  if(!owner || !Object.hasOwn(assets,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
+export function memberRoute(status,owner,id,release=polygonRoute){
+  if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
-  const lang=['ko','zh','ja','fr','ru'].includes(language)?language:'ko';
-  return {network:names[id],asset:assets[id],local:status.localMember===true,
-    url:'/'+lang+'/ilo/?asset='+assets[id]+'&from=one-touch'};
+  const local=status.localMember===true;
+  const available=local && id===137 && release?.chainId===137 && !!release.sale && status.registry===release.registry;
+  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137':null};
 }
 
 export function estimate(raw,id,language){
-  if(!Object.hasOwn(assets,id))throw Error('network');
+  if(!Object.hasOwn(names,id))throw Error('network');
   const value=['fr','ru'].includes(language)?raw.replace(',','.'):raw;
   const amount=readAmount(value);
   const result=outputs(amount,{chainId:id});
@@ -71,10 +69,11 @@ export async function mount(panel){
         <p data-ot="error" class="ot-error" role="alert" hidden>0보다 큰 금액을 소수점 여섯 자리까지 입력하세요.</p>
         <div class="ot-estimate" aria-live="polite"><h3>예상 수령량</h3>
           <div><span>USDR</span><strong data-ot="usdr">—</strong></div>
-          <div><span>ILO · AGR</span><strong data-ot="reward">—</strong></div>
+          <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
         </div>
         <p data-ot="availability"></p>
         <a data-ot="ilo" class="ot-primary"></a>
+        <button type="button" class="ot-secondary" data-ot="waiting" disabled hidden>원터치 ILO 준비 중</button>
       </div>
     </div>
     <div data-ot="new" class="ot-card" hidden>
@@ -119,7 +118,7 @@ export async function mount(panel){
     const held=next===677 && botPaused();
     el('fields').hidden=held;
     el('network-note').textContent=text(held?botHold:next===137&&!polygonRoute?
-      '지금은 POL 가입만 가능합니다. 가입하면 이후 신규 회원 전용 원터치 ILO에 참여할 수 없습니다.':
+      'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
       '가입과 납입은 지갑에서 각각 승인합니다.');
   }
   function switchMode(signup){
@@ -169,22 +168,25 @@ export async function mount(panel){
     const res=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
       signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json'},body:'{}'});
     if(!res.ok)throw Error('session');
-    const current=memberRoute(await res.json(),owner,id,lang);
+    const current=memberRoute(await res.json(),owner,id);
     if(!live())return;
     el('state').textContent=text('기존 회원');
     el('asset').textContent=current.network+' · '+symbol(id);
     el('unit').textContent=symbol(id);
+    el('reward-name').textContent=id===137?'gsAGR':'AGR';
     const link=el('ilo');
-    link.href=current.url;
-    el('availability').textContent=text(id===137?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
-      id===56?'BNB의 USDT 납입은 준비 중입니다.':!current.local?'BOT 등록 여부를 회원 가입 화면에서 확인하세요.':
-      '기존 회원은 일반 ILO에서 한도와 승인 금액을 확인하세요.');
-    link.textContent=text(id===677 && current.local?'일반 ILO에서 계속하기':'ILO 조건 확인');
-    if(id===677 && !current.local){link.href='/membership/?chain=677';link.textContent=text('가입 상태 확인');}
-    const held=id===677 && botPaused();
-    if(held){
-      el('availability').textContent=text(botHold);
+    const note=id===56?'BNB의 USDT 납입은 준비 중입니다.':
+      !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
+      id===677?botHold:!current.url?'POL 납입 개시 후 기존 추천인으로 바로 참여할 수 있습니다.':
+      '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
+    el('availability').textContent=text(note);
+    if(current.url){
+      link.href=current.url;link.textContent=text('원터치 ILO 참여');
+    }else if(id===677 && current.local){
       link.href='#activity';link.textContent=text('활동 내역');
+    }else{
+      link.hidden=true;
+      if(id===137 && current.local)el('waiting').hidden=false;
     }
     el('body').hidden=false;
     const amount=el('amount'),buttons=panel.querySelectorAll('[data-value]');
@@ -201,17 +203,12 @@ export async function mount(panel){
     // network, sale and allowance. Never initiate a signing request here.
     link.onclick=event=>{
       if(!live()){event.preventDefault();return;}
-      if(held || (id===677 && !current.local))return;
+      if(!current.url)return;
       let value;
       try{value=estimate(amount.value,id,lang).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
       }
-      try{
-        sessionStorage.removeItem(draftKey);
-        if(value)sessionStorage.setItem(draftKey,JSON.stringify({
-          address:owner,chain:String(id),asset:current.asset,value,at:Date.now()
-        }));
-      }catch{} // Storage is optional in mobile wallet browsers.
+      saveQuote(owner,polygonRoute,value);
     };
     amount.oninput=update;
     for(const button of buttons)button.onclick=()=>{amount.value=button.dataset.value;update();};

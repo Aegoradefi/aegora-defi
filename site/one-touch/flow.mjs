@@ -27,8 +27,32 @@ export function readAmount(value){
   if(n<=0n)throw Error('amount');
   return n;
 }
+// A one-use quote is a convenience, never authority to spend. Both pages
+// use the pinned sale instead of taking a transaction or amount from a URL.
+const draftKey='aegora.one-touch.member.v1';
+export function saveQuote(owner,route,value){
+  try{
+    sessionStorage.removeItem(draftKey);
+    if(!value)return;
+    readAmount(value);
+    sessionStorage.setItem(draftKey,JSON.stringify({owner,chainId:route.chainId,sale:route.sale,value,at:Date.now()}));
+  }catch{} // Wallet browsers can disable storage.
+}
+export function takeQuote(owner,route){
+  try{
+    const raw=sessionStorage.getItem(draftKey);
+    sessionStorage.removeItem(draftKey);
+    const q=JSON.parse(raw);
+    if(q && q.owner===owner && q.chainId===route.chainId && q.sale===route.sale &&
+       Number.isSafeInteger(q.at) && q.at<=Date.now() && Date.now()-q.at<=120000 && typeof q.value==='string'){
+      readAmount(q.value);
+      return q.value;
+    }
+  }catch{}
+  return '';
+}
 // Immediate BOT issuance. The referral budget is rounded down in payment units.
-// This release has no Polygon ILO contract and no staking or regular purchase call.
+// Polygon receipts use a separate, explicitly activated sale.
 export const route=Object.freeze({
   chainId:677,registry:'0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2',
   sale:'0x4E35c3aa6F0890CCF971eb99EF92a7D024C1c94F',

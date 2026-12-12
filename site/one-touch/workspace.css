@@ -49,6 +49,7 @@
 .ot-invite bdi{font-size:.83rem;color:var(--slate);overflow-wrap:anywhere}
 .ot-invite canvas{max-width:168px;width:100%;margin:auto;image-rendering:pixelated}
 .ot-invite input{width:100%;border:1px solid var(--border);border-radius:10px;font-size:1rem;padding:12px;color:var(--slate)}
+#one-touch-panel button[data-ot=waiting]{cursor:default;opacity:1;color:var(--slate)}
 @media(max-width:490px){
   .ot-progress li{flex:1;flex-direction:column;text-align:center;font-size:.78rem}
   #one-touch-panel .ot-wallet{font-size:.85rem}

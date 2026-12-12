@@ -4,7 +4,7 @@ import {USDT} from '../closed-beta/bot.mjs';
 import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
-import {rootReferrer,enrollmentInvite,referralsRoute} from './referrals.mjs';
+import {rootReferrer,enrollmentInvite,referralsRoute,verifiedMember} from './referrals.mjs';
 import {gasRoute} from './membership-gas.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
@@ -120,17 +120,27 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(input.action==='next')amount=readAmount(input.amount);
   }catch{return fail('input',400);}
   const session=await readSession(req,env);
-  if(!session?.ownerKey || !session.oneTouchRef || session.oneTouchRef!==input.ref || session.address!==input.owner ||
-    session.address===input.ref || !['137','677'].includes(session.chainId) || Number(session.chainId)!==input.chainId)return fail('signin',403);
+  const member=input.mode==='member';
+  if(session?.ownerKey!==true || session.address!==input.owner ||
+    !['137','677'].includes(session.chainId) || Number(session.chainId)!==input.chainId)return fail('signin',403);
+  // Ordinary wallet authentication can authorize a member lookup only.
+  // New enrollment continues to require a signature bound to the invite.
+  if(member){
+    if('ref' in input || 'signature' in input)return fail('signin',403);
+    if(session.chainId==='677')return fail('paused');
+  }else if(input.mode!==undefined || !session.oneTouchRef || session.oneTouchRef!==input.ref ||
+      session.address===input.ref)return fail('signin',403);
   const isPol=session.chainId==='137';
   const route=isPol?polRelease:botRoute;
   if(!route)return fail('polygon');
   if((isPol || input.sale!=null) && input.sale!==route.sale)return fail('changed');
   const {registry,chainId}=route,query=isPol?polygon:bot;
   const {transaction,verify,orderId}=orders(ethers,route);
-  const response=body=>reply(isPol?{...body,sale:route.sale}:body);
+  let memberInfo;
+  const response=body=>reply(isPol?{...body,sale:route.sale,...memberInfo}:body);
   const networkRef={registry,chainId};
-  const owner=session.address,ref=session.oneTouchRef;
+  const owner=session.address;
+  let ref=session.oneTouchRef;
   try{
     if(isPol && (chainId!==137 || registry!==polygonInfo.registry || route.stable!==polygonInfo.stable ||
       route.settlement!==route.sale || (await deployment(env))?.address!==registry))return fail('closed');
@@ -147,10 +157,30 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
       p={...next,version:version+1};
     };
     if(p && (p.owner!==owner || p.sale!==route.sale))return fail('original');
-    if(p?.completed)return fail('member');
+    if(!member && (p?.completed || p?.kind==='member'))return fail('member');
 
     const block=await finalized(query,BigInt(chainId)),call=reader(query,block);
     const network={send:query};
+    if(member){
+      // Use the payment chain's registry and the same admission rules as the
+      // dashboard. Peer-only access cannot satisfy the sale's members() check.
+      const record=await call(registry,'members',owner);
+      const [level,parent]=record;
+      if(!level)return fail('local');
+      if((owner!==rootReferrer && (level<2n || parent===ethers.ZeroAddress || parent===owner)) ||
+         !await verifiedMember(env,owner,{...networkRef,query},block,record))return fail('evidence');
+      ref=parent;
+      if(p && p.ref!==ref)return fail('original');
+      // A pending signup and a member purchase share the same per-wallet
+      // reservation. Do not discard an unverified approval or subscription.
+      if(!p || p.completed){
+        const [prior]=await call(route.sale,'contributed',owner);
+        if(p && prior<BigInt(p.order)+BigInt(p.amount))return fail('evidence');
+        p={owner,ref,version:p?.version,kind:'member',sale:route.sale,order:String(prior),joined:true};
+      }
+      memberInfo={member:true,order:p.order,ref};
+      if(amount && input.order!==p.order)return fail('changed');
+    }
     // A rejected wallet prompt must not permanently bind a nonmember.
     // Keep a short review lease, then allow a fresh signed referral only
     // before any join, with no broadcast pending for the reserved nonce.
@@ -177,15 +207,19 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         if(ethers.getAddress(confirmed.from)!==owner || BigInt(confirmed.nonce)!==BigInt(nonce) ||
           !verify(p,step,receipt.logs))return fail('evidence');
         const stage=await fee(env,session,tx.hash);
-        if(!['free','paid','included'].includes(stage))return response({fee:tx.hash,step,amount:p.amount});
+        if(!['free','paid','included'].includes(stage))return response({fee:tx.hash,step:member?undefined:step,amount:p.amount});
         await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:tx.hash});
         if(p.completed)return response({completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount),route)});
       }
     }
-    const [[level,parent],other]=await Promise.all([call(registry,'members',owner),
-      isPol?finalized(bot).then(async b=>(await reader(bot,b)(botRegistry,'members',owner))[0]>0n):existingPolygon(env,owner,polygon)]);
-    if(other || (level && !p?.joined))return fail('member');
-    if(p?.joined && (!level || parent!==ref))return fail('evidence');
+    if(member){
+      if(!p.joined)return fail('pending');
+    }else{
+      const [[level,parent],other]=await Promise.all([call(registry,'members',owner),
+        isPol?finalized(bot).then(async b=>(await reader(bot,b)(botRegistry,'members',owner))[0]>0n):existingPolygon(env,owner,polygon)]);
+      if(other || (level && !p?.joined))return fail('member');
+      if(p?.joined && (!level || parent!==ref))return fail('evidence');
+    }
     if(!p?.joined){
       const issued=await enrollmentInvite(env,ref,'issued',networkRef);
       const signature=issued ||
@@ -198,8 +232,8 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(!view)return fail('closed');
     const pending=await query('eth_getTransactionCount',[owner,'pending']);
     if(p.slot && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
-    if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
-    if(p.joined && p.amount!==String(amount))return fail('changed');
+    if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
+    if(p.joined && p.amount!=null && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
     const allowed=BigInt(view.allowance);
     const step=!p.joined?'join':allowed>=amount?'subscribe':allowed?'reset':'approve';
@@ -218,7 +252,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
     if(!p.slot || p.amount!==String(amount))await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,until:Date.now()+120000}});
-    return response({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
+    return response({step,nonce:p.slot.nonce,order:p.order,signature:member?undefined:p.signature,amount:p.amount});
   }catch(err){
     return err.message==='changed'?fail('changed'):fail('unavailable',503);
   }

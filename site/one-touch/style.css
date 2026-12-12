@@ -39,6 +39,7 @@ label{display:block;margin-top:3px}
 .field:focus-within{border-color:#6746ac;box-shadow:0 0 0 3px #7653c61a}
 .field input{border:0;flex:1;height:54px;font-size:16px;outline:0}
 .field button{font-size:13px;color:#5c3b9b;padding:0}
+#member-link{display:block;text-align:center;padding:12px;margin-bottom:18px;border-radius:12px;background:#f1effd;color:#533994;text-decoration:none;font-weight:650}
 .line{margin:0 0 8px;font-size:15px;color:#20253e;font-weight:650}
 .networks{margin-bottom:21px}
 #pol-note strong{color:#49338b;font-size:14px}
