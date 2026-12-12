@@ -45,6 +45,7 @@ const direct=id=>id===677n || id===137n;
 const joinABI=new ethers.Interface(['function join(address,bytes)']);
 let version=0, busy=false, switching=false, state, invite, inviteKind;
 const pending=new Map();
+let defaultReceipt=null;
 const joinStatus=message=>{el('join-status').textContent=message;};
 function pendingHash(who,id){
   if(!who || !direct(id))return null;
@@ -80,6 +81,8 @@ function controls(){
   el('join').textContent=hash?'가입 거래 상태 확인':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
   el('lineage-refresh').disabled=busy || switching;
+  el('bootstrap').disabled=busy || switching;
+  el('bootstrap').textContent=defaultReceipt?'초대 서명 저장 상태 확인':'기본 추천인 1회 등록';
   if(!hash && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
 }
 function registrationRefs(link){
@@ -137,7 +140,7 @@ async function loadLineage(tag,id,data){
 }
 async function refresh(){
   const tag=++version;
-  state=invite=inviteKind=null;
+  state=invite=inviteKind=defaultReceipt=null;
   el('enrollment').hidden=el('enter').hidden=true;
   el('bootstrap').hidden=true;
   el('lineage').hidden=el('lineage-ref').hidden=true;
@@ -157,8 +160,11 @@ async function refresh(){
     if(data.joined){
       if(localMember(data))saveHash(data.address,id,null);
       el('enter').hidden=false;
-      el('bootstrap').hidden=!data.needsDefault || !direct(id);
-      el('notice').textContent='가입한 지갑입니다.';
+      const isRoot=direct(id) && data.address===data.root && localMember(data);
+      el('bootstrap').hidden=!isRoot || !data.needsDefault;
+      el('notice').textContent=!isRoot?'가입한 지갑입니다.':data.needsDefault?
+        networkNames.get(id)+' 최상위 회원입니다. 신규 가입을 열려면 아래 ‘기본 추천인 1회 등록’을 눌러 초대 서명을 해 주세요.':
+        networkNames.get(id)+' 최상위 회원입니다. 기본 추천인 초대 서명이 등록되어 있습니다.';
       if(data.compare && direct(id) && data.address!==data.root)link=await loadLineage(tag,id,data);
       if(tag!==version)return;
       if(!link){
@@ -289,13 +295,38 @@ el('join').onclick=()=>run(async()=>{
   if(tag===version)joinStatus('가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash);
 },joinStatus);
 el('bootstrap').onclick=()=>run(async()=>{
-  if(!state?.needsDefault || !direct(account.chainId))return;
-  const tag=version;
-  const signature=await account.signReferral(state.registry);
-  if(tag!==version)return;
-  await api('default',{signature});
-  await refresh();
-  el('notice').textContent='기본 추천인을 등록했습니다.';
+  if(!state?.needsDefault || !direct(account.chainId) || !localMember(state) || state.address!==state.root)return;
+  const tag=version,id=account.chainId,{registry,root}=state;
+  const current=()=>tag===version && account.chainId===id && account.address===root;
+  if(!current())return;
+  if(!defaultReceipt){
+    el('notice').textContent=networkNames.get(id)+' 기본 추천인 초대 메시지를 확인하고 서명해 주세요.';
+    const signature=await account.signReferral(registry);
+    if(!current())return;
+    const saved=await api('default',{signature});
+    if(!current())return;
+    if(saved?.registry!==registry || saved.ref!==root || !ethers.isHexString(saved.signature) || saved.signature==='0x')
+      throw Error('초대 서명 저장 결과가 지갑 또는 회원 계약과 일치하지 않습니다. 가입 화면을 다시 열어 주세요.');
+    // The server can return an existing valid invite. Check the stored
+    // signature through the same endpoint that new members will use.
+    defaultReceipt=saved;
+    controls();
+  }
+  el('notice').textContent='신규 가입 화면에서 초대 서명을 사용할 수 있는지 확인하고 있습니다.';
+  let resolved;
+  try {resolved=await api('resolve?chain='+id);}
+  catch {
+    if(current())el('notice').textContent='초대 서명 저장 여부를 확인하지 못했습니다. 아래 버튼으로 다시 확인해 주세요. 추가 서명은 필요 없습니다.';
+    return;
+  }
+  if(!current())return;
+  if(resolved?.chainId!==Number(id) || resolved.registry!==registry || resolved.ref!==root ||
+      resolved.signature!==defaultReceipt.signature)
+    throw Error('가입 화면의 초대 서명이 저장 결과와 다릅니다. 네트워크와 등록 상태를 다시 확인해 주세요.');
+  state.needsDefault=false;
+  defaultReceipt=null;
+  el('bootstrap').hidden=true;
+  el('notice').textContent=networkNames.get(id)+' 기본 추천인을 등록했습니다. 신규 가입에 사용할 초대 서명을 확인했습니다.';
 });
 window.addEventListener('aegora:account',refresh);
 refresh();
