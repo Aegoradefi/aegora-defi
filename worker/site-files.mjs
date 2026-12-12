@@ -14,6 +14,7 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
+  'one-touch/index.html','one-touch/flow.mjs','one-touch/entry.mjs','one-touch/style.css',
   'membership/fee-review.mjs','membership/fee-review.css','membership/index.html','membership/member.mjs','membership/gas.mjs','membership/gas-api.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
   'settlement/surplus.mjs','settlement/surplus-form.mjs',

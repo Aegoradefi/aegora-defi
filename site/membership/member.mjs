@@ -1,12 +1,20 @@
 import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=paired-1';
 const el=id=>document.getElementById(id);
+const lineageErrors={
+  gas_parent_conflict:'가입비 대행 주문의 추천인이 다릅니다. 기존 주문을 먼저 확인해 주세요.',
+  parent_missing:'기존 추천인이 이 네트워크에 먼저 등록해야 합니다.',
+  lineage_conflict:'두 네트워크의 추천 관계가 다릅니다. 등록을 중단하고 기존 추천인을 확인해 주세요.',
+  already_registered:'이미 등록한 지갑입니다. 가입 상태를 다시 확인해 주세요.',
+  parent_pending:'다른 추천인으로 가입을 검토 중입니다. 기존 거래를 확인하고 2분 후 다시 시도해 주세요.',
+  wrong_account:'지갑이 바뀌었습니다. 현재 지갑을 다시 연결해 주세요.'
+};
 const api=async(path,data)=>{
   const tag=version;
   const options={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)};
   if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const res=await fetch('/api/referrals/'+path,options);
   const result=await res.json();
-  if(res.status===401 || (res.ok && path==='status' && (result.address!==account.address || (result.chainId && BigInt(result.chainId)!==account.chainId)))){
+  if(res.status===401 || (res.ok && (path==='status'||path==='lineage') && (result.address!==account.address || (result.chainId && BigInt(result.chainId)!==account.chainId)))){
     const message='지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.';
     if(tag===version){
       account.forgetConnection();
@@ -14,7 +22,7 @@ const api=async(path,data)=>{
     }
     throw Error(message);
   }
-  if(!res.ok)throw Error(({polygon_unconfigured:'Polygon 가입 계약 연결을 준비하고 있습니다. 기존 회원은 가입한 주소로 접속할 수 있습니다.',wrong_network:'선택한 가입 네트워크를 확인한 뒤 다시 연결해 주세요.',ineligible_invite:'이미 가입된 지갑이거나 유효하지 않은 추천 서명입니다. 페이지에서 가입 상태와 추천인을 다시 확인해 주세요.',root_setup:'기본 추천인의 초대 서명이 아직 등록되지 않았습니다. 기본 추천인 지갑으로 1회 등록하거나 발급받은 추천 링크를 열어 주세요.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'회원 기록 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
+  if(!res.ok)throw Error(({...lineageErrors,polygon_unconfigured:'Polygon 가입 계약 연결을 준비하고 있습니다. 기존 회원은 가입한 주소로 접속할 수 있습니다.',wrong_network:'선택한 가입 네트워크를 확인한 뒤 다시 연결해 주세요.',ineligible_invite:'이미 가입된 지갑이거나 유효하지 않은 추천 서명입니다. 페이지에서 가입 상태와 추천인을 다시 확인해 주세요.',root_setup:'기본 추천인의 초대 서명이 아직 등록되지 않았습니다. 기본 추천인 지갑으로 1회 등록하거나 발급받은 추천 링크를 열어 주세요.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'회원 기록 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
   return result;
 };
 const params=new URL(location.href).searchParams;
@@ -80,16 +88,78 @@ function controls(){
     choice.setAttribute('aria-pressed',String(active));
     choice.disabled=(active && !!account?.address) || switching || busy;
   }
+  const entry=new URL('/one-touch/',location.href);
+  if(requestedChain || refs.length || id)entry.searchParams.set('chain',String(destination(id??chosen)));
+  for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
+  el('one-touch-entry').hidden=!!state?.joined;
+  el('one-touch-link').href=entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
+  el('lineage-refresh').disabled=busy || switching;
+  if(!hash && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
+}
+function registrationRefs(link){
+  return link?.kind==='issued'?[link.ref]:refs;
+}
+function validLink(refs){
+  return !refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) &&
+    sigs.length<=1 && (!sigs.length || (refs.length && ethers.isHexString(sigs[0]) && sigs[0]!=='0x'));
+}
+function localMember(data){
+  // Legacy servers returned only joined. A peer membership is not a receipt.
+  return data.localMember ?? data.joined;
+}
+async function loadLineage(tag,id,data){
+  const current=networkNames.get(id),other=id===137n?'BOT':'POL';
+  const panel=el('lineage'),note=el('lineage-state');
+  panel.hidden=false;
+  note.textContent='두 네트워크의 추천인을 확인하고 있습니다.';
+  el('lineage-refresh').hidden=true;
+  try{
+    const path=await api('lineage',{});
+    if(tag!==version)return;
+    if(path.state==='single'){panel.hidden=true;return;}
+    if(path.registry!==data.registry || path.local!==data.localMember)
+      throw Error('가입 상태가 바뀌었습니다. 다시 확인해 주세요.');
+    const labels={
+      shared:'BOT와 POL에 같은 추천 관계가 등록되어 있습니다.',
+      local:current+'에 등록된 추천인입니다. '+other+'에도 등록하려면 위에서 네트워크를 바꿔 주세요.',
+      conflict:lineageErrors.lineage_conflict,
+      unverified:'가입 기록을 확인할 수 없습니다. 기존 지갑의 추천 관계를 확인해 주세요.',
+      parent_missing:lineageErrors.parent_missing,
+      invite_missing:'기존 추천인이 '+current+'에서 먼저 초대 링크를 발급해야 합니다.',
+      root_setup:current+' 기본 추천인 지갑의 초대 서명 등록을 기다리고 있습니다.'
+    };
+    if(path.state!=='link'){
+      note.textContent=labels[path.state] || '가입 상태를 다시 확인해 주세요.';
+      el('lineage-refresh').hidden=['shared','local'].includes(path.state);
+      if(path.ref && path.ref!==ethers.ZeroAddress){
+        el('lineage-ref').textContent=path.ref;
+        el('lineage-ref').hidden=false;
+      }
+      return;
+    }
+    if(!path.peer || path.local || !ethers.isAddress(path.ref) || path.ref===data.address || path.ref===ethers.ZeroAddress)
+      throw Error(lineageErrors.lineage_conflict);
+    if(!validLink(refs) || (refs.length && ethers.getAddress(refs[0])!==path.ref))
+      throw Error('링크의 추천인이 기존 기록과 다릅니다. 초대 링크 없이 가입 페이지를 열어 주세요.');
+    note.textContent=other+'의 추천인을 '+current+'에도 등록할 수 있습니다. 등록하지 않아도 접속할 수 있습니다.';
+    return path;
+  }catch(error){
+    if(tag!==version)return;
+    note.textContent=walletMessage(error);
+    el('lineage-refresh').hidden=false;
+  }
 }
 async function refresh(){
   const tag=++version;
   state=invite=inviteKind=null;
   el('enrollment').hidden=el('enter').hidden=true;
   el('bootstrap').hidden=true;
+  el('lineage').hidden=el('lineage-ref').hidden=true;
+  el('lineage-ref').textContent='';
   joinStatus('');
   controls();
   const id=account?.chainId;
@@ -102,14 +172,18 @@ async function refresh(){
     const data=await api('status',{});
     if(tag!==version || data.address!==account.address)return;
     state=data;
+    let link;
     if(data.joined){
-      saveHash(data.address,id,null);
+      if(localMember(data))saveHash(data.address,id,null);
       el('enter').hidden=false;
       el('bootstrap').hidden=!data.needsDefault || !direct(id);
       el('notice').textContent='가입한 지갑입니다.';
-      await gasState;
-      if(tag===version)setGasInvite(null,true);
-      return;
+      if(data.compare && direct(id) && data.address!==data.root)link=await loadLineage(tag,id,data);
+      if(tag!==version)return;
+      if(!link){
+        void gasState.then(()=>{if(tag===version)setGasInvite(null,true);});
+        return;
+      }
     }
     if(id===137n && !data.registry){
       el('notice').textContent='Polygon 가입 계약 연결을 준비하고 있습니다. 지금은 BOT에서 가입할 수 있습니다.';
@@ -117,12 +191,13 @@ async function refresh(){
     }
     const gasOrder=await gasState;
     if(tag!==version)return;
-    const invalid=refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) ||
-      sigs.length>1 || (sigs.length && (!refs.length || !ethers.isHexString(sigs[0]) || sigs[0]==='0x'));
+    const refs=registrationRefs(link);
+    const invalid=!validLink(refs);
     if(invalid)throw Error('추천 링크 형식이 잘못되었습니다.');
     const funded=gasOrder?.stage==='funded' && account.chainId===BigInt(target);
     const ref=funded?gasOrder.referrer:refs.length?ethers.getAddress(refs[0]):data.root;
-    const kind=funded?gasOrder.invitation:refs.length?'issued':'default';
+    const kind=funded?gasOrder.invitation:link?link.kind:refs.length?'issued':'default';
+    if(link && ref!==link.ref)throw Error(lineageErrors.gas_parent_conflict);
     el('parent').textContent=ref;
     el('enrollment').hidden=false;
     const unit=networkNames.get(BigInt(target));
@@ -133,7 +208,7 @@ async function refresh(){
     if(tag!==version)return;
     if(resolved.chainId!==target || !ethers.isAddress(resolved.registry) || (direct(id) && resolved.registry!==data.registry) || resolved.ref!==ref || (funded && gasOrder.targetRegistry && gasOrder.targetRegistry!==resolved.registry))
       throw Error('가입 네트워크와 추천 계약을 다시 확인해 주세요.');
-    if(!funded && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
+    if((link || !funded) && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
     invite=resolved;
     inviteKind=kind;
     setGasInvite({ref:resolved.ref,kind});
@@ -141,6 +216,7 @@ async function refresh(){
     const notice=el('notice');
     if(!name)notice.textContent='위에서 가입 네트워크를 선택해 주세요.';
     else if(ref===account.address)notice.textContent='본인 지갑은 추천인으로 등록할 수 없습니다.';
+    else if(link)notice.textContent='가입한 지갑입니다.';
     else if(id===56n)notice.textContent='BNB 가입비 견적을 확인해 주세요.';
     else if(funded)notice.textContent=unit+' 가스비 지급을 확인했습니다. 결제 때 지정한 추천인으로 가입해 주세요.';
     else notice.textContent=refs.length?'링크의 추천인을 확인해 주세요.':'기본 추천인을 적용했습니다.';
@@ -168,6 +244,7 @@ async function selectNetwork(id){
   }catch(e){el('notice').textContent=walletMessage(e);}
   finally{switching=false;controls();}
 }
+el('lineage-refresh').onclick=()=>{if(!busy && !switching)void refresh();};
 el('gas-networks').onclick=event=>{
   const choice=event.target.closest('[data-signup-chain]');
   if(choice && !choice.disabled)return selectNetwork(BigInt(choice.dataset.signupChain));
@@ -189,7 +266,7 @@ el('join').onclick=()=>run(async()=>{
   let hash=pendingHash(who,id);
   if(hash){
     joinStatus('가입 거래 결과를 확인하고 있습니다. '+hash);
-    if((await api('status',{})).joined){if(tag===version)await refresh();return;}
+    if(localMember(await api('status',{}))){if(tag===version)await refresh();return;}
     if(tag!==version)return;
     const receipt=await account.provider.request({method:'eth_getTransactionReceipt',params:[hash]});
     if(tag!==version)return;
@@ -203,7 +280,13 @@ el('join').onclick=()=>run(async()=>{
   if(!invite || invite.ref===who)return;
   const {ref,registry,signature}=invite;
   joinStatus(name+' 가입 가스비와 지갑 잔액을 확인하고 있습니다.');
-  const {gas,gasPrice,balance}=await api('join-cost',{ref,kind:inviteKind,chainId:Number(id),registry});
+  const {gas,gasPrice,balance}=await api('join-cost',{who,ref,kind:inviteKind,chainId:Number(id),registry,inviteHash:ethers.keccak256(signature)});
+  if(tag!==version || account.address!==who || account.chainId!==id)return;
+  const provider=account.provider;
+  const [selected,addresses]=await Promise.all([provider.request({method:'eth_chainId'}),provider.request({method:'eth_accounts'})]);
+  if(provider!==account.provider)return;
+  if(BigInt(selected)!==id || !addresses?.length || ethers.getAddress(addresses[0])!==who)
+    throw Error(lineageErrors.wrong_account);
   if(tag!==version || account.address!==who || account.chainId!==id)return;
   const gasCost=BigInt(gas)*BigInt(gasPrice);
   const shortfall=gasCost-BigInt(balance);
@@ -222,7 +305,7 @@ el('join').onclick=()=>run(async()=>{
     let status;
     try{status=await api('status',{});}catch{break;}
     if(tag!==version)return;
-    if(status.joined){await refresh();return;}
+    if(localMember(status)){await refresh();return;}
     await new Promise(resolve=>setTimeout(resolve,2000));
   }
   if(tag===version)joinStatus('가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash);

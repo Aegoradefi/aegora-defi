@@ -141,7 +141,17 @@ export async function gasFee(storage,env,{action,input,session,target},network){
     }
     if(action==='fee-confirm'){
       if(!hash(input.paymentHash) || bill.nonce==null)return problem('Check the fee transfer');
-      return await confirm(input.paymentHash.toLowerCase());
+      try{return await confirm(input.paymentHash.toLowerCase());}
+      catch(error){
+        if(error.message!=='Awaiting a successful finalized transaction')throw error;
+        // A wallet speed-up replaces the hash. Reconcile the reserved nonce
+        // without requesting another payment. Confirm still checks the entire transfer.
+        const head=await rpc.send('eth_getBlockByNumber',['finalized',false]);
+        const found=await transactionAtNonce(rpc,payer,BigInt(bill.nonce),bill.block,head);
+        if(!found)throw error;
+        if(!found.success || !matches(found.tx,bill))return reply({stage:'transfer_failed'});
+        return await confirm(found.tx.hash.toLowerCase());
+      }
     }
     if(action!=='fee-prepare')return problem('Unknown fee operation',400);
     const [id,head,pending,code]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['finalized',false]),
