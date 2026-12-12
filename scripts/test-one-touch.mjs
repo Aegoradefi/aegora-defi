@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
 import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
+import {candidate,collector,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
+import {checkedBatch} from '../site/one-touch/bundle.mjs';
+import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
 
@@ -47,8 +50,14 @@ function fixture(routeOverride){
   const hash=e.id('block'),number='0x12',block={hash,number,timestamp:'0x64'};
   const query=pol=>async(method,params)=>{
     const it=state.last;
+    if(method==='eth_getCode' && params[0]===collector)return state.code??checkoutRuntime;
+    if(method==='eth_getLogs'){
+      if(state.notFinal)return [];
+      return it.receipt.logs.filter(l=>l.address===collector && params[0].topics.every((v,i)=>l.topics[i]===v))
+        .map(l=>({...l,transactionHash:it.tx.hash}));
+    }
     if(method==='eth_chainId')return pol?'0x89':'0x2a5';
-    if(method==='eth_getBlockByNumber')return {...block,transactions:it?[it.tx]:[]};
+    if(method==='eth_getBlockByNumber')return {...block,timestamp:state.stamp??block.timestamp,transactions:it?[it.tx]:[]};
     if(method==='eth_getTransactionByHash')return it.tx;
     if(method==='eth_getTransactionReceipt')return it.receipt;
     if(method==='eth_getTransactionCount')return e.toQuantity(state.nonce+(state.pending&&params[1]==='pending'?1:0));
@@ -62,6 +71,7 @@ function fixture(routeOverride){
     if(is('members(address)') && data.endsWith(ref.slice(2).toLowerCase()))return e.concat([word(1),word(0)]);
     if(is('members(address)'))return e.concat([word(level),word(level?(state.parent??ref):0)]);
     if(is('validInvite(address,bytes)'))return word(1);
+    if(is('used(address,bytes32)'))return word(state.charged?1:0);
     if(is('usedOrder(address,bytes32)'))return word(state.used?1:0);
     if(is('contributed(address)'))return word(state.prior??0);
     if(is('allowance(address,address)'))return word(state.allowed);
@@ -70,7 +80,7 @@ function fixture(routeOverride){
       subscriptionUSDR:route.usdrToken,agr:route.agrToken,usdr:route.usdrToken,sale:route.sale,
       issuer:state.issuer??route.sale,gsAGR:route.gsAGR,receiptVersion:1,usdcPerLot:24000000,
       decimals:to===route.agrToken||to===route.gsAGR?9:6,subscriptionReady:state.open?1:0,regularOpen:state.open?0:1,finalized:0,paused:0,
-      gsAgrPerLot:4000000000,usdtPerLot:24000000,startsAt:1,endsAt:200,MIN_PER_CALL:100000000,
+      gsAgrPerLot:4000000000,usdtPerLot:24000000,startsAt:1,endsAt:state.end??200,MIN_PER_CALL:100000000,
       MAX_PER_ADDRESS:50000000000,HARD_CAP:200000000000,totalRaised:0};
     for(const [name,v] of Object.entries(results))if(is(name+'()'))return word(v);
     throw Error('unknown selector');
@@ -310,4 +320,89 @@ test('the existing root member has no referrer and does not need a self-invitati
   assert.equal(next.step,'approve');
   assert.equal(next.signature,undefined);
   assert.equal(next.ref,e.ZeroAddress);
+});
+
+const checkoutRuntime='0x'+release.checkout.bytecode.split('f3fe')[1];
+test('POL checkout count follows remaining actions, clean approval, reset and signup',async()=>{
+  assert.deepEqual(stepsFor(100n,0n,true),['approve','subscribe']);
+  assert.deepEqual(stepsFor(100n,1n,true),['reset','approve','subscribe']);
+  assert.deepEqual(stepsFor(100n,100n,true),['subscribe']);
+  assert.deepEqual(stepsFor(100n,0n,false),['join','approve','subscribe']);
+  for(const status of ['ready','supported','unsupported']){
+    assert.equal(await capabilities(async(m,p)=>{
+      assert.equal(m,'wallet_getCapabilities');assert.deepEqual(p,[owner,['0x89']]);
+      return {'0x89':{atomic:{status}}};
+    },owner),status);
+  }
+  assert.equal(await capabilities(async()=>{throw Error()},owner),'unknown');
+  assert.equal(await capabilities(async()=>({'0x38':{atomic:{status:'supported'}}}),owner),'unknown');
+  const q=[3n,6240229n,990n,8012526463371776902n];
+  assert.equal(checkQuote(q,100n).fee,q[3]);
+  for(const change of [{0:0n},{1:0n},{2:101n},{2:1090n},{3:q[3]-1n},{3:q[3]+1n}]){
+    assert.throws(()=>checkQuote(Object.assign(q.slice(),change),100n));
+  }
+});
+test('POL transport remains off, rejects changed network, account, amount and checkout',()=>{
+  const a=orders(e,candidate).transaction(plan,'approve');
+  const end=Math.floor(Date.now()/1000)+300;
+  const charge=n=>new e.Interface(feeAbi).encodeFunctionData('charge',[e.id('ref'),1,n,end]);
+  const fee={to:collector,data:charge(0),value:'0x1'};
+  const batch={from:owner,version:'2.0.0',id:e.id('batch'),chainId:'0x89',atomicRequired:true,calls:[a,fee]};
+  assert.throws(()=>checkedBatch(e,batch,owner));
+  assert.equal(checkedBatch(e,batch,owner,candidate).calls.length,2);
+  for(const patch of [{from:ref},{chainId:'0x38'},{atomicRequired:false},{calls:[a]},
+    {calls:[{...a,to:ref},fee]},{calls:[a,{...fee,to:ref}]},{calls:[a,{...fee,data:charge(1)}]},
+    {calls:[orders(e,candidate).transaction({...plan,amount:e.MaxUint256},'approve'),fee]},
+    {calls:[orders(e,example).transaction(plan,'approve'),fee]}])
+    assert.throws(()=>checkedBatch(e,{...batch,...patch},owner,candidate));
+});
+for(const registered of [true,false])test('POL verifies same-receipt charge and exact delivery, member='+registered,async()=>{
+  assert.equal(e.keccak256(checkoutRuntime),hashes.collector);
+  const {member,api,mine,state}=fixture(candidate);
+  if(registered)state.pol=2;
+  state.paid=false; // legacy fee endpoint cannot be used on this route
+  const next=proof=>registered?member('next',{order:'0',proof}):api('next','120',{proof});
+  const fees=new e.Interface(feeAbi);
+  let current=await next();
+  for(const step of registered?['approve','subscribe']:['join','approve','subscribe']){
+    assert.equal(current.step,step);
+    assert.equal(current.charge.collector,collector);
+    const {id}=current.charge;
+    state.charged=false;
+    assert.equal((await next()).charge.id,id);
+    mine(step);
+    const {receipt,tx}=state.last;
+    tx.from=ref;tx.nonce='0xff';tx.to=owner;tx.input='0xdeadbeef';tx.value='0xa';
+    const proof={id,hash:tx.hash},logs=receipt.logs;
+    const event=(payer=owner,principal=0n,slot=id)=>({address:collector,
+      ...fees.encodeEventLog('Charged',[payer,slot,10n,principal,3n])});
+    for(const extra of [[],[event(ref)],[event(owner,1n)],[event(owner,0n,e.ZeroHash)],[event(),event()]]){
+      receipt.logs=[...logs,...extra];
+      assert.equal((await next(proof)).error,'evidence');
+    }
+    receipt.logs=[event()];
+    assert.equal((await next(proof)).error,'evidence');
+    receipt.logs=[...logs,event()];
+    state.code='0x1245';
+    assert.equal((await next(proof)).error,'evidence');
+    delete state.code;
+    state.charged=true;state.notFinal=true;
+    assert.equal((await next()).error,'pending');
+    state.notFinal=false;
+    current=await next(step==='approve'?undefined:proof);
+  }
+  assert.equal(current.completed,true);
+  assert.equal(current.usdr,'108000000');
+  assert.equal(current.gsAgr,'20000000000');
+});
+test('unspent POL reservations expire before a changed amount can receive a fresh checkout ID',async()=>{
+  const {member,state}=fixture(candidate);
+  state.pol=2;state.end=2100;
+  const request=amount=>member('next',{amount,order:'0'});
+  const first=await request('120');
+  assert.equal((await request('100')).error,'changed');
+  state.stamp=e.toQuantity(1001);
+  const retry=await request('100');
+  assert.equal(retry.amount,'100000000');
+  assert.notEqual(retry.charge.id,first.charge.id);
 });
