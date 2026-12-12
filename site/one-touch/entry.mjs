@@ -10,6 +10,7 @@ const fmt=(v,d=6)=>ethers.formatUnits(v,d).replace(/\.0$/,'');
 const labels={join:'추천 가입',reset:'기존 USDT 승인 초기화',approve:'참여 금액만큼 USDT 승인',subscribe:'ILO 참여'};
 const messages={
   invalid_ref:'추천인의 지갑 주소 또는 아고라 초대 링크를 확인해 주세요.',
+  setup:'이 환경에서는 아직 POL 가입 설정이 완료되지 않았습니다. 운영자에게 설정 확인을 요청하세요.',
   invite:'등록된 추천 코드가 아닙니다. 추천인에게 새 링크를 요청하세요.',
   network:'초대 링크에 지정된 네트워크를 선택해 주세요.',
   polygon:'POL ILO 계약 상태가 변경됐습니다. 새로고침 후 다시 확인하세요.',
@@ -230,7 +231,7 @@ $('signup').onsubmit=async ev=>{
       status('Polygon 추천인 등록을 확인하고 있습니다.');
       let next;
       try{next=await polygonSignup(ethers,invite);}
-      catch(err){throw Error(err.message==='invite'?'invite':'unavailable');}
+      catch(err){throw Error(['invite','setup'].includes(err.message)?err.message:'unavailable');}
       location.assign(next);
       return;
     }

@@ -33,7 +33,12 @@ export async function polygonSignup(e,invite,lookup=fetch){
   const basic=invite.ref===polygon.root;
   const query='/api/referrals/resolve?chain=137'+(basic?'':'&ref='+encodeURIComponent(invite.ref));
   const res=await lookup(query,{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(20000)});
-  if(!res.ok)throw Error(res.status===409?'invite':'unavailable');
+  if(!res.ok){
+    const reason=await res.json().then(body=>body?.error).catch(()=>null);
+    if(res.status===409 && ['polygon_unconfigured','root_setup'].includes(reason))throw Error('setup');
+    if((res.status===409 && reason==='unissued') || (res.status===400 && reason==='invalid_ref'))throw Error('invite');
+    throw Error('unavailable');
+  }
   const value=await res.json();
   if(value.chainId!==137 || value.registry!==polygon.registry || value.ref!==invite.ref ||
      !e.isHexString(value.signature,true) || value.signature==='0x' ||

@@ -170,6 +170,14 @@ test('POL is first for a new visitor, preserving explicit and historical BOT inv
     await assert.rejects(polygonSignup(e,invite,async()=>Response.json({ref:who,chainId:677,registry:bot.registry,signature})),/invite/);
   }
 });
+test('Missing Polygon setup does not invalidate a referral or allow a signup redirect',async()=>{
+  const invite=referral(e,ref,origin,137);
+  for(const [status,error,expected] of [[409,'polygon_unconfigured',/setup/],[409,'root_setup',/setup/],
+    [409,'unissued',/invite/],[400,'invalid_ref',/invite/],[503,'unissued',/unavailable/],[409,'unknown',/unavailable/]]){
+    await assert.rejects(polygonSignup(e,invite,async()=>Response.json({error},{status})),expected);
+  }
+  await assert.rejects(polygonSignup(e,invite,async()=>new Response('Error',{status:502})),/unavailable/);
+});
 test('Polygon stale, unconnected and mixed-network requests cannot start a payment',async()=>{
   const {api,state,env,store}=fixture(example);
   state.offline=true;assert.equal((await api()).error,'polygon');state.offline=false;
