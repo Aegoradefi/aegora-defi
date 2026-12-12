@@ -12,6 +12,12 @@ function compile(polygon = false, usdr = false, intake = false) {
     PolygonInventorySettlement:'contracts/settlement/PolygonInventorySettlement.sol',
     PolygonILOLaunch:'contracts/ClosedBetaLaunch.sol'
   } : entries;
+  return compileEntries(selected);
+}
+function compileMembership() {
+  return compileEntries({ILOMembership:'contracts/ILOMembership.sol'});
+}
+function compileEntries(selected) {
   const sources=Object.fromEntries(Object.values(selected).map(p=>[p,{content:fs.readFileSync(path.join(root,p),'utf8')}]));
   const output=JSON.parse(solc.compile(JSON.stringify({language:'Solidity',sources,settings:{
     optimizer:{enabled:true,runs:200},evmVersion:'shanghai',outputSelection:{'*':{'*':['abi','evm.bytecode.object','evm.deployedBytecode.object']}}
@@ -26,9 +32,10 @@ function compile(polygon = false, usdr = false, intake = false) {
   }));
 }
 if (require.main === module) {
-  if ((process.argv.includes('--polygon-intake') || process.argv.includes('--source-intake'))) process.stdout.write(JSON.stringify(compile(false,false,true))+'\n');
+  if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
+  else if ((process.argv.includes('--polygon-intake') || process.argv.includes('--source-intake'))) process.stdout.write(JSON.stringify(compile(false,false,true))+'\n');
   else if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
   else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
 }
-module.exports={compile};
+module.exports={compile,compileMembership};

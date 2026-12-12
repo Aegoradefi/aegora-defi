@@ -64,3 +64,37 @@ test('direct signup quotes use the signed account and an issued or default invit
   assert.equal(quote.status,200);
   assert.deepEqual(await quote.json(),{balance:'0x123',gas:'0x21000',gasPrice:'0x42'});
 });
+
+test('Polygon and BOT share verified owner access while preserving network-local contract authority', async()=>{
+  const {env,query,route}=fixture();
+  const pol='0x3333333333333333333333333333333333333333';
+  const session={address:other,chainId:'137',ownerKey:true};
+  const status=(login,polygon)=>referralsRoute(new Request(origin+'/api/referrals/status',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'
+  }),env,async()=>login,async()=>false,query,polygon);
+  await route('default',rootReferrer,{signature:'0x1234'});
+  assert.equal(await admitted(env,session,query),true);
+  assert.equal(await admitted(env,{...session,ownerKey:false},query),false);
+  const unconfigured=await (await status({...session,address:stranger},assert.fail)).json();
+  assert.equal(unconfigured.joined,false);
+  assert.equal(unconfigured.registry,null);
+  env.POLYGON_MEMBERSHIP=pol;
+  const iface=new ethers.Interface(['function rootReferrer() view returns(address)','function members(address) view returns(uint256,address)']);
+  const polygon=async(method,params)=>{
+    if(method==='eth_chainId')return '0x89';
+    if(method==='eth_getBlockByNumber')return query(method,params);
+    assert.equal(params[0].to,pol);
+    const call=iface.parseTransaction({data:params[0].data});
+    if(call.name==='rootReferrer')return iface.encodeFunctionResult(call.name,[rootReferrer]);
+    return iface.encodeFunctionResult('members',call.args[0]===stranger?[2n,rootReferrer]:[0n,ethers.ZeroAddress]);
+  };
+  assert.equal(await admitted(env,session,query,polygon),true);
+  assert.equal(await admitted(env,{...session,ownerKey:false},query,polygon),false);
+  const polMember={address:stranger,chainId:'677',ownerKey:true};
+  assert.equal(await admitted(env,polMember,query,polygon),false);
+  const key='ilo-referral:default:137:'+pol+':'+rootReferrer;
+  await env.WALLET_ACCESS.get(key).fetch('',{method:'POST',body:JSON.stringify('0xabcd')});
+  assert.equal(await admitted(env,polMember,query,polygon),true);
+  assert.equal(await admitted(env,{...polMember,ownerKey:false},query,polygon),false);
+  assert.equal((await status({...session,address:stranger},query)).status,503);
+});

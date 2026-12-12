@@ -101,3 +101,8 @@
 #gas-networks button:enabled:hover { background: var(--blue-soft); }
 #gas-networks button[aria-pressed="true"] { background: var(--blue); border-color: transparent; color: white; }
 #join-status:not(:empty) { margin-top: .75rem; }
+
+.pol-assets { display:grid; gap:.25rem; padding:1rem; background:var(--blue-soft); border-radius:.85rem; }
+.pol-assets span, .pol-assets small { color:var(--blue-ink); }
+.pol-assets strong { font-variant-numeric:tabular-nums; font-size:1.25rem; }
+#gas-networks button[aria-pressed="true"]:enabled { background:var(--blue); color:white; }

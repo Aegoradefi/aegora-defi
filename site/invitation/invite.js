@@ -20,13 +20,14 @@
   const translate=message=>window.AegoraPreviewLocale?.translate(message) || message;
   function canIssue(){
     const wallet=window.AegoraAccount;
-    return wallet?.chainId===677n && eligibility?.address===address(wallet.address) && eligibility?.joined && eligibility?.canIssue;
+    return [137n,677n].includes(wallet?.chainId) && eligibility?.address===address(wallet.address) && eligibility?.joined && eligibility?.canIssue;
   }
   function myLink(){
     const owner=address(window.AegoraAccount?.address);
     if(!owner || !canIssue() || !eligibility.issued)return '';
     const url=new URL('/membership/',location.origin);
     url.searchParams.set('ref',owner);
+    if(window.AegoraAccount.chainId===137n)url.searchParams.set('chain','137');
     return url.href;
   }
   async function loadIssued(){
@@ -57,7 +58,7 @@
     issue.disabled=issuing;
     let note='sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.';
     if(!owner)note='지갑을 연결해 주세요.';
-    else if(window.AegoraAccount.chainId!==677n)note='BOT 메인넷에서 지갑을 연결해 주세요.';
+    else if(![137n,677n].includes(window.AegoraAccount.chainId))note='BOT 메인넷에서 지갑을 연결해 주세요.';
     else if(lookupFailed)note='발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.';
     else if(!eligibility)note='초대 링크 발급 상태를 확인하고 있습니다.';
     else if(!eligibility.stakeConfigured)note='sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.';

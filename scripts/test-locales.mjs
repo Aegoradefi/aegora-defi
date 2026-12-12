@@ -6,7 +6,7 @@ import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
-const ids=['bot-usdt','pol-usdc','bnb-usdt'];
+const ids=['pol-usdc','bot-usdt','bnb-usdt'];
 for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
@@ -56,7 +56,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('source-quote').textContent,'108');
     assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('source-regular-agr').textContent,'10');
-    tabs[0].onclick();
+    element('bot-usdt').onclick();
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
     assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
     assert.equal(element('output-symbol').textContent,'AGR');
@@ -72,7 +72,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('source-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('stable-form').hidden,true);
     await element('action').onclick();
-    tabs[0].onclick();
+    element('bot-usdt').onclick();
     assert.equal(unit.textContent,'USDT');
     assert.equal(element('stable-form').hidden,false);
     assert.equal(input.value,'');

@@ -87,7 +87,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
     document.dispatchEvent(event);
     return settle();
   }
-  return {clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
+  return {context,clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
 }
 
 test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
@@ -186,6 +186,22 @@ test('mobile without TokenPocket opens the same route; desktop provides installa
   assert.equal(d.account.address,null);
 });
 
+test('mobile membership keeps the selected chain and invite on the handoff to TokenPocket',async()=>{
+  for(const id of [677n,137n]){
+    const m=fixture({mobile:true,injected:false});
+    m.location.href='https://aegora-defi.com/membership/?ref=example&sig=signed&chain=137&next=%2Fdashboard%2F';
+    await m.account.switchNetwork(id);
+    const link=new URL(m.location.href);
+    assert.equal(link.protocol,'tpdapp:');
+    const target=new URL(JSON.parse(link.searchParams.get('params')).url);
+    assert.equal(target.pathname,'/membership/');
+    assert.deepEqual(target.searchParams.getAll('chain'),[String(id)]);
+    assert.equal(target.searchParams.get('ref'),'example');
+    assert.equal(target.searchParams.get('sig'),'signed');
+    assert.equal(target.searchParams.get('next'),'/dashboard/');
+  }
+});
+
 test('network switches authenticate the real chain from a disconnected or existing wallet',async()=>{
   const t=fixture();
   await t.account.switchNetwork(56n);
@@ -231,4 +247,99 @@ test('an empty wallet during member startup can recover, while a different walle
   await settle();
   assert.equal(changed.account.address,null);assert.equal(changed.storage.has(savedKey),false);
   assert.equal(logouts,1);assert.equal(unlocks,1);
+});
+
+test('membership can reauthenticate a restored wallet after the server session changes',async t=>{
+  const member=await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8');
+  for(const failure of ['expired','different account','old response']){
+    await t.test(failure,async()=>{
+      const session=fixture();await session.click();
+      const wallet=fixture({mobile:true,storage:new Map(session.storage)});
+      await settle();
+      assert.equal(wallet.account.address,first);
+      const {context,element}=wallet;
+      context.location.origin=new URL(context.location.href).origin;
+      context.location.href=context.location.origin+'/membership/?next='+encodeURIComponent('/ko/ilo/?asset=pol-usdc#terms');
+      context.document.getElementById=element;
+      element('gas-networks').querySelectorAll=()=>[];
+      let reply;
+      Object.assign(context,{AbortSignal,refreshGas:async()=>null,setGasInvite(){},
+        fetch:async path=>{
+          assert.equal(path,'/api/referrals/status');
+          return new Promise(resolve=>{reply=resolve;});
+        }
+      });
+      vm.runInContext(member.replace(/^import [^;]+;/,''),context);
+      const oldReply=reply;
+      if(failure==='old response'){
+        context.window.dispatchEvent(new Event('aegora:account'));
+        reply(Response.json({address:first,joined:true}));
+        await settle();
+      }
+      oldReply(failure==='different account' ? Response.json({address:second,joined:true}) : Response.json(null,{status:401}));
+      await settle();
+      assert.ok(!wallet.calls.includes('personal_sign'));
+      if(failure==='old response'){
+        assert.equal(wallet.account.address,first);
+        assert.equal(element('enter').hidden,false);
+        return;
+      }
+      assert.equal(wallet.account.address,null);
+      assert.equal(wallet.storage.has(savedKey),false);
+      assert.equal(element('enter').hidden,true);
+      assert.match(element('notice').textContent,/다시 연결/);
+      await wallet.click();
+      reply(Response.json({address:first,joined:true}));
+      await settle();
+      assert.equal(wallet.account.address,first);
+      assert.equal(wallet.calls.filter(method=>method==='personal_sign').length,1);
+      assert.equal(element('enter').hidden,false);
+      assert.equal(element('enter').href,context.location.origin+'/ko/ilo/?asset=pol-usdc#terms');
+    });
+  }
+});
+
+test('POL waits for the selected account, signs once and reads only native Polygon USDC',async()=>{
+  const t=fixture({mobile:true});
+  t.state.chain='0x89';
+  const usdc='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
+  t.context.AegoraChains.polygon.assets=[{symbol:'USDT',address:token},{symbol:'USDC',address:usdc,decimals:6}];
+  let reads=0, balances=0;
+  const request=t.rpc.request;
+  t.rpc.request=async req=>{
+    if(req.method==='eth_accounts' && reads++===0)return [];
+    if(req.method==='eth_call'){
+      assert.equal(req.params[0].to,usdc);
+      balances++;
+      return ethers.toBeHex(1250000n,32);
+    }
+    return request(req);
+  };
+  const attempt=t.account.switchNetwork(137n);
+  await t.account.switchNetwork(137n);
+  await new Promise(r=>setTimeout(r,230));
+  await attempt;
+  assert.equal(t.account.address,first);
+  assert.equal(t.account.chainId,137n);
+  assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+  assert.equal(balances,1);
+  assert.equal(t.element('[data-polygon-usdc]').textContent,'1.25');
+  assert.equal(t.element('[data-tp-balance]').textContent,'—');
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
+test('a wallet that changes chain during POL connection cannot sign a BOT challenge',async()=>{
+  const t=fixture({mobile:true});
+  t.state.chain='0x89';
+  const request=t.rpc.request;
+  t.rpc.request=async req=>{
+    if(req.method==='eth_requestAccounts')t.state.chain='0x2a5';
+    return request(req);
+  };
+  const keepAlive=setTimeout(()=>{},3500);
+  try { await t.account.switchNetwork(137n); }
+  finally { clearTimeout(keepAlive); }
+  assert.equal(t.account.address,null);
+  assert.ok(!t.calls.includes('personal_sign'));
+  assert.match(t.element('[data-tp-status]').textContent,/계정과 네트워크/);
 });

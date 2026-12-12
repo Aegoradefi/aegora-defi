@@ -260,6 +260,9 @@ function select(id, updateUrl=false) {
   el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
   el('stable-form').hidden=!chain; el('source-note').hidden=!['pol-usdc','bnb-usdt'].includes(id);
+  el('bot-payment-note').hidden=id!=='bot-usdt';
+  el('pol-asset-note').hidden=id!=='pol-usdc';
+  el('pol-preview').hidden=Boolean(config?.['pol-usdc']?.intake);
   el('polygon-unit').textContent=symbol;
   quotePolygon();
   window.AegoraPolygonOrder?.select(id,config);
@@ -293,7 +296,9 @@ for (const [index,tab] of tabs.entries()) {
   };
 }
 window.addEventListener('aegora:account',accountChanged);
-select(tabs.some(tab=>tab.id===pending)?pending:'bot-usdt');
+const connectedChain=String(connection.chainId ?? document.documentElement.dataset?.chain ?? '');
+const preferredAsset=invitation?.asset || (connectedChain==='677'?'bot-usdt':connectedChain==='56'?'bnb-usdt':'pol-usdc');
+select([pending,preferredAsset].find(id=>tabs.some(tab=>tab.id===id)) || 'pol-usdc');
 connection.paint();
 async function init() {
   const response=await fetch('/ilo-config.json',{cache:'no-store'});

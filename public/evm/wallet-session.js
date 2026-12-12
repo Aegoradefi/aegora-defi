@@ -35,10 +35,19 @@ globalThis.AegoraWalletSession = class {
     this.invalidate();
   }
 
+  static async wait(request, ms=12000) {
+    let timer;
+    const timeout=new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Object.assign(Error('Wallet timeout'),{code:'WALLET_TIMEOUT'})),ms);
+    });
+    try { return await Promise.race([request,timeout]); }
+    finally { clearTimeout(timer); }
+  }
+
   async identity() {
-    const [accounts, chain] = await Promise.all([
+    const [accounts, chain] = await AegoraWalletSession.wait(Promise.all([
       this.raw.request({method:'eth_accounts'}), this.raw.request({method:'eth_chainId'})
-    ]);
+    ]));
     if (!accounts?.[0]) throw Object.assign(this.invalid(),{code:'WALLET_NOT_READY'});
     return {address:ethers.getAddress(accounts[0]),chainId:BigInt(chain).toString()};
   }
@@ -70,7 +79,7 @@ globalThis.AegoraWalletSession = class {
         !this.validTime(p)) throw this.invalid();
     await this.confirm(p,tag);
     const text = this.message(p);
-    const code = await this.raw.request({method:'eth_getCode',params:[p.address,'latest']});
+    const code = await AegoraWalletSession.wait(this.raw.request({method:'eth_getCode',params:[p.address,'latest']}));
     let ownerSignature = false;
     if (code === '0x' || /^0xef0100[0-9a-f]{40}$/i.test(code)) {
       try { ownerSignature = ethers.verifyMessage(text,p.signature) === p.address; } catch { /* A delegate can use ERC-1271. */ }
@@ -79,7 +88,7 @@ globalThis.AegoraWalletSession = class {
       if (code === '0x') throw this.invalid();
       const abi = new ethers.Interface(['function isValidSignature(bytes32,bytes) view returns (bytes4)']);
       const data = abi.encodeFunctionData('isValidSignature',[ethers.hashMessage(text),p.signature]);
-      const answer = await this.raw.request({method:'eth_call',params:[{to:p.address,data},'latest']});
+      const answer = await AegoraWalletSession.wait(this.raw.request({method:'eth_call',params:[{to:p.address,data},'latest']}));
       if (answer.toLowerCase() !== abi.encodeFunctionResult('isValidSignature',['0x1626ba7e'])) throw this.invalid();
     }
     await this.confirm(p,tag);
@@ -93,20 +102,36 @@ globalThis.AegoraWalletSession = class {
     return this.proof;
   }
 
-  async sign(issueChallenge) {
+  async sign(issueChallenge, targetChain) {
     this.invalidate();
     const tag = this.generation;
-    const granted = await this.raw.request({method:'eth_requestAccounts'});
-    const identity = await this.identity();
-    if (tag !== this.generation || !granted?.[0] || ethers.getAddress(granted[0]) !== identity.address) throw this.invalid();
+    const granted = await AegoraWalletSession.wait(this.raw.request({method:'eth_requestAccounts'}),45000);
+    if (!granted?.[0]) throw Object.assign(this.invalid(),{code:'WALLET_NOT_READY'});
+    const address=ethers.getAddress(granted[0]);
+    // Mobile wallets can acknowledge a selection before eth_accounts and eth_chainId catch up.
+    let identity;
+    for(const delay of [0,150,350,700,1200]){
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      if(tag!==this.generation)throw this.invalid();
+      try { identity=await this.identity(); }
+      catch(error) {
+        if(error.code!=='WALLET_NOT_READY')throw error;
+        identity=null;
+      }
+      if(identity?.address===address && (targetChain==null || identity.chainId===String(targetChain)))break;
+    }
+    if(tag!==this.generation || identity?.address!==address ||
+        (targetChain!=null && identity.chainId!==String(targetChain)))
+      throw Object.assign(this.invalid(),{code:'WALLET_NOT_READY'});
     const p = issueChallenge ? await issueChallenge(identity) : {...identity,origin:new URL(location.href).origin,issued:Date.now(),
       nonce:ethers.hexlify(crypto.getRandomValues(new Uint8Array(16))).slice(2)};
     if (tag !== this.generation || p.address !== identity.address || p.chainId !== identity.chainId ||
         p.origin !== new URL(location.href).origin || !this.validTime(p) || !/^[0-9a-f]{32}$/.test(p.nonce)) throw this.invalid();
     this.expected = p;
-    const result = await this.raw.request({method:'personal_sign',params:[
+    await this.confirm(p,tag);
+    const result = await AegoraWalletSession.wait(this.raw.request({method:'personal_sign',params:[
       ethers.hexlify(ethers.toUtf8Bytes(this.message(p))),p.address
-    ]});
+    ]}),90000);
     await this.verify({...p,signature:result},tag);
     return this.activate({...p,signature:result},tag);
   }

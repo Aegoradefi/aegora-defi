@@ -12,7 +12,7 @@ window.AegoraAccess = (() => {
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
   async function api(op,body={}) {
-    const response=await fetch('/auth/'+op,{method:'POST',credentials:'same-origin',cache:'no-store',
+    const response=await fetch('/auth/'+op,{method:'POST',credentials:'same-origin',cache:'no-store',signal:globalThis.AbortSignal?.timeout?.(15000),
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!response.ok)throw Object.assign(Error('Authentication unavailable'),{status:response.status});
     return response.json();

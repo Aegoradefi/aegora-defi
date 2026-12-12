@@ -504,3 +504,48 @@ test('Polygon signed ILO and regular AGR delivery from inventory', async t => {
   assert.equal(await agr.totalSupply(),supply);
   assert.equal(await sale.referralReserve(),0n);
 });
+
+test('standalone Polygon membership accepts a local invitation and finalizes without a BOT transaction', async t => {
+  const {referralsRoute, admitted} = await import('../../worker/referrals.mjs');
+  const {ILOMembership} = require('../operator/compile.cjs').compileMembership();
+  const rpc = ganache.provider({chain:{chainId:137,hardfork:'shanghai'},logging:{quiet:true}});
+  const provider = new ethers.BrowserProvider(rpc,undefined,{cacheTimeout:-1,pollingInterval:20});
+  t.after(async () => { provider.destroy(); await rpc.disconnect(); });
+  const admin = await provider.getSigner(0), user = await provider.getSigner(1);
+  const registry = await new ethers.ContractFactory(ILOMembership.abi,ILOMembership.bytecode,admin).deploy();
+  await registry.waitForDeployment();
+  const sign = await localInvites(rpc,provider,admin,registry);
+  const store = new Map();
+  const env = {POLYGON_MEMBERSHIP:registry.target,WALLET_ACCESS:{
+    idFromName:key=>key, get:key=>({fetch:async (_url,options)=>{
+      if(options.method==='POST')store.set(key,JSON.parse(options.body));
+      return Response.json(store.get(key)??null);
+    }})
+  }};
+  const origin='https://example.com';
+  const polygon=(method,params)=>rpc.request({method,params});
+  const wrongNetwork=()=>assert.fail('Unexpected call to BOT');
+  const session={address:user.address,chainId:'137',ownerKey:false};
+  const route=(path,body,address=user.address)=>referralsRoute(new Request(origin+'/api/referrals/'+path,
+    body?{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)}:{}),
+    env,async()=>({...session,address}),async()=>false,wrongNetwork,polygon);
+  const wrong=await sign(rootAddress,677);
+  assert.equal((await route('default',{signature:wrong},rootAddress)).status,403);
+  const signature=await sign(rootAddress);
+  assert.equal((await route('default',{signature},rootAddress)).status,200);
+  assert.equal((await route('resolve?chain=677')).status,409);
+  const invitation=await (await route('resolve?chain=137')).json();
+  assert.equal(invitation.signature,signature);
+  assert.equal(invitation.registry,registry.target);
+  const input={ref:rootAddress,kind:'default',chainId:137,registry:registry.target};
+  assert.equal((await route('join-cost',{...input,chainId:677})).status,409);
+  const cost=await route('join-cost',input);
+  assert.equal(cost.status,200);
+  const {gas,gasPrice}=await cost.json();
+  const receipt=await (await registry.connect(user).join(rootAddress,signature,{gasLimit:gas,gasPrice})).wait();
+  assert.equal(receipt.status,1);
+  assert.equal(await admitted(env,session,wrongNetwork,polygon),true);
+  assert.equal((await (await route('status',{})).json()).joined,true);
+  assert.equal((await route('join-cost',input)).status,409);
+  assert.equal((await registry.members(user.address)).referrer,rootAddress);
+});
