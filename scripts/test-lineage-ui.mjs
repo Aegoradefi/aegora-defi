@@ -180,3 +180,23 @@ test('one-touch POL handoff preserves the root or issued referral and does not a
   assert.equal(el('join').disabled,true);
   assert.equal(sent.length,0);
 });
+
+test('new-only one-touch keeps existing local and peer members on the dashboard path',async()=>{
+  for(const state of ['link','shared']){
+    const {el,sent,calls}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0x1234',state);
+    assert.equal(el('one-touch-entry').hidden,true);
+    assert.equal(el('regular-entry').hidden,false);
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('enrollment').hidden,true);
+    assert.match(el('notice').textContent,/신규 전용 원터치/);
+    await el('join').onclick();
+    assert(!calls.some(path=>path.includes('join-cost') || path.includes('resolve')));
+    assert.equal(sent.length,0);
+  }
+  for(const id of [137,677]){
+    const {el}=await mount(id,'&ref='+parent+'&sig=0x1234','new');
+    assert.equal(el('one-touch-entry').hidden,false);
+    assert.match(el('one-touch-link').textContent,/신규 전용 원터치/);
+    assert.equal(new URL(el('one-touch-link').href).searchParams.get('chain'),String(id));
+  }
+});

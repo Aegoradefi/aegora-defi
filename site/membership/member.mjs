@@ -96,8 +96,8 @@ function controls(){
   const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
   entry.searchParams.set('chain',String(inviteNetwork));
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
-  el('one-touch-entry').hidden=!!state?.joined || polHandoff;
-  el('one-touch-link').textContent=inviteNetwork===137?'추천인 코드로 POL 가입하기 →':'원터치 BOT ILO 참여하기 →';
+  el('one-touch-entry').hidden=polHandoff || !!state?.joined || (!!account?.address && !state);
+  el('one-touch-link').textContent=inviteNetwork===137?'신규 전용 원터치 · POL 가입 →':'신규 전용 원터치 · BOT ILO →';
   el('one-touch-link').href=entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
@@ -162,7 +162,7 @@ async function loadLineage(tag,id,data){
 async function refresh(){
   const tag=++version;
   state=invite=inviteKind=null;
-  el('enrollment').hidden=el('enter').hidden=true;
+  el('enrollment').hidden=el('enter').hidden=el('regular-entry').hidden=true;
   el('bootstrap').hidden=true;
   el('lineage').hidden=el('lineage-ref').hidden=true;
   el('lineage-ref').textContent='';
@@ -182,6 +182,12 @@ async function refresh(){
     if(data.joined){
       if(localMember(data))saveHash(data.address,id,null);
       el('enter').hidden=false;
+      if(polHandoff){
+        el('notice').textContent='이미 BOT 또는 POL에 가입한 지갑입니다. 신규 전용 원터치 대신 대시보드에서 기존 계정을 이용해 주세요.';
+        el('regular-entry').hidden=false;
+        void gasState.then(()=>{if(tag===version)setGasInvite(null,true);});
+        return;
+      }
       el('bootstrap').hidden=!data.needsDefault || !direct(id);
       el('notice').textContent='가입한 지갑입니다.';
       if(data.compare && direct(id) && data.address!==data.root)link=await loadLineage(tag,id,data);
@@ -277,7 +283,7 @@ async function joinQuote(input,tag){
   }
 }
 el('join').onclick=()=>run(async()=>{
-  if(!state || !networkNames.has(account.chainId))return;
+  if(!state || (polHandoff && state.joined) || !networkNames.has(account.chainId))return;
   const tag=version,who=state.address,id=account.chainId,name=networkNames.get(id);
   if(id===56n){
     if(!invite || invite.ref===who)return;
