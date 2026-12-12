@@ -283,6 +283,12 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(open.spender,gate.target);
   assert.equal(open.usdr,usdr.target);
   assert.equal(decision(open,u('100'))[0],'subscribe');
+  await t.test('new BOT receipt release pays USDR and fully backed gsAGR atomically',async()=>{
+    const snapshot=await rpc.request({method:'evm_snapshot',params:[]});
+    try{
+      await require('./gs-receipt.cjs')({admin,alice,ref,registry,usdt,ilo,ops,rpc,provider,plan,contracts,jump,end});
+    }finally{await rpc.request({method:'evm_revert',params:[snapshot]});}
+  });
   const initialOrder = flow.orderId(plan);
   const issuanceSnapshot = await rpc.request({method:'evm_snapshot',params:[]});
   await oneTouch('reset');

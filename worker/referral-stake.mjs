@@ -1,5 +1,6 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 import saleConfig from '../closed-beta/ilo-config.json' with {type:'json'};
+import {legacyRoute} from '../site/one-touch/flow.mjs';
 import policy from '../closed-beta/referral-policy.json' with {type:'json'};
 
 const abi = new ethers.Interface([
@@ -10,7 +11,9 @@ const abi = new ethers.Interface([
 
 export async function hasStake(address, block, query, staking = policy.sagrStaking) {
   if (!staking) return false;
-  const registry = saleConfig['bot-usdt'].gsAGR;
+  // A new ILO receipt alone must not migrate existing sAGR invitation rights.
+  const bot = saleConfig['bot-usdt'];
+  const registry = bot.receiptVersion===1 ? legacyRoute.gsAGR : bot.gsAGR;
   if (!registry) return false;
 
   async function read(contract, method, args = []) {

@@ -1,5 +1,7 @@
 # Aegora ILO
 
+The [BOT gsAGR release plan](../docs/one-touch-gsagr.ko.md) covers the separate, inactive receipt issuance path and its cutover checks. The deployed offering below remains the default.
+
 ## December BOT offering
 
 The offering runs on BOT mainnet (677). Subscriptions, referral payments, AGR allocation and claims are recorded there.

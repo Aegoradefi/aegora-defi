@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import e from '../public/evm/ethers.umd.min.js';
-import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
+import {referral,outputs,readAmount,route,legacyRoute,orders} from '../site/one-touch/flow.mjs';
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
 
 const origin='https://aegora-defi.com',owner=e.Wallet.createRandom().address,signature='0x1234';
 const {orderId,transaction}=orders(e);
+const receiptMode=route.receiptVersion===1;
 const plan={owner,ref,signature,amount:'120000000',order:'0'};
 test('BOT links, raw addresses and Polygon invitations remain distinct',()=>{
   assert.equal(referral(e,'/membership/?ref='+ref,origin,137).chainId,677);
@@ -16,8 +17,10 @@ test('BOT links, raw addresses and Polygon invitations remain distinct',()=>{
     assert.throws(()=>referral(e,code,origin,677));
 });
 test('ILO issues wallet assets only and approvals have an exact upper bound',()=>{
-  assert.deepEqual(outputs(readAmount('120')),{usdr:'108000000',agr:'20000000000'});
-  assert.deepEqual(outputs(readAmount('100.000001')),{usdr:'90000001',agr:'16666666833'});
+  assert.deepEqual(outputs(readAmount('120'),legacyRoute),{usdr:'108000000',agr:'20000000000'});
+  assert.deepEqual(outputs(readAmount('100.000001'),legacyRoute),{usdr:'90000001',agr:'16666666833'});
+  assert.deepEqual(outputs(readAmount('120'),{receiptVersion:1}),{usdr:'108000000',gsAgr:'20000000000'});
+  assert.deepEqual(outputs(readAmount('100.000001'),{receiptVersion:1}),{usdr:'90000001',gsAgr:'16666666833'});
   for(const bad of ['0','120.0000001','2e3','-1','1,002'])assert.throws(()=>readAmount(bad));
   const abi=new e.Interface(['function approve(address,uint256)']);
   for(const step of ['reset','approve']){
@@ -53,14 +56,16 @@ function fixture(){
     const word=n=>e.toBeHex(n,32);
     if(is('members(address)'))return e.concat([word(level),word(level?ref:0)]);
     if(is('validInvite(address,bytes)'))return word(1);
-    if(is('usedOrder(address,bytes32)') || is('contributed(address)'))return word(0);
+    if(is('usedOrder(address,bytes32)'))return word(0);
+    if(is('contributed(address)'))return word(to===route.previousSale?state.previousPaid||0:0);
     if(is('allowance(address,address)'))return word(state.allowed);
     if(is('balanceOf(address)'))return word(120000000);
     const results={rootReferrer:ref,referralRegistry:route.registry,paymentToken:route.stable,settlement:route.settlement,
       subscriptionUSDR:route.usdrToken,agr:route.agrToken,usdr:route.usdrToken,sale:route.sale,
-      decimals:to===route.agrToken?9:6,subscriptionReady:1,regularOpen:state.open?0:1,finalized:0,paused:0,
+      receiptVersion:1,gsAGR:route.gsAGR,issuer:state.issuer||route.sale,previousSale:route.previousSale,
+      decimals:to===route.agrToken||to===route.gsAGR?9:6,subscriptionReady:1,regularOpen:state.open?0:1,finalized:0,paused:0,
       gsAgrPerLot:4000000000,usdtPerLot:24000000,startsAt:1,endsAt:200,MIN_PER_CALL:100000000,
-      MAX_PER_ADDRESS:50000000000,HARD_CAP:200000000000,totalRaised:0};
+      MAX_PER_ADDRESS:50000000000,HARD_CAP:200000000000,totalRaised:to===route.previousSale?state.previousRaised||0:0};
     for(const [name,v] of Object.entries(results))if(is(name+'()'))return word(v);
     throw Error('unknown selector');
   };
@@ -69,6 +74,7 @@ function fixture(){
     'event Approval(address indexed,address indexed,uint256)',
     'event Transfer(address indexed,address indexed,uint256)',
     'event Subscribed(address indexed,bytes32 indexed,address indexed,uint256,uint256,uint256)',
+    'event ReceiptSubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)',
     'event SubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)'
   ]);
   function mine(step){
@@ -77,9 +83,13 @@ function fixture(){
     const logs=step==='join'?[log(route.registry,'MemberJoined',2,owner,ref)]:
       step==='approve'?[log(route.stable,'Approval',owner,route.settlement,plan.amount)]:[
         log(route.sale,'Subscribed',owner,id,ref,plan.amount,20000000000,0),
-        log(route.settlement,'SubscriptionIssued',owner,id,plan.amount,108000000,20000000000),
+        log(route.settlement,receiptMode?'ReceiptSubscriptionIssued':'SubscriptionIssued',owner,id,plan.amount,108000000,20000000000),
         log(route.stable,'Transfer',owner,route.sale,plan.amount),
-        log(route.agrToken,'Transfer',e.ZeroAddress,owner,20000000000),
+        ...(receiptMode?[
+          log(route.agrToken,'Transfer',e.ZeroAddress,route.sale,20000000000),
+          log(route.agrToken,'Transfer',route.sale,route.gsAGR,20000000000),
+          log(route.gsAGR,'Transfer',e.ZeroAddress,owner,20000000000)
+        ]:[log(route.agrToken,'Transfer',e.ZeroAddress,owner,20000000000)]),
         log(route.usdrToken,'Transfer',e.ZeroAddress,owner,108000000)];
     const common={blockHash:hash,blockNumber:number},txHash=e.id('tx'+n);
     state.last={tx:{...common,...tx,input:tx.data,hash:txHash,nonce:e.toQuantity(n)},
@@ -89,7 +99,7 @@ function fixture(){
   }
   async function api(action='review',amount='120',more={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
-      body:JSON.stringify({owner,ref,chainId:677,action,amount,...more})});
+      body:JSON.stringify({owner,ref,sale:route.sale,chainId:677,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:'677',ownerKey:true,oneTouchRef:ref,origin}),
       query(false),query(true),async()=>state.paid?'paid':'due');
     return response.json();
@@ -99,6 +109,14 @@ function fixture(){
 test('members on either chain, mismatched referrals, closed sales, limits and balance fail before signup',async()=>{
   const {api,state,env,store}=fixture();
   assert.equal((await api('review','120',{ref:owner})).error,'signin');
+  assert.equal((await api('review','120',{sale:e.ZeroAddress})).error,'changed');
+  if(receiptMode){
+    assert.equal((await api('review','120',{sale:undefined})).error,'changed');
+    state.issuer=legacyRoute.sale;assert.equal((await api()).error,'closed');delete state.issuer;
+    state.previousPaid=49900000000;assert.equal((await api()).max,'100000000');
+    state.previousPaid=0;state.previousRaised=199950000000;assert.equal((await api()).error,'closed');
+    state.previousRaised=0;
+  }
   assert.equal((await api('review','120',{signature:'0xffff'})).error,'invite');
   state.level=1;assert.equal((await api()).error,'member');
   state.level=0;state.pol=2;env.POLYGON_MEMBERSHIP=e.Wallet.createRandom().address;
@@ -125,6 +143,6 @@ test('reload reconciles the reserved nonce, per-transaction fees and all deliver
   const missing=state.last.receipt.logs.pop();
   assert.equal((await api('next')).error,'evidence');
   state.last.receipt.logs.push(missing);
-  assert.deepEqual(await api(),{completed:true,hash:state.last.tx.hash,amount:plan.amount,usdr:'108000000',agr:'20000000000'});
+  assert.deepEqual(await api(),{completed:true,hash:state.last.tx.hash,amount:plan.amount,...(receiptMode?{sale:route.sale}:{}),...outputs(BigInt(plan.amount))});
   assert.equal((await api('next')).error,'member');
 });

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import ethers from '../public/evm/ethers.umd.min.js';
-import saleConfig from '../closed-beta/ilo-config.json' with {type:'json'};
+import {legacyRoute} from '../site/one-touch/flow.mjs';
 import policy from '../closed-beta/referral-policy.json' with {type:'json'};
 import {hasStake} from '../worker/referral-stake.mjs';
 
-const registry = saleConfig['bot-usdt'].gsAGR;
+// ILO receipt activation must preserve the registry used by existing stakers.
+const registry = legacyRoute.gsAGR;
 const sagr = '0x' + '1'.repeat(40);
 const staking = '0x' + '2'.repeat(40);
 const wallet = '0x' + '3'.repeat(40);

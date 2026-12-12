@@ -6,6 +6,7 @@ export const saleABI = [
   'function directReferralBps() view returns(uint256)', 'function regularOrders(address) view returns(uint256)',
   'function referralRatesBps() view returns(uint16[10])',
   'function buyRegular(uint256,uint256)',
+  'function receiptVersion() view returns(uint256)','function previousSale() view returns(address)',
   'function paymentToken() view returns(address)',
   'function USDT() view returns(address)', 'function gsAGR() view returns(address)', 'function agr() view returns(address)',
   'function sponsor() view returns(address)', 'function finalized() view returns(bool)',
@@ -128,13 +129,21 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
       ]);
       if (s.gsAgrPerLot !== 4000000000n || issuedAgr !== agr || issuedUsdr !== s.usdr || payment !== usdt || decimals !== 6n)
         throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
+      if(cfg.receiptVersion===1){
+        if(await sale.receiptVersion(options)!==1n || await sale.previousSale(options)!==cfg.previousSale ||
+          issuedAgr!==cfg.agrToken || issuedUsdr!==cfg.usdrToken || settlement.target!==cfg.settlement ||
+          registryAddress!==cfg.registry)throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
+        s.receiptIlo=true;
+        const old=new ethers.Contract(cfg.previousSale,saleABI,provider);
+        [s.previousRaised,s.previousPaid]=await Promise.all([old.totalRaised(options),account?old.contributed(account,options):0n]);
+      }
       s.immediate = true;
       s.ready = ready;
       s.spender = settlement.target;
       if (account) s.usdrBalance = await stable.balanceOf(account,options);
     }
   }
-  if (s.gsAgrPerLot === 4000000000n && !s.immediate) throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
+  if ((cfg.receiptVersion===1 && !s.receiptIlo) || (s.gsAgrPerLot === 4000000000n && !s.immediate)) throw Error('모집 계약과 참여 자산을 확인할 수 없습니다.');
   if (account) {
     [s.contributed,s.credit,s.refunded,s.balance,s.allowance,s.receipts] = await Promise.all([
       sale.contributed(account,options), (s.finalized && s.directAgr && s.gsAgrPerLot===2000000000n ? sale.claimableReward(account,options) : sale.rewardCredit(account,options)), sale.refunded(account,options),
@@ -164,7 +173,7 @@ export function phase(s) {
   if (s.regularOpen) return 'AGR 일반 판매';
   if (s.finalized) return '정산 완료';
   if ((s.settleBy !== 0n && s.now >= s.settleBy) || (s.now >= s.endsAt && s.totalRaised < s.SOFT_CAP)) return '납입금 청구 가능';
-  if (s.now >= s.endsAt || s.totalRaised >= s.HARD_CAP) return '정산 대기';
+  if (s.now >= s.endsAt || s.totalRaised+(s.previousRaised??0n) >= s.HARD_CAP) return '정산 대기';
   if (s.now < s.startsAt || (s.immediate ? !s.ready : s.sponsor === ethers.ZeroAddress)) return '모집 준비 중';
   return '모집 중';
 }
@@ -180,7 +189,7 @@ export function decision(s, amount) {
   }
   if (!s.regularOpen && p!=='모집 중') return [null,p];
   if (!amount) return [null,'참여 금액 입력'];
-  if (!s.regularOpen && (amount<s.MIN_PER_CALL || amount+s.contributed>s.MAX_PER_ADDRESS || amount+s.totalRaised>s.HARD_CAP))
+  if (!s.regularOpen && (amount<s.MIN_PER_CALL || amount+s.contributed+(s.previousPaid??0n)>s.MAX_PER_ADDRESS || amount+s.totalRaised+(s.previousRaised??0n)>s.HARD_CAP))
     return [null,'참여 한도를 확인하세요'];
   if (s.balance<amount) return [null,s.symbol+' '+ '잔액 부족'];
   if (s.allowance<amount) return s.allowance>0n ? ['reset','기존 승인 초기화'] : ['approve','입력 금액 승인'];
