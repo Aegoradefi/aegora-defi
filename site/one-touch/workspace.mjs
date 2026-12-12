@@ -1,6 +1,7 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
+import {capabilities,preflight} from './preflight.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
 const names={137:'POL',677:'BOT',56:'BNB'};
@@ -64,6 +65,18 @@ export async function mount(panel){
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
         </div>
         <p data-ot="availability"></p>
+        <button data-ot="check" type="button" class="ot-secondary" hidden>${text('POL 납입 사전 점검')}</button>
+        <div class="ot-estimate" data-ot="budget" role="status" hidden>
+          <h3 data-ot="check-state"></h3>
+          <div><span>${text('보유 USDC')}</span><strong data-ot="balance"></strong></div>
+          <div><span>${text('승인 한도')}</span><strong data-ot="allowance"></strong></div>
+          <div><span>${text('보유 POL')}</span><strong data-ot="pol-balance"></strong></div>
+          <div><span>${text('예상 수수료')}</span><strong data-ot="fees"></strong></div>
+          <p data-ot="deficit"></p>
+          <p data-ot="capability"></p>
+          <p data-ot="expiry"></p>
+        </div>
+        <p data-ot="diagnostic" role="status" hidden></p>
         <a data-ot="ilo" class="ot-primary"></a>
         <button type="button" class="ot-secondary" data-ot="waiting" disabled hidden>원터치 ILO 준비 중</button>
       </div>
@@ -171,7 +184,60 @@ export async function mount(panel){
     }
     el('body').hidden=false;
     const amount=el('amount'),buttons=panel.querySelectorAll('[data-value]');
+    const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
+    check.hidden=id!==137 || !current.local;
+    let revision=0,expire;
+    function clearCheck(){
+      clearTimeout(expire);
+      revision++;
+      diagnostic.hidden=budget.hidden=true;
+      check.disabled=false;
+    }
+    check.onclick=async()=>{
+      if(!live() || check.disabled || check.hidden)return;
+      clearCheck();
+      const seq=revision;
+      const valid=()=>live() && seq===revision;
+      const notice=k=>{diagnostic.hidden=false;diagnostic.textContent=text(k);};
+      let n;
+      try{n=readAmount(estimate(amount.value,id,lang).value);}catch{}
+      if(!n || n<100000000n || n>50000000000n){
+        notice('100~50,000 USDC 사이의 금액을 선택하세요.');amount.focus();return;
+      }
+      check.disabled=true;
+      notice('잔액과 합산 결제 지원 여부를 확인하고 있습니다. 서명과 송금은 없습니다.');
+      const send=(method,params)=>wallet.provider.request({method,params});
+      let timer;
+      try{
+        const [q,caps]=await Promise.race([
+          Promise.all([preflight(ethers,send,owner,n),capabilities(send,owner)]),
+          new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),30000);})
+        ]);
+        if(!valid())return;
+        if(!q.joined || Number(q.validUntil)*1000<=Date.now())throw Error('stale');
+        diagnostic.hidden=true;
+        const show=(k,v)=>{el(k).textContent=v;};
+        const pol=(v,up=false)=>display((v+(up?999999999999n:0n))/1000000000000n,6)+' POL';
+        show('balance',display(q.balance,6));
+        show('allowance',display(q.allowance,6)+' USDC');
+        show('pol-balance',pol(q.native));
+        show('fees',pol(q.fees,true));
+        show('check-state',q.steps.map(k=>text({reset:'승인 초기화',approve:'USDC 승인',subscribe:'ILO 납입'}[k])).join(' → '));
+        show('deficit',q.shortage?text('가스비 제외 부족액')+' ≈ '+pol(q.shortage,true):text('실제 네트워크 가스비가 추가로 필요합니다.'));
+        show('capability',text(caps==='supported'?'지갑이 합산 결제 지원을 표시했습니다.':
+          caps==='ready'?'지갑에서 합산 결제가 아직 활성화되지 않았습니다.':'지갑의 합산 결제 지원을 확인할 수 없습니다.'));
+        show('expiry',text('건당 $0.50 · 가스비 별도 · 견적 만료')+' '+new Date(Number(q.validUntil)*1000).toLocaleTimeString(lang,{hour12:false}));
+        if(n>q.max || n>q.balance)notice('참여 한도 또는 USDC 잔액을 초과했습니다.');
+        else if(!q.open || !polygonRoute)notice('사전 점검만 가능합니다. 납입은 닫혀 있습니다.');
+        budget.hidden=false;
+        expire=setTimeout(()=>{if(valid()){clearCheck();notice('견적이 만료됐습니다. 다시 점검하세요.');}},
+          Number(q.validUntil)*1000-Date.now());
+      }catch{
+        if(valid())notice('Polygon 잔액이나 시세를 확인하지 못했습니다. 지갑 네트워크를 확인한 후 다시 점검하세요.');
+      }finally{clearTimeout(timer);if(valid())check.disabled=false;}
+    };
     const update=()=>{
+      clearCheck();
       const raw=amount.value.trim();
       let q;
       try{q=estimate(raw,id,lang);}catch{}
