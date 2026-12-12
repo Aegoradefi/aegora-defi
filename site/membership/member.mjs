@@ -96,9 +96,9 @@ function controls(){
   const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
   entry.searchParams.set('chain',String(inviteNetwork));
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
-  el('one-touch-entry').hidden=polHandoff || !!state?.joined || (!!account?.address && !state);
-  el('one-touch-link').textContent=inviteNetwork===137?'신규 전용 원터치 · POL 가입 →':'신규 전용 원터치 · BOT ILO →';
-  el('one-touch-link').href=entry.href;
+  el('one-touch-entry').hidden=!state?.joined && (polHandoff || (!!account?.address && !state));
+  el('one-touch-link').textContent=state?.joined?'기존 회원 원터치 ILO →':inviteNetwork===137?'원터치 · POL 가입 →':'원터치 · BOT ILO →';
+  el('one-touch-link').href=state?.joined?'/dashboard/#one-touch':entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
@@ -183,7 +183,7 @@ async function refresh(){
       if(localMember(data))saveHash(data.address,id,null);
       el('enter').hidden=false;
       if(polHandoff){
-        el('notice').textContent='이미 BOT 또는 POL에 가입한 지갑입니다. 신규 전용 원터치 대신 대시보드에서 기존 계정을 이용해 주세요.';
+        el('notice').textContent='이미 가입된 지갑입니다. 재가입 없이 원터치 ILO에서 참여 조건을 확인하세요.';
         el('regular-entry').hidden=false;
         void gasState.then(()=>{if(tag===version)setGasInvite(null,true);});
         return;

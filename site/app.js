@@ -1,6 +1,7 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const glyphs={
+ touch:'<path d="M4 11a6 6 0 1 1 11-4M7 9a3 3 0 1 1 6-1.5"/><path d="M9 14V8a1.5 1.5 0 0 1 3 0v5-1a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v2c0 3-2 6-5 6h-3q-2 0-3.5-1.5L5 15a1.65 1.65 0 0 1 2.5-2L9 14Z"/>',
  portfolio:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12q9 5 18 0m-9 0v3"/>',
  banknote:'<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h1m10 0h1"/>',
  bullion:'<path d="m9 5-1 5h8l-1-5H9ZM4 13l-2 6h9l-1-6H4Zm10 0-1 6h9l-2-6h-6Z"/>',
@@ -114,7 +115,8 @@ function catalogNav(key){
 $('#rail').innerHTML=[
   '<a class="brand aegora-wordmark" href="#dashboard" aria-label="Aegora 대시보드"><span class="aegora-wordmark-frame"><img src="/introduction/aegora-wordmark.webp" alt="" width="1536" height="512"></span></a>',
   '<div class="raillabel">워크스페이스</div><nav aria-label="워크스페이스">',
-  ['dashboard','stake','swap','reward'].map(nav).join(''),
+  nav('dashboard'), beta?.panels['one-touch'] ? nav('one-touch') : '',
+  ['stake','swap','reward'].map(nav).join(''),
   beta ? '<a href="'+iloPath()+'" class="nav">'+icon('wallet')+'1차 ILO 모집</a>' : '<a href="intake.html" class="nav">'+icon('wallet')+'멀티체인 입금</a>',
   '</nav><div class="raillabel">프로토콜</div><nav aria-label="프로토콜">',
   ['gov','activity'].map(nav).join(''), '</nav>',
@@ -191,6 +193,12 @@ let k=page();header(k);document.title=pageTitles[k]+' · Aegora';const date=new 
 if(k==='dashboard') $('#main .inner').append(document.createElement('aegora-macro'));
 if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
+  if(k==='one-touch'){
+    const panel=$('#one-touch-panel');
+    import('/one-touch/workspace.mjs?v=1').then(module=>module.mount(panel)).catch(()=>{
+      if(panel.isConnected)panel.textContent=window.AegoraPreviewLocale.translate('조회가 지연되고 있습니다. 다시 시도하세요.');
+    });
+  }
   if(k==='aegora-ai') void window.AegoraAI.mount();
   beta.lockControls($('#main'));window.AegoraAccount.paint();window.AegoraInvite?.sync();if(k==='swap')window.AegoraSwapPreview.check(document.getElementById('swap-preview'),{prompt:'wrong'});}
 tick()}
@@ -214,7 +222,7 @@ $('#shade').onclick=()=>setMenu(false);document.addEventListener('keydown',e=>{i
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('#main').focus()});
 window.addEventListener('aegora:account',()=>{
   if(!beta) return;
-  if(['activity','dashboard'].includes(page())) render();
+  if(['activity','dashboard','one-touch'].includes(page())) render();
   else window.AegoraAccount.paint();
 });
 window.addEventListener('hashchange',()=>{setMenu(false);render();window.scrollTo(0,0);$('#main').focus({preventScroll:true})});render();

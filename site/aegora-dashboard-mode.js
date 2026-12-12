@@ -159,12 +159,14 @@ function catalogScreen(key) {
 window.AegoraBeta = {
     catalogs: dashboardCatalogs,
     panels: {...catalogPanels,
+      'one-touch': {title:'원터치',icon:'touch',intro:'연결된 지갑으로 참여 절차를 진행하세요.'},
       'aegora-ai': {title:'Aegora AI',icon:'ai',intro:'Gemini로 질문에 답하고 문장을 요약하거나 번역합니다.'},
       card: {title:'Aegora 카드',icon:'banknote',intro:'Aegora의 카드 서비스를 소개합니다.'},
       pay: {title:'Aegora Pay',icon:'wallet',intro:'Aegora의 결제 서비스를 소개합니다.'},
       invite:{title:'초대 링크',icon:'transfer',intro:'지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.'},whitepaper: {title:'백서', icon:'book', intro:'아고라 프로토콜의 한국어 기술 백서입니다. 최신판과 이전 판을 PDF로 내려받을 수 있습니다.'}},
     screen(key) {
       if (Object.hasOwn(catalogPanels,key)) return catalogScreen(key);
+      if (key === 'one-touch') return '<section id="one-touch-panel" aria-label="원터치"></section>';
       if (key === 'aegora-ai') return document.getElementById('ai-content').innerHTML;
       if (key === 'card') return '<section class="card"><h2>카드 발급 준비 중</h2><p>발급이 열리면 이곳에서 신청 조건과 이용 방법을 확인할 수 있습니다.</p></section>';
       if (key === 'pay') return '<section class="card"><h2>결제 서비스 준비 중</h2><p>서비스가 열리면 이곳에서 지원 결제 수단과 가맹점을 확인할 수 있습니다.</p></section>';

@@ -16,9 +16,9 @@
 </head>
 <body>
 <header><nav><a class="logo" href="/" aria-label="Aegora 홈"><img src="/introduction/aegora-wordmark.webp" width="1536" height="512" alt="aegora"></a>
-<a href="/membership/">회원 가입</a><a href="/whitepapers/terms/">참여 약관</a></nav></header>
+<a id="account-link" href="/membership/">회원 가입</a><a href="/whitepapers/terms/">참여 약관</a></nav></header>
 <main>
-<div class="hero"><span>신규 회원 전용</span><h1>원터치 참여</h1><p id="intro">Polygon에서 추천인을 확인하고 회원 가입을 진행하세요.</p></div>
+<div class="hero"><span id="audience">신규 · 기존 회원</span><h1>원터치 참여</h1><p id="intro">Polygon에서 추천인을 확인하고 회원 가입을 진행하세요.</p></div>
 <div class="tabs" role="tablist" aria-label="참여 방식">
 <button role="tab" id="tab-ilo" aria-controls="ilo" aria-selected="true">가입 · ILO</button>
 <button role="tab" id="tab-staking" aria-controls="staking" tabindex="-1" aria-selected="false">스테이킹 <small>준비 중</small></button>
@@ -26,6 +26,12 @@
 <section id="ilo" role="tabpanel" aria-labelledby="tab-ilo">
 <ol id="steps"><li aria-current="step">추천인 확인</li><li>지갑 연결</li><li>가입 확인</li></ol>
 <div class="card">
+<a id="member-link" href="/dashboard/#one-touch">이미 가입했다면 원터치 ILO로 이동 →</a>
+<div id="member-entry" hidden>
+  <h2>기존 회원 ILO</h2>
+  <p class="hint">참여할 지갑으로 회원 정보를 확인합니다. 기존 추천인은 유지되며 가입비가 다시 청구되지 않습니다.</p>
+  <button class="primary" type="button" id="member-start" disabled>지갑과 참여 한도 확인</button>
+</div>
 <form id="signup">
 <p class="line">참여 네트워크</p>
 <div class="networks" role="group" aria-label="참여 네트워크">
@@ -35,11 +41,11 @@
 <h2>추천인 코드</h2>
 <label for="ref">추천인의 지갑 주소 또는 초대 링크를 입력하세요.</label>
 <div class="field"><input id="ref" name="ref" placeholder="0x… 또는 초대 링크" type="text" required maxlength="17000" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="paste">붙여넣기</button></div>
-<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>네이티브 USDC 납입은 준비 중입니다. 지금은 POL 가스비와 가입 수수료를 내고 회원 가입만 할 수 있습니다.</p><p>지금 가입하면 신규 회원 전용 원터치 ILO 대상에서 제외됩니다.</p></div>
+<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>네이티브 USDC 납입은 준비 중입니다. 지금은 POL 가스비와 가입 수수료를 내고 회원 가입만 할 수 있습니다.</p><p>가입 후에는 같은 지갑으로 재가입 없이 원터치 ILO에 참여할 수 있습니다.</p></div>
 <p id="sign-note" class="hint" hidden>첫 서명은 지갑과 추천인만 확인합니다. 가입과 결제는 금액을 선택한 뒤 진행합니다.</p>
 <button class="primary" id="sign" disabled>추천인 확인 후 POL 가입으로 이동</button>
 </form>
-<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 대시보드에서 이용 가능한 참여 방식을 확인해 주세요.</p></div>
+<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 재가입 없이 원터치 ILO를 이용할 수 있습니다.</p></div>
 <form id="participate" hidden>
 <div class="between"><h2>ILO 참여 금액</h2><span id="wallet"></span></div>
 <p id="limits"></p>
@@ -52,8 +58,8 @@
 </div>
 <div id="confirm">
 <p id="details"></p>
-<p class="hint">가입, 필요 시 <span id="approval-symbol">USDT</span> 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 각 거래가 성공하면 실제 가스비의 50%를 별도로 납부합니다. 수수료 이체에도 네트워크 가스비가 듭니다.</p>
-<p>지갑에서 각 거래를 확인해 주세요. 중단해도 이미 완료된 가입과 승인은 유지됩니다.</p>
+<p class="hint"><span id="join-step">가입 후 </span>필요 시 <span id="approval-symbol">USDT</span> 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 각 거래가 성공하면 실제 가스비의 50%를 별도로 납부합니다. 수수료 이체에도 네트워크 가스비가 듭니다.</p>
+<p>지갑에서 각 거래를 확인해 주세요. 중단해도 이미 완료된 거래는 유지됩니다.</p>
 <label class="accept"><input id="agree" type="checkbox" required><span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>과 건별 수수료를 확인했습니다.</span></label>
 <button class="primary" id="go" disabled>금액 확인 후 ILO 참여</button>
 </div>

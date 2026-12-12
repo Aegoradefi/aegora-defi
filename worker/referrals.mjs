@@ -5,7 +5,7 @@ import {estimateJoin, registry as botRegistry} from '../contracts/operator/membe
 import {rpc,finalized} from './operating-settlement.mjs';
 
 import {rootReferrer,polygonRPC as polygonRpc,deployment} from './polygon-launch.mjs';
-export {rootReferrer};
+export {rootReferrer,member as verifiedMember};
 const bot={chainId:677,registry:botRegistry};
 const existingMembersBlock='0x1f4568d';
 const abi=new ethers.Interface([

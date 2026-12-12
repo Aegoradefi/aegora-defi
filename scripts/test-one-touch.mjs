@@ -60,9 +60,10 @@ function fixture(routeOverride){
     const level=pol?state.pol:state.level;
     const word=n=>e.toBeHex(n,32);
     if(is('members(address)') && data.endsWith(ref.slice(2).toLowerCase()))return e.concat([word(1),word(0)]);
-    if(is('members(address)'))return e.concat([word(level),word(level?ref:0)]);
+    if(is('members(address)'))return e.concat([word(level),word(level?(state.parent??ref):0)]);
     if(is('validInvite(address,bytes)'))return word(1);
-    if(is('usedOrder(address,bytes32)') || is('contributed(address)'))return word(0);
+    if(is('usedOrder(address,bytes32)'))return word(state.used?1:0);
+    if(is('contributed(address)'))return word(state.prior??0);
     if(is('allowance(address,address)'))return word(state.allowed);
     if(is('balanceOf(address)'))return word(120000000);
     const results={rootReferrer:ref,referralRegistry:route.registry,paymentToken:route.stable,settlement:route.settlement,
@@ -84,7 +85,8 @@ function fixture(routeOverride){
   ]);
   function mine(step){
     const log=(address,name,...args)=>({address,...events.encodeEventLog(name,args)});
-    const tx=transaction(plan,step),id=orderId(plan),n=state.nonce++;
+    const current={...plan,order:String(state.prior??0)};
+    const tx=transaction(current,step),id=orderId(current),n=state.nonce++;
     const logs=step==='join'?[log(route.registry,'MemberJoined',2,owner,ref)]:
       step==='approve'?[log(route.stable,'Approval',owner,route.settlement,plan.amount)]:[
         log(route.sale,'Subscribed',owner,id,ref,plan.amount,20000000000,0),
@@ -101,6 +103,7 @@ function fixture(routeOverride){
       receipt:{...common,status:'0x1',transactionHash:txHash,logs}};
     if(step==='join')state[polMode?'pol':'level']=2;
     if(step==='approve')state.allowed=120000000;
+    if(step==='subscribe'){state.prior=(state.prior??0)+120000000;state.allowed=0;}
   }
   async function api(action='review',amount='120',more={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
@@ -109,7 +112,14 @@ function fixture(routeOverride){
       query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
     return response.json();
   }
-  return {api,state,env,mine,store};
+  async function member(action='review',more={},session={}){
+    const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+      body:JSON.stringify({owner,mode:'member',chainId:route.chainId,sale:route.sale,action,amount:'120',...more})});
+    const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,origin,...session}),
+      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+    return response.json();
+  }
+  return {api,member,state,env,mine,store};
 }
 test('members on either chain, mismatched referrals, closed sales, limits and balance fail before signup',async()=>{
   const {api,state,env,store}=fixture();
@@ -204,4 +214,100 @@ test('POL one-touch verifies the native USDC order, backing and both buyer recei
   receipt.logs=full;
   assert.deepEqual(await api(),{completed:true,sale:example.sale,hash:state.last.tx.hash,amount:plan.amount,usdr:'108000000',gsAgr:'20000000000'});
   assert.equal((await api('next')).error,'member');
+});
+
+test('member review never converts a peer-only wallet, a foreign session or an invitation into a registration',async()=>{
+  const {member,state,store}=fixture(example);
+  assert.equal((await member()).error,'local');
+  state.level=2;
+  assert.equal((await member()).error,'local');
+  state.pol=2;
+  for(const patch of [{ref},{signature},{chainId:677},{owner:ref},{mode:'other'}])
+    assert.equal((await member('review',patch)).error,'signin');
+  for(const session of [{ownerKey:false},{address:ref},{chainId:'677'}])
+    assert.equal((await member('review',{},session)).error,'signin');
+  state.parent=owner;
+  assert.equal((await member()).error,'evidence');
+  state.parent=e.Wallet.createRandom().address;
+  assert.equal((await member()).error,'evidence');
+  assert.equal(store.size,0);
+});
+
+test('POL member orders start at the current contribution, retain the parent and never issue join',async()=>{
+  const {member,api,state,mine,store}=fixture(example);
+  state.level=2;state.pol=2;state.prior=110000000;
+  const order=String(state.prior);
+  const view=await member('review',{}, {oneTouchRef:owner});
+  assert.equal(view.ref,ref);
+  assert.equal(view.order,order);
+  assert.equal(view.joined,true);
+  assert.equal(view.member,true);
+  assert.equal(view.signature,undefined);
+  assert.equal(view.max,String(50000000000-state.prior));
+  assert.equal((await member('next')).error,'changed');
+  assert.equal((await member('next',{order:'0'})).error,'changed');
+  assert.equal((await member('next',{order,amount:'99'})).error,'amount');
+  assert.equal(store.size,0);
+  const approval=await member('next',{order});
+  assert.equal(approval.step,'approve');assert.equal(approval.signature,undefined);
+  assert.equal((await api()).error,'member');
+  assert.equal((await member('next',{order,amount:'100'})).error,'changed');
+  state.pending=true;
+  assert.equal((await member('next',{order})).error,'pending');
+  state.pending=false;
+  mine('approve');state.paid=false;
+  assert.equal((await member()).fee,state.last.tx.hash);
+  state.paid=true;
+  assert.equal((await member()).amount,plan.amount);
+  assert.equal((await member('next',{order})).step,'subscribe');mine('subscribe');
+  const receipt=state.last.receipt;
+  const log=receipt.logs.pop();
+  assert.equal((await member()).error,'evidence');
+  receipt.logs.push(log);
+  const completed=await member('next',{order});
+  assert.equal(completed.completed,true);
+  assert.equal(completed.gsAgr,'20000000000');
+  assert.equal(completed.usdr,'108000000');
+  assert.equal(completed.ref,ref);
+  assert.equal((await member('next',{order})).error,'changed');
+  const next=await member();
+  assert.equal(next.order,'230000000');
+  assert.equal(next.amount,undefined);
+  assert.equal((await member('next',{order:next.order})).step,'approve');
+});
+
+test('a pending new signup can be resumed after registration with no second join',async()=>{
+  const {api,member,mine}=fixture(example);
+  assert.equal((await api('next')).step,'join');
+  mine('join');
+  const current=await member();
+  assert.equal(current.joined,true);
+  assert.equal(current.ref,ref);
+  assert.equal(current.signature,undefined);
+  assert.equal((await member('next',{order:current.order})).step,'approve');
+});
+
+test('payment availability and wallet caps remain independent of existing membership',async()=>{
+  const {state,member,store}=fixture(example);
+  state.pol=2;state.offline=true;
+  assert.equal((await member()).error,'polygon');state.offline=false;
+  state.open=false;assert.equal((await member()).error,'closed');state.open=true;
+  state.used=true;assert.equal((await member()).error,'closed');state.used=false;
+  state.prior=49999000000;assert.equal((await member()).error,'closed');
+  assert.equal(store.size,0);
+  const botMember=fixture();botMember.state.level=2;
+  assert.equal((await botMember.member()).error,'paused');
+  assert.equal((await botMember.member('next',{order:'0'})).error,'paused');
+  assert.equal(botMember.store.size,0);
+});
+
+test('the existing root member has no referrer and does not need a self-invitation',async()=>{
+  const {member}=fixture(example);
+  const view=await member('review',{owner:ref},{address:ref});
+  assert.equal(view.joined,true);
+  assert.equal(view.ref,e.ZeroAddress);
+  const next=await member('next',{owner:ref,order:view.order},{address:ref});
+  assert.equal(next.step,'approve');
+  assert.equal(next.signature,undefined);
+  assert.equal(next.ref,e.ZeroAddress);
 });
