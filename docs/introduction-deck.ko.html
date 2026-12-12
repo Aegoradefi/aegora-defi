@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>아고라 프로젝트 소개 · 2026.12.07</title>
+<html lang="ko"><head><meta charset="utf-8"><title>아고라 프로젝트 소개 · 2026.12.12</title>
 <style>
 @page { size:12in 6.75in; margin:0 }
 * { box-sizing:border-box }
@@ -14,7 +14,7 @@ header {font-size:17px;font-weight:650;color:var(--accent);letter-spacing:.025em
 .logo {display:block;width:105px;height:27px;position:relative;overflow:hidden}
 .logo img {position:absolute;width:146.5%;left:-23.3%;top:50%;transform:translateY(-54%)}
 footer {position:absolute;left:64px;right:64px;bottom:21px;border-top:1px solid var(--fine);padding-top:9px;font-size:12px;color:#56637a}
-footer::after {content:counter(slide) " / 9";font-variant-numeric:tabular-nums}
+footer::after {content:counter(slide) " / 11";font-variant-numeric:tabular-nums}
 h1,h2,h3 {letter-spacing:-.045em}
 h1 {font-size:66px;line-height:1.22} h2 {font-size:41px;line-height:1.27;margin:36px 0 12px} h3 {font-size:24px;line-height:1.4}
 .lead {font-size:20px;line-height:1.57;color:var(--muted);max-width:990px}
@@ -37,19 +37,19 @@ p {font-size:18px;line-height:1.65}
 .flow {display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:25px}.flow article {padding:18px 23px;background:#eae6f5}.flow article:nth-child(2){background:#e7ecf0}.flow h3{font-size:19px}.flow b{font-size:33px;color:#362855;letter-spacing:-.04em}.flow p{font-size:16px;margin-top:4px}
 .links {display:flex;gap:26px;margin-top:24px}.links a{color:var(--accent);text-decoration:underline;text-underline-offset:4px;font-weight:700;font-size:19px}
 @media screen { .slide {margin-bottom:12px} }
-</style></head><body>
+.policy table{width:100%;border-collapse:collapse;font-size:12pt}.policy td,.policy th{border-bottom:1px solid #d8d4e3;padding:3pt 6pt;text-align:right}.policy th:first-child{text-align:left}</style></head><body>
 <section class="slide cover"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>프로젝트 소개</span></header>
 <h1>함께 모은 자금,<br>참여자가 정하는 쓰임</h1>
 <p class="lead">아고라는 여러 체인에서 가입하고, 기본 금리와 개별 사업 참여 중 자신의 자금에 맞는 경로를 고르는 금융을 지향합니다.</p>
-<footer>AEGORA DEFI · 2026년 12월 7일</footer></section>
+<footer>AEGORA DEFI · 2026년 12월 12일</footer></section>
 
 <section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>회원 가입</span></header>
-<h2>가입비는 세 체인에서, 회원 기록은 BOT에서</h2>
-<p class="lead">추천인을 확인한 뒤 같은 지갑 주소로 BOT에 한 번 등록합니다. Polygon은 가입비 결제를 지원하는 보조 체인입니다.</p>
-<dl class="rows"><div class="row"><dt>BOT 직접 가입</dt><dd>본인 지갑에 있는 BOT로 네트워크 가스비를 내고 가입 거래에 서명합니다.</dd></div>
-<div class="row"><dt>BNB 또는 POL 결제</dt><dd>운영자가 제시한 환율로 BOT 가입 예상 가스비를 환산하고 5%의 대행 수수료를 더합니다. 견적 유효시간은 15분이며, 결제 체인의 전송 가스비는 별도입니다.</dd></div>
-<div class="row"><dt>최종 가입</dt><dd>결제가 확정되면 운영 지갑이 BOT를 지급합니다. 참여자가 BOT로 전환해 가입에 서명하면 추천 관계가 기록됩니다.</dd></div></dl>
-<p class="note">가입비는 회원 등록 거래에 필요한 비용입니다. ILO에 참여할 때는 모집 화면에서 납입 자산과 계약을 별도로 확인합니다.</p>
+<h2>Polygon과 BOT에서 직접 가입하는 방법</h2>
+<p class="lead">지갑에서 가입할 네트워크를 선택합니다. 추천인을 확인한 뒤 같은 네트워크에서 가입 거래에 서명합니다.</p>
+<dl class="rows"><div class="row"><dt>Polygon 가입 준비 중</dt><dd>회원 계약을 연결하고 기본 추천인이 서명을 등록하면 POL로 가스비를 내고 Polygon에서 가입을 마칠 수 있습니다. BOT 서명은 필요하지 않습니다.</dd></div>
+<div class="row"><dt>BOT 직접 가입</dt><dd>BOT로 가스비를 내고 가입 거래에 서명합니다. 기존 회원은 가입한 개인 지갑으로 두 네트워크에서 다시 가입할 필요 없이 접속할 수 있습니다.</dd></div>
+<div class="row"><dt>BNB로 가스비 대행</dt><dd>BOT 가스비를 BNB로 환산한 금액에 대행 수수료 5%를 더합니다. 견적은 15분간 유효하며 전송 가스비는 별도입니다. BOT를 받으면 BOT에서 가입에 서명합니다.</dd></div></dl>
+<p class="note">Polygon의 USDC 납입은 별도 계약이 필요하며 현재 준비 중입니다. 기존 BOT 예치금은 그대로 유지합니다.</p>
 <footer>회원 가입 · aegora-defi.com/membership/</footer></section>
 
 <section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>신규 BOT ILO 정산</span></header>
@@ -65,7 +65,7 @@ p {font-size:18px;line-height:1.65}
 <p class="lead">아고라는 두 참여 방식의 재원과 손익을 구분하는 모델을 준비하고 있습니다.</p>
 <div class="two"><article class="block"><h3>개별 사업을 선택하지 않으면</h3><p>기본 금리 기준을 적용하는 구상입니다. 바이비트와 BOT에서 실현한 순수익을 이자 재원 후보로 검토합니다.</p><p>기본 이자 지급 여부와 금액은 확인된 재원과 지급 조건에 따라 달라집니다.</p></article>
 <article class="block"><h3>개별 사업을 선택하면</h3><p>필요 자금, 회수 일정, 손실 부담을 보고 참여합니다. 운용자금에서 벌어들인 수입은 비용과 손실을 반영해 정산합니다.</p><p>배분할 수 있는 실현 영업이익을 참여자에게 돌려주는 것이 목표이며, 몫과 지급 시기는 사업별 약정에 따릅니다.</p></article></div>
-<p class="note">BNB·POL 가입 대행 수입은 5% 수수료에서 실제 대행 비용을 뺀 금액으로 집계합니다. 네트워크에 낸 가스비는 별도 비용입니다.</p>
+<p class="note">BNB를 통한 BOT 가입 대행 수입은 5% 수수료에서 실제 대행 비용을 뺀 금액으로 집계합니다. 네트워크에 낸 가스비는 별도 비용입니다.</p>
 <footer>재원 확인 · 실현 순수익과 토큰 발행량은 별도 집계</footer></section>
 
 <section class="slide dark"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>DAO · 계획</span></header>
@@ -99,6 +99,8 @@ p {font-size:18px;line-height:1.65}
 <p class="note">투자 원금의 일부 또는 전부를 잃을 수 있습니다. 준비금을 배정해도 사업 손실이나 출금 지연이 생길 수 있습니다.</p>
 <footer>상세 기준 · 웹 백서의 운용 자금, 월 정산 및 담보 평가</footer></section>
 
+<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>360일 정산</span></header><h2>1년·2년 AGR 락업의 추가 환원 목표</h2><p class="lead">회차 마감 때 도달한 가장 높은 단계의 목표율을 한 번 적용합니다.</p><div class="policy"><table><thead><tr><th>회차 모금액</th><th>목표 환원율</th><th>기본 30%에 더하는 누적 보너스</th></tr></thead><tbody><tr><th scope="row">100만 달러 미만</th><td>30%</td><td>0%p</td></tr><tr><th scope="row">100만 달러</th><td>32%</td><td>2%p</td></tr><tr><th scope="row">300만 달러</th><td>39%</td><td>9%p</td></tr><tr><th scope="row">500만 달러</th><td>46%</td><td>16%p</td></tr><tr><th scope="row">700만 달러</th><td>53%</td><td>23%p</td></tr><tr><th scope="row">1,000만 달러</th><td>60%</td><td>30%p</td></tr></tbody></table></div><p class="note">원금·준비금·확정 의무를 확보한 뒤 가용 잔액까지 지급합니다. 360일 정산 시 적격자가 여러 번 참여해도 1인 1몫이며 6개월 락업은 제외합니다.</p><footer>아고라 기술 백서 · 360일 정산</footer></section>
+<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>회차별 시나리오</span></header><h2>1,000만 달러 회차에 필요한 준비금 수익</h2><p class="lead">운용금 630만 달러의 월 순수익률이 10%이면 월 63만 달러가 들어옵니다.</p><dl class="rows"><div class="row"><dt>월 $815,098.81</dt><dd>기존 정적·동적수당과 60% 환원 목표 600만 달러를 12개월에 걸쳐 충당하는 데 필요한 월평균 순수익입니다.</dd></div><div class="row"><dt>월 $185,098.81</dt><dd>운용수익을 차감한 추가 필요액입니다. 준비금 270만 달러 기준 월 약 6.86%입니다.</dd></div><div class="row"><dt>준비금의 기준</dt><dd>총모금액의 27%는 추천 재원 10%를 뺀 순납입액의 30%입니다. 원금과 출금 유동성을 먼저 확보합니다.</dd></div></dl><p class="note">1인당 100달러 동시 납입, 360일 단리, 기존 동적수당 전액 매칭 가정입니다. 실제 지급은 실현 잔액 한도입니다.</p><footer>아고라 기술 백서 · 준비금에 필요한 월 수익</footer></section>
 <section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>참여 전 확인</span></header>
 <h2>운영 중인 기능과 사업 제안을 확인하는 곳</h2>
 <dl class="rows"><div class="row"><dt>가입과 ILO</dt><dd>회원가입 화면에서 추천인과 네트워크를 확인합니다. ILO 화면에서는 실제로 연결된 납입 계약, 배정 수량과 지갑에 표시되는 거래를 확인합니다.</dd></div>

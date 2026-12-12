@@ -1,3 +1,4 @@
+import {macroIndex} from './macro-index.mjs';
 import {gasDesk,gasRoute} from './membership-gas.mjs';
 import {referralsRoute,admitted} from './referrals.mjs';
 import {hasStake} from './referral-stake.mjs';
@@ -161,6 +162,7 @@ function memberDocument(html,session,url){
 }
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   if (path.startsWith('/api/membership-gas/'))return gasRoute(req,env,readSession);
   if (path.startsWith('/api/referrals/'))return referralsRoute(req,env,readSession,hasStake);

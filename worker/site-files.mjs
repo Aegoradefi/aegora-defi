@@ -9,11 +9,13 @@ export const siteFiles = [
   'ecosystem/ai.js','aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
   'introduction/brand.css','introduction/service.css','introduction/main.css','introduction/hero-1080.webp','introduction/hero-640.webp',
+  'macro/chart.mjs','macro/plot.mjs','macro/chart.css','macro/months.json',
   'introduction/home.js','introduction/aegora-wordmark.webp',
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
   'membership/index.html','membership/member.mjs','membership/gas.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
+  'settlement/surplus.mjs','settlement/surplus-form.mjs',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'
 ];
