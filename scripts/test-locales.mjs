@@ -122,6 +122,6 @@ test('only the BOT tab has a purchase contract and the other tabs cannot load ex
   for(const language of Object.keys(languages)){
     const html=await file(language+'/ilo/index.html');
     const modules=[...html.matchAll(/<script type="module" src="([^"?]+)/g)].map(m=>m[1]);
-    assert.deepEqual(modules,['/l/'+language+'/usdr.mjs','/l/'+language+'/ilo.mjs']);
+    assert.deepEqual(modules,['/l/'+language+'/usdr.mjs','/l/'+language+'/ilo.mjs','/membership/fee-review.mjs']);
   }
 });

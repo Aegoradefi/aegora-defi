@@ -173,7 +173,9 @@ send.onclick=async()=>{
     const args=approval?[current.vault.target,method==='reset'?0n:n]:method==='checkpoint'?[current.id]:positionAction()?[current.id,n]:[n];
     await fn.staticCall(...args);
     if(!unchanged())throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
+    if(!window.AegoraGasFees.consent())return;
     const tx=await fn(...args,{chainId:network.id});
+    window.AegoraGasFees.track(tx.hash,who,network.id);
     if(unchanged()){
       byId('tx').href=network.explorer+'/tx/'+tx.hash;byId('tx').hidden=false;
       byId('status').textContent='거래 확인을 기다리고 있습니다.';

@@ -1,6 +1,11 @@
 // Amounts are strings in the native currency's smallest unit.
 import ethers from '../../public/evm/ethers.umd.min.js';
 
+export const feeBps=5000;
+export function serviceFee(wei){
+  if(typeof wei!=='bigint' || wei<0n)throw Error('Invalid gas amount');
+  return (wei*BigInt(feeBps)+9999n)/10000n;
+}
 export const registry = '0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2';
 const membership = new ethers.Interface([
   'function join(address referrer, bytes signature)',
@@ -20,7 +25,12 @@ function uint(value) {
 }
 
 export function feeOrder(input) {
-  if (![56,137].includes(input.chainId)) throw Error('Select BNB Smart Chain or Polygon PoS');
+  // Legacy orders used BOT implicitly. Keep that digest and the stored botWei/Nonce/Block field names.
+  const target=input.targetChainId===undefined?677:input.targetChainId;
+  if (![137,677].includes(target) || ![56,137].includes(input.chainId) || input.chainId===target)
+    throw Error('Unsupported membership gas route');
+  const destination=target===137?address(input.targetRegistry):registry;
+  if (input.targetRegistry!==undefined && input.targetRegistry!==destination) throw Error('Wrong membership registry');
   const payer = address(input.payer), referrer = address(input.referrer);
   const collector = address(input.collector), sponsor = address(input.sponsor);
   if ([referrer, collector, sponsor].includes(payer)) throw Error('Invalid payer for this order');
@@ -28,22 +38,26 @@ export function feeOrder(input) {
   const start = uint(input.validFrom), end = uint(input.validUntil);
   if (!ethers.isHexString(input.orderNonce,32)) throw Error('Invalid order nonce');
   if (!amount || !gasCredit || end <= start) throw Error('Invalid quote');
+  const split=input.feeBps===feeBps;
+  if(input.feeBps!==undefined && !split)throw Error('Unknown quote version');
+  if(split && (uint(input.baseWei)===0n || uint(input.baseWei)+serviceFee(uint(input.baseWei))!==amount))
+    throw Error('Incorrect gas fee');
   const id = ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
     ['string','uint256','uint256','address','address','address','address','address','uint256','uint256','bytes32','uint256','uint256'],
-    ['Aegora membership gas v1',input.chainId,677,registry,payer,referrer,collector,sponsor,amount,gasCredit,input.orderNonce,start,end]
+    [split?'Aegora membership gas v2 split 5000':'Aegora membership gas v1',input.chainId,target,destination,payer,referrer,collector,sponsor,amount,gasCredit,input.orderNonce,start,end]
   ));
-  return {id,chainId:input.chainId,payer,referrer,collector,sponsor,amountWei:amount.toString(),
+  return {id,...(split?{feeBps,baseWei:input.baseWei}:{}),chainId:input.chainId,targetChainId:target,targetRegistry:destination,payer,referrer,collector,sponsor,amountWei:amount.toString(),
     botWei:gasCredit.toString(),orderNonce:input.orderNonce,validFrom:start.toString(),validUntil:end.toString()};
 }
 
 export function paymentRequest(input) {
   const o = feeOrder(input);
-  return {chainId:ethers.toQuantity(o.chainId),from:o.payer,to:o.collector,value:ethers.toQuantity(BigInt(o.amountWei)),data:o.id,
+  return {chainId:ethers.toQuantity(o.chainId),from:o.payer,to:o.collector,value:ethers.toQuantity(BigInt(o.baseWei??o.amountWei)),data:o.id,
     ...(input.sourceNonce==null?{}:{nonce:ethers.toQuantity(uint(input.sourceNonce))})};
 }
 function payoutRequest(o,nonce) {
   if (uint(nonce)>BigInt(Number.MAX_SAFE_INTEGER)) throw Error('Invalid payout nonce');
-  return {chainId:'0x2a5',from:o.sponsor,to:o.payer,value:ethers.toQuantity(BigInt(o.botWei)),
+  return {chainId:ethers.toQuantity(o.targetChainId),from:o.sponsor,to:o.payer,value:ethers.toQuantity(BigInt(o.botWei)),
     nonce:ethers.toQuantity(BigInt(nonce)),data:o.id};
 }
 
@@ -53,17 +67,18 @@ async function finalized(rpc,chainId) {
     throw Error('Finalized block unavailable for the selected chain');
   return block;
 }
-async function finalizedTx(rpc,chainId,hash) {
+export async function finalizedTx(rpc,chainId,hash) {
   if (!ethers.isHexString(hash,32)) throw Error('Invalid transaction hash');
   const [head,tx,r] = await Promise.all([finalized(rpc,chainId),rpc.send('eth_getTransactionByHash',[hash]),
     rpc.send('eth_getTransactionReceipt',[hash])]);
-  if (!tx || !r || BigInt(r.status) !== 1n || BigInt(tx.chainId) !== BigInt(chainId) ||
+  if (!tx || !r || BigInt(tx.chainId) !== BigInt(chainId) ||
       BigInt(r.blockNumber)>BigInt(head.number) || tx.hash.toLowerCase()!==hash.toLowerCase() ||
       r.transactionHash.toLowerCase()!==hash.toLowerCase() || tx.blockHash!==r.blockHash ||
       tx.blockNumber!==r.blockNumber || !ethers.isHexString(r.blockHash,32)) throw Error('Awaiting a successful finalized transaction');
   const block = await rpc.send('eth_getBlockByNumber',[r.blockNumber,false]);
   if (!block || block.hash!==r.blockHash || block.number!==r.blockNumber) throw Error('Transaction is outside the canonical chain');
-  return {tx,block};
+  if (BigInt(r.status)!==1n) throw Error('Finalized transaction reverted');
+  return {tx,block,receipt:r};
 }
 async function checkTransfer(rpc,request,hash) {
   const {tx,block} = await finalizedTx(rpc,request.chainId,hash);
@@ -74,7 +89,7 @@ async function checkTransfer(rpc,request,hash) {
 }
 export async function paymentEvidence(source,input,hash) {
   const o=feeOrder(input);
-  const block=await checkTransfer(source,paymentRequest(o),hash);
+  const block=await checkTransfer(source,paymentRequest(input),hash);
   if(BigInt(block.timestamp)<BigInt(o.validFrom))throw Error('Payment outside quote window; requires reconciliation');
   return {block,late:BigInt(block.timestamp)>BigInt(o.validUntil)};
 }
@@ -94,7 +109,7 @@ export async function sourcePaymentAtNonce(source,input) {
 }
 
 // A finalized sender nonce can be consumed by exactly one transaction.
-async function transactionAtNonce(rpc,wallet,nonce,firstBlock,head) {
+export async function transactionAtNonce(rpc,wallet,nonce,firstBlock,head) {
   const count=async number=>BigInt(await rpc.send('eth_getTransactionCount',[wallet,ethers.toQuantity(number)]));
   let low=BigInt(firstBlock), high=BigInt(head.number);
   if(high<low)throw Error('Awaiting finality');
@@ -113,7 +128,7 @@ async function transactionAtNonce(rpc,wallet,nonce,firstBlock,head) {
   return {tx,success:BigInt(receipt.status)===1n};
 }
 export async function payoutSlot(bot,input) {
-  const head=await finalized(bot,677);
+  const head=await finalized(bot,feeOrder(input).targetChainId);
   if(input.botNonce!=null) {
     const found=await transactionAtNonce(bot,input.sponsor,uint(input.botNonce),input.botBlock,head);
     if(!found)return {botNonce:input.botNonce,botBlock:input.botBlock};
@@ -148,20 +163,20 @@ export async function estimateJoin(network,input,inviteSignature,{chainId=677,re
 export async function preparePayout(source,bot,input,sourceHash) {
   const o=feeOrder(input);
   await verifyPayment(source,input,sourceHash);
-  await finalized(bot,677);
+  await finalized(bot,o.targetChainId);
   const request=payoutRequest(o,input.botNonce);
   const next=await bot.send('eth_getTransactionCount',[o.sponsor,'pending']);
-  if (BigInt(next)!==BigInt(input.botNonce)) throw Error('Reserved BOT nonce unavailable; reconcile the original payout before retrying');
+  if (BigInt(next)!==BigInt(input.botNonce)) throw Error('Reserved payout nonce unavailable; reconcile the original payout before retrying');
   return request;
 }
 
 export async function verifyJoin(bot,input,hash) {
   const o=feeOrder(input);
-  const {tx,block}=await finalizedTx(bot,677,hash);
-  if(address(tx.from)!==o.payer || address(tx.to)!==registry || BigInt(tx.value)!==0n)
-    throw Error('Wrong BOT membership transaction');
+  const {tx,block}=await finalizedTx(bot,o.targetChainId,hash);
+  if(address(tx.from)!==o.payer || address(tx.to)!==o.targetRegistry || BigInt(tx.value)!==0n)
+    throw Error('Wrong membership transaction');
   const [ref]=membership.decodeFunctionData('join',tx.input);
-  const result=await bot.send('eth_call',[{to:registry,data:membership.encodeFunctionData('members',[o.payer])},block.number]);
+  const result=await bot.send('eth_call',[{to:o.targetRegistry,data:membership.encodeFunctionData('members',[o.payer])},block.number]);
   const [level,parent]=membership.decodeFunctionResult('members',result);
   if (level===0n || ref!==o.referrer || parent!==o.referrer) throw Error('Finalized referrer mismatch');
   return {address:o.payer,referrer:parent,block:block.number};

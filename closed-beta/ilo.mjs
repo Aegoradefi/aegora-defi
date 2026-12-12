@@ -230,7 +230,9 @@ action.onclick=async()=>{
     if (BigInt(await provider.send('eth_chainId',[]))!==chain.id ||
         ethers.getAddress((await provider.send('eth_accounts',[]))[0])!==who) throw Error('토큰포켓 연결을 다시 확인해 주세요.');
     assertSession(who,tag);
+    if(!window.AegoraGasFees.consent())return;
     const tx=await method(...args,{chainId:chain.id});
+    window.AegoraGasFees.track(tx.hash,who,chain.id);
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');

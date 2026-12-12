@@ -196,7 +196,17 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await assert.rejects(registry.connect(alice).join.staticCall(rootAddress,await sign(rootAddress,677n,registry.target,alice.address)));
   await mined(registry.connect(root).join(rootAddress,firstInvite));
   await mined(registry.connect(ref).join(root.address,await sign(root.address)));
-  await mined(registry.connect(alice).join(ref.address,await sign(ref.address)));
+  const {orders}=await import('../../site/one-touch/flow.mjs');
+  const flow=orders(ethers,{chainId:677,registry:registry.target,sale:ilo.target,stable:usdt.target,
+    settlement:gate.target,usdrToken:usdr.target,agrToken:agr.target});
+  const plan={owner:alice.address,ref:ref.address,signature:await sign(ref.address),order:'0',amount:String(u('120'))};
+  async function oneTouch(step){
+    const tx=flow.transaction(plan,step);
+    const result=await mined(alice.sendTransaction(tx));
+    assert.equal(flow.verify(plan,step,result.logs),true);
+    return result.logs;
+  }
+  await oneTouch('join');
   await mined(registry.connect(bob).join(alice.address,await sign(alice.address)));
   await mined(registry.connect(outsider).join(rootAddress,firstInvite));
   await assert.rejects(registry.connect(root).join.staticCall(bob.address,await sign(bob.address)));
@@ -273,13 +283,13 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(open.spender,gate.target);
   assert.equal(open.usdr,usdr.target);
   assert.equal(decision(open,u('100'))[0],'subscribe');
-  const initialOrder = ethers.id('120 USDT on receipt');
+  const initialOrder = flow.orderId(plan);
   const issuanceSnapshot = await rpc.request({method:'evm_snapshot',params:[]});
-  await mined(usdt.connect(alice).approve(gate.target,0n));
+  await oneTouch('reset');
   await assert.rejects(sale.subscribe.staticCall(initialOrder,u('120')));
   assert.equal(await ilo.usedOrder(alice.address,initialOrder),false);
   assert.equal(await usdr.totalSupply(),0n);
-  await mined(usdt.connect(alice).approve(gate.target,u('120')));
+  await oneTouch('approve');
   // A late AGR mint failure must also roll back the stable transfer, the USDR mint and the order.
   await rpc.request({method:'evm_setAccountBalance',params:[ops.treasury,'0xde0b6b3a7640000']});
   const guardian = await provider.getSigner(ops.treasury);
@@ -294,7 +304,11 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await ilo.totalRaised(),0n);
   assert.equal(await ilo.usedOrder(alice.address,initialOrder),false);
   await mined(agr.connect(guardian).unpause());
-  await mined(sale.subscribe(initialOrder,u('120')));
+  const paidLogs=await oneTouch('subscribe');
+  assert.equal(flow.verify(plan,'subscribe',paidLogs.filter(log=>log.address!==agr.target)),false);
+  assert.equal(flow.verify(plan,'subscribe',paidLogs.filter(log=>log.address!==usdr.target)),false);
+  assert.equal(flow.verify({...plan,ref:root.address},'subscribe',paidLogs),false);
+  assert.equal(flow.verify({...plan,order:'1'},'subscribe',paidLogs),false);
   assert.equal(await usdt.balanceOf(ilo.target),u('120'));
   assert.equal(await usdr.balanceOf(alice.address),u('108'));
   assert.equal(await agr.balanceOf(alice.address),g('20'));

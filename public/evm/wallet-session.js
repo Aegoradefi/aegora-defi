@@ -59,7 +59,7 @@ globalThis.AegoraWalletSession = class {
   message(p) {
     const origin = new URL(location.href);
     return origin.host+' wants you to sign in with your Ethereum account:\n'+p.address+
-      '\n\nConfirm this account connection to Aegora.\n\nURI: '+origin.origin+
+      '\n\nConfirm this account connection to Aegora.'+(p.oneTouchRef?' One-touch signup referrer: '+p.oneTouchRef+'. No asset transfer.':'')+'\n\nURI: '+origin.origin+
       '\nVersion: 1\nChain ID: '+p.chainId+'\nNonce: '+p.nonce+
       '\nIssued At: '+new Date(p.issued).toISOString()+
       '\nExpiration Time: '+new Date(p.issued+AegoraWalletSession.duration).toISOString();

@@ -1,3 +1,4 @@
+import {oneTouchRoute,saveIntent} from './one-touch.mjs';
 import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
@@ -53,6 +54,7 @@ export class WalletAccess {
       }
       return json(await this.storage.get('iloInvite') || null);
     }
+    if(op==='/one-touch')return saveIntent(this.storage,req);
     if(op==='/settlement/read')return json(await this.storage.get('settlement') || null);
     if(op==='/settlement/register') {
       const entry=await req.json();
@@ -81,7 +83,7 @@ export class WalletAccess {
 
 function message(p) {
   return new URL(p.origin).host+' wants you to sign in with your Ethereum account:\n'+p.address+
-    '\n\nConfirm this account connection to Aegora.\n\nURI: '+p.origin+'\nVersion: 1\nChain ID: '+p.chainId+
+    '\n\nConfirm this account connection to Aegora.'+(p.oneTouchRef?' One-touch signup referrer: '+p.oneTouchRef+'. No asset transfer.':'')+'\n\nURI: '+p.origin+'\nVersion: 1\nChain ID: '+p.chainId+
     '\nNonce: '+p.nonce+'\nIssued At: '+new Date(p.issued).toISOString()+
     '\nExpiration Time: '+new Date(p.issued+duration).toISOString();
 }
@@ -124,6 +126,11 @@ async function auth(req,env,url) {
     if(!ethers.isAddress(body?.address)||typeof body.chainId!=='string'||!/^[1-9]\d{0,19}$/.test(body.chainId))return json(null,400);
     const key=random(32),issued=Date.now();
     const p={address:ethers.getAddress(body.address),chainId:body.chainId,origin:url.origin,nonce:random(16),issued};
+    if(body.oneTouchRef!=null){
+      if(!['677','137'].includes(p.chainId) || !ethers.isAddress(body.oneTouchRef))return json(null,400);
+      p.oneTouchRef=ethers.getAddress(body.oneTouchRef);
+      if([p.address,ethers.ZeroAddress].includes(p.oneTouchRef))return json(null,400);
+    }
     await record(env,key,'put',{...p,kind:'challenge',expiry:issued+challengeTTL});
     const res=json(p);res.headers.append('Set-Cookie',cookie(challengeCookie,key,challengeTTL/1000));return res;
   }
@@ -133,7 +140,7 @@ async function auth(req,env,url) {
   const authority=await signed(p,body.signature);
   if(!authority)return json(null,401);
   const session=random(32),expiry=p.issued+duration;
-  await record(env,session,'put',{kind:'session',origin:p.origin,address:p.address,chainId:p.chainId,ownerKey:authority==='owner-key',expiry});
+  await record(env,session,'put',{kind:'session',origin:p.origin,address:p.address,chainId:p.chainId,...(p.oneTouchRef?{oneTouchRef:p.oneTouchRef}:{}),ownerKey:authority==='owner-key',expiry});
   const previous=token(req,sessionCookie);if(previous)await record(env,previous,'clear');
   const res=json({address:p.address,chainId:p.chainId,expiry});
   res.headers.append('Set-Cookie',cookie(sessionCookie,session,Math.floor((expiry-Date.now())/1000)));
@@ -141,7 +148,7 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
-  '/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
+  '/one-touch/','/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
   '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
@@ -173,6 +180,8 @@ export default {async fetch(req,env) {
     return new Response(null,{status:303,headers:{...noStore,Location:'/admin/?chain=137'}});
   if(path==='/api/polygon/plan' || path==='/api/polygon/estimate' || path==='/api/polygon/register')return launchRoute(req,env,readSession);
   if(path==='/api/macro-index')return macroIndex(req);
+  if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
+  if(path==='/one-touch')return new Response(null,{status:303,headers:{...noStore,Location:'/one-touch/'+url.search}});
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   if (path.startsWith('/api/membership-gas/'))return gasRoute(req,env,readSession);
   if (path.startsWith('/api/referrals/'))return referralsRoute(req,env,readSession,hasStake);
@@ -238,6 +247,6 @@ export default {async fetch(req,env) {
     result.headers.set('Content-Disposition','attachment; filename="'+path.slice('/downloads/'.length)+'"');
     result.headers.set('Cache-Control','public, max-age=3600');
   }
-  if (path.startsWith('/ilo-access/') || path.startsWith('/membership/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
+  if (path.startsWith('/one-touch/') || path.startsWith('/ilo-access/') || path.startsWith('/membership/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
 }};

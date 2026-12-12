@@ -4,6 +4,7 @@ import {operator} from '../closed-beta/bot.mjs';
 import {registry} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
 import {deployment,polygonRPC,checkContract,rootReferrer} from './polygon-launch.mjs';
+import {joinReceipts} from './join-receipts.mjs';
 import {enrollmentInvite} from './referrals.mjs';
 
 const noCache={'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
@@ -54,7 +55,7 @@ export async function overview(env,bot=rpc,pol=polygonRPC){
 }
 export async function adminRoute(req,env,readSession){
   const url=new URL(req.url),path=url.pathname,doc=pages.has(path);
-  if(!doc && !assets.has(path) && path!=='/api/admin/overview')return json(null,404);
+  if(!doc && !assets.has(path) && path!=='/api/admin/overview' && path!=='/api/admin/joins')return json(null,404);
   if(!['GET','HEAD'].includes(req.method))return json(null,405);
   const session=await readSession(req,env);
   const requested=url.searchParams.get('chain');
@@ -63,8 +64,15 @@ export async function adminRoute(req,env,readSession){
   const authorized=session?.address===operator && (session.chainId==='677' || (session.chainId==='137' && session.ownerKey===true));
   if(!authorized || (doc && target && session.chainId!==target))
     return doc?redirect('/ilo-access/'+(target?'?chain='+target:'')):json(null,403);
-  if(path==='/admin/polygon-setup.mjs' && session.chainId!=='137' ||
-     path==='/admin/gas-admin.mjs' && session.chainId!=='677')return json(null,403);
+  if(path==='/admin/polygon-setup.mjs' && session.chainId!=='137')return json(null,403);
+  if(path==='/api/admin/joins'){
+    if(requested!==session.chainId)return json(null,403);
+    if(req.method==='HEAD')return new Response(null,{headers:noCache});
+    try{
+      const report=await joinReceipts(env,Number(session.chainId),url.searchParams);
+      return json(report,report.error?409:200);
+    }catch{return json({error:'unavailable'},503);}
+  }
   if(path==='/api/admin/overview')return req.method==='HEAD'?new Response(null,{headers:noCache}):json(await overview(env));
   const asset=await env.ASSETS.fetch(new Request(new URL(doc?'/admin/':path,url),req));
   const headers=new Headers(asset.headers);

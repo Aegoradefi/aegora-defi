@@ -86,3 +86,17 @@ footer{flex-wrap:wrap;margin:20px 0 0;justify-content:center;gap:6px}
   #pol-review dl{display:block}dt:not(:first-child){margin-top:10px}footer,footer code{font-size:12px}
 }
 @media(max-width:365px){.top .now{font-size:0}.top .now:after{content:'';display:block;background:#08755d;border-radius:100%;width:7px;height:7px}.network{padding:12px 9px}nav button{font-size:13px}}
+
+nav button{flex:1;min-width:0}
+#join-links{padding:20px 26px 0;justify-content:flex-start;flex-wrap:wrap}
+#join-links>*{font-size:14px}
+#join-rows .address-row{flex-wrap:wrap;gap:7px 14px}
+#fee-address{font:13px/1.6 ui-monospace,monospace;text-wrap:balance}
+#join-rows strong{font-variant-numeric:tabular-nums}
+#join-rows small{flex-basis:100%}
+#gas-orders input{margin-bottom:10px}
+@media(max-width:700px){
+  #join-links{gap:7px;padding:16px 16px 0}
+  #join-links>*{padding:9px 5px;flex:1;font-size:13px}
+  #join-rows .address-row{font-size:13px}
+}
