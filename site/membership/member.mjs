@@ -216,6 +216,7 @@ el('bootstrap').onclick=()=>run(async()=>{
   const signature=await account.signReferral(state.registry);
   if(tag!==version)return;
   await api('default',{signature});
+  window.dispatchEvent(new Event('aegora:default-registered'));
   await refresh();
   el('notice').textContent='기본 추천인을 등록했습니다.';
 });

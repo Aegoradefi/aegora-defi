@@ -140,11 +140,6 @@ contract ReferralILO is StablecoinGsAGRILO {
         _pay(agr, msg.sender, output);
     }
 
-    function recordFundedILO(address buyer, bytes32 orderId, uint256 paid) external nonReentrant {
-        if (msg.sender != address(settlement) || subscriptionUSDR == address(0)) revert InvalidConfiguration();
-        _subscribe(buyer,orderId,paid,true);
-    }
-
     /// @notice Account for regular orders funded through the settlement contract's direct and order-address routes.
     function allocateRegularPayment(address buyer, uint256 paid) external nonReentrant {
         if (msg.sender != address(settlement) || subscriptionUSDR == address(0) || !regularOpen()) revert InvalidConfiguration();

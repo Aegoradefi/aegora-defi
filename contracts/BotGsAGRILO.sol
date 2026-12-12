@@ -166,10 +166,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
 
     /// @inheritdoc IBotILO
     function subscribe(bytes32 orderId_, uint256 amount_) external nonReentrant {
-        _subscribe(msg.sender, orderId_, amount_, false);
-    }
-
-    function _subscribe(address buyer, bytes32 orderId_, uint256 amount_, bool funded) internal {
+        address buyer = msg.sender;
         if (
             !subscriptionReady() ||
             finalized ||
@@ -184,7 +181,7 @@ contract StablecoinGsAGRILO is IBotILO, ReentrancyGuard {
             amount_ > HARD_CAP - totalRaised
         ) revert ContributionLimit();
         usedOrder[buyer][orderId_] = true;
-        bool issued = funded || _takeSubscription(orderId_, amount_);
+        bool issued = _takeSubscription(orderId_, amount_);
         if (prior == 0) ++participantCount;
         contributed[buyer] = prior + amount_;
         totalRaised += amount_;

@@ -67,7 +67,7 @@ async function connect(candidate){
   const raw=await fetch('/ilo-launch/artifacts.json',{cache:'no-store'});
   if(!raw.ok)throw Error('배포 파일 다운로드에 실패했습니다 (HTTP '+raw.status+'). 운영 계정을 다시 연결해 주세요.');
   const bytecodeBundle=await raw.arrayBuffer();
-  if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0xd4264fd67af35222279949509136d5a3e13e691273fae01c9945d73043273895')
+  if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0x6e6f5e47ad32f53cabcd84e20357d5ab8ec2794d4c441987cb4504299b8b3477')
     throw Error('운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.');
   const bundle=JSON.parse(new TextDecoder().decode(bytecodeBundle));
   stage('운영 지갑 재확인');
