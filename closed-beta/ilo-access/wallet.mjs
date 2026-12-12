@@ -81,6 +81,8 @@ export function walletSession(onInvalidate){
 export async function authorize(attempt){
   // Request wallet permission on the tap, before any network or contract reads.
   const signing=attempt.sign(async identity=>{
+    if(BigInt(identity.chainId)===137n)
+      throw Error('현재 Polygon PoS(137)에 연결돼 있습니다. 네트워크를 유지하고 위의 ‘POL 회원 계약 설정’을 선택하세요.');
     if(BigInt(identity.chainId)!==chainId)
       throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
     if(identity.address!==operator)

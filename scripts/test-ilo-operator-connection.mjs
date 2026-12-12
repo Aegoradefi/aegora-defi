@@ -213,3 +213,22 @@ test('a different wallet stays at the login screen',async()=>{
   assert.ok(!gate.calls.includes('verify'));
   assert.ok(!gate.calls.some(m=>m.startsWith('navigate:')));
 });
+
+test('both operator entry screens point to the POL guide without requesting a BOT signature on chain 137',async()=>{
+  for(const login of [true,false]){
+    const markup=login?gateHtml:html;
+    const href=markup.match(/<a id="pol-launch"[^>]*href="([^"]+)"/)[1].replaceAll('&amp;','&');
+    assert.equal(new URL(href,location).href,'https://aegora-defi.com/membership/?chain=137&setup=1');
+    const storage=new Map();
+    const panel=fixture({login,chain:'0x89',storage});
+    await panel.connect();
+    const status=panel.node('connection-status').textContent;
+    assert.match(status,/Polygon PoS.*137.*POL 회원 계약 설정/);
+    assert.doesNotMatch(status,/677/);
+    assert.equal(storage.size,0);
+    for(const method of ['challenge','verify','personal_sign','eth_sendTransaction','wallet_switchEthereumChain','eth_call'])
+      assert.equal(panel.calls.includes(method),false,method);
+    assert.equal(panel.calls.some(entry=>entry.startsWith('navigate:')),false);
+    if(!login)assert.equal(panel.node('operator-panel').hidden,true);
+  }
+});

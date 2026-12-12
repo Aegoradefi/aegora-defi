@@ -1,4 +1,4 @@
-import {walletSession,walletProvider,authorize,handoffKey,connectionError} from './wallet.mjs';
+import {walletSession,walletProvider,authorize,handoffKey,connectionError} from './wallet.mjs?v=networks';
 
 const connect=document.getElementById('connect');
 let attempt;
@@ -19,4 +19,4 @@ connect.onclick=async()=>{
 };
 connect.disabled=false;
 document.getElementById('wallet-help').hidden=!!walletProvider();
-document.getElementById('connection-status').textContent='지정된 운영 지갑에서 계정 연결을 눌러 주세요.';
+document.getElementById('connection-status').textContent='BOT 계약을 관리하려면 지정된 운영 지갑으로 서명해 주세요.';

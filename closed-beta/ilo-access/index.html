@@ -1,7 +1,7 @@
 <!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'">
 <title>Aegora · 운영 지갑 인증</title><link rel="icon" href="/aegora-hex.png?v=2">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs"></script><meta name="theme-color" content="#050d20">
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs?v=networks"></script><meta name="theme-color" content="#050d20">
 <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
 </head>
 <body>
@@ -12,12 +12,21 @@
   </div>
 </header>
 
-<main class="ops"><div class="page-lead"><h1>운영 지갑 인증</h1><p>BOT 메인넷의 지정된 배포 지갑으로 서명해 주세요.</p></div>
-<section aria-label="운영 지갑 연결">
-<div class="actions"><button id="connect" type="button" disabled>운영 계정 연결</button></div>
+<main class="ops"><div class="page-lead"><h1>운영 지갑 인증</h1><p>관리할 계약을 선택한 뒤 해당 네트워크에서 운영 지갑을 연결하세요.</p></div>
+<div class="card-grid">
+<section aria-labelledby="pol-title">
+<h2 id="pol-title">Polygon PoS · 137</h2>
+<p>회원 계약을 배포하거나 기존 거래 해시로 연결합니다. USDC 입금은 지원하지 않습니다.</p>
+<div class="actions"><a id="pol-launch" class="button-link" href="/membership/?chain=137&amp;setup=1">POL 회원 계약 설정</a></div>
+</section>
+<section aria-labelledby="bot-title">
+<h2 id="bot-title">BOT 메인넷 · 677</h2>
+<p>BOT의 정산 계약과 ILO 계약을 관리합니다.</p>
+<div class="actions"><button id="connect" type="button" disabled>BOT 운영 계정 연결</button></div>
 <p id="connection-status" role="status" aria-live="polite">연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.</p>
 
+</section>
+</div>
 <p id="wallet-help" class="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Filo-launch%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱에서 열 주소 <code>https://aegora-defi.com/ilo-launch/</code></p>
 
-</section>
 </main></body></html>
