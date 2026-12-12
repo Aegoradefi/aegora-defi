@@ -28,19 +28,21 @@ async function mount(id=137,search='',state='link'){
   }}};
   const fetch=async(path,{body})=>{
     calls.push(path);
-    if(path==='/api/referrals/status')return Response.json({...session,joined:true,localMember:live.local,compare:true,root});
+    if(path==='/api/referrals/status')return Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
     if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
       return Response.json({chainId:id,registry,ref:parent,signature:'0x1234'});
     assert.equal(path,'/api/referrals/join-cost');
     assert.deepEqual(JSON.parse(body),{who:owner,ref:parent,kind:'issued',chainId:id,registry,inviteHash:ethers.keccak256('0x1234')});
+    const failure=live.quoteFailure?.();
+    if(failure)return failure;
     if(live.quoteError)return Response.json({error:live.quoteError},{status:409});
     return Response.json({gas:'0x5000',gasPrice:'0x1',balance:'0x6000'});
   };
   const location=new URL('https://example.test/membership/?chain='+id+search);
   const context=vm.createContext({location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
-    refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>fn(),
+    refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>{live.onDelay?.();fn();},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   vm.runInContext(source,context);await tick();
   return {el,live,sent,storage,calls,window};
@@ -114,4 +116,51 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   await check(common);
   wallet.chainId=677n;
   await check(common);
+});
+
+const unavailable=()=>Response.json({error:'verification_unavailable'},{status:503});
+const quotes=calls=>calls.filter(path=>path==='/api/referrals/join-cost').length;
+for(const state of ['new','link']){
+  test('a temporary quote failure on '+state+' registration retries only the estimate and sends once',async()=>{
+    const {el,live,sent,calls}=await mount(137,'&ref='+parent,state);
+    live.quoteFailure=()=>quotes(calls)===1?unavailable():null;
+    await el('join').onclick();
+    assert.equal(quotes(calls),2);
+    assert.equal(sent.length,1);
+    assert.equal(sent[0].to,registry);
+    assert.equal(el('enrollment').hidden,true);
+  });
+}
+
+test('a second failed quote stops before the wallet and permits a fresh attempt',async()=>{
+  const {el,live,sent,calls}=await mount();
+  live.quoteFailure=unavailable;
+  await el('join').onclick();
+  assert.equal(quotes(calls),2);
+  assert.equal(sent.length,0);
+  assert.equal(el('join').disabled,false);
+  assert.match(el('join-status').textContent,/거래는 전송되지 않았습니다/);
+});
+
+test('switching the wallet or chain during quote backoff suppresses retry and transfer',async()=>{
+  for(const update of [{address:parent},{chainId:677n}]){
+    const {el,live,sent,window,calls}=await mount();
+    live.quoteFailure=unavailable;
+    let delayed=false;
+    live.onDelay=()=>{delayed=true;Object.assign(window.AegoraAccount,update);};
+    await el('join').onclick();
+    assert.equal(delayed,true);
+    assert.equal(quotes(calls),1);
+    assert.equal(sent.length,0);
+  }
+});
+
+test('rejected invitations, mismatched lineage and unrelated errors never trigger a quote retry',async()=>{
+  for(const [status,error] of [[409,'invalid_ref'],[409,'lineage_conflict'],[403,'wrong_network'],[503,'unexpected']]){
+    const {el,live,sent,calls}=await mount();
+    live.quoteFailure=()=>Response.json({error},{status});
+    await el('join').onclick();
+    assert.equal(quotes(calls),1);
+    assert.equal(sent.length,0);
+  }
 });

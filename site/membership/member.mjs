@@ -8,9 +8,9 @@ const lineageErrors={
   parent_pending:'다른 추천인으로 가입을 검토 중입니다. 기존 거래를 확인하고 2분 후 다시 시도해 주세요.',
   wrong_account:'지갑이 바뀌었습니다. 현재 지갑을 다시 연결해 주세요.'
 };
-const api=async(path,data)=>{
+const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   const tag=version;
-  const options={credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(30000)};
+  const options={credentials:'same-origin',cache:'no-store',signal};
   if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const res=await fetch('/api/referrals/'+path,options);
   const result=await res.json();
@@ -22,6 +22,8 @@ const api=async(path,data)=>{
     }
     throw Error(message);
   }
+  if(path==='join-cost' && res.status===503 && result?.error==='verification_unavailable')
+    throw Object.assign(Error('가입 가스비를 확인하지 못해 거래는 전송되지 않았습니다. 잠시 후 다시 시도해 주세요.'),{code:'QUOTE_UNAVAILABLE'});
   if(!res.ok)throw Error(({...lineageErrors,polygon_unconfigured:'Polygon 가입 계약 연결을 준비하고 있습니다. 기존 회원은 가입한 주소로 접속할 수 있습니다.',wrong_network:'선택한 가입 네트워크를 확인한 뒤 다시 연결해 주세요.',ineligible_invite:'이미 가입된 지갑이거나 유효하지 않은 추천 서명입니다. 페이지에서 가입 상태와 추천인을 다시 확인해 주세요.',root_setup:'기본 추천인의 초대 서명이 아직 등록되지 않았습니다. 기본 추천인 지갑으로 1회 등록하거나 발급받은 추천 링크를 열어 주세요.',unissued:'발급된 추천 링크가 아닙니다.',invalid_ref:'추천 코드 형식을 확인하세요.',lock_required:'현재 스테이킹한 sAGR이 있어야 추천 링크를 발급할 수 있습니다.',verification_unavailable:'회원 기록 확인이 지연되고 있습니다. 잠시 후 다시 시도하세요.'})[result?.error] || '추천 권한을 확인하지 못했습니다.');
   return result;
 };
@@ -254,6 +256,20 @@ el('connect-wallet').onclick=event=>{
   event.stopPropagation();
   return selectNetwork(chosen);
 };
+// Only repeat a temporarily unavailable estimate, never a wallet operation.
+async function joinQuote(input,tag){
+  const signal=AbortSignal.timeout(30000);
+  const current=()=>tag===version && account.address===input.who && Number(account.chainId)===input.chainId;
+  try{return await api('join-cost',input,signal);}
+  catch(error){
+    if(error.code!=='QUOTE_UNAVAILABLE' || !current())throw error;
+    joinStatus('가입 가스비 조회가 지연되어 한 번 더 확인하고 있습니다.');
+    await new Promise(resolve=>setTimeout(resolve,800));
+    if(!current())throw Error(lineageErrors.wrong_account);
+    if(signal.aborted)throw error;
+    return api('join-cost',input,signal);
+  }
+}
 el('join').onclick=()=>run(async()=>{
   if(!state || !networkNames.has(account.chainId))return;
   const tag=version,who=state.address,id=account.chainId,name=networkNames.get(id);
@@ -280,7 +296,7 @@ el('join').onclick=()=>run(async()=>{
   if(!invite || invite.ref===who)return;
   const {ref,registry,signature}=invite;
   joinStatus(name+' 가입 가스비와 지갑 잔액을 확인하고 있습니다.');
-  const {gas,gasPrice,balance}=await api('join-cost',{who,ref,kind:inviteKind,chainId:Number(id),registry,inviteHash:ethers.keccak256(signature)});
+  const {gas,gasPrice,balance}=await joinQuote({who,ref,kind:inviteKind,chainId:Number(id),registry,inviteHash:ethers.keccak256(signature)},tag);
   if(tag!==version || account.address!==who || account.chainId!==id)return;
   const provider=account.provider;
   const [selected,addresses]=await Promise.all([provider.request({method:'eth_chainId'}),provider.request({method:'eth_accounts'})]);
