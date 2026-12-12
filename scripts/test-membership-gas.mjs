@@ -253,7 +253,11 @@ for(const target of [677,137]){
       assert.notEqual((await confirm())[0],200);Object.assign(tx,before);
     }
     assert.equal((await api('fee-review',{hash:hash(43)}))[0],409);
-    assert.equal((await confirm())[1].stage,'paid');
+    chain.values.eth_getTransactionCount='0x9';
+    chain.block.transactions=[tx];
+    const replaced=(await api('fee-confirm',{paymentHash:hash(44)}))[1];
+    assert.equal(replaced.stage,'paid');
+    assert.equal(replaced.paymentHash,hash(43));
     assert.equal((await confirm())[1].stage,'paid');
     assert.equal((await api('fee-prepare'))[1].tx,undefined);
     const report=(await api('fee-report',{},admin))[1];

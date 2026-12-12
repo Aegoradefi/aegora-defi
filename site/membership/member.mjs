@@ -80,6 +80,11 @@ function controls(){
     choice.setAttribute('aria-pressed',String(active));
     choice.disabled=(active && !!account?.address) || switching || busy;
   }
+  const entry=new URL('/one-touch/',location.href);
+  if(requestedChain || refs.length || id)entry.searchParams.set('chain',String(destination(id??chosen)));
+  for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
+  el('one-touch-entry').hidden=!!state?.joined;
+  el('one-touch-link').href=entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';

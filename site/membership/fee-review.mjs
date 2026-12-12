@@ -39,7 +39,7 @@ function finish(item,message){
   pay.hidden=retry.hidden=true;
   draft=null;version++;
   button.hidden=true;
-  window.dispatchEvent(new Event('aegora:fee-settled'));
+  window.dispatchEvent(new CustomEvent('aegora:fee-settled',{detail:{payer:item.payer,chainId:item.chainId,hash:item.hash}}));
   if(dialog.open)dialog.querySelector('[data-close]').focus();
 }
 function row(label,value){

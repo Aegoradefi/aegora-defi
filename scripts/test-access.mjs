@@ -311,3 +311,37 @@ test('member and operator gas controls reference only their own page elements',a
     if(doc.startsWith('membership/'))assert.doesNotMatch(code,/queueCursor|gas-orders|gas-queue|gas-admin/);
   }
 });
+
+test('public one-touch page, signup-bound challenge and no access by an ordinary session',async context=>{
+  context.mock.method(globalThis,'fetch',async()=>Response.json({result:'0x'}));
+  const t=fixture(),w=ethers.Wallet.createRandom(),ref=ethers.Wallet.createRandom().address;
+  for(const path of ['/one-touch/','/one-touch/entry.mjs','/one-touch/flow.mjs','/one-touch/style.css']){
+    const r=await t.request(path);
+    assert.equal(r.status,200);
+    assert.equal(r.headers.get('cache-control'),'no-store');
+  }
+  const redirected=await t.request('/one-touch?ref='+ref);
+  assert.equal(redirected.headers.get('location'),'/one-touch/?ref='+ref);
+  const data={address:w.address,chainId:'677',oneTouchRef:ref};
+  for(const bad of [{chainId:'56'},{oneTouchRef:w.address},{oneTouchRef:ethers.ZeroAddress}]){
+    assert.equal((await t.api('challenge',{...data,...bad})).status,400);
+  }
+  const submit=(cookie,chainId=677)=>t.request('/api/one-touch',{method:'POST',headers:{
+    Origin:origin,'Content-Type':'application/json',Cookie:cookie},
+    body:JSON.stringify({action:'review',owner:w.address,ref,chainId})});
+  const ordinary=await challenge(t,w);
+  const auth=await t.api('verify',ordinary.body,ordinary.cookie);
+  assert.equal((await submit(firstCookie(auth))).status,403);
+  const attempt=await t.api('challenge',data);
+  const challengeData=await attempt.json();
+  assert.equal(challengeData.oneTouchRef,ref);
+  const proof={nonce:challengeData.nonce,signature:await w.signMessage(message(challengeData))};
+  assert.equal((await t.api('verify',proof,firstCookie(attempt))).status,401);
+  const signed=await t.api('challenge',{...data,chainId:'137'});
+  const p=await signed.json();
+  const text=message(p).replace('to Aegora.','to Aegora. One-touch signup referrer: '+ref+'. No asset transfer.');
+  const accepted=await t.api('verify',{nonce:p.nonce,signature:await w.signMessage(text)},firstCookie(signed));
+  assert.equal(accepted.status,200);
+  assert.equal((await submit(firstCookie(accepted))).status,403);
+  assert.deepEqual(await (await submit(firstCookie(accepted),137)).json(),{error:'polygon'});
+});
