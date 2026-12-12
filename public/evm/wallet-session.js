@@ -12,7 +12,9 @@ globalThis.AegoraWalletSession = class {
     this.proof = null;
     this.handlers = {
       accountsChanged: list => {
-        if (this.expected && list?.[0]?.toLowerCase() !== this.expected.address.toLowerCase()) this.invalidate();
+        if (this.expected && list?.[0]?.toLowerCase() !== this.expected.address.toLowerCase()) {
+          this.invalidate(Array.isArray(list) && !list.length ? 'WALLET_NOT_READY' : undefined);
+        }
       },
       chainChanged: id => {
         if (this.expected && BigInt(id).toString() !== this.expected.chainId) this.invalidate();
@@ -23,11 +25,11 @@ globalThis.AegoraWalletSession = class {
     this.transport = {request: request => this.request(request)};
   }
 
-  invalidate() {
+  invalidate(reason) {
     this.generation++;
     this.proof = this.expected = null;
     clearTimeout(this.timer);
-    this.onInvalidate();
+    this.onInvalidate(reason);
   }
 
   dispose() {
@@ -144,12 +146,12 @@ globalThis.AegoraWalletSession = class {
     return this.activate(p,tag);
   }
 
-  async check() {
+  async check({passive=false}={}) {
     const p = this.proof, tag = this.generation;
     if (!p) throw this.invalid();
     try { await this.verify(p,tag); }
     catch (err) {
-      if (tag === this.generation) this.invalidate();
+      if (tag === this.generation) this.invalidate(passive ? err?.code : undefined);
       throw err;
     }
     if (this.proof !== p) throw this.invalid();

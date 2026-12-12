@@ -13,9 +13,16 @@ function fixture(){
   const root={dataset:{account:proof.address,chain:'677',expires:Date.now()+180000},hasAttribute:k=>['data-access','data-member'].includes(k)};
   Object.assign(document,{documentElement:root,readyState:'complete',hidden:false,
     getElementById:id=>id==='member-content'?content:prompt});
-  const state={status:200,redirect:null};
-  const fetch=async path=>{
+  const state={status:200,redirect:null,gate:200};
+  const fetch=async (path,options)=>{
     calls.push(path);
+    if(path==='/auth/verify')return Response.json(proof);
+    if(path===location.pathname+location.search){
+      assert.equal(options.method,'HEAD');
+      assert.equal(options.redirect,'manual');
+      assert.equal(options.cache,'no-store');
+      return new Response(null,{status:state.gate});
+    }
     return path==='/auth/status'?Response.json(proof,{status:state.status}):Response.json(true);
   };
   vm.runInNewContext(script,{window,document,fetch,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
@@ -45,4 +52,50 @@ test('an expired server session returns to signup with the complete destination'
   assert.equal(t.content.hidden,true);
   assert.equal(t.state.redirect,t.link.href);
   assert.deepEqual(t.calls,['/auth/status','/auth/logout']);
+});
+
+test('a visible member page stays locked throughout a passive server and wallet recheck',async()=>{
+  const t=fixture();
+  t.access.ready(proof);
+  let attempts=0;
+  t.window.AegoraAccount.resumeAccess=async()=>{
+    if(++attempts===1)throw Object.assign(Error('empty accounts'),{code:'WALLET_NOT_READY'});
+    t.access.ready(proof);
+  };
+  t.document.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(t.access.waitingForServer,true);
+  assert.equal(t.content.inert,true);
+  assert.equal(t.content.hidden,true);
+  await settle();
+  assert.equal(t.state.redirect,null);
+  assert.equal(t.content.hidden,true);
+  await t.timers.get(500)();
+  assert.equal(t.access.waitingForServer,false);
+  assert.equal(t.content.hidden,false);
+  assert.equal(t.content.inert,false);
+  assert.deepEqual(t.calls,['/auth/status','/auth/status']);
+});
+
+test('in-place reconnect checks the original member route and rejects a redirect or outage',async()=>{
+  const t=fixture();
+  for(const status of [303,503]){
+    t.state.gate=status;
+    await assert.rejects(t.access.verify(proof),/Membership unavailable/);
+    assert.equal(t.content.hidden,true);
+  }
+  t.state.gate=200;
+  assert.deepEqual(await t.access.verify(proof),proof);
+  assert.deepEqual(t.calls,Array(3).fill(['/auth/verify','/dashboard/?lang=ko']).flat());
+  assert.equal(t.content.hidden,true);
+  t.access.ready(proof);
+  assert.equal(t.content.hidden,false);
+});
+
+test('in-place reconnect rejects a different address or chain before replacing the session',async()=>{
+  for(const change of [{chainId:'137'},{address:'0x'+'2'.repeat(40)}]){
+    const t=fixture();
+    await assert.rejects(t.access.verify({...proof,...change}),/Wallet changed/);
+    assert.equal(t.content.inert,true);
+    assert.deepEqual(t.calls,['/auth/logout']);
+  }
 });

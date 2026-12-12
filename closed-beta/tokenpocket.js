@@ -9,7 +9,7 @@ window.AegoraAccount = (() => {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   let switching = false;
   let selected, announced, account = null, network = null, balance = '—';
-  let session, saved = null, balanceRead = 0, requesting = false, restoring = false, message = '';
+  let session, saved = null, balanceRead = 0, requesting = false, restoring = null, resuming = false, message = '';
   try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
   function remember(proof) {
     saved = proof;
@@ -73,7 +73,15 @@ window.AegoraAccount = (() => {
     if (selected === provider) return;
     session?.dispose();
     selected = provider;
-    session = new AegoraWalletSession(provider, () => {
+    session = new AegoraWalletSession(provider, reason => {
+      // Invalidate the live transport immediately. Keep only the candidate for a
+      // fresh verification if the wallet was still starting up or resuming.
+      if (access?.memberPage && (restoring || resuming || access.waitingForServer) && reason==='WALLET_NOT_READY' &&
+          saved && session.validTime(saved)) {
+        if(restoring)restoring.interrupted=true;
+        setSession(null,null);
+        return;
+      }
       if (account) void access?.lock();
       remember(null);
       setSession(null,null);
@@ -88,7 +96,7 @@ window.AegoraAccount = (() => {
   async function restore() {
     const provider = detect();
     if (access?.gate || !saved || requesting || switching || restoring || account || !provider?.request) return;
-    restoring = true;
+    restoring = {interrupted:false};
     const candidate = saved;
     try {
       bind(provider);
@@ -97,11 +105,11 @@ window.AegoraAccount = (() => {
     } catch (error) {
       // A newly injected mobile wallet can return an empty account list or a temporary RPC error.
       // The member page stays locked until the saved signature verifies against the live wallet.
-      if(access?.memberPage && saved===candidate && candidate.issued+AegoraWalletSession.duration>Date.now() &&
-          error?.code!=='INVALID_WALLET_PROOF')return;
+      if(access?.memberPage && saved===candidate && session.validTime(candidate) &&
+          (error?.code!=='INVALID_WALLET_PROOF' || restoring.interrupted))return;
       session?.invalidate();void access?.lock();
     }
-    finally { restoring = false; paint(); }
+    finally { restoring = null; paint(); }
   }
   const dialog = document.createElement('dialog');
   dialog.className = 'tp-dialog';
@@ -173,9 +181,20 @@ window.AegoraAccount = (() => {
     if (!session?.proof) { restore(); return; }
     session.check().then(() => readBalance()).catch(() => {});
   }
-  window.addEventListener('pageshow',resume);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
-  document.addEventListener('click',e => { if (e.target.closest('[data-tp-connect]')) connect(); });
+  // Member pages have one resume path via access.js, after the server check.
+  if(!access?.memberPage){
+    window.addEventListener('pageshow',resume);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+  }
+  document.addEventListener('click',e => {
+    if (e.target.closest('[data-tp-connect]')) {void connect();return;}
+    // Some in-app browsers lose sessionStorage between documents. Reconnect
+    // here on an explicit tap so the new proof need not survive another load.
+    if(access?.memberPage && !saved && !account && detect()?.request && e.target.closest('#member-connection a')){
+      e.preventDefault();
+      void connect();
+    }
+  });
   window.addEventListener('aegora:account', () => {
     dialog.querySelector('[data-tp-detail]').hidden = !account;
   });
@@ -195,8 +214,17 @@ window.AegoraAccount = (() => {
     else void restore();
   },1800);
   async function resumeAccess(){
-    if (!session?.proof) {await restore();return;}
-    access?.ready(await session.check());
+    if(requesting || restoring)return;
+    if (!session?.proof) {
+      await restore();
+      if(saved && !account)throw Object.assign(Error('Wallet unavailable'),{code:'WALLET_NOT_READY'});
+      return;
+    }
+    resuming=true;
+    try {
+      access?.ready(await session.check({passive:true}));
+      void readBalance();
+    } finally {resuming=false;}
   }
   async function switchNetwork(id) {
     const target = [AegoraChains.bot,AegoraChains.bnb,AegoraChains.polygon].find(chain => chain?.id === id);
