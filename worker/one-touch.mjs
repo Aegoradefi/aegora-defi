@@ -5,7 +5,6 @@ import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contrac
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute} from './referrals.mjs';
-import {gasRoute} from './membership-gas.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
 
@@ -100,15 +99,7 @@ async function inspect(query,block,p,route,orderId){
   return {min:String(min),max:String(max),balance:String(balance),allowance:String(allowance)};
 }
 
-async function feeStage(env,session,hash){
-  const url=new URL('/api/membership-gas/fee-review',session.origin);
-  const request=new Request(url,{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/json'},
-    body:JSON.stringify({targetChainId:Number(session.chainId),hash})});
-  const res=await gasRoute(request,env,async()=>session);
-  if(!res.ok)throw Error('fee');
-  return (await res.json()).stage;
-}
-export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute){
+export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,canPay=()=>false,polRelease=polygonRoute){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
   const raw=await req.text();
@@ -176,8 +167,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         const {receipt,tx:confirmed}=await finalizedTx(network,chainId,tx.hash);
         if(ethers.getAddress(confirmed.from)!==owner || BigInt(confirmed.nonce)!==BigInt(nonce) ||
           !verify(p,step,receipt.logs))return fail('evidence');
-        const stage=await fee(env,session,tx.hash);
-        if(!['free','paid','included'].includes(stage))return response({fee:tx.hash,step,amount:p.amount});
+        // Historical unpaid charges are waived. Still verify the original action and its delivery logs.
         await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:tx.hash});
         if(p.completed)return response({completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount),route)});
       }
@@ -201,6 +191,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
     if(p.joined && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
+    if(!canPay(chainId))return fail('paused');
     const allowed=BigInt(view.allowance);
     const step=!p.joined?'join':allowed>=amount?'subscribe':allowed?'reset':'approve';
     if(p.slot && p.slot.step!==step)return fail('changed');

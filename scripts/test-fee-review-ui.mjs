@@ -4,71 +4,118 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
-const code=(await readFile(new URL('../dist/membership/fee-review.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
-const payer=ethers.getAddress(ethers.toBeHex(1,20));
-const tick=()=>new Promise(resolve=>setImmediate(resolve));
-const record=(chainId,target=chainId)=>({chainId,target,payer,hash:ethers.id(chainId+'-'+target)});
-async function mount({local=[],remote=[]}={}){
-  const calls=[],window=new EventTarget(),body=new Set(),walletLinks=new Set();
-  const wallet={address:payer,chainId:137n};
-  window.AegoraAccount=wallet;
-  const localStorage={getItem(key){return this[key];}};
-  for(const entry of local)localStorage['aegora.fee.v1.'+entry.chainId+'.'+payer+'.'+entry.hash]=JSON.stringify(entry);
-  const details={after:el=>walletLinks.add(el),close(){}};
-  const element=tag=>{
-    const nodes=new Map();
-    return {tag,open:false,closest:()=>details,append(){},replaceChildren(){},
-      get isConnected(){return body.has(this)||walletLinks.has(this);},
-      remove(){body.delete(this);walletLinks.delete(this);},
-      showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
-      querySelector(selector){
-        if(!nodes.has(selector))nodes.set(selector,element('field'));
-        return nodes.get(selector);
-      }};
-  };
-  const document={createElement:element,body:{append:(...els)=>els.forEach(el=>body.add(el))},
-    querySelector:s=>s==='.tp-dialog [data-tp-detail]'?details:null};
-  const api=async(action,data)=>{
-    if(action==='fee-pending')return remote.filter(x=>x.target===data.targetChainId);
-    calls.push([action,data.hash]);
-    throw Error('pending');
-  };
-  vm.runInNewContext(code,{document,window,localStorage,ethers,api,symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id]});
-  await tick();
-  return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,
-    floating:()=>[...body].find(el=>el.id==='fee-open'),
-    change:async(id,address=payer)=>{wallet.chainId=BigInt(id);wallet.address=address;window.dispatchEvent(new Event('aegora:account'));await tick();}};
+const load=name=>readFile(new URL('../dist/membership/'+name,import.meta.url),'utf8');
+const address=n=>ethers.getAddress(ethers.toBeHex(n,20));
+const [payer,to,contract]=[4,6,7].map(address);
+const runtime='0x6060';
+const src=await load('checkout.mjs');
+const checkout=await import('data:text/javascript;base64,'+Buffer.from(src
+  .replace(/56:[^,}]+,137:[^}]+/,"56:'"+contract+"',137:'"+contract+"'")
+  .replace(/const runtimeHash='[^']+'/,"const runtimeHash='"+ethers.keccak256(runtime)+"'")).toString('base64'));
+const moduleText=(await load('fee-review.mjs')).replace(/^import .*?;/,'');
+const abi=new ethers.Interface(checkout.abi);
+const tx={chainId:'0x89',to,from:payer,data:'0xdeadbeef'};
+function mount(change={}){
+  const storage=new Map(),calls=[],window={confirm:()=>!change.cancel};
+  const localStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)};
+  let batch;
+  const provider={request:async({method,params})=>{
+    calls.push(method);
+    const chain=tx.chainId;
+    if(method==='eth_accounts')return [change.switch && batch?to:payer];
+    if(method==='eth_chainId')return chain;
+    if(method==='wallet_getCapabilities')return {[chain]:{atomic:{status:change.cap||'supported'}}};
+    if(method==='eth_getBalance')return change.balance||'0xffffffffffffffffff';
+    if(method==='eth_getCode')return change.code||runtime;
+    if(method==='eth_call')return abi.encodeFunctionResult('quote',[10,12500000,Math.floor(Date.now()/1000)+(change.age??200),change.fee||ethers.parseEther('4')]);
+    if(method==='wallet_sendCalls'){
+      batch=params[0];if(change.reject)throw Object.assign(Error(),{code:4001});
+      return {id:batch.id};
+    }
+    if(method==='wallet_getCallsStatus'){
+      const {referenceId,principal,round}=abi.decodeFunctionData('charge',batch.calls[1].data);
+      const event=abi.encodeEventLog('Charged',[payer,referenceId,ethers.parseEther('4'),principal,round]);
+      const receipt={status:'0x1',transactionHash:ethers.id('receipt'),logs:[{address:change.bad?to:contract,...event}]};
+      return {chainId:chain,id:params[0],atomic:!change.split,status:200,receipts:[receipt]};
+    }
+    throw Error('unexpected '+method);
+  }};
+  const reload=()=>vm.runInNewContext(moduleText,{...checkout,window,ethers,localStorage,setTimeout});
+  reload();
+  return {calls,batch:()=>batch,storage,reload,send:(action=tx)=>window.AegoraCheckout.send(provider,action,()=>true,5n)};
 }
-
-test('restoring Polygon fees never adds a floating control or sends a transaction',async()=>{
-  const a=record(137),b=record(137,677);
-  for(const options of [{local:[a]},{remote:[a]},{remote:[b]}]){
-    const ui=await mount(options);
-    assert.equal(ui.floating(),undefined);
-    assert.equal(ui.dialog.open,false);
-    assert.deepEqual(ui.calls,[]);
-    const [link]=ui.walletLinks;
-    assert.equal(link.tag,'a');
-    await link.onclick({preventDefault(){}});
-    assert.equal(ui.dialog.open,true);
-    assert.deepEqual(ui.calls,[['fee-review',(options.local||options.remote)[0].hash]]);
-    ui.dialog.close();
-    assert.equal(ui.floating(),undefined);
-    assert.equal(ui.walletLinks.size,1);
-    await ui.change(137,ethers.ZeroAddress);
-    assert.equal(ui.walletLinks.size,0);
+test('one atomic request preserves caller and combines action with the USD 0.50 native charge',async()=>{
+  const ui=mount();
+  assert.equal((await ui.send()).hash,ethers.id('receipt'));
+  assert.equal(ui.storage.size,0);
+  const batch=ui.batch();
+  assert.ok(batch.atomicRequired);assert.equal(batch.chainId,tx.chainId);
+  assert.equal(batch.from,payer);assert.equal(batch.calls.length,2);
+  assert.equal(batch.calls[0].to,tx.to);assert.equal(batch.calls[0].data,tx.data);
+  assert.equal(batch.calls[1].to,contract);assert.equal(BigInt(batch.calls[1].value),ethers.parseEther('4'));
+  assert.equal(ui.calls.filter(m=>m==='wallet_sendCalls').length,1);
+  assert.ok(!ui.calls.includes('eth_sendTransaction'));
+});
+test('stale or inconsistent prices, invalid code, cancellation, upgrades and unsupported wallets fail before submission',async()=>{
+  for(const cfg of [{balance:ethers.toQuantity(ethers.parseEther('4')+2n)},{age:-1},{fee:1n},{code:'0x42'},{cancel:true},{cap:'ready'},{cap:'unsupported'}]){
+    const ui=mount(cfg);await assert.rejects(ui.send());
+    assert.equal(ui.batch(),undefined);assert.equal(ui.storage.size,0);
   }
+  const ui=mount();
+  await assert.rejects(ui.send({...tx,chainId:'0x2a5'}),/BOT/);
+  assert.equal(ui.calls.length,0);
+});
+test('unverified receipts never authorize a new payment after a reload',async()=>{
+  for(const cfg of [{bad:true},{split:true}]){
+    const ui=mount(cfg);
+    await assert.rejects(ui.send());ui.reload();
+    await assert.rejects(ui.send());
+    assert.equal(ui.calls.filter(m=>m==='wallet_sendCalls').length,1);
+    assert.equal(ui.storage.size,1);
+  }
+  const cancelled=mount({reject:true});await assert.rejects(cancelled.send());
+  assert.equal(cancelled.storage.size,0);
 });
 
-test('only BOT and BNB keep their existing floating control when switching chains',async()=>{
-  const ui=await mount({local:[record(137),record(677),record(56,137)]});
-  for(const [chain,name] of [[677,'BOT'],[56,'BNB']]){
-    await ui.change(chain);
-    assert.equal(ui.floating().textContent,name+' · 건별 수수료 확인');
-    assert.equal(ui.walletLinks.size,0);
-    await ui.change(137);
-    assert.equal(ui.floating(),undefined);
-    assert.equal(ui.walletLinks.size,1);
+test('BNB sponsorship validates the wallet quote and makes exactly one payment, with no follow-up transfer',async()=>{
+  const source=(await load('gas.mjs')).replace(/^import [^;]+;/gm,'').replaceAll('export ','');
+  for(const mode of ['valid','changed','wrongCode','tampered','BOT']){
+    const nodes=new Map(),sent=[],requests=[],values=new Map();
+    const get=id=>{
+      if(!nodes.has(id))nodes.set(id,{value:'',querySelectorAll:()=>[],replaceChildren(){}});
+      return nodes.get(id);
+    };
+    const doc={getElementById:get,createElement:()=>({})};
+    const deadline=String(Math.floor(Date.now()/1000)+240);
+    const order={version:3,stage:'quoted',chainId:56,targetChainId:mode==='BOT'?677:137,id:ethers.id('q'),
+      key:ethers.id('key'),round:'1',rate:'0.5',feeWei:'1000000000000000',amountWei:'1000000000000050',baseWei:'50',
+      botWei:'100',payer,referrer:to,collector:contract,priceE8:'50000000000',validUntil:deadline};
+    const provider={request:async({method,params})=>{
+      if(method==='eth_chainId')return '0x38';
+      if(method==='eth_getCode')return mode==='wrongCode'?'0x':runtime;
+      if(method==='eth_call')return abi.encodeFunctionResult('quote',[1,order.priceE8,deadline,order.feeWei]);
+      if(method==='eth_accounts')return [mode==='changed'?to:payer];
+      assert.equal(method,'eth_sendTransaction');sent.push(params[0]);return ethers.id('paid');
+    }};
+    const send=async action=>{
+      requests.push(action);
+      if(action==='order')return order;
+      if(action==='payment')return {...order,stage:'paid'};
+      assert.equal(action,'checkout');
+      return {order:{...order,stage:'checkout',sourceNonce:'7'},tx:{from:payer,to:contract,chainId:'0x38',
+        value:mode==='tampered'?'0x3':ethers.toQuantity(BigInt(order.amountWei)),nonce:'0x7',data:checkout.paymentData(ethers,order)}};
+    };
+    const window={AegoraAccount:{address:payer,chainId:56n,provider}};
+    const ui=vm.runInNewContext(source+'\n;({refreshGas,setGasInvite})',{...checkout,ethers,window,document:doc,
+      localStorage:{setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)},send,stageText:()=>({}),symbol:String,units:String});
+    await ui.refreshGas(order.targetChainId);ui.setGasInvite({ref:to});
+    assert.equal(get('gas-pay').hidden,mode==='BOT');
+    await get('gas-pay').onclick();
+    assert.equal(sent.length,mode==='valid'?1:0);
+    if(mode==='valid'){
+      assert.equal(BigInt(sent[0].value),BigInt(order.amountWei));
+      assert.deepEqual(requests,['order','checkout','payment']);
+    }
+    if(['wrongCode','BOT'].includes(mode))assert.deepEqual(requests,['order']);
   }
-  assert.deepEqual(ui.calls,[]);
 });

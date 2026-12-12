@@ -160,6 +160,9 @@ function paint() {
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);
+  if(account && window.AegoraCheckout?.paused?.(chain.id)){
+    action.disabled=true;action.textContent='BOT 공식 달러 시세 확인 대기';
+  }
 }
 function clear(message) {
   loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;
@@ -196,7 +199,7 @@ action.onclick=async()=>{
   }
   const who=account, tag=sessionVersion, n=quantity();
   const expected=decision(loaded,n)[0];
-  if (!expected) return;
+  if (!expected || window.AegoraCheckout?.paused?.(chain.id)) return;
   busy=true; serial++; paint(); showTx(null);
   for (const tab of tabs) tab.disabled=true;
   let result;
@@ -230,9 +233,7 @@ action.onclick=async()=>{
     if (BigInt(await provider.send('eth_chainId',[]))!==chain.id ||
         ethers.getAddress((await provider.send('eth_accounts',[]))[0])!==who) throw Error('토큰포켓 연결을 다시 확인해 주세요.');
     assertSession(who,tag);
-    if(!window.AegoraGasFees.consent())return;
-    const tx=await method(...args,{chainId:chain.id});
-    window.AegoraGasFees.track(tx.hash,who,chain.id);
+    const tx=await window.AegoraCheckout.contract(connection.provider,method,args,who,chain.id,()=>tag===sessionVersion && connection.address===who && connection.chainId===chain.id);
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');

@@ -1,6 +1,6 @@
 'use strict';
 
-// An address proof for this browser tab. Asset operations still go to the wallet as individual transactions.
+// An address proof for this browser tab. Wallet prompts are bound to the signed account and chain.
 globalThis.AegoraWalletSession = class {
   static duration = 30 * 60 * 1000;
 
@@ -170,7 +170,36 @@ globalThis.AegoraWalletSession = class {
       const bound = {...tx,chainId:ethers.toQuantity(BigInt(p.chainId))};
       return this.raw.request({method:'eth_sendTransaction',params:[bound]});
     }
-    // Only the actual transaction above may prompt the wallet through a connected signer.
+    if (request.method === 'wallet_getCapabilities' || request.method === 'wallet_getCallsStatus') {
+      const p=this.proof;
+      if (!p || !this.validTime(p) || !['56','137'].includes(p.chainId)) throw this.invalid();
+      const chainId=ethers.toQuantity(BigInt(p.chainId));
+      if (request.method==='wallet_getCapabilities') {
+        const [account,chains]=request.params||[];
+        if (account!==p.address || !Array.isArray(chains) || chains.length!==1 || chains[0]!==chainId) throw this.invalid();
+        return this.raw.request({method:request.method,params:[account,[chainId]]});
+      }
+      const id=request.params?.[0];
+      if (!ethers.isHexString(id,32)) throw this.invalid();
+      return this.raw.request({method:request.method,params:[id]});
+    }
+    if (request.method === 'wallet_sendCalls') {
+      const p=await this.check();
+      const tx=request.params?.[0];
+      if (this.proof!==p || !this.validTime(p) || !['56','137'].includes(p.chainId) ||
+          tx?.version!=='2.0.0' || tx.atomicRequired!==true || !ethers.isHexString(tx.id,32) ||
+          tx.from!==p.address || tx.chainId!==ethers.toQuantity(BigInt(p.chainId)) ||
+          !Array.isArray(tx.calls) || tx.calls.length!==2) throw this.invalid();
+      const calls=tx.calls.map(({to,data,value})=>{
+        if (!ethers.isAddress(to) || !ethers.isHexString(data,true) || !ethers.isHexString(value)) throw this.invalid();
+        return {to,data,value};
+      });
+      if (BigInt(calls[0].value)!==0n || BigInt(calls[1].value)<=0n ||
+          calls[1].data.slice(0,10)!==ethers.id('charge(bytes32,uint80,uint256,uint256)').slice(0,10)) throw this.invalid();
+      return this.raw.request({method:'wallet_sendCalls',params:[{version:'2.0.0',id:tx.id,from:p.address,
+        chainId:tx.chainId,atomicRequired:true,calls}]});
+    }
+    // Other wallet prompts, including delegation, remain unavailable.
     if (/^eth_get/.test(request.method) || ['eth_accounts','eth_chainId','eth_call','eth_estimateGas',
       'eth_blockNumber','eth_gasPrice','eth_feeHistory','eth_maxPriorityFeePerGas','eth_newFilter',
       'eth_newBlockFilter','eth_uninstallFilter','net_version'].includes(request.method)) return this.raw.request(request);

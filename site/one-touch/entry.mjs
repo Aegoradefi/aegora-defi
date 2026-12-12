@@ -20,7 +20,7 @@ const messages={
   get gas(){return '가입에 필요한 '+gasName()+' 가스비가 부족합니다. 지갑 잔액을 확인하세요.';},
   closed:'현재 ILO에 참여할 수 없습니다. 모집 기간과 참여 한도를 확인하세요.',
   get amount(){return '참여 한도와 '+token()+' 잔액을 확인하세요.';},changed:'진행 내역이 변경됐습니다. 같은 추천인 코드로 다시 확인하세요.',
-  interrupted:'원거래를 다시 보내지 마세요. 이어가기를 누르면 기존 거래와 건별 수수료를 먼저 확인합니다.',
+  paused:'신규 결제가 중단되었습니다. 기존 거래 내역을 확인하세요.',
   pending:'지갑에 처리 중인 거래가 있습니다. 확정된 뒤 다시 확인하세요.',
   recheck:'이전 거래가 취소되거나 실패했습니다. 지갑 거래 내역을 먼저 확인해 주세요.',
   evidence:'거래와 지급 내역을 대조하지 못했습니다. 다시 보내지 말고 지갑 거래 내역을 확인하세요.',
@@ -110,6 +110,9 @@ function quote(){
   showOutputs(amount);
   $('go').disabled=busy || !amount || !!warning || !$('agree').checked;
   $('go').textContent=v.amount?'진행 상태 확인 후 이어가기':'금액 확인 후 ILO 참여';
+  if(window.AegoraCheckout?.paused?.(selected)){
+    $('go').disabled=true;$('go').textContent='BOT 공식 달러 시세 확인 대기';
+  }
   for(const btn of $('choices').children){
     btn.setAttribute('aria-pressed',String($('amount').value===btn.textContent));
     btn.disabled=busy || !!v.amount || readAmount(btn.textContent)>BigInt(v.max);
@@ -157,35 +160,11 @@ function display(s,v){
   $('limits').textContent='한도 '+fmt(v.min)+' – '+fmt(v.max)+' '+token()+' · 보유 '+fmt(v.balance)+' '+token();
   $('amount').value=v.amount?fmt(v.amount):'';
 }
-// Resume only the matching transaction. Closing an unpaid dialog never
-// authorizes another wallet request. The server independently checks the fee.
-function settle(s,hash){
-  check(s);showHash(hash);
-  const dialog=$('fee-review');
-  if(!dialog || dialog.open)throw Error('pending');
-  return new Promise(resolve=>{
-    let settled=false;
-    function onFee(ev){
-      const d=ev.detail;
-      if(d?.payer===s.owner && d.chainId===s.chainId && d.hash===hash.toLowerCase())settled=true;
-    }
-    window.addEventListener('aegora:fee-settled',onFee);
-    dialog.addEventListener('close',()=>{
-      window.removeEventListener('aegora:fee-settled',onFee);
-      resolve(settled);
-    },{once:true});
-    window.AegoraGasFees.track(hash,s.owner,s.chainId);
-  });
-}
 async function run(s,action){
   while(live(s)){
     status('가입 상태와 ILO 계약을 확인하고 있습니다.');
     const data=await api(s,action);
     if(data.completed)return display(s,data);
-    if(data.fee){
-      if(!await settle(s,data.fee))throw Error('pending');
-      continue;
-    }
     if(action==='review')return display(s,data);
     if(data.amount!==String(readAmount(s.amount)) || data.signature!==s.signature || data.order!=='0' ||
        !Object.hasOwn(labels,data.step))throw Error('changed');
@@ -196,14 +175,10 @@ async function run(s,action){
     status(labels[data.step].replace('USDT',token())+' · 지갑에서 거래를 확인해 주세요.');
     await provider.request({method:'eth_estimateGas',params:[tx]});
     check(s);
-    const hash=await provider.request({method:'eth_sendTransaction',params:[tx]});
-    if(!ethers.isHexString(hash,32))throw Error('pending');
+    const {hash}=await window.AegoraCheckout.send(provider,tx,()=>live(s));
     s.view.amount=data.amount;
-    check(s);
-    status(labels[data.step].replace('USDT',token())+' 거래 확정과 수수료 정산을 기다리고 있습니다.');
-    if(!await settle(s,hash)){
-      throw Error('interrupted');
-    }
+    check(s);showHash(hash);
+    status(labels[data.step].replace('USDT',token())+' 거래 확정을 기다리고 있습니다.');
   }
 }
 function handle(error){
@@ -235,7 +210,7 @@ $('signup').onsubmit=async ev=>{
       location.assign(next);
       return;
     }
-    if(!window.AegoraGasFees)throw Error('unavailable');
+    if(!window.AegoraCheckout)throw Error('unavailable');
     status('TokenPocket에서 추천인과 연결 지갑을 확인하고 서명하세요.');
     await wallet.switchNetwork(BigInt(invite.chainId),invite.ref,invite.signature);
     if(!wallet.address || wallet.chainId!==BigInt(invite.chainId))throw Error('signin');

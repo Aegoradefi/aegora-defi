@@ -4,7 +4,7 @@ const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 const target=Number(account.chainId),unitName=symbol(target);
 const api=(action,data)=>send(action,{...data,targetChainId:target});
-get('order-title').textContent=unitName+' 가스비 대행 정산';
+get('order-title').textContent=unitName+' 가스비 대행 주문';
 let serial=0,queueCursor=null;
 function sameWallet(who,id){
   if(account.address!==who || account.chainId!==BigInt(id))throw Error('지갑 또는 네트워크가 바뀌었습니다. 다시 연결해 주세요.');
@@ -43,10 +43,10 @@ async function loadQueue(after){
         const b=document.createElement('button');b.type='button';b.textContent=label;box.append(b);
         b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){info.textContent=e.shortMessage||e.message;}finally{b.disabled=false;}};
       };
-      if(row.amountWei)info.textContent+=' · '+(row.feeBps===5000?'신규 50%':'기존 5%')+' · '+units(row.feeWei)+' '+symbol(row.chainId);
-      if(['requested','quoted'].includes(row.stage)){
+      if(row.amountWei)info.textContent+=' · '+(row.version===3?'아고라 $0.50':row.feeWaived?'면제':'이전 주문')+' · '+units(row.feeWei)+' '+symbol(row.chainId);
+      if(target===137 && ['requested','quoted'].includes(row.stage)){
         const rate=field('1 '+unitName+'당 '+symbol(row.chainId)), unit=symbol(row.chainId);
-        action('15분 견적 발행',async()=>{
+        action('견적 발행',async()=>{
           const x=await api('quote',{key:row.key,rate:rate.value.trim()});
           info.textContent='총 '+units(x.amountWei)+' '+unit+' · 수수료 '+units(x.feeWei)+' '+unit+' · 지급 '+units(x.botWei)+' '+unitName;
         });
@@ -91,11 +91,16 @@ get('fee-reload').onclick=async()=>{
   try{
     sameWallet(sponsor,target);
     const report=await api('fee-report',{});
-    if(report.target!==target || report.revenueVault!==AegoraRevenueWallet)throw Error('정산 정보가 일치하지 않습니다. 네트워크와 설정을 확인하세요.');
+    if(report.target!==target || report.revenueVault!==AegoraRevenueWallet)throw Error('납부 정보가 일치하지 않습니다. 네트워크와 설정을 확인하세요.');
     balances.replaceChildren();
+    if(!report.waiversComplete){
+      const progress=document.createElement('p');
+      progress.textContent='이전 미납 면제 기록을 반영하고 있습니다. 새로고침으로 진행 상태를 확인하세요.';
+      balances.append(progress);
+    }
     for(const id of new Set([String(target),...Object.keys(report.totals),...Object.keys(report.due)])){
       const item=document.createElement('p');
-      item.textContent=symbol(id)+' · 입금 확인 '+units(report.totals[id]||0)+' / 미수 '+units(report.due[id]||0);
+      item.textContent=symbol(id)+' · 입금 확인 '+units(report.totals[id]||0);
       balances.append(item);
     }
     for(const entry of report.rows){

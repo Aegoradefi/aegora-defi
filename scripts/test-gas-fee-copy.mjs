@@ -14,10 +14,13 @@ test('gas fee screens show charges without publishing a revenue allocation or wa
     assert.doesNotMatch(content,/fee-address|(?:row\(|textContent\s*=|rows\.push\()[^;\n]*(?:revenueVault|AegoraRevenueWallet)/,path);
   }
   const review=await dist('membership/fee-review.mjs');
-  assert.match(review,/실제 가스비의 50%/);
-  assert.match(review,/지갑에서 나갈 예상 합계/);
-  assert.match(await dist('membership/member.mjs'),/실제 가스비의 50%/);
-  assert.match(await dist('membership/index.html'),/환산 가스비의 50%/);
+  assert.match(review,/atomicRequired:true/);
+  assert.doesNotMatch(review,/fee-pending|fee-confirm|fee-prepare|fee-open|showModal|건별 수수료 확인/);
+  for(const path of ['membership/member.mjs','membership/index.html','one-touch/index.html']){
+    const content=await dist(path);
+    assert.match(content,/0[.]50달러/);
+    assert.doesNotMatch(content,/가스비의 50%|수수료 정산/);
+  }
 });
 
 test('gas fee terms and the introduction deck describe current costs without revenue routing',async()=>{
@@ -27,7 +30,8 @@ test('gas fee terms and the introduction deck describe current costs without rev
   for(const content of [gasTerms,deck]){
     assert.doesNotMatch(content,destination);
     assert.doesNotMatch(content,/대행 수수료 5%/);
-    assert.match(content,/가스비의 50%/);
-    assert.match(content,/대행 수수료/);
+    assert.match(content,/0[.]50달러/);
+    assert.match(content,/한 (?:번에|거래로) 결제/);
+    assert.doesNotMatch(content,/가스비의 50%/);
   }
 });

@@ -1,5 +1,6 @@
 {
   "zh": {
+    "BOT 공식 달러 시세 확인 대기": "等待确认 BOT 官方美元价格",
     "가입 화면에서 기존 추천인과 네트워크를 확인해 주세요.": "请在注册页面核对原推荐人和网络。",
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "请确认钱包中的账户和网络，然后重新连接。",
     "TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.": "请先处理 TokenPocket 的待确认请求，然后重新连接。",
@@ -142,6 +143,7 @@
     "TokenPocket에서 계정 또는 서명을 확인하지 못했습니다. 지갑의 계정과 네트워크를 확인해 주세요.": "无法在 TokenPocket 中验证账户或签名。请检查钱包账户和网络。"
   },
   "ja": {
+    "BOT 공식 달러 시세 확인 대기": "BOTの公式ドル価格の確認待ち",
     "가입 화면에서 기존 추천인과 네트워크를 확인해 주세요.": "登録画面で既存の紹介者とネットワークを確認してください。",
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "ウォレットのアカウントとネットワークを確認し、再接続してください。",
     "TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.": "TokenPocket の保留中のリクエストを確認し、再接続してください。",
@@ -284,6 +286,7 @@
     "TokenPocket에서 계정 또는 서명을 확인하지 못했습니다. 지갑의 계정과 네트워크를 확인해 주세요.": "TokenPocket でアカウントまたは署名を確認できませんでした。ウォレットのアカウントとネットワークを確認してください。"
   },
   "fr": {
+    "BOT 공식 달러 시세 확인 대기": "En attente du cours officiel du BOT en dollars",
     "가입 화면에서 기존 추천인과 네트워크를 확인해 주세요.": "Vérifiez votre parrain actuel et le réseau sur la page d’inscription.",
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "Vérifiez le compte et le réseau du portefeuille, puis reconnectez-vous.",
     "TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.": "Vérifiez les demandes en attente dans TokenPocket, puis reconnectez-vous.",
@@ -426,6 +429,7 @@
     "TokenPocket에서 계정 또는 서명을 확인하지 못했습니다. 지갑의 계정과 네트워크를 확인해 주세요.": "TokenPocket n’a pas pu confirmer le compte ou la signature. Vérifiez le compte et le réseau du portefeuille."
   },
   "ru": {
+    "BOT 공식 달러 시세 확인 대기": "Ожидаем официальный курс BOT к доллару",
     "가입 화면에서 기존 추천인과 네트워크를 확인해 주세요.": "Проверьте своего пригласителя и сеть на странице регистрации.",
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "Проверьте аккаунт и сеть в кошельке и подключитесь снова.",
     "TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.": "Проверьте запросы в TokenPocket и подключитесь снова.",

@@ -35,7 +35,7 @@ function fixture(routeOverride){
   const {transaction,orderId}=orders(e,active);
   const polMode=active.chainId===137;
   const route=active;
-  const state={level:0,pol:0,allowed:0,open:true,paid:true,nonce:0};
+  const state={level:0,pol:0,allowed:0,open:true,enabled:true,nonce:0};
   const store=new Map();
   const db={get:k=>store.get(k),put:(k,v)=>store.set(k,v),transaction:f=>f(db)};
   const env={WALLET_ACCESS:{idFromName:id=>id,get:id=>({fetch:async(url,init)=>{
@@ -106,7 +106,7 @@ function fixture(routeOverride){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,ref,chainId:route.chainId,sale:route.sale,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+      query(false),query(true),()=>state.enabled,state.offline?null:routeOverride);
     return response.json();
   }
   return {api,state,env,mine,store};
@@ -123,14 +123,14 @@ test('members on either chain, mismatched referrals, closed sales, limits and ba
   for(const amount of ['99.999999','120.000001','50001'])assert.equal((await api('next',amount)).error,'amount');
   assert.equal(store.size,0);
 });
-test('reload reconciles the reserved nonce, per-transaction fees and all delivery events exactly once',async()=>{
+test('reload reconciles the reserved nonce, legacy waivers and all delivery events exactly once',async()=>{
   const {api,state,mine}=fixture();
   assert.equal((await api()).balance,plan.amount);
   assert.equal((await api('next')).step,'join');
   state.pending=true;assert.equal((await api('next')).error,'pending');state.pending=false;
-  mine('join');state.paid=false;
-  assert.equal((await api('next')).fee,state.last.tx.hash);
-  state.paid=true;
+  mine('join');state.enabled=false;
+  assert.equal((await api('next')).error,'paused');
+  state.enabled=true;
   assert.equal((await api()).joined,true);
   assert.equal((await api('next','100')).error,'changed');
   assert.equal((await api('next')).step,'approve');
@@ -192,9 +192,9 @@ test('POL one-touch verifies the native USDC order, backing and both buyer recei
   const {api,state,mine}=fixture(example);
   assert.equal((await api()).balance,plan.amount);
   assert.equal((await api('next')).step,'join');
-  mine('join');state.paid=false;
-  assert.equal((await api('next')).fee,state.last.tx.hash);
-  state.paid=true;
+  mine('join');state.enabled=false;
+  assert.equal((await api('next')).error,'paused');
+  state.enabled=true;
   assert.equal((await api('next')).step,'approve');mine('approve');
   assert.equal(state.last.tx.to,polygon.stable);
   assert.equal((await api('next')).step,'subscribe');mine('subscribe');

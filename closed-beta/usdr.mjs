@@ -25,6 +25,7 @@ function action() {
   if (!entry?.vault) return [null,'납입 계약 미연결'];
   if (!wallet.address) return ['connect','지갑 연결'];
   if (wallet.chainId!==chain.id) return ['switch',chain.name+' · '+'참여 네트워크를 확인해 주세요.'];
+  if (window.AegoraCheckout?.paused?.(chain.id)) return [null,'BOT 공식 달러 시세 확인 대기'];
   if (!state) return [null,'계약 확인 중'];
   if (positionAction() && !state.id) return [null,'예치 번호'];
   if (op.value==='claim' && state.rewardError) return [null,'연결 확인 필요'];
@@ -173,9 +174,7 @@ send.onclick=async()=>{
     const args=approval?[current.vault.target,method==='reset'?0n:n]:method==='checkpoint'?[current.id]:positionAction()?[current.id,n]:[n];
     await fn.staticCall(...args);
     if(!unchanged())throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
-    if(!window.AegoraGasFees.consent())return;
-    const tx=await fn(...args,{chainId:network.id});
-    window.AegoraGasFees.track(tx.hash,who,network.id);
+    const tx=await window.AegoraCheckout.contract(wallet.provider,fn,args,who,network.id,unchanged);
     if(unchanged()){
       byId('tx').href=network.explorer+'/tx/'+tx.hash;byId('tx').hidden=false;
       byId('status').textContent='거래 확인을 기다리고 있습니다.';
