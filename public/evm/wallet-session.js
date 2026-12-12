@@ -179,8 +179,11 @@ globalThis.AegoraWalletSession = class {
         return this.raw.request({method:request.method,params:[id]});
       }
       const {checkedBatch}=await import('/one-touch/bundle.mjs');
+      const {activeSale}=await import('/one-touch/preflight.mjs');
+      const release=await activeSale();
+      if(!release)throw this.invalid();
       if ((await this.check())!==p || this.proof!==p || !this.validTime(p)) throw this.invalid();
-      const payload=checkedBatch(ethers,request.params?.[0],p.address);
+      const payload=checkedBatch(ethers,request.params?.[0],p.address,release);
       return this.raw.request({method:request.method,params:[payload]});
     }
     if (request.method === 'wallet_getCapabilities') {

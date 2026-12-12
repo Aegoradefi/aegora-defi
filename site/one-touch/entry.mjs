@@ -1,11 +1,13 @@
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
-import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
+import {activeSale} from './preflight.mjs';
+import {polygon,preferredNetwork,polygonSignup} from './polygon.mjs';
 import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
 const url=new URL(location.href);
 const member=url.searchParams.get('mode')==='member';
+const polygonRoute=await activeSale();
 const paymentNetwork=id=>id===137?polygonRoute:route;
 const token=()=>selected===137?'USDC':'USDT';
 const gasName=()=>selected===137?'POL':'BOT';
@@ -70,7 +72,7 @@ function network(chain){
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
-  const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  const notice=chain===137 && polygonRoute===undefined?messages.unavailable:chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
   $('availability').hidden=!notice;$('availability').textContent=notice;
   $('ref-fields').hidden=!ask;
   $('ref').disabled=busy || !ask;
@@ -267,7 +269,7 @@ async function run(s,action){
           '이번 거래 포함 남은 '+view.steps.length+'건 예상 수수료 '+ethers.formatEther(view.fees)+' POL',
           '이번 거래 가스비 참고값 '+ethers.formatEther(gas)+' POL',
           '시세에 따라 금액이 달라집니다. 최종 가스비와 거래 내용을 지갑에서 확인하세요.'
-        ].join('\n')));
+        ].join('\n')),polygonRoute);
       check(s);s.view.amount=data.amount;showHash(hash);
       status(label+' 거래의 확정과 수수료를 확인합니다. 다시 결제하지 마세요.');
       continue;
@@ -330,6 +332,7 @@ $('signup').onsubmit=async ev=>{
     let invite;
     try{invite=receipt?.chainId===id?receipt:referral(ethers,$('ref').value,location.origin,selected);}catch{throw Error('invalid_ref');}
     if(invite.chainId!==selected)throw Error('network');
+    if(selected===137 && polygonRoute===undefined)throw Error('unavailable');
     if(selected===137 && !polygonRoute){
       status('Polygon 추천인 등록을 확인하고 있습니다.');
       let next;

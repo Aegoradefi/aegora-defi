@@ -5,7 +5,7 @@ export const polygon=Object.freeze({
   root:'0xfba46849FF30982b7cF1747780f4B13669f122Cb'
 });
 
-// Only replace null with the output of the finalized deployment check in a reviewed release.
+// No unconditional release. activeSale only resolves the operator-confirmed final transaction.
 const release=null;
 export function polygonSale(record){
   if(record===null)return null;

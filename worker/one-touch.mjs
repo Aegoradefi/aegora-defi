@@ -5,7 +5,8 @@ import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contrac
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute,verifiedMember} from './referrals.mjs';
-import {collector,feeAbi,hashes,matchesRelease} from '../site/one-touch/preflight.mjs';
+import {openingRecord} from './polygon-opening.mjs';
+import {candidate,collector,feeAbi,hashes,matchesRelease} from '../site/one-touch/preflight.mjs';
 import {gasRoute} from './membership-gas.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
@@ -170,7 +171,12 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
   }else if(input.mode!==undefined || !session.oneTouchRef || session.oneTouchRef!==input.ref ||
       session.address===input.ref)return fail('signin',403);
   const isPol=session.chainId==='137';
-  const route=isPol?polRelease:botRoute;
+  // No network, address or launch flag from request data can enable a sale.
+  let route=isPol?polRelease:botRoute;
+  if(isPol && !route){
+    try{if(await openingRecord(env))route=candidate;}
+    catch{return fail('unavailable',503);}
+  }
   if(!route)return fail('polygon');
   const combined=isPol && matchesRelease(route);
   if(isPol && !combined && route===polygonRoute)return fail('polygon');

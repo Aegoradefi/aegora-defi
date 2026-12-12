@@ -101,6 +101,12 @@ nav button{flex:1;min-width:0}
 }
 #ilo137 dl{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:10px;margin:16px 0}
 #ilo137 dd{overflow-wrap:anywhere;margin:0}
-#ilo137-consent{width:18px;height:18px;vertical-align:middle;display:inline-block;margin:0 5px 0 0}
+#open-tested,#open-consent,#ilo137-consent{width:18px;height:18px;vertical-align:middle;display:inline-block;margin:0 5px 0 0}
 #ilo137-confirm,#ilo137-tx{margin-top:12px}
 @media(max-width:540px){#ilo137 dl{display:block}#ilo137 dd{font-size:14px}}
+
+#ilo137-opening{border-top:1px solid #dbdeeb;margin-top:24px;padding-top:14px;overflow-wrap:anywhere}
+#ilo137-opening button,#open-link{margin-top:14px}
+#ilo137-opening label{display:block;line-height:1.65;margin:12px 0}
+#ilo137-opening #open-status{padding:14px;border-radius:12px;background:#f3f2fb}
+#ilo137-opening #open-sign:enabled{background:#422c74;color:white}

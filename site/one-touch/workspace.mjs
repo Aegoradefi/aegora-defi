@@ -1,7 +1,7 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
-import {capabilities,preflight} from './preflight.mjs';
+import {activeSale,capabilities,preflight} from './preflight.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
 const names={137:'POL',677:'BOT',56:'BNB'};
@@ -46,6 +46,7 @@ export async function verifyInvite(e,raw,id,origin,lookup=fetch){
 export async function mount(panel){
   if(!panel.isConnected)return;
   const wallet=window.AegoraAccount,owner=wallet.address,id=Number(wallet.chainId);
+  let release=null;
   const lang=document.documentElement.lang.split('-')[0];
   const display=(raw,decimals)=>ethers.formatUnits(raw,decimals).replace(/\.0$/,'').replace('.',['fr','ru'].includes(lang)?',':'.');
   const live=()=>panel.isConnected && owner===wallet.address && id===Number(wallet.chainId);
@@ -120,7 +121,7 @@ export async function mount(panel){
     el('bot').setAttribute('aria-pressed',String(network===677));
     const held=next===677 && botPaused();
     el('fields').hidden=held;
-    el('network-note').textContent=text(held?botHold:next===137&&!polygonRoute?
+    el('network-note').textContent=text(held?botHold:next===137&&!release?
       'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
       '가입과 납입은 지갑에서 각각 승인합니다.');
   }
@@ -161,7 +162,13 @@ export async function mount(panel){
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
   try{
-    const current=memberRoute(await participationStatus(wallet,id),owner,id);
+    const state=await participationStatus(wallet,id);
+    if(id===137 && state.localMember){
+      release=await activeSale();
+      if(release===undefined)throw Error('unavailable');
+    }
+    const current=memberRoute(state,owner,id,release);
+    if(live())choose(network);
     if(!live())return;
     el('state').textContent=text('지갑 확인 완료');
     el('share').hidden=false;
@@ -228,7 +235,7 @@ export async function mount(panel){
           caps==='ready'?'지갑에서 합산 결제가 아직 활성화되지 않았습니다.':'지갑의 합산 결제 지원을 확인할 수 없습니다.'));
         show('expiry',text('건당 $0.50 · 가스비 별도 · 견적 만료')+' '+new Date(Number(q.validUntil)*1000).toLocaleTimeString(lang,{hour12:false}));
         if(n>q.max || n>q.balance)notice('참여 한도 또는 USDC 잔액을 초과했습니다.');
-        else if(!q.open || !polygonRoute)notice('사전 점검만 가능합니다. 납입은 닫혀 있습니다.');
+        else if(!q.open || !release)notice('사전 점검만 가능합니다. 납입은 닫혀 있습니다.');
         budget.hidden=false;
         expire=setTimeout(()=>{if(valid()){clearCheck();notice('견적이 만료됐습니다. 다시 점검하세요.');}},
           Number(q.validUntil)*1000-Date.now());
@@ -255,7 +262,7 @@ export async function mount(panel){
       try{value=estimate(amount.value,id,lang).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
       }
-      saveQuote(owner,polygonRoute,value);
+      saveQuote(owner,release,value);
     };
     amount.oninput=update;
     for(const button of buttons)button.onclick=()=>{amount.value=button.dataset.value;update();};
