@@ -15,7 +15,7 @@ const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origi
   {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
 
 test('Polygon launch requires the designated owner on Polygon, same origin and a known release',async()=>{
-  for(const path of ['plan','estimate','register']){
+  for(const path of ['status','plan','estimate','register']){
     assert.equal((await worker.fetch(req(path),env)).status,403);
     for(const user of [null,{...session,address:rootReferrer},{...session,chainId:'677'},{...session,ownerKey:false}]){
       assert.equal((await launchRoute(req(path),env,async()=>user)).status,403);
@@ -31,6 +31,18 @@ test('Polygon launch requires the designated owner on Polygon, same origin and a
   const pinned={...env,POLYGON_MEMBERSHIP:record.address};
   assert.equal((await (await launchRoute(req(),pinned,async()=>session)).json()).current.address,record.address);
   assert.equal((await launchRoute(req('register',origin,record),pinned,async()=>session)).status,409);
+});
+
+test('POL status only restores saved registrations and performs no chain reads',async()=>{
+  for(const kind of ['checkout','receipts']){
+    for(const current of [null,{...record,kind}]){
+      const stored={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.json(current)})}};
+      const r=await launchRoute(req('status',origin,{kind}),stored,async()=>session,assert.fail);
+      assert.equal(r.status,200);
+      assert.match(r.headers.get('Cache-Control'),/no-store/);
+      assert.deepEqual(await r.json(),{current});
+    }
+  }
 });
 
 test('first confirmed launch wins and repeat registration is idempotent',async()=>{
@@ -153,34 +165,147 @@ test('a POL gas transport error uses a read-only fallback, but cancellation or w
   await tick();await wrong.id('prepare').onclick();assert.equal(wrong.id('deploy').disabled,true);
 });
 
-test('Polygon operator signing checks the exact fee contract first and never auto-submits',async()=>{
-  const source=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/m,'');
+const iloSource=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/m,'');
+async function iloScreen({overrides={},planError,estimate,register,fastTimeout=false}={}){
   const dom=new Map(),sent=[],storage=new Map();
   const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false});return dom.get(k);};
   const at=n=>el('ilo137-'+n);
+  const actions=[],requests=[];
   const wallet={chainId:137n,address:operator,provider:{request:async({method,params})=>{
+    requests.push({method,params});
+    if(overrides[method])return overrides[method](wallet);
     if(method==='eth_accounts')return [operator];
     if(method==='eth_chainId')return ethers.toQuantity(wallet.chainId);
+    if(method==='eth_estimateGas')return '0x123';
+    if(method==='eth_gasPrice')return '0x11';
+    if(method==='eth_getBalance')return '0x10000';
     assert.equal(method,'eth_sendTransaction');
     sent.push(params[0]);return record.txHash;
   }}};
-  let corrupt=false;
+  const state={corrupt:false};
   const fetch=async(path,{body})=>{
     const {kind}=JSON.parse(body);
+    const action=path.split('/').pop();
+    actions.push(action);
     assert.equal(kind,'checkout');
     const plan={...release.checkout,kind,operator,chainId:137};
-    if(path.endsWith('/estimate'))return Response.json({...plan,gas:'0x123',price:'0x11',balance:'0x10000'});
-    if(path.endsWith('/register'))return Response.json({...record,kind,codeHash:release.checkout.runtimeHash});
-    return Response.json(corrupt?{...plan,bytecode:plan.bytecode+'00'}:plan);
+    if(action==='status')return Response.json({current:null});
+    if(action==='estimate')return estimate ? estimate(plan) : Response.json({...plan,gas:'0x123',price:'0x11',balance:'0x10000'});
+    if(action==='register')return register ? register() : Response.json({...record,kind,codeHash:release.checkout.runtimeHash});
+    assert.equal(action,'plan');
+    const problem=planError?.();
+    if(problem)return problem;
+    return Response.json(state.corrupt?{...plan,bytecode:plan.bytecode+'00'}:plan);
   };
-  vm.runInNewContext(source,{document:{getElementById:el},window:{AegoraAccount:wallet},operator,ethers,fetch,AbortSignal,
+  vm.runInNewContext(iloSource,{document:{getElementById:el},window:{AegoraAccount:wallet},operator,ethers,fetch,AbortSignal,
+    setTimeout:(cb,ms)=>setTimeout(cb,fastTimeout || ms===600?0:ms),clearTimeout,
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
-  await new Promise(r=>setImmediate(r));
+  await tick();
+  assert.deepEqual(actions,['status']);
+  return {at,sent,wallet,state,actions,requests};
+}
+
+test('POL admin can review the exact deployment when the server estimate is unavailable',async()=>{
+  const page=await iloScreen({estimate:()=>Response.json({error:'verification_unavailable'},{status:503})});
+  await page.at('prepare').onclick();
+  assert.deepEqual(page.actions,['status','plan']);
+  const estimate=page.requests.find(r=>r.method==='eth_estimateGas');
+  assert.deepEqual(JSON.parse(JSON.stringify(estimate.params)),[{from:operator,data:release.checkout.bytecode,value:'0x0'}]);
+  assert.equal(page.at('review').hidden,false);
+  assert.equal(page.at('cost').textContent,ethers.formatEther(0x123n*0x11n)+' POL');
+  assert.equal(page.at('send').disabled,true);
+  assert.equal(page.sent.length,0);
+});
+
+const network=()=>{throw TypeError('Failed to fetch');};
+test('POL admin recovers from read timeout, unsupported method and network error only with a pinned quote',async()=>{
+  for(const read of [network,()=>new Promise(()=>{}),()=>{throw Object.assign(Error(),{code:4200});}]){
+    const page=await iloScreen({overrides:{eth_estimateGas:read},fastTimeout:true});
+    await page.at('prepare').onclick();
+    assert.deepEqual(page.actions,['status','plan','estimate']);
+    assert.equal(page.at('review').hidden,false);
+    assert.equal(page.at('send').disabled,true);
+    assert.equal(page.sent.length,0);
+  }
+  for(const [estimate,error] of [
+    [plan=>Response.json({...plan,hash:ethers.ZeroHash,gas:'0x1',price:'0x1',balance:'0x2'}),/일치/],
+    [()=>new Response(null,{status:503}),/지갑과 서버/],
+    [()=>new Response(null,{status:403}),/다시 로그인/]
+  ]){
+    const page=await iloScreen({overrides:{eth_estimateGas:network},estimate});
+    await page.at('prepare').onclick();
+    assert.match(page.at('status').textContent,error);
+    assert.equal(page.at('review').hidden,true);
+    assert.equal(page.at('send').disabled,true);
+    assert.equal(page.sent.length,0);
+  }
+});
+
+test('POL admin distinguishes login and nonce errors and retries only a transient plan read once',async()=>{
+  for(const [status,attempts,message] of [[403,1,/다시 로그인/],[409,1,/거래 순서/],[503,2,/배포 조건/]]){
+    const page=await iloScreen({planError:()=>Response.json({error:status===409?'nonce_changed':'verification_unavailable'},{status})});
+    await page.at('prepare').onclick();
+    assert.equal(page.actions.length,1+attempts);
+    assert.match(page.at('status').textContent,message);
+    assert.equal(page.requests.length,0);
+    assert.equal(page.at('send').disabled,true);
+  }
+  let count=0;
+  const page=await iloScreen({planError:()=>++count===1?new Response(null,{status:503}):null});
+  await page.at('prepare').onclick();
+  assert.equal(page.at('review').hidden,false);
+  assert.equal(count,2);
+  assert.equal(page.sent.length,0);
+});
+
+test('POL admin blocks wallet rejections, reverts, malformed estimates, insufficient gas and changed accounts',async()=>{
+  for(const overrides of [
+    ...[4001,3,-32002].map(code=>({eth_gasPrice:network,eth_estimateGas:()=>{throw Object.assign(Error('Failed to fetch'),{code});}})),
+    {eth_estimateGas:()=>{throw Error('execution reverted');}},
+    {eth_estimateGas:()=>'0x0'},{eth_getBalance:()=>'0x1'},{eth_gasPrice:()=>'invalid'},
+    {eth_estimateGas:w=>{w.address=rootReferrer;return '0x123';}},
+    {eth_getBalance:w=>{w.chainId=677n;return '0x10000';}}
+  ]){
+    const page=await iloScreen({overrides});
+    await page.at('prepare').onclick();
+    page.at('consent').checked=true;page.at('consent').onchange();await page.at('send').onclick();
+    assert.deepEqual(page.actions,['status','plan']);
+    assert.equal(page.at('send').disabled,true);
+    assert.equal(page.sent.length,0);
+  }
+});
+
+test('a lost POL submission or registration response never triggers an automatic retry',async()=>{
+  const interrupted=await iloScreen({overrides:{eth_sendTransaction:network}});
+  await interrupted.at('prepare').onclick();
+  interrupted.at('consent').checked=true;
+  await interrupted.at('send').onclick();
+  assert.match(interrupted.at('status').textContent,/거래 해시/);
+  assert.equal(interrupted.requests.filter(r=>r.method==='eth_sendTransaction').length,1);
+  assert.equal(interrupted.at('send').disabled,true);
+  assert.deepEqual(interrupted.actions,['status','plan','plan']);
+
+  const saved=await iloScreen({register:()=>new Response(null,{status:503})});
+  await saved.at('prepare').onclick();
+  saved.at('consent').checked=true;
+  await saved.at('send').onclick();
+  await saved.at('confirm').onclick();
+  assert.deepEqual(saved.actions,['status','plan','plan','register']);
+  assert.equal(saved.sent.length,1);
+  assert.equal(saved.at('receipt').value,record.txHash);
+  assert.match(saved.at('status').textContent,/같은 거래 해시/);
+  assert.equal(saved.at('confirm').disabled,false);
+  assert.equal(saved.at('prepare').disabled,true);
+  assert.equal(saved.at('send').disabled,true);
+});
+
+test('Polygon operator signing checks the exact fee contract first and never auto-submits',async()=>{
+  const {at,sent,wallet,state}=await iloScreen();
   await at('prepare').onclick();await at('send').onclick();
   assert.equal(sent.length,0);
-  at('consent').checked=true;corrupt=true;await at('send').onclick();
+  at('consent').checked=true;state.corrupt=true;await at('send').onclick();
   assert.equal(sent.length,0);
-  corrupt=false;await at('prepare').onclick();at('consent').checked=true;
+  state.corrupt=false;await at('prepare').onclick();at('consent').checked=true;
   wallet.chainId=677n;await at('send').onclick();assert.equal(sent.length,0);
   wallet.chainId=137n;await at('prepare').onclick();at('consent').checked=true;await at('send').onclick();
   assert.equal(sent.length,1);
