@@ -5,7 +5,32 @@ import {polygon} from '../site/one-touch/polygon.mjs';
 import artifacts from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {rpc,finalized} from './operating-settlement.mjs';
 
-export const polygonRPC=(method,params)=>rpc(method,params,'https://polygon-bor-rpc.publicnode.com');
+const endpoint='https://polygon-bor-rpc.publicnode.com';
+export const polygonRPC=(method,params)=>rpc(method,params,endpoint);
+// Confirmed creation transactions are recovery hints only. Both still require verifyLaunch.
+const recoveryTx={checkout:'0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a',
+  receipts:'0xb6f00dade4dfdea2b46af4ae86c2c8743d845b90471dfaf80bd858edb549c757'};
+
+// Only server-selected reads. Bound batch size and match by id, never by array position.
+async function readMany(query,calls){
+  if(query!==polygonRPC)return Promise.all(calls.map(([method,params])=>query(method,params)));
+  const batches=[];
+  for(let i=0;i<calls.length;i+=10)batches.push(calls.slice(i,i+10));
+  const results=await Promise.all(batches.map(async group=>{
+    const requests=group.map(([method,params],id)=>({jsonrpc:'2.0',id,method,params}));
+    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+      signal:AbortSignal.timeout(10000),body:JSON.stringify(requests)});
+    if(!res.ok)throw Error('Polygon read failed');
+    const replies=await res.json();
+    if(!Array.isArray(replies) || replies.length!==requests.length)throw Error('Incomplete batch');
+    return requests.map(({id})=>{
+      const item=replies.find(r=>r?.id===id);
+      if(item?.jsonrpc!=='2.0' || item.error || !Object.hasOwn(item,'result'))throw Error('Invalid batch item');
+      return item.result;
+    });
+  }));
+  return results.flat();
+}
 export const rootReferrer='0xfba46849FF30982b7cF1747780f4B13669f122Cb';
 const abi=new ethers.Interface(['function rootReferrer() view returns(address)',
   'function members(address) view returns(uint256,address)']);
@@ -45,8 +70,11 @@ const expectedAddress=kind=>ethers.getCreateAddress({from:operator,nonce:artifac
 const checkoutAbi=new ethers.Interface(['function quote(uint80) view returns(uint80,uint256,uint256,uint256)']);
 async function checkoutReady(address,block,query){
   if(address!==expectedAddress('checkout'))return false;
-  const [code,raw]=await Promise.all([query('eth_getCode',[address,block.number]),
-    query('eth_call',[{to:address,data:checkoutAbi.encodeFunctionData('quote',[0])},block.number])]);
+  const [code,raw]=await readMany(query,[['eth_getCode',[address,block.number]],
+    ['eth_call',[{to:address,data:checkoutAbi.encodeFunctionData('quote',[0])},block.number]]]);
+  return validCheckout(code,raw,block);
+}
+function validCheckout(code,raw,block){
   if(ethers.keccak256(code)!==artifacts.checkout.runtimeHash)return false;
   const [round,price,until,fee]=checkoutAbi.decodeFunctionResult('quote',raw);
   const now=BigInt(block.timestamp);
@@ -66,12 +94,9 @@ async function checkReceipts(sale,block,query){
   const checks=Object.entries(expected).map(([name,v])=>[sale,name,v]);
   checks.push([gsAGR,'issuer',sale],[gsAGR,'agr',agrToken],[gsAGR,'ballotAuthority',treasury],
     [usdrToken,'issuer',sale],[agrToken,'issuer',sale],[usdrToken,'decimals',6n],[agrToken,'decimals',9n],[gsAGR,'decimals',9n]);
-  const valid=await Promise.all(checks.map(async ([to,name,expected])=>{
-    const data=ethers.id(name+'()').slice(0,10);
-    const result=await query('eth_call',[{to,data},block]);
-    return ethers.isHexString(result,32) && BigInt(result)===BigInt(expected);
-  }));
-  return valid.every(Boolean);
+  const responses=await readMany(query,checks.map(([to,name])=>
+    ['eth_call',[{to,data:ethers.id(name+'()').slice(0,10)},block]]));
+  return checks.every(([,,expected],i)=>ethers.isHexString(responses[i],32) && BigInt(responses[i])===BigInt(expected));
 }
 
 export async function checkContract(kind,address,block,query){
@@ -88,8 +113,11 @@ export async function checkContract(kind,address,block,query){
 
 export async function verifyLaunch(kind,hash,query=polygonRPC){
   if(!Object.hasOwn(artifacts,kind) || !validHash(hash))return {error:'invalid_deployment'};
-  const [tx,receipt,block]=await Promise.all([query('eth_getTransactionByHash',[hash]),
-    query('eth_getTransactionReceipt',[hash]),finalized(query,137n)]);
+  const transactionReads=[['eth_getTransactionByHash',[hash]],['eth_getTransactionReceipt',[hash]]];
+  const [[tx,receipt],block]=await Promise.all([
+    kind==='membership' ? Promise.all(transactionReads.map(([method,params])=>query(method,params))) : readMany(query,transactionReads),
+    finalized(query,137n)
+  ]);
   if(!tx || !receipt)return {error:'awaiting_finality'};
   if(tx.hash?.toLowerCase()!==hash.toLowerCase() || receipt.transactionHash?.toLowerCase()!==hash.toLowerCase() ||
      tx.to!==null || receipt.to!==null || BigInt(tx.chainId)!==137n ||
@@ -98,15 +126,17 @@ export async function verifyLaunch(kind,hash,query=polygonRPC){
      !validHash(tx.blockHash) || tx.blockHash!==receipt.blockHash || tx.blockNumber!==receipt.blockNumber)
     return {error:'invalid_deployment'};
   if(BigInt(receipt.blockNumber)>BigInt(block.number))return {error:'awaiting_finality'};
-  const mined=await query('eth_getBlockByNumber',[receipt.blockNumber,false]);
-  if(mined?.hash!==receipt.blockHash || mined.number!==receipt.blockNumber)return {error:'invalid_deployment'};
   if(BigInt(receipt.status)!==1n)return {error:'reverted'};
   const address=ethers.getCreateAddress({from:operator,nonce:tx.nonce});
-  if(!ethers.isAddress(receipt.contractAddress) || ethers.getAddress(receipt.contractAddress)!==address)
-    return {error:'invalid_deployment'};
-  const code=await query('eth_getCode',[address,block.number]);
-  if(!ethers.isHexString(code,true) || code.length<=2 || !(kind==='checkout'
-    ? await checkoutReady(address,block,query) : await checkContract(kind,address,block.number,query)))
+  if(!ethers.isAddress(receipt.contractAddress) || ethers.getAddress(receipt.contractAddress)!==address ||
+     (kind!=='membership' && address!==expectedAddress(kind)))return {error:'invalid_deployment'};
+  const reads=[['eth_getBlockByNumber',[receipt.blockNumber,false]],['eth_getCode',[address,block.number]]];
+  if(kind==='checkout')reads.push(['eth_call',[{to:address,data:checkoutAbi.encodeFunctionData('quote',[0])},block.number]]);
+  const [mined,code,raw]=kind==='membership'
+    ? await Promise.all(reads.map(([method,params])=>query(method,params))) : await readMany(query,reads);
+  if(mined?.hash!==receipt.blockHash || mined.number!==receipt.blockNumber ||
+     !ethers.isHexString(code,true) || code.length<=2 || !(kind==='checkout'
+       ? validCheckout(code,raw,block) : await checkContract(kind,address,block.number,query)))
     return {error:'invalid_deployment'};
   return {address,...(kind==='receipts'?issuedAssets(address):{}),txHash:hash.toLowerCase(),blockNumber:receipt.blockNumber,blockHash:receipt.blockHash,
     codeHash:ethers.keccak256(code),chainId:137,kind};
@@ -127,7 +157,10 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
   try{
     const current=await deployment(env,kind);
     // Restore existing registrations without generating a plan or querying Polygon on page load.
-    if(url.pathname==='/api/polygon/status')return reply({current});
+    if(url.pathname==='/api/polygon/status'){
+      if(!current && Object.hasOwn(recoveryTx,kind))return reply({current:null,candidate:recoveryTx[kind]});
+      return reply({current});
+    }
     if(kind==='receipts' && !current){
       const payment=await deployment(env,'checkout');
       if(!payment || !await checkoutReady(payment.address,await finalized(query,137n),query))
