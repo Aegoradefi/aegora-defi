@@ -37,9 +37,9 @@ export const route=Object.freeze({
   usdrToken:'0x1556f814b64832df71c2f0e1eC3AAc7218946Dad',
   agrToken:'0x2d7c45da760Cc128034b0600eEf54f1AEc5934A5'
 });
-export function outputs(amount){
+export function outputs(amount,contract=route){
   if(amount<=0n)throw Error('amount');
-  return {usdr:String(amount-amount/10n),agr:String(amount*4000000000n/24000000n)};
+  return {usdr:String(amount-amount/10n),[contract.chainId===137?'gsAgr':'agr']:String(amount*4000000000n/24000000n)};
 }
 export function orders(e,contract=route){
   const abi=new e.Interface([
@@ -48,6 +48,7 @@ export function orders(e,contract=route){
     'event Transfer(address indexed from,address indexed to,uint256 value)',
     'event Approval(address indexed owner,address indexed spender,uint256 value)',
     'event Subscribed(address indexed buyer,bytes32 indexed orderId,address indexed referrer,uint256 paid,uint256 base,uint256 bonus)',
+    'event ReceiptSubscriptionIssued(address indexed buyer,bytes32 indexed orderId,uint256 paid,uint256 usdrOut,uint256 gsAgrOut)',
     'event SubscriptionIssued(address indexed buyer,bytes32 indexed orderId,uint256 paid,uint256 usdrOut,uint256 agrOut)'
   ]);
   const {chainId,registry,sale,stable,settlement,agrToken,usdrToken}=contract;
@@ -63,7 +64,7 @@ export function orders(e,contract=route){
   // Check both the sale record and actual delivery. Neither a successful
   // transaction nor a change in wallet balance alone identifies this order.
   function verify(p,step,logs){
-    const q=outputs(BigInt(p.amount));
+    const q=outputs(BigInt(p.amount),contract);
     const has=(address,event,expected)=>logs.filter(log=>{
       if(log.removed || log.address.toLowerCase()!==address.toLowerCase() || log.topics[0]!==abi.getEvent(event).topicHash)return false;
       const args=abi.parseLog(log).args;
@@ -71,6 +72,14 @@ export function orders(e,contract=route){
     }).length===1;
     const transfer=(token,from,to,n)=>has(token,'Transfer',[from,to,BigInt(n)]);
     if(step==='join')return has(registry,'MemberJoined',[null,p.owner,p.ref]);
+    if(step==='subscribe' && chainId===137){
+      const amount=BigInt(p.amount),backing=BigInt(q.gsAgr),id=orderId(p);
+      return has(sale,'Subscribed',[p.owner,id,p.ref,amount,backing,0n]) &&
+        has(sale,'ReceiptSubscriptionIssued',[p.owner,id,amount,BigInt(q.usdr),backing]) &&
+        transfer(stable,p.owner,sale,amount) && transfer(usdrToken,e.ZeroAddress,p.owner,q.usdr) &&
+        transfer(agrToken,e.ZeroAddress,sale,backing) && transfer(agrToken,sale,contract.gsAGR,backing) &&
+        transfer(contract.gsAGR,e.ZeroAddress,p.owner,backing);
+    }
     if(step==='subscribe')return has(sale,'Subscribed',[p.owner,orderId(p),p.ref,BigInt(p.amount)]) &&
       has(settlement,'SubscriptionIssued',[p.owner,orderId(p),BigInt(p.amount),BigInt(q.usdr),BigInt(q.agr)]) &&
       transfer(stable,p.owner,sale,p.amount) && transfer(usdrToken,e.ZeroAddress,p.owner,q.usdr) &&

@@ -39,7 +39,10 @@ label{display:block;margin-top:3px}
 .field:focus-within{border-color:#6746ac;box-shadow:0 0 0 3px #7653c61a}
 .field input{border:0;flex:1;height:54px;font-size:16px;outline:0}
 .field button{font-size:13px;color:#5c3b9b;padding:0}
-.line{margin:20px 0 8px;font-size:15px;color:#20253e;font-weight:650}
+.line{margin:0 0 8px;font-size:15px;color:#20253e;font-weight:650}
+.networks{margin-bottom:21px}
+#pol-note strong{color:#49338b;font-size:14px}
+#pol-note p{margin-top:4px;line-height:1.6}
 .networks button,#choices button{flex:1}
 .networks button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:54px}
 .networks small{color:#635d78;font-size:12px}

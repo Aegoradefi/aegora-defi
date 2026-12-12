@@ -31,6 +31,8 @@ async function mount(id=137,search='',state='link'){
     if(path==='/api/referrals/status')return Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
+    if(path==='/api/referrals/resolve?chain=137' && id===137)
+      return Response.json({chainId:id,registry,ref:root,signature:'0x1234'});
     if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
       return Response.json({chainId:id,registry,ref:parent,signature:'0x1234'});
     assert.equal(path,'/api/referrals/join-cost');
@@ -162,5 +164,39 @@ test('rejected invitations, mismatched lineage and unrelated errors never trigge
     await el('join').onclick();
     assert.equal(quotes(calls),1);
     assert.equal(sent.length,0);
+  }
+});
+
+test('one-touch POL handoff preserves the root or issued referral and does not auto-join',async()=>{
+  for(const who of [parent,root]){
+    const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+who+'&sig=0x1234','new');
+    assert.equal(el('one-touch-entry').hidden,true);
+    assert.equal(el('parent').textContent,who);
+    assert(calls.includes('/api/referrals/resolve?chain=137'+(who===root?'':'&ref='+who)));
+    assert.equal(el('join').disabled,false);
+    assert.equal(sent.length,0);
+  }
+  const {el,sent}=await mount(137,'&from=one-touch&ref='+root+'&sig=0xdead','new');
+  assert.equal(el('join').disabled,true);
+  assert.equal(sent.length,0);
+});
+
+test('new-only one-touch keeps existing local and peer members on the dashboard path',async()=>{
+  for(const state of ['link','shared']){
+    const {el,sent,calls}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0x1234',state);
+    assert.equal(el('one-touch-entry').hidden,true);
+    assert.equal(el('regular-entry').hidden,false);
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('enrollment').hidden,true);
+    assert.match(el('notice').textContent,/신규 전용 원터치/);
+    await el('join').onclick();
+    assert(!calls.some(path=>path.includes('join-cost') || path.includes('resolve')));
+    assert.equal(sent.length,0);
+  }
+  for(const id of [137,677]){
+    const {el}=await mount(id,'&ref='+parent+'&sig=0x1234','new');
+    assert.equal(el('one-touch-entry').hidden,false);
+    assert.match(el('one-touch-link').textContent,/신규 전용 원터치/);
+    assert.equal(new URL(el('one-touch-link').href).searchParams.get('chain'),String(id));
   }
 });
