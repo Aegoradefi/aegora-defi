@@ -18,7 +18,7 @@ async function rpc(method,params) {
   return json.result;
 }
 
-export async function readAiPayment({address,hash}={},sale=ilo['bot-usdt'].sale,query=rpc) {
+export async function readAiPayment({address,hash}={},sale=ilo['bot-usdt'].previousSale??ilo['bot-usdt'].sale,query=rpc) {
   if (!nonzero(sale)) return null;
   const [network,final]=await Promise.all([query('eth_chainId',[]),query('eth_getBlockByNumber',['finalized',false])]);
   if (BigInt(network)!==677n || !/^0x[0-9a-f]+$/i.test(final?.number))throw Error('chain');

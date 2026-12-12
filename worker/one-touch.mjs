@@ -6,17 +6,19 @@ import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute} from './referrals.mjs';
 import {gasRoute} from './membership-gas.mjs';
-import {orders,route,outputs,readAmount} from '../site/one-touch/flow.mjs';
+import {orders,route,legacyRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
 
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const fail=(error,status=409)=>reply({error},status);
 const {transaction,verify,orderId}=orders(ethers);
+const receiptMode=route.receiptVersion===1;
+const releaseFields=receiptMode?{sale:route.sale}:{};
 const abi=new ethers.Interface([
   'function members(address) view returns(uint256,address)','function validInvite(address,bytes) view returns(bool)',
   'function allowance(address,address) view returns(uint256)','function balanceOf(address) view returns(uint256)',
   'function contributed(address) view returns(uint256)','function usedOrder(address,bytes32) view returns(bool)',
-  ...['rootReferrer','referralRegistry','paymentToken','subscriptionUSDR','settlement','agr','sale','usdr'].map(x=>'function '+x+'() view returns(address)'),
-  ...['MIN_PER_CALL','MAX_PER_ADDRESS','HARD_CAP','totalRaised','startsAt','endsAt','gsAgrPerLot','usdtPerLot','decimals'].map(x=>'function '+x+'() view returns(uint256)'),
+  ...['gsAGR','issuer','previousSale','rootReferrer','referralRegistry','paymentToken','subscriptionUSDR','settlement','agr','sale','usdr'].map(x=>'function '+x+'() view returns(address)'),
+  ...['receiptVersion','MIN_PER_CALL','MAX_PER_ADDRESS','HARD_CAP','totalRaised','startsAt','endsAt','gsAgrPerLot','usdtPerLot','decimals'].map(x=>'function '+x+'() view returns(uint256)'),
   ...['subscriptionReady','regularOpen','finalized','paused'].map(x=>'function '+x+'() view returns(bool)')
 ]);
 const reader=(query,block)=>async(to,name,...args)=>{
@@ -78,15 +80,24 @@ async function inspect(query,block,p){
     [sale,'gsAgrPerLot',4000000000n],[sale,'usdtPerLot',24000000n],
     [agrToken,'paused',false]
   ];
+  if(receiptMode){
+    if(route.gsAGR!==sales['bot-usdt'].gsAGR || route.previousSale!==legacyRoute.sale ||
+        sales['bot-usdt'].receiptVersion!==1)return null;
+    tests.push([sale,'receiptVersion',1n],[sale,'gsAGR',route.gsAGR],
+      [sale,'previousSale',legacyRoute.sale],[settlement,'previousSale',legacyRoute.sale],
+      [route.gsAGR,'issuer',sale],[route.gsAGR,'agr',agrToken],[route.gsAGR,'decimals',9n]);
+  }
   const values=await snapshot(query,block,[
     ...tests.map(([to,name])=>[to,name]),
     ...['startsAt','endsAt','MIN_PER_CALL','MAX_PER_ADDRESS','HARD_CAP','totalRaised'].map(name=>[sale,name]),
     [sale,'contributed',p.owner],[stable,'balanceOf',p.owner],[stable,'allowance',p.owner,settlement],
-    [sale,'usedOrder',p.owner,orderId(p)]
+    [sale,'usedOrder',p.owner,orderId(p)],
+    ...(receiptMode?[[legacyRoute.sale,'totalRaised'],[legacyRoute.sale,'contributed',p.owner]]:[])
   ]);
   if(tests.some(([,,expected],i)=>expected!==values[i]))return null;
-  const [start,end,min,limit,cap,raised,prior,balance,allowance,used]=values.slice(tests.length);
-  const now=BigInt(block.timestamp),max=limit-prior<cap-raised?limit-prior:cap-raised;
+  const [start,end,min,limit,cap,raised,prior,balance,allowance,used,oldRaised=0n,oldPaid=0n]=values.slice(tests.length);
+  const walletRoom=limit-prior-oldPaid,saleRoom=cap-raised-oldRaised;
+  const now=BigInt(block.timestamp),max=walletRoom<saleRoom?walletRoom:saleRoom;
   if(now<start || now>=end || used || prior!==BigInt(p.order) || min>max)return null;
   return {min:String(min),max:String(max),balance:String(balance),allowance:String(allowance)};
 }
@@ -114,6 +125,8 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
   if(!session?.ownerKey || !session.oneTouchRef || session.oneTouchRef!==input.ref || session.address!==input.owner ||
     session.address===input.ref || !['137','677'].includes(session.chainId) || Number(session.chainId)!==input.chainId)return fail('signin',403);
   if(session.chainId!=='677')return fail('polygon');
+  // Never let a browser with cached AGR-only calldata advance a receipt order.
+  if((receiptMode || input.sale!=null) && input.sale!==route.sale)return fail('changed');
   const owner=session.address,ref=session.oneTouchRef;
   try{
     const stub=env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName('one-touch:ilo:v1:'+owner));
@@ -158,9 +171,9 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         if(ethers.getAddress(confirmed.from)!==owner || BigInt(confirmed.nonce)!==BigInt(nonce) ||
           !verify(p,step,receipt.logs))return fail('evidence');
         const stage=await fee(env,session,tx.hash);
-        if(!['free','paid','included'].includes(stage))return reply({fee:tx.hash,step,amount:p.amount});
+        if(!['free','paid','included'].includes(stage))return reply({...releaseFields,fee:tx.hash,step,amount:p.amount});
         await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:tx.hash});
-        if(p.completed)return reply({completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount))});
+        if(p.completed)return reply({...releaseFields,completed:true,hash:p.last,amount:p.amount,...outputs(BigInt(p.amount))});
       }
     }
     const [[level,parent],other]=await Promise.all([call(registry,'members',owner),existingPolygon(env,owner,polygon)]);
@@ -178,7 +191,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(!view)return fail('closed');
     const pending=await bot('eth_getTransactionCount',[owner,'pending']);
     if(p.slot && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
-    if(!amount)return reply({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
+    if(!amount)return reply({...releaseFields,...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:p.signature});
     if(p.joined && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
     const allowed=BigInt(view.allowance);
@@ -198,7 +211,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
     if(!p.slot || p.amount!==String(amount))await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,until:Date.now()+120000}});
-    return reply({step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
+    return reply({...releaseFields,step,nonce:p.slot.nonce,order:p.order,signature:p.signature,amount:p.amount});
   }catch(err){
     return err.message==='changed'?fail('changed'):fail('unavailable',503);
   }

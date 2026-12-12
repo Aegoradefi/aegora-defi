@@ -1,5 +1,6 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 import config from '../closed-beta/ilo-config.json' with {type:'json'};
+import {legacyRoute} from '../site/one-touch/flow.mjs';
 import {readAiPayment} from './ai-payments.mjs';
 import {USDT,operator} from '../closed-beta/bot.mjs';
 import {revenueVault} from './ai-deployment.mjs';
@@ -20,18 +21,21 @@ async function isMemberCall(target,tx,original,payer,rpc){
   const route=config[target===677?'bot-usdt':'pol-usdc'];
   const to=ethers.getAddress(tx.to);
   if(BigInt(tx.value)!==0n || !tx.input || tx.input==='0x')return false;
-  if([route.sale,route.vault].includes(to))return true;
+  // A pre-cutover payment or approval may still need its fee receipt.
+  const prior=target===677 && route.receiptVersion===1 && route.previousSale===legacyRoute.sale;
+  if([route.sale,route.vault].includes(to) || (prior && to===legacyRoute.sale))return true;
   const asset=target===677?USDT:'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359'.toLowerCase();
   if(to.toLowerCase()===asset.toLowerCase() && tx.input.startsWith(approval.getFunction('approve').selector)){
     const [spender]=approval.decodeFunctionData('approve',tx.input);
-    if([route.sale,route.vault].includes(spender))return true;
+    if([route.sale,route.vault].includes(spender) ||
+       (prior && [legacyRoute.sale,legacyRoute.settlement].includes(spender)))return true;
     if(!route.sale)return false;
     const sale=new ethers.Interface(['function settlement() view returns(address)']);
     const result=await rpc.send('eth_call',[{to:route.sale,data:sale.encodeFunctionData('settlement')},tx.blockNumber]);
     return spender!==ethers.ZeroAddress && sale.decodeFunctionResult('settlement',result)[0]===spender;
   }
   if(target===677 && tx.input.startsWith('0xa9059cbb')){
-    const ai=await readAiPayment({address:payer,hash:original},route.sale,(method,args)=>rpc.send(method,args));
+    const ai=await readAiPayment({address:payer,hash:original},undefined,(method,args)=>rpc.send(method,args));
     return ai?.agr===to;
   }
   return false;

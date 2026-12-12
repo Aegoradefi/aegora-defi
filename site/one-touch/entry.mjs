@@ -1,7 +1,12 @@
-import {orders,outputs,readAmount,referral} from './flow.mjs';
+import {route,orders,outputs,readAmount,referral} from './flow.mjs';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
+const receipts=route.receiptVersion===1;
+if(receipts){
+  $('reward-label').textContent='gsAGR';
+  $('reward-terms').textContent='USDT 승인 후 ILO 납입이 확정되면 USDR과 gsAGR이 함께 지급됩니다. gsAGR은 양도할 수 없으며 AGR로 교환할 때 5%가 소각됩니다. 신규 토큰은 기존 토큰과 주소가 다릅니다. USDR의 USDT 자동 상환은 지원하지 않습니다.';
+}
 const {transaction}=orders(ethers);
 const fmt=(v,d=6)=>ethers.formatUnits(v,d).replace(/\.0$/,'');
 const labels={join:'추천 가입',reset:'기존 USDT 승인 초기화',approve:'참여 금액만큼 USDT 승인',subscribe:'ILO 참여'};
@@ -82,7 +87,7 @@ if(url.searchParams.has('ref')||url.searchParams.has('recommId')){
 }
 function showOutputs(n){
   const q=n && outputs(n);
-  $('usdr').textContent=q?fmt(q.usdr):'—';$('agr').textContent=q?fmt(q.agr,9):'—';
+  $('usdr').textContent=q?fmt(q.usdr):'—';$('agr').textContent=q?fmt(q.gsAgr??q.agr,9):'—';
 }
 function quote(){
   if(!current?.view || current.complete)return;
@@ -116,10 +121,11 @@ async function api(s,action){
   check(s);
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
-    body:JSON.stringify({action,chainId:677,owner:s.owner,ref:s.ref,signature:s.signature,amount:s.amount})});
+    body:JSON.stringify({action,sale:route.sale,chainId:677,owner:s.owner,ref:s.ref,signature:s.signature,amount:s.amount})});
   const data=await res.json();
   check(s);
   if(!res.ok)throw Error(data.error);
+  if((receipts || data.sale) && data.sale!==route.sale)throw Error('changed');
   return data;
 }
 function display(s,v){
@@ -128,7 +134,7 @@ function display(s,v){
   $('details').textContent='추천인 '+s.ref;
   if(v.completed){
     const q=outputs(BigInt(v.amount));
-    if(q.usdr!==v.usdr||q.agr!==v.agr)throw Error('evidence');
+    if(q.usdr!==v.usdr || q.agr!==v.agr || q.gsAgr!==v.gsAgr)throw Error('evidence');
     s.complete=true;progress(3);
     $('choices').hidden=$('confirm').hidden=$('back').hidden=true;
     $('dashboard').hidden=false;$('amount').value=fmt(v.amount);$('amount').readOnly=true;

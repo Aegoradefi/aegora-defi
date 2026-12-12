@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
+import {route,legacyRoute} from '../site/one-touch/flow.mjs';
 import {feeOrder,paymentRequest,payoutSlot,preparePayout,verifyPayout,verifyJoin,verifyPayment,estimateJoin,registry} from '../contracts/operator/membership-gas.mjs';
 
 const address=n=>ethers.getAddress(ethers.toBeHex(n,20));
@@ -321,6 +322,28 @@ test('a paid sponsorship covers its matching join, but not an unrelated paid mem
   tx.to='0x4E35c3aa6F0890CCF971eb99EF92a7D024C1c94F';
   Object.assign(chain.values.eth_getTransactionReceipt,{gasUsed:'0x1',effectiveGasPrice:'0x1'});
   assert.equal((await (await review()).json()).feeWei,'1');
+});
+
+test('BOT fee review recognizes the active ILO and any pre-cutover settlement approval',async()=>{
+  const user={address:order.payer,chainId:'677',ownerKey:true};
+  const token=new ethers.Interface(['function approve(address,uint256)','function settlement() view returns(address)']);
+  const check=async(to,data)=>{
+    const chain=ledger(677,{from:user.address,to,data,value:'0x0'});
+    Object.assign(chain.values.eth_getTransactionReceipt,{gasUsed:'0x100',effectiveGasPrice:'0x2'});
+    const send=chain.send;
+    chain.send=async(method,args)=>{
+      if(method!=='eth_call')return send(method,args);
+      assert.equal(args[0].to,route.sale);
+      return token.encodeFunctionResult('settlement',[route.settlement]);
+    };
+    const response=await gasDesk(memoryStore(),{}, {action:'fee-review',input:{hash:hash(42)},session:user},()=>chain);
+    return response.json();
+  };
+  assert.equal((await check(route.sale,'0x12341234')).feeWei,'256');
+  for(const addr of new Set([legacyRoute.settlement,route.settlement])){
+    assert.equal((await check(route.stable,token.encodeFunctionData('approve',[addr,120000000]))).feeWei,'256');
+  }
+  assert.equal((await check(route.stable,token.encodeFunctionData('approve',[address(997),120000000]))).feeWei,undefined);
 });
 
 test('pre-upgrade gas quotes keep their previous v1 digest and full transfer amount',()=>{

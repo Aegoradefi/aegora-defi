@@ -13,8 +13,13 @@ function translator(messages) {
   });
 }
 
-export async function buildLocales(stage) {
-  const sourceHtml = await readFile(new URL('../closed-beta/index.html',import.meta.url),'utf8');
+export async function buildLocales(stage,receiptIlo=false) {
+  let sourceHtml = await readFile(new URL('../closed-beta/index.html',import.meta.url),'utf8');
+  if(receiptIlo){
+    sourceHtml=sourceHtml.replace('id="lot-output">4 AGR','id="lot-output">4 gsAGR')
+      .replace('id="output-symbol">AGR','id="output-symbol">gsAGR')
+      .replace(/<p id="payment-example">[^<]+<\/p>/,'<p id="payment-example">120 USDT를 납입하면 ILO는 108 USDR와 20 gsAGR, 일반 참여는 108 USDR와 10 AGR를 지급합니다. gsAGR은 양도할 수 없으며 AGR로 교환 시 5%가 소각됩니다.</p>');
+  }
   const sources = new Map(await Promise.all(scripts.map(async name => [name,await readFile(join(stage,name),'utf8')])));
   const iloMessages = JSON.parse(await readFile(new URL('./locales/ilo.json',import.meta.url),'utf8'));
   async function save(path, content) {

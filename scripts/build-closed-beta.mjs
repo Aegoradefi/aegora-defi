@@ -1,3 +1,4 @@
+import {route,legacyRoute} from '../site/one-touch/flow.mjs';
 import {checkPolygonTargets} from './polygon-config.mjs';
 import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
 import {cp, mkdir, mkdtemp, readFile, writeFile, rename, rm} from 'node:fs/promises';
@@ -46,7 +47,20 @@ try {
       Object.keys(polygon).some(key=>!['sale','gsAGR','vault','agr'].includes(key)))
     throw Error('Polygon ILO deposits are disabled');
   checkPolygonTargets(polygon);
-  await buildLocales(stage);
+  const bot=config['bot-usdt'];
+  if(bot.sale!==route.sale || bot.receiptVersion!==route.receiptVersion)
+    throw Error('One-touch and ILO must use one BOT release');
+  if(route!==legacyRoute){
+    const addresses=[route.sale,route.settlement,route.gsAGR,route.agrToken,route.usdrToken,route.stable,route.registry];
+    if(route.receiptVersion!==1 || route.previousSale!==legacyRoute.sale || bot.previousSale!==route.previousSale ||
+       ['gsAGR','registry','settlement','agrToken','usdrToken'].some(key=>bot[key]!==route[key]) || !addresses.every(valid) || new Set(addresses.map(x=>x.toLowerCase())).size!==addresses.length ||
+       route.chainId!==677 || route.registry!==legacyRoute.registry || route.stable!==legacyRoute.stable ||
+       bot.vault!=null || bot.agr!=null ||
+       addresses.slice(0,5).some(a=>[legacyRoute.sale,legacyRoute.settlement,legacyRoute.agrToken,
+         legacyRoute.usdrToken,legacyRoute.gsAGR].some(b=>a.toLowerCase()===b.toLowerCase())))
+      throw Error('Invalid BOT receipt release');
+  }
+  await buildLocales(stage,route.receiptVersion===1);
   // The protocol introduction owns /. The Worker routes localized landing URLs.
   // In-app browsers can retain the previous wallet script across deploys.
   const walletVersion=createHash('sha256').update(await readFile(join(stage,'l/ko/tokenpocket.js'))).digest('hex').slice(0,12);
@@ -55,7 +69,12 @@ try {
     await mkdir(dirname(dest),{recursive:true});
     const source=join(root,'site',path);
     if(path.endsWith('.html')){
-      const html=await readFile(source,'utf8');
+      let html=await readFile(source,'utf8');
+      if(route.receiptVersion===1 && path==='whitepapers/terms/index.html'){
+        const prior='108 USDR와 20 AGR가 지갑에 발행됩니다.';
+        if(!html.includes(prior))throw Error('Review BOT receipt terms');
+        html=html.replace(prior,'108 USDR와 20 gsAGR이 지갑에 발행됩니다. gsAGR은 AGR로 1대1 담보되며 양도가 불가능합니다. AGR로 교환 시 5%가 소각됩니다. 이전 판매의 USDR·AGR·gsAGR과 신규 발행 자산의 계약 주소는 다르며 자동 교환되지 않습니다.');
+      }
       await writeFile(dest,html.replace(/(\/l\/ko\/tokenpocket\.js)\?v=[\w-]+/g,'$1?v='+walletVersion));
     }else await cp(source,dest);
   }

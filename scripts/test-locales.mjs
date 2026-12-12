@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
+const receiptIlo=JSON.parse(await file('ilo-config.json'))['bot-usdt'].receiptVersion===1;
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
 const ids=['pol-usdc','bot-usdt','bnb-usdt'];
 for(const [lang,tag] of Object.entries(languages)){
@@ -17,7 +18,11 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
     assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
-    assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
+    if(receiptIlo){
+      assert.match(html,/<span id="lot-output">4 gsAGR \+ 21\.6 USDR<\/span>/);
+      assert.match(html,/<p id="payment-example">[^<]*20 gsAGR[^<]+<\/p>/);
+      assert.match(html,/<b id="output-symbol">gsAGR<\/b>/);
+    }else assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'&amp;menu=open"'));
     assert.ok(!html.includes('view=invite'));

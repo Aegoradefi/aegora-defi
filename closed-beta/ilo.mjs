@@ -129,13 +129,17 @@ function showTx(hash) {
 function paint() {
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
-  const unit=s && !s.directAgr?'gsAGR':'AGR';
+  const receiptIlo=s?s.receiptIlo:cfg?.receiptVersion===1;
+  const unit=(s && !s.directAgr) || (receiptIlo && !s?.regularOpen)?'gsAGR':'AGR';
   const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
   const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 4000000000n : 1000000000n));
-  const immediate = selected === 'bot-usdt' && (s ? s.immediate : !cfg?.sale);
+  const immediate = selected === 'bot-usdt' && (s ? s.immediate : receiptIlo || !cfg?.sale);
   el('vesting').hidden=Boolean(immediate || s?.regularOpen);
   el('immediate-issue').hidden=!immediate;
   if (immediate) {
+    el('payment-example').textContent=receiptIlo
+      ? '120 USDT를 납입하면 ILO는 108 USDR와 20 gsAGR, 일반 참여는 108 USDR와 10 AGR를 지급합니다. gsAGR은 양도할 수 없으며 AGR로 교환 시 5%가 소각됩니다.'
+      : '120 USDT 입금 시 108 USDR와 함께 ILO는 20 AGR, 일반 참여는 10 AGR를 받습니다. 출금준비금 배정액은 32.4 USDT입니다.';
     const net = n - n / 10n;
     const grossOutput = el('bot-gross');
     if (grossOutput) grossOutput.textContent = n ? fmt(n,6) : '—';
@@ -237,7 +241,7 @@ action.onclick=async()=>{
     const receipt=await tx.wait();
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
-      buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
+      buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.receiptIlo?'USDR와 gsAGR이 지갑에 지급됐습니다.':s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
       claimRewards:s.directAgr?'AGR 수령이 확인됐습니다.':'gsAGR 발행이 확인됐습니다.',
       refund:symbol+ ' ' + '납입금 수령이 확인됐습니다.'}[expected];
   } catch(err) { result=err.shortMessage || err.message; }
