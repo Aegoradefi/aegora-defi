@@ -69,7 +69,7 @@ test('invited wallet confirms its parent and joins without loading the removed g
         assert.equal(domain.verifyingContract,other);assert.equal(domain.chainId,677n);assert.equal(value.referrer,owner);return signature;
       }};} async send(method){return method==='eth_chainId'?'0x2a5':[owner];}
     }},window:{AegoraAccount:wallet,addEventListener(){}},AegoraChains:{bot:{id:677n,name:'BOT'},polygon:{id:137n}},
-    fetch:async()=>({ok:true,json:async()=>({'bot-usdt':{sale:parent,gsAGR:other}})})});
+    fetch:async()=>({ok:true,json:async()=>({'bot-usdt':{legacy:{sale:parent,gsAGR:other}}})})});
   const script=await readFile(new URL('../dist/l/ko/ilo.mjs',import.meta.url),'utf8');
   vm.runInContext(script.replace(/^import [^;]+;/,''),context);
   await tick();
@@ -79,5 +79,23 @@ test('invited wallet confirms its parent and joins without loading the removed g
   await element('action').onclick();
   assert.deepEqual(calls,[parent]);
   assert.equal(element('registration').hidden,true);
+  assert.equal(element('action').disabled,true);
+  assert.equal(element('action').textContent,'신규 납입 중단');
+  await element('action').onclick();
+  assert.deepEqual(calls,[parent]);
+  for(const regularOpen of [false,true]){
+    for(const allowance of [0n,1n,1000n]){
+      const connected={...state,member:{level:2n},balance:1000n,allowance,regularOpen};
+      assert.equal(context.legacyAction(connected)[0],null);
+    }
+  }
+  for(const method of ['approve','reset','subscribe','buyRegular','unexpected']){
+    context.decision=()=>[method,method];
+    assert.equal(context.legacyAction(state)[0],null);
+  }
+  context.decision=decision;
+  assert.equal(context.legacyAction({...state,finalized:true,credit:1n})[0],'claimRewards');
+  assert.equal(context.legacyAction({...state,finalized:true,referralCredit:1n})[0],'claimReferral');
+  assert.equal(context.legacyAction({...state,now:5n,contributed:1n})[0],'refund');
   for(const id of ['my-referrals','copy-invite','branch-up','branch-home','children','terms'])assert.equal(nodes.has(id),false);
 });

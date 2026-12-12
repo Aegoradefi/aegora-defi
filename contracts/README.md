@@ -1,12 +1,12 @@
 # Aegora ILO
 
-## December BOT offering
+## Existing BOT offering
 
-The offering runs on BOT mainnet (677). Subscriptions, referral payments, AGR allocation and claims are recorded there.
+The deployed offering on BOT mainnet (677) remains on-chain. The web app restricts BOT to membership, history and existing claims. Do not use BOT for new deposits. [Polygon native USDC](usdr/POLYGON-USDC-INTAKE.md) is the sole planned intake asset. Subscriptions, referral payments, AGR allocation and claims are recorded there.
 
 The BOT ILO issues net USDR and AGR together as soon as its bound settlement contract receives the exact BOT USDT payment into sale escrow. A 120 USDT subscription mints 108 USDR and 20 AGR to the buyer. USDR equals gross payment less the 10% referral budget rounded down to six decimals. The ILO grants twice the regular AGR quantity for the gross payment (1 AGR per 6 USDT during the ILO, 1 AGR per 12 USDT in the regular sale). Round once to nine decimals. The regular sale charges 12 BOT USDT per AGR. At 240 USDT the ILO issues 216 USDR and 40 AGR. The regular sale delivers 216 USDR and 20 AGR. At 240 BOT USDT the direct referrer accrues 12 BOT USDT. With ten registered ancestors the combined commission is 24 BOT USDT. The regular sale credits the same referral tiers and settles its 10% / 63% / 27% allocation in each purchase.
 
-The public launch is December 14, 2026. The BOT ILO accepts real early subscriptions once the sale is deployed and bound. Its offering window is 2026-12-06 00:00 UTC through 2027-02-05 00:00 UTC, end exclusive. The per-call minimum is 100 USDT, the per-wallet cap 50,000 USDT, and the hard cap 200,000 USDT. Each BOT ILO subscription issues both tokens in the payment transaction. It creates no deferred AGR claim.
+The contract can still accept subscriptions outside the website while the sale is open. Its offering window is 2026-12-06 00:00 UTC through 2027-02-05 00:00 UTC, end exclusive. The per-call minimum is 100 USDT, the per-wallet cap 50,000 USDT, and the hard cap 200,000 USDT. Each BOT ILO subscription issues both tokens in the payment transaction. It creates no deferred AGR claim.
 
 ## Referral membership
 

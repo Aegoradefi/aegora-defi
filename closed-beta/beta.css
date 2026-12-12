@@ -30,7 +30,7 @@ nav a,.back-home{color:var(--blue-ink);text-decoration:none;font-weight:650}nav 
 main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 .ilo-main>#ilo:first-child{margin-top:0}
 .ilo-bar.bar{grid-template-columns:minmax(0,1fr) auto auto}
-.asset-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:20px 0 24px;gap:4px;padding:4px;background:var(--canvas);border-radius:11px}
+.asset-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:20px 0 24px;gap:4px;padding:4px;background:var(--canvas);border-radius:11px}
 .asset-tabs button{min-height:46px;padding:8px 4px;line-height:1.2;background:transparent;border:1px solid transparent;border-radius:8px;color:var(--slate);font-weight:650}
 .asset-tabs button[aria-selected="true"]{background:white;color:var(--blue-ink);border-color:var(--border);box-shadow:0 1px 3px #10295116}
 .asset-tabs button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
@@ -38,7 +38,7 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 #network-name{font-size:1.1rem;letter-spacing:0}
 @media(max-width:520px){.ilo-bar.bar{padding-inline:12px;gap:6px}.ilo-main{padding-inline:12px}#ilo{padding:16px}.asset-tabs button{font-size:.85rem}.asset-tabs small{display:block}}
 
-@media (max-width:44rem){.asset-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:44rem){.asset-tabs button{overflow-wrap:anywhere}}
 .vesting{margin:1.25rem 0;padding:1rem;background:var(--canvas);border-radius:8px}
 .vesting h3{margin:0 0 .5rem}
 .vesting .amount{background:white}
@@ -58,6 +58,7 @@ main.ilo-main{max-width:920px;padding-block:clamp(16px,3vw,32px)}
 #usdr summary {cursor:pointer;font-weight:650}
 #usdr select,#usdr input {display:block;width:100%;font:inherit;padding:.55rem;border:1px solid var(--border);background:white;color:inherit;border-radius:6px}
 #usdr-balances,#usdr-terms,#usdr-net {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#source-note {margin-top:16px}
 .referrals {margin:16px 0 20px;padding:14px 16px;background:var(--canvas);border-radius:8px}
 .referrals h3,.referrals p {margin:0 0 6px}
 .referrals .amount {background:white}

@@ -14,11 +14,10 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.doesNotMatch(html,/<input[^>]*type="file"/i);
     assert.match(html,/<p id="bnb-note" hidden>[^<]+<\/p>/);
     assert.match(html,/<p id="pol-preview" class="note">[^<]+<\/p>/);
-    assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
-    assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
-    assert.match(html,/<span id="unit-price">24<\/span>/);
-    assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
-    assert.match(html,/<p id="regular-price-info">[^<]*12/);
+    assert.doesNotMatch(html,/id="(?:ilo-start|ilo-official|amount|immediate-issue|regular-price-info)"/);
+    assert.match(html,/id="bot-contributed"/);
+    assert.match(html,/id="bot-payment-note" hidden>[^<]+/);
+    assert.match(html,/id="pol-preview" class="note">[^<]+USDC/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'&amp;menu=open"'));
     assert.ok(!html.includes('view=invite'));
     assert.match(html,/<section id="ilo"[^>]*>\s*<div class="heading"><h1 id="ilo-title">/);
@@ -42,18 +41,19 @@ for(const [lang,tag] of Object.entries(languages)){
       if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;},focus(){}});
       return nodes.get(id);
     }
-    const tabs=ids.map(element),unit=element('unit');
+    const tabs=ids.map(element),unit=element('polygon-unit');
     const document={documentElement:{lang:tag},getElementById:element,querySelectorAll:s=>s.startsWith('.asset-tabs')?tabs:[unit]};
-    const location={href:'https://example.com/'+lang+'/?asset=pol-usdc&ref=abc'};
+    const location={href:'https://example.com/'+lang+'/ilo/'};
     let fetched=0;
     const context=vm.createContext({document,URL,location,history:{replaceState:(_,__,url)=>{location.href=url.href;}},setInterval(){},
-      window:{AegoraAccount:{address:null,paint(){}},addEventListener(){}},ethers,
+      window:{AegoraAccount:{chainId:677n,address:null,paint(){}},addEventListener(){}},ethers,
       AegoraChains:{bot:{name:'BOT Chain',id:677n},polygon:{name:'Polygon PoS',id:137n}},
       fetch:async path=>{assert.equal(path,'/ilo-config.json');fetched++;return {ok:true,json:async()=>({'bot-usdt':{sale:null,gsAGR:null},'pol-usdc':{sale:null,gsAGR:null}})};}});
     vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
     assert.equal(element('source-note').hidden,false);
+    assert.equal(element('pol-usdc')['aria-selected'],'true');
     const phase=element('phase').textContent;
     assert.ok(phase);
     assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);
@@ -63,30 +63,24 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('source-regular-agr').textContent,'10');
     element('bot-usdt').onclick();
-    const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
-    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
-    assert.equal(element('output-symbol').textContent,'AGR');
-    input.value='120';input.input();
-    assert.equal(element('quote').textContent,'20');
-    assert.equal(element('bot-gross').textContent,'120');
-    assert.equal(element('issued-usdr').textContent,'108');
-    assert.equal(element('exit-reserve').textContent,new Intl.NumberFormat(tag).format(32.4));
-    assert.equal(element('immediate-issue').hidden,false);
-    assert.equal(element('vesting').hidden,true);
     assert.equal(element('source-note').hidden,true);
-    tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
-    assert.equal(element('phase').textContent,phase);
-    assert.equal(element('pol-asset-note').hidden,true);
-    assert.equal(element('action').disabled,true);
-    sourceAmount.value='120';sourceAmount.input();
-    assert.equal(element('source-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
-    assert.equal(element('stable-form').hidden,true);
-    await element('action').onclick();
-    element('bot-usdt').onclick();
-    assert.equal(unit.textContent,'USDT');
+    assert.equal(element('bot-payment-note').hidden,false);
     assert.equal(element('stable-form').hidden,false);
-    assert.equal(input.value,'');
-    assert.equal(new URL(location.href).searchParams.get('ref'),'abc');
+    assert.equal(element('action').disabled,true);
+    await element('action').onclick();
+    tabs[2].onclick();
+    assert.equal(element('bnb-note').hidden,false);
+    assert.equal(element('source-note').hidden,true);
+    assert.equal(element('pol-asset-note').hidden,true);
+    assert.equal(element('stable-form').hidden,true);
+    assert.equal(element('action').disabled,true);
+    await element('action').onclick();
+    tabs[0].onclick();
+    assert.equal(element('phase').textContent,phase);
+    assert.equal(sourceAmount.value,'');
+    sourceAmount.value=['fr','ru'].includes(lang)?'12,6':'12.6';sourceAmount.input();
+    assert.equal(element('source-ilo-agr').textContent,['fr','ru'].includes(lang)?'2,1':'2.1');
+    assert.equal(new URL(location.href).searchParams.get('asset'),'pol-usdc');
     assert.equal(fetched,1);
   });
 }
@@ -98,9 +92,9 @@ test('the language switch preserves referral and selected payment asset',async()
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
 
-test('home wallet button names the network used for direct and legacy invitations',async()=>{
+test('home uses a neutral wallet label and names the network on directed links',async()=>{
   const source=await file('introduction/home.js');
-  for(const [search,route,label] of [['','137','Polygon'],['?ref=old&sig=proof',null,'BOT'],
+  for(const [search,route,label] of [['','137',''],['?ref=old&sig=proof',null,'BOT'],
       ['?recommId=old',null,'BOT'],['?ref=new&chain=137','137','Polygon'],['?chain=677','677','BOT'],['?chain=56','56','BNB']]){
     const button={href:'https://example.org/membership/?chain=137',matches:()=>true};
     const element={setAttribute(){},addEventListener(){}};
@@ -108,14 +102,20 @@ test('home wallet button names the network used for direct and legacy invitation
     vm.runInNewContext(source,{URL,URLSearchParams,document,location:{search}});
     const url=new URL(button.href);
     assert.equal(url.searchParams.get('chain'),route);
-    assert.equal(button.textContent,label+' 지갑 연결');
+    assert.equal(button.textContent,label ? label+' 지갑 연결' : '지갑 연결');
     for(const [key,value] of new URLSearchParams(search))assert.equal(url.searchParams.get(key),value);
   }
 });
 
-test('only the BOT tab has a purchase contract and the other tabs cannot load extra transaction modules',async()=>{
+test('old clients see no purchase targets, while claims use the original BOT contracts',async()=>{
   const config=JSON.parse(await file('ilo-config.json'));
-  assert.ok(ethers.isAddress(config['bot-usdt'].sale));
+  const original=JSON.parse(await readFile(new URL('../closed-beta/ilo-config.json',import.meta.url),'utf8'));
+  assert.ok(ethers.isAddress(config['bot-usdt'].legacy.sale));
+  assert.deepEqual(config['bot-usdt'].legacy,original['bot-usdt']);
+  for(const key of ['sale','gsAGR','vault','agr']){
+    assert.equal(config['bot-usdt'][key],null);
+    assert.equal(config['pol-usdc'][key],null);
+  }
   assert.deepEqual(config['bnb-usdt'],{});
   assert.deepEqual(Object.keys(config['pol-usdc']).sort(),['agr','gsAGR','sale','vault']);
   assert.equal(config['pol-usdc'].sale,null);
@@ -123,5 +123,32 @@ test('only the BOT tab has a purchase contract and the other tabs cannot load ex
     const html=await file(language+'/ilo/index.html');
     const modules=[...html.matchAll(/<script type="module" src="([^"?]+)/g)].map(m=>m[1]);
     assert.deepEqual(modules,['/l/'+language+'/usdr.mjs','/l/'+language+'/ilo.mjs']);
+  }
+});
+
+test('custody plans are distinct from current deposit availability', async()=>{
+  const home=await file('index.html'),terms=await file('whitepapers/terms/index.html');
+  const deck=await readFile(new URL('../docs/introduction-deck.ko.html',import.meta.url),'utf8');
+  assert.doesNotMatch(home+terms+deck,/asset=bot-usdt|사전 납입 시작일|현재 ILO 납입은 BOT|신규 자금은 Polygon|BOT는 향후 확장용/);
+  for(const page of [home,terms,deck]) assert.match(page,/POL·BNB·BOT[^<]*예치[^<]*계획/);
+  assert.match(home,/href="\/whitepapers\/terms\/#collateral-plan"/);
+  assert.match(terms,/id="collateral-plan"/);
+  assert.match(terms,/현재 이 사이트에서는 신규 납입을 받지 않습니다/);
+  assert.match(terms,/기존 BOT 계약은 체인에 남아/);
+  assert.match(home,/네이티브 USDC 기준으로 예상 수량만/);
+});
+
+test('the homepage custody explanation and its whitepaper link are translated in every language',async()=>{
+  const html=await file('index.html'),source=await file('introduction/home.js');
+  const translations=vm.runInNewContext(source.slice(0,source.indexOf('const localeOptions'))+'\ntranslations');
+  const sections=html.match(/<section class="protocol wrap"[^]*?<\/section>/)[0];
+  const messages=[...sections.matchAll(/>([^<>]*[가-힣][^<>]*)</g)].map(m=>m[1].trim());
+  for(const message of messages){
+    const values=translations[message];
+    assert.equal(values?.length,5,message);
+    for(const value of values){
+      assert.ok(value.trim().length>0 && !/[가-힣]/.test(value),value);
+      if(message.includes('POL·BNB·BOT'))assert.match(value,/POL.*BNB.*BOT/);
+    }
   }
 });
