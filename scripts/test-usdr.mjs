@@ -19,11 +19,11 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   }
   class Provider {
     getBlock(){return {number:123,timestamp:1800000000};}
-    getNetwork(){return {chainId:677n};}
+    getNetwork(){return {chainId:wallet.chainId};}
     getSigner(){return {address:addr(1)};}
     destroy(){}
   }
-  const token=addr(2),vault=addr(3),agr=addr(4);
+  const token=ethers.getAddress(config.AegoraChains.polygon.assets.find(t=>t.symbol==='USDC').address),vault=addr(3),agr=addr(4);
   let allowance=0n,feeWallet=revenueVault;
   function method(name){
     const fn=async(...args)=>{txs.push([name,...args]);return {hash:'0x01',wait:async()=>({status:1})};};
@@ -38,19 +38,32 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   const stable={target:token,balanceOf:()=>100000000n,allowance:()=>allowance,connect(){return this;},approve:method('approve')};
   class Contract {constructor(address){return ({[vault]:vaultContract,[token]:stable,[agr]:{target:agr,balanceOf:()=>1_000_000_000n},
     [addr(5)]:{termsAt:()=>({variableBps:15n,price:12000000n})}})[address];}}
-  const wallet={address:addr(1),provider:{},chainId:677n};
+  const wallet={address:addr(1),provider:{},chainId:137n};
   const window={AegoraAccount:wallet,addEventListener(){}};
   const chains={bot:{id:677n,name:'BOT',assets:[{symbol:'USDT',address:token}],explorer:'https://example.com'},
-    polygon:{id:137n,assets:[{symbol:'USDC',address:addr(6)}]}};
+    polygon:{id:137n,assets:[{symbol:'USDC',address:token,decimals:6}]}};
   vm.runInNewContext(source,{document:{getElementById:element},window,AegoraChains:chains,AegoraRevenueWallet:config.AegoraRevenueWallet,setInterval(){},
     ethers:{...ethers,Contract,JsonRpcProvider:Provider,BrowserProvider:Provider}});
   const select=window.AegoraUSDR.select,op=element('usdr-op'),amount=element('usdr-amount'),send=element('usdr-send');
-  select('bot-usdt',{vault,agr});await ready();
+  select('pol-usdc',{vault,agr});await ready();
   amount.value='12';amount.oninput();
   assert.equal(send.textContent,'입력 금액 승인');await send.onclick();
   assert.equal(txs.at(-1)[0],'approve');assert.equal(txs.at(-1)[1],vault);
   allowance=12000000n;await op.onchange();await ready();amount.value='12';amount.oninput();await send.onclick();
   assert.equal(txs.at(-1)[0],'issue');
+  // A different USDC contract and a stale BOT vault cannot trigger an approval.
+  const tally=txs.length;
+  chains.polygon.assets[0].address=addr(6);
+  select('pol-usdc',{vault,agr});await ready();
+  op.value='issue';op.onchange();await ready();amount.value='12';await amount.oninput();
+  await send.onclick();assert.equal(send.disabled,true);assert.equal(txs.length,tally);
+  wallet.chainId=677n;
+  select('bot-usdt',{vault,agr});await ready();
+  for(const operation of ['issue','stake']){
+    op.value=operation;op.onchange();await ready();amount.value='12';await amount.oninput();
+    assert.equal(send.disabled,true);await send.onclick();
+    assert.equal(txs.length,tally);
+  }
   op.value='withdraw';op.onchange();await ready();amount.value='100';await amount.oninput();
   assert.match(element('usdr-net').textContent,/5.0 USDR.*95.0 USDR/);
   assert.ok(element('usdr-net').textContent.includes(revenueVault));

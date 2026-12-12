@@ -1,6 +1,6 @@
 import {checkPolygonTargets} from './polygon-config.mjs';
 import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
-import {cp, mkdir, mkdtemp, readFile, rename, rm} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, rename, rm, writeFile} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildLocales} from './build-locales.mjs';
@@ -44,6 +44,13 @@ try {
       Object.keys(polygon).some(key=>!['sale','gsAGR','vault','agr'].includes(key)))
     throw Error('Polygon ILO deposits are disabled');
   checkPolygonTargets(polygon);
+  // Never publish a purchase target to older clients, which use bot-usdt.sale
+  // to enable deposits. Workers keep the original addresses for membership and claims.
+  if (polygon.vault || polygon.agr) throw Error('Polygon intake is preview-only pending vault verification');
+  const bot=config['bot-usdt'];
+  config['bot-usdt']={sale:null,gsAGR:null,vault:null,agr:null,
+    legacy:{sale:bot.sale,gsAGR:bot.gsAGR,vault:bot.vault,agr:bot.agr}};
+  await writeFile(join(stage,'ilo-config.json'),JSON.stringify(config,null,2)+'\n');
   await buildLocales(stage);
   // The protocol introduction owns /. The Worker routes localized landing URLs.
   for (const path of siteFiles) {

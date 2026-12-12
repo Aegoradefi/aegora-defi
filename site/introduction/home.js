@@ -16,9 +16,9 @@ const translations = {
   "충분한 자금이 모이면 운용처와 회수 조건을 안건으로 공개하고 참여자가 투표하는 구조를 준비합니다. 안건이 통과돼도 해당 사업에 자금을 넣을지는 각자가 결정합니다.": ["Once enough funds are available, the plan is to put investment venues and exit terms to a participant vote. Each person chooses whether to commit funds to an approved project.", "资金达到要求后，计划公布资金用途和退出条件，由参与者投票。即使提案通过，是否实际投入仍由个人决定。", "十分な資金が集まった段階で、運用先と回収条件を議案として公表し、参加者が投票する仕組みを準備しています。可決後も資金を出すかは本人が選びます。", "Une fois les fonds suffisants, il est prévu de soumettre les placements et les conditions de sortie au vote. Chacun choisit ensuite de financer ou non un projet approuvé.", "Когда средств будет достаточно, направления вложений и условия выхода планируется выносить на голосование. После одобрения каждый сам решит, вкладываться ли в проект."],
   "호텔 건설에 참여한다면": ["A hotel construction proposal", "以酒店建设提案为例", "ホテル建設を例に", "Exemple d’un projet hôtelier", "Пример со строительством отеля"],
   "예를 들어 호텔 건설안을 검토할 때, 숙박 서비스나 회원권을 참여금액에 따라 제공하는 조건을 제안할 수 있습니다. 실제 참여를 받기 전에 제휴사, 이용 기간, 예약 제한과 공사 지연 시 처리 방식을 공개하는 구상입니다.": ["A hotel construction proposal could offer stays or membership benefits tied to the amount contributed. The plan is to disclose the partner, validity period, booking limits and arrangements for construction delays before accepting contributions.", "酒店建设提案可按参与金额设计住宿服务或会员权益。计划在接受出资前公布合作方、有效期、预订限制及工期延误的处理办法。", "ホテル建設案では参加額に応じた宿泊サービスや会員権を提案できます。募集前に提携先、利用期間、予約制限、工事遅延時の対応を公表する構想です。", "Un projet de construction hôtelière pourrait proposer des séjours ou une adhésion selon le montant engagé. Le partenaire, la durée de validité, les restrictions de réservation et le traitement des retards seraient publiés avant tout apport.", "В предложении о строительстве отеля можно предусмотреть проживание или клубное членство соразмерно взносу. До сбора средств планируется раскрыть партнёра, срок действия, ограничения бронирования и порядок действий при задержке стройки."],
-  "현재 모집 화면에서 연결된 납입 경로는 BOT USDT입니다. BNB USDT와 Polygon USDC의 ILO 납입은 계약 연결을 준비하고 있습니다.": ["BOT USDT is the connected ILO contribution route. ILO contracts for BNB USDT and Polygon USDC are being prepared.", "当前已连接的 ILO 缴款路径为 BOT USDT。BNB USDT 和 Polygon USDC 的 ILO 合约仍在准备中。", "現在接続済みのILO払込経路はBOT USDTです。BNB USDTとPolygon USDCのILO契約は接続準備中です。", "Le versement ILO est connecté en USDT sur BOT. Les contrats pour les USDT sur BNB et les USDC sur Polygon sont en préparation.", "Для взносов ILO подключён USDT в сети BOT. Контракты для USDT в BNB и USDC в Polygon готовятся к подключению."],
+  "신규 자금은 Polygon에서만 받을 예정입니다. BOT는 향후 확장용으로 유지하며 BOT와 BNB에서는 신규 납입을 받지 않습니다.": ["New deposits are planned only on Polygon. BOT is reserved for future expansion. New deposits on BOT and BNB are closed.", "新入金将仅通过 Polygon 接收。BOT 保留用于未来扩展。BOT 和 BNB 均不接受新入金。", "新規入金は Polygon のみで受け付ける予定です。BOT は将来の拡張用として維持し、BOT と BNB での新規入金は受け付けません。", "Les nouveaux versements sont prévus uniquement sur Polygon. BOT est réservé à une future extension. Les versements sur BOT et BNB sont fermés.", "Новые взносы планируются только в сети Polygon. BOT оставлена для дальнейшего расширения. Взносы в сетях BOT и BNB закрыты."],
   "자금 배분과 사업 참여 조건 읽기": ["Read the allocation and project terms", "阅读资金分配和项目参与条件", "資金配分と事業参加条件を読む", "Lire les conditions de répartition et de participation", "Условия распределения средств и участия"],
-  "사전 납입 시작일 · 2026-12-06 · 정식 오픈 · 2026-12-14": ["Early payments from 2026-12-06 · Official opening 2026-12-14","提前认购起始日 2026-12-06 · 正式开放 2026-12-14","事前払込開始日 2026-12-06 · 正式オープン 2026-12-14","Début des versements anticipés le 06/12/2026 · Ouverture officielle le 14/12/2026","Начало предварительных взносов 06.12.2026 · Официальное открытие 14.12.2026"],
+  "Polygon PoS · 네이티브 USDC · 준비 중": ["Polygon PoS · Native USDC · In preparation", "Polygon PoS · 原生 USDC · 准备中", "Polygon PoS · ネイティブ USDC · 準備中", "Polygon PoS · USDC natif · En préparation", "Polygon PoS · Нативный USDC · Подготовка"],
   "아고라 AI 앱 다운로드": ["Download Aegora AI app", "下载 Aegora AI 应用", "Aegora AIアプリをダウンロード", "Télécharger l’application Aegora AI", "Скачать приложение Aegora AI"],
   "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
     "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
@@ -216,20 +216,8 @@ const translations = {
     "Connectez le portefeuille que vous utiliserez.",
     "Подключите кошелёк для участия."
   ],
-  "ILO 참여": [
-    "Join the ILO",
-    "参与 ILO",
-    "ILOに参加",
-    "Participer à l’ILO",
-    "Участвовать в ILO"
-  ],
-  "네트워크와 참여 자산을 선택하세요.": [
-    "Select a network and an asset.",
-    "选择网络和参与资产。",
-    "ネットワークと対象資産を選択してください。",
-    "Sélectionnez un réseau et un actif.",
-    "Выберите сеть и актив."
-  ],
+  "ILO 미리보기": ["ILO preview", "预览 ILO", "ILO プレビュー", "Aperçu ILO", "Просмотр ILO"],
+  "Polygon USDC 납입 준비 상태를 확인하세요.": ["Check the status of USDC deposits on Polygon.", "查看 Polygon USDC 入金准备情况。", "Polygon USDC 入金の準備状況を確認してください。", "Vérifiez la disponibilité des dépôts en USDC sur Polygon.", "Проверьте готовность приёма USDC в сети Polygon."],
   "AGR 배정 확인": [
     "Review AGR allocation",
     "查看 AGR 分配",
@@ -237,13 +225,7 @@ const translations = {
     "Vérifier l’allocation d’AGR",
     "Проверить распределение AGR"
   ],
-  "입금 시 받을 USDR와 AGR를 확인하세요.": [
-    "Check the USDR and AGR issued on deposit.",
-    "查看入金时发放的 USDR 和 AGR。",
-    "入金時に受け取るUSDRとAGRを確認します。",
-    "Consultez les montants de USDR et AGR émis au versement.",
-    "Посмотрите, сколько USDR и AGR будет зачислено."
-  ],
+  "예상 USDR와 AGR 수량을 계산해 보세요.": ["Estimate USDR and AGR amounts.", "计算预计的 USDR 和 AGR 数量。", "USDR と AGR の見込み数量を計算できます。", "Estimez les montants en USDR et en AGR.", "Рассчитайте ожидаемое количество USDR и AGR."],
   "아고라는 어떻게 작동하나요?": [
     "How does Aegora work?",
     "Aegora 如何运作？",
@@ -286,13 +268,7 @@ const translations = {
     "Coffre de garantie",
     "Хранилище залога"
   ],
-  "참여금 120 USDT당 출금준비금에 배정되는 금액은 32.4 USDT입니다.": [
-    "Of each 120 USDT subscription, 32.4 USDT is allocated to the withdrawal reserve.",
-    "每笔 120 USDT 的认购中有 32.4 USDT 划入提款准备金。",
-    "参加額 120 USDT ごとに 32.4 USDT を出金準備金に配分します。",
-    "Sur chaque souscription de 120 USDT, 32,4 USDT sont affectés à la réserve de retrait.",
-    "Из каждого взноса в 120 USDT на резерв для вывода выделяется 32,4 USDT."
-  ],
+  "금고 주소와 출금 권한을 검증한 뒤 납입을 열 예정입니다. 지금은 USDC를 보내지 마세요.": ["Deposits will open after we verify the vault address and withdrawal permissions. Do not send USDC yet.", "金库地址和提款权限验证后才会开放入金。现在请勿发送 USDC。", "保管庫のアドレスと出金権限の検証後に入金を開始する予定です。まだ USDC を送金しないでください。", "Les dépôts ouvriront après vérification de l’adresse du coffre et des droits de retrait. N’envoyez pas encore d’USDC.", "Приём средств откроется после проверки адреса хранилища и прав на вывод. Пока не отправляйте USDC."],
   "토큰 구조 보기": [
     "Explore the token model",
     "查看代币结构",
@@ -391,13 +367,7 @@ const translations = {
     "Unité de règlement des souscriptions",
     "Расчётная единица взноса"
   ],
-  "이번 참여로 발행된 USDR에는 USDT 자동 상환 기능이 없습니다.": [
-    "USDR issued for this subscription has no automatic USDT redemption function.",
-    "本次认购发行的 USDR 无自动赎回 USDT 功能。",
-    "今回の参加で発行される USDR には USDT 自動償還機能がありません。",
-    "Les USDR émis pour cette souscription ne permettent pas de remboursement automatique en USDT.",
-    "Для выпущенных по этой подписке USDR автоматическое погашение в USDT не предусмотрено."
-  ],
+  "기존 BOT ILO 계약에서 발행하는 USDR에는 USDT 자동 상환 기능이 없습니다.": ["USDR issued under the existing BOT ILO contract has no automatic USDT redemption.", "原 BOT ILO 合约发行的 USDR 无法自动兑回 USDT。", "既存の BOT ILO コントラクトで発行する USDR には USDT の自動償還機能はありません。", "Les USDR du contrat ILO BOT existant ne permettent pas de remboursement automatique en USDT.", "USDR, выпущенные по действующему контракту BOT ILO, не предусматривают автоматического погашения в USDT."],
   "프로젝트별 참여 권리": [
     "Project-specific participation rights",
     "项目参与权",

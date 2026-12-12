@@ -21,7 +21,14 @@ function units() {
   if (!new RegExp('^\\d{1,25}(?:\\.\\d{1,'+decimals+'})?$').test(text)) return 0n;
   return ethers.parseUnits(text,decimals);
 }
+// BOT remains available for historic withdrawals. Future intake is limited
+// to the native six-decimal USDC on Polygon PoS, never a symbol-only match.
+function acceptsDeposits() {
+  return chain?.id===137n && asset?.symbol==='USDC' && asset.decimals===6 &&
+    asset.address.toLowerCase()==='0x3c499c542cef5e3811e1192ce70d8cc03d5c3359';
+}
 function action() {
+  if (['issue','stake'].includes(op.value) && !acceptsDeposits()) return [null,'신규 납입 중단'];
   if (!entry?.vault) return [null,'납입 계약 미연결'];
   if (!wallet.address) return ['connect','지갑 연결'];
   if (wallet.chainId!==chain.id) return ['switch',chain.name+' · '+'참여 네트워크를 확인해 주세요.'];
@@ -137,6 +144,10 @@ function select(id,config) {
   panel.hidden=!chain || !entry?.vault || !entry?.agr;amount.value=ordinal.value='';op.value='issue';byId('tx').hidden=true;
   if(!chain){panel.open=false;return;}
   asset=chain.assets.find(t=>t.symbol===(id==='bot-usdt'?'USDT':'USDC'));
+  for (const option of op.options || []) {
+    if (['issue','stake'].includes(option.value)) option.disabled=!acceptsDeposits();
+  }
+  if (!acceptsDeposits()) op.value='withdraw';
   if(entry?.vault && entry?.agr) reader=new ethers.JsonRpcProvider(chain.rpc);
   void refresh();
 }
