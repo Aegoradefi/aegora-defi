@@ -1,3 +1,5 @@
+import {readMembershipStatus} from '../membership/status.mjs';
+
 // Shared by the wallet, the verification service and the contract integration test.
 // Only existing referral addresses or official invitation links are accepted.
 export function referral(e,raw,origin,defaultChain){
@@ -30,14 +32,12 @@ export const botPaused=()=>window.AegoraCheckout?.paused?.(677)!==false;
 export async function participationStatus(wallet,id,lookup=fetch){
   const owner=wallet.address;
   if(!owner || ![137,677,56].includes(id) || wallet.chainId!==BigInt(id))throw Error('signin');
-  const options={method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000),
-    headers:{'Content-Type':'application/json'},body:'{}'};
+  const active=()=>wallet.address===owner && wallet.chainId===BigInt(id);
   let response,data;
   try{
-    response=await lookup('/api/referrals/status',options);
-    if(response.ok)data=await response.json();
+    ({response,data}=await readMembershipStatus(lookup,active));
   }catch{throw Error('unavailable');}
-  if(response.status===401 || wallet.address!==owner || wallet.chainId!==BigInt(id))throw Error('signin');
+  if(response.status===401 || !active())throw Error('signin');
   if(!response.ok || typeof data?.joined!=='boolean')throw Error('unavailable');
   if(data.address!==owner || data.chainId!==String(id))throw Error('signin');
   return data;

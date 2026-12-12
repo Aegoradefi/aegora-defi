@@ -1,14 +1,15 @@
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
-const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link'){
+async function mount(id=137,search='',state='link',statusFailure){
   const nodes=new Map(),sent=[],storage=new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
@@ -28,7 +29,7 @@ async function mount(id=137,search='',state='link'){
   }}};
   const fetch=async(path,{body})=>{
     calls.push(path);
-    if(path==='/api/referrals/status')return Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
+    if(path==='/api/referrals/status')return statusFailure?.() ?? Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
     if(path==='/api/referrals/resolve?chain=137' && id===137)
@@ -43,7 +44,7 @@ async function mount(id=137,search='',state='link'){
     return Response.json({gas:'0x5000',gasPrice:'0x1',balance:'0x6000'});
   };
   const location=new URL('https://example.test/membership/?chain='+id+search);
-  const context=vm.createContext({location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
+  const context=vm.createContext({readMembershipStatus,location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
     refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>{live.onDelay?.();fn();},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   vm.runInContext(source,context);await tick();
@@ -201,4 +202,24 @@ test('one-touch gives members a referral-free path and never requests another jo
     assert.match(el('one-touch-link').textContent,/원터치/);
     assert.equal(new URL(el('one-touch-link').href).searchParams.get('chain'),String(id));
   }
+});
+
+test('POL handoff can recheck membership after two unavailable reads without a new signature or join',async()=>{
+  let attempts=0;
+  const failure=()=>++attempts<=2?Response.json({error:'verification_unavailable'},{status:503}):null;
+  const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+root+'&sig=0x1234','new',failure);
+  assert.equal(el('join').disabled,true);
+  await new Promise(resolve=>setTimeout(resolve,550));
+  assert.equal(attempts,2);
+  assert.equal(el('member-refresh').hidden,false);
+  assert.equal(el('enrollment').hidden,true);
+  assert.equal(el('join').disabled,true);
+  assert.equal(el('enter').hidden,true);
+  await Promise.all([el('member-refresh').onclick(),el('member-refresh').onclick()]);
+  assert.equal(attempts,3);
+  assert.equal(el('member-refresh').hidden,true);
+  assert.equal(el('join').disabled,false);
+  assert.equal(el('parent').textContent,root);
+  assert.equal(quotes(calls),0);
+  assert.equal(sent.length,0);
 });
