@@ -11,6 +11,12 @@ window.AegoraAccess = (() => {
     prompt.querySelector('a').href='/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash);
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
+  let expiryTimer;
+  function scheduleExpiry(expiry){
+    clearTimeout(expiryTimer);
+    root.dataset.expires=String(expiry);
+    expiryTimer=setTimeout(lock,Math.max(0,expiry-Date.now()));
+  }
   async function api(op,body={}) {
     const response=await fetch('/auth/'+op,{method:'POST',credentials:'same-origin',cache:'no-store',
       headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -30,9 +36,11 @@ window.AegoraAccess = (() => {
         method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'manual'
       });
       if(response.type==='opaqueredirect')void lock();
-      if(!response.ok || session?.address!==proof.address || session.chainId!==proof.chainId){
+      if(leaving || !response.ok || session?.address!==proof.address || session.chainId!==proof.chainId ||
+          !Number.isSafeInteger(session.expiry) || session.expiry<=Date.now()){
         throw Error('Membership unavailable');
       }
+      scheduleExpiry(session.expiry);
     }
     return session;
   }
@@ -91,7 +99,7 @@ window.AegoraAccess = (() => {
     else connectionPrompt(!root.dataset.walletReady);
   }
   if(protectedPage){
-    setTimeout(lock,Math.max(0,Number(root.dataset.expires)-Date.now()));
+    scheduleExpiry(Number(root.dataset.expires));
     window.addEventListener('pagehide',hide);
     window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recheck();});

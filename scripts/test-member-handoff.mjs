@@ -13,10 +13,10 @@ function fixture(){
   const root={dataset:{account:proof.address,chain:'677',expires:Date.now()+180000},hasAttribute:k=>['data-access','data-member'].includes(k)};
   Object.assign(document,{documentElement:root,readyState:'complete',hidden:false,
     getElementById:id=>id==='member-content'?content:prompt});
-  const state={status:200,redirect:null,gate:200};
+  const state={status:200,redirect:null,gate:200,expiry:Date.now()+1800000};
   const fetch=async (path,options)=>{
     calls.push(path);
-    if(path==='/auth/verify')return Response.json(proof);
+    if(path==='/auth/verify')return Response.json({...proof,expiry:state.expiry});
     if(path===location.pathname+location.search){
       assert.equal(options.method,'HEAD');
       assert.equal(options.redirect,'manual');
@@ -84,7 +84,7 @@ test('in-place reconnect checks the original member route and rejects a redirect
     assert.equal(t.content.hidden,true);
   }
   t.state.gate=200;
-  assert.deepEqual(await t.access.verify(proof),proof);
+  assert.deepEqual(await t.access.verify(proof),{...proof,expiry:t.state.expiry});
   assert.deepEqual(t.calls,Array(3).fill(['/auth/verify','/dashboard/?lang=ko']).flat());
   assert.equal(t.content.hidden,true);
   t.access.ready(proof);
@@ -98,4 +98,29 @@ test('in-place reconnect rejects a different address or chain before replacing t
     assert.equal(t.content.inert,true);
     assert.deepEqual(t.calls,['/auth/logout']);
   }
+});
+
+test('only an admitted reconnect replaces the old page expiry and logout timer',async()=>{
+  const t=fixture();
+  const [original]=t.timers.keys();
+  const root=t.document.documentElement;
+  const previous=root.dataset.expires;
+  t.state.gate=503;
+  await assert.rejects(t.access.verify(proof));
+  assert.equal(root.dataset.expires,previous);
+  assert.deepEqual([...t.timers.keys()],[original]);
+  t.state.gate=200;
+  const start=Date.now();
+  await t.access.verify(proof);
+  assert.equal(Number(root.dataset.expires),t.state.expiry);
+  assert.equal(t.timers.has(original),false);
+  assert.equal(t.timers.size,1);
+  const [delay]=t.timers.keys();
+  assert.ok(delay>=t.state.expiry-Date.now() && delay<=t.state.expiry-start);
+  t.access.ready(proof);
+  assert.equal(t.content.hidden,false);
+  await t.timers.get(delay)();
+  assert.equal(t.content.inert,true);
+  assert.equal(t.state.redirect,t.link.href);
+  assert.equal(t.calls.filter(path=>path==='/auth/logout').length,1);
 });
