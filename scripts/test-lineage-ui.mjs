@@ -171,6 +171,7 @@ test('one-touch POL handoff preserves the root or issued referral and does not a
   for(const who of [parent,root]){
     const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+who+'&sig=0x1234','new');
     assert.equal(el('one-touch-entry').hidden,true);
+    assert.equal(el('enter').href,'/dashboard/#one-touch');
     assert.equal(el('parent').textContent,who);
     assert(calls.includes('/api/referrals/resolve?chain=137'+(who===root?'':'&ref='+who)));
     assert.equal(el('join').disabled,false);

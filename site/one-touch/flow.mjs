@@ -20,6 +20,29 @@ export function referral(e,raw,origin,defaultChain){
   return {ref:e.getAddress(code),chainId,signature};
 }
 
+export const botHold='BOT 공식 달러 시세를 확인할 때까지 신규 결제는 보류됩니다.';
+// The current release has no verified BOT/USD quote. Only an explicitly
+// enabled checkout can open a new BOT payment path in the one-touch UI.
+export const botPaused=()=>window.AegoraCheckout?.paused?.(677)!==false;
+
+// Look up the signed wallet without binding it to a referral in the URL.
+// A missing or stale response must never open registration.
+export async function participationStatus(wallet,id,lookup=fetch){
+  const owner=wallet.address;
+  if(!owner || ![137,677,56].includes(id) || wallet.chainId!==BigInt(id))throw Error('signin');
+  const options={method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000),
+    headers:{'Content-Type':'application/json'},body:'{}'};
+  let response,data;
+  try{
+    response=await lookup('/api/referrals/status',options);
+    if(response.ok)data=await response.json();
+  }catch{throw Error('unavailable');}
+  if(response.status===401 || wallet.address!==owner || wallet.chainId!==BigInt(id))throw Error('signin');
+  if(!response.ok || typeof data?.joined!=='boolean')throw Error('unavailable');
+  if(data.address!==owner || data.chainId!==String(id))throw Error('signin');
+  return data;
+}
+
 export function readAmount(value){
   const match=/^(0|[1-9]\d{0,14})(?:\.(\d{1,6}))?$/.exec(String(value).trim());
   if(!match)throw Error('amount');
