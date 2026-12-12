@@ -42,6 +42,19 @@ for (const [id,stable] of Object.entries(chains)) {
     await mined(stablecoin.connect(user).approve(vault.target,u(1200)));
     await mined(vault.issue(u(1200)));
     assert.equal(await stablecoin.balanceOf(vault.target),await vault.totalSupply());
+    if(id==='137'){
+      const {checkVault}=await import('../operator/polygon-check.mjs');
+      const config={vault:vault.target,agr:agr.target};
+      const query=(method,params)=>rpc.request({method,params});
+      const report=await checkVault(config,query);
+      assert.equal(report.status,'read_checks_passed');
+      assert.equal(report.backingUSDC,'1200.0');assert.equal(report.supplyUSDR,'1200.0');
+      assert.equal(report.token,ethers.getAddress(stable));
+      const insufficient=(method,params)=>method==='eth_call' && params[0].to===stable &&
+        params[0].data.startsWith('0x70a08231') ? ethers.ZeroHash : query(method,params);
+      await assert.rejects(checkVault(config,insufficient),/backing below/);
+      await assert.rejects(checkVault(config,(m,p)=>m==='eth_chainId'?'0x2a5':query(m,p)),/finality/);
+    }
     await mined(vault.stake(u(1200)));
     const pos=await vault.positionAt(user.address,0);assert.equal(pos,1n);
     await assert.rejects(vault.connect(other).withdraw.staticCall(pos,u(1)));

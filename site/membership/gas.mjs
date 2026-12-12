@@ -10,7 +10,7 @@ const stageText={requested:'운영 지갑에서 환율 견적을 준비하고 �
 let order,invitation,serial=0,busy=false,queueCursor=null;
 const report=t=>{get('gas-status').textContent=t;};
 async function api(action,data={}){
-  const res=await fetch('/api/membership-gas/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const res=await fetch('/api/membership-gas/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const x=await res.json();
   if(!res.ok){
     const messages={
@@ -35,8 +35,8 @@ const isSource=()=>[56n,137n].includes(account?.chainId);
 function paint(){
   const onSource=isSource(), stage=order?.stage, sameChain=order?.chainId===Number(account?.chainId);
   const refMatches=!!invitation && (!order || order.referrer===invitation.ref);
-  get('gas-panel').hidden=!account?.address || (!onSource && !order);
-  button('gas-request',onSource && !!invitation && (!order||stage==='cancelled'));
+  get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
+  button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
   if(stage==='checkout' && !get('gas-hash').value){
     try{get('gas-hash').value=localStorage.getItem('aegora.gas.payment.'+order.key)||'';}catch{}
   }
@@ -51,6 +51,7 @@ function paint(){
   get('gas-continue').hidden=stage!=='funded' || account.chainId!==677n;
   if(stage==='funded'){
     const url=new URL('/membership/',location.origin);
+    url.searchParams.set('chain','677');
     if(order.invitation==='issued')url.searchParams.set('ref',order.referrer);
     const next=new URL(location.href).searchParams.get('next');
     if(next)url.searchParams.set('next',next);
@@ -85,8 +86,14 @@ export async function refreshGas(invite=null){
   try{
     const current=await api('order');
     if(tag!==serial)return;
-    order=current;paint();return current;
-  }catch(e){if(tag===serial){get('gas-panel').hidden=!isSource();report(e.message);}}
+    order=current;
+    // A pending Polygon sponsorship predates direct registration and uses its original BOT referrer.
+    if(account.chainId===137n && order?.chainId===137 && order.payer===account.address && order.stage!=='cancelled'){
+      invitation={ref:order.referrer,kind:order.invitation};
+    }
+    paint();
+    return current;
+  }catch(e){if(tag===serial){get('gas-panel').hidden=account.chainId!==56n;report(e.message);}}
 }
 async function run(fn){
   if(busy)return;busy=true;const tag=serial;paint();

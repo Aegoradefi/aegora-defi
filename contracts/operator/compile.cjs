@@ -4,14 +4,18 @@ const solc = require('solc');
 const root=path.resolve(__dirname,'../..');
 const entries={'BotSettlement':'contracts/settlement/BotSettlement.sol','ClosedBetaLaunch':'contracts/ClosedBetaLaunch.sol'};
 const usdrEntries = {OperatingCashSettlement:'contracts/settlement/OperatingCashSettlement.sol',OperatingTerms:'contracts/usdr/OperatingTerms.sol',USDRVault:'contracts/usdr/USDRVault.sol',USDREpochTerms:'contracts/usdr/USDREpochTerms.sol'};
-function compile(polygon = false, usdr = false, intake = false) {
-  const selected = intake ? {
-    PolygonSourceEscrow:'contracts/settlement/PolygonParticipation.sol', BotPolygonGateway:'contracts/settlement/PolygonParticipation.sol',
-    BnbUsdtSourceEscrow:'contracts/settlement/PolygonParticipation.sol', BotBnbUsdtGateway:'contracts/settlement/PolygonParticipation.sol'
-  } : usdr ? usdrEntries : polygon ? {
+function compile(polygon = false, usdr = false) {
+  if (arguments.length>2) throw Error('Unexpected compiler option');
+  const selected = usdr ? usdrEntries : polygon ? {
     PolygonInventorySettlement:'contracts/settlement/PolygonInventorySettlement.sol',
     PolygonILOLaunch:'contracts/ClosedBetaLaunch.sol'
   } : entries;
+  return compileEntries(selected);
+}
+function compileMembership() {
+  return compileEntries({ILOMembership:'contracts/ILOMembership.sol'});
+}
+function compileEntries(selected) {
   const sources=Object.fromEntries(Object.values(selected).map(p=>[p,{content:fs.readFileSync(path.join(root,p),'utf8')}]));
   const output=JSON.parse(solc.compile(JSON.stringify({language:'Solidity',sources,settings:{
     optimizer:{enabled:true,runs:200},evmVersion:'shanghai',outputSelection:{'*':{'*':['abi','evm.bytecode.object','evm.deployedBytecode.object']}}
@@ -26,9 +30,12 @@ function compile(polygon = false, usdr = false, intake = false) {
   }));
 }
 if (require.main === module) {
-  if ((process.argv.includes('--polygon-intake') || process.argv.includes('--source-intake'))) process.stdout.write(JSON.stringify(compile(false,false,true))+'\n');
+  const flags=process.argv.slice(2);
+  if (flags.length && (flags.length!==1 || !['--polygon-membership','--usdr','--polygon'].includes(flags[0])))
+    throw Error('Unexpected compiler option');
+  if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
   else if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
   else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
 }
-module.exports={compile};
+module.exports={compile,compileMembership};

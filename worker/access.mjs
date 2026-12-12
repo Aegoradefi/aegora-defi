@@ -1,3 +1,5 @@
+import {launchRoute,launchRecord} from './polygon-launch.mjs';
+import {macroIndex} from './macro-index.mjs';
 import {gasDesk,gasRoute} from './membership-gas.mjs';
 import {referralsRoute,admitted} from './referrals.mjs';
 import {hasStake} from './referral-stake.mjs';
@@ -34,6 +36,7 @@ export class WalletAccess {
   constructor(ctx,env){ this.storage=ctx.storage; this.env=env; }
   async fetch(req) {
     const op=new URL(req.url).pathname;
+    if(op==='/polygon/read' || op==='/polygon/register')return launchRecord(this.storage,req);
     if(op==='/membership-gas')return gasDesk(this.storage,this.env,await req.json());
     if(op==='/referrals/invite'){
       if(req.method==='POST'){
@@ -140,7 +143,7 @@ const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
-const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
+const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 function memberDocument(html,session,url){
   const labels={
@@ -161,6 +164,8 @@ function memberDocument(html,session,url){
 }
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if(path==='/api/polygon/plan' || path==='/api/polygon/register')return launchRoute(req,env,readSession);
+  if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   if (path.startsWith('/api/membership-gas/'))return gasRoute(req,env,readSession);
   if (path.startsWith('/api/referrals/'))return referralsRoute(req,env,readSession,hasStake);

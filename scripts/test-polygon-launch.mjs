@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import ethers from '../public/evm/ethers.umd.min.js';
+import {operator} from '../closed-beta/bot.mjs';
+import worker from '../worker/access.mjs';
+import {launchRoute,launchRecord,rootReferrer} from '../worker/polygon-launch.mjs';
+import release from '../contracts/operator/polygon-release.json' with {type:'json'};
+const origin='https://example.test';
+const session={address:operator,chainId:'137',ownerKey:true};
+const record={address:ethers.getCreateAddress({from:operator,nonce:1}),txHash:'0x'+'5'.repeat(64),kind:'membership',chainId:137};
+const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.json(null)})}};
+const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origin+'/api/polygon/'+path,
+  {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
+
+test('Polygon launch requires the designated owner on Polygon, same origin and a known release',async()=>{
+  for(const path of ['plan','register']){
+    assert.equal((await worker.fetch(req(path),env)).status,403);
+    for(const user of [null,{...session,address:rootReferrer},{...session,chainId:'677'},{...session,ownerKey:false}]){
+      assert.equal((await launchRoute(req(path),env,async()=>user)).status,403);
+    }
+    assert.equal((await launchRoute(req(path,'https://somewhere.example'),env,async()=>session)).status,403);
+    for(const kind of ['unknown','__proto__','constructor','toString',null]){
+      assert.equal((await launchRoute(req(path,origin,{kind}),env,async()=>session)).status,400);
+    }
+  }
+  const plan=await launchRoute(req(),env,async()=>session);
+  assert.match(plan.headers.get('Cache-Control'),/no-store/);
+  assert.equal((await plan.json()).hash,release.membership.hash);
+  const pinned={...env,POLYGON_MEMBERSHIP:record.address};
+  assert.equal((await (await launchRoute(req(),pinned,async()=>session)).json()).current.address,record.address);
+  assert.equal((await launchRoute(req('register',origin,record),pinned,async()=>session)).status,409);
+});
+
+test('first confirmed launch wins and repeat registration is idempotent',async()=>{
+  const data=new Map(), storage={transaction:fn=>fn(storage),get:key=>data.get(key),put:(key,v)=>data.set(key,v)};
+  const write=entry=>launchRecord(storage,new Request(origin,{method:'POST',body:JSON.stringify(entry)}));
+  assert.equal((await write(record)).status,200);
+  assert.equal((await write(record)).status,200);
+  assert.equal((await write({...record,txHash:ethers.ZeroHash})).status,409);
+  assert.deepEqual(await (await launchRecord(storage,new Request(origin))).json(),record);
+});
+
+const js=(await readFile(new URL('../dist/membership/polygon-setup.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/,'');
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false}={}){
+  const nodes=new Map(),sent=[],events=new EventTarget();
+  const node=id=>{if(!nodes.has(id))nodes.set(id,{value:id==='pol-kind'?'membership':''});return nodes.get(id);};
+  let current=null;
+  const provider={request:async({method,params})=>{
+    if(method==='eth_sendTransaction'){
+      if(cancel)throw Object.assign(Error(),{code:4001});
+      sent.push(params[0]);return record.txHash;
+    }
+    return {eth_chainId:'0x89',eth_accounts:[operator],eth_estimateGas:'0x200000',eth_gasPrice:'0x30000',eth_getBalance:'0x10000000000000'}[method];
+  }};
+  events.AegoraAccount={provider,address:user,chainId:chain};
+  const fetch=async(path,{body})=>{
+    const input=JSON.parse(body);
+    if(path==='/api/polygon/plan')return Response.json(current?{current}:{...release.membership,kind:'membership',
+      chainId:137,operator,rootReferrer,...tamper?{bytecode:'0x6000'}:{}});
+    assert.equal(path,'/api/polygon/register');
+    assert.equal(input.txHash,record.txHash);
+    current=record;
+    return Response.json(record);
+  };
+  vm.runInNewContext(js,{window:events,document:{getElementById:node},fetch,ethers,operator,AbortSignal,Event,
+    localStorage:{setItem:(key,value)=>storage.set(key,value),getItem:key=>storage.get(key),removeItem:key=>storage.delete(key)}});
+  return {sent,events,id:key=>node('pol-'+key),storage};
+}
+test('mobile approval is explicit, the plan is pinned and the same transaction resumes after reload',async()=>{
+  for(const opts of [{user:rootReferrer},{chain:677n}])assert.equal(screen(opts).id('setup').hidden,true);
+  const wrong=screen({tamper:true});await tick();await wrong.id('prepare').onclick();
+  assert.equal(wrong.id('deploy').disabled,true);
+  const c=screen({cancel:true});await tick();await c.id('prepare').onclick();await c.id('deploy').onclick();
+  assert.equal(c.sent.length,0);assert.equal(c.storage.size,0);
+  const t=screen();await tick();
+  await t.id('prepare').onclick();
+  assert.equal(t.sent.length,0);
+  assert.equal(t.id('deploy').disabled,false);
+  await Promise.all([t.id('deploy').onclick(),t.id('deploy').onclick()]);
+  assert.equal(t.sent.length,1);
+  assert.equal(t.sent[0].from,operator);assert.equal(t.sent[0].value,'0x0');
+  assert.equal(t.sent[0].chainId,'0x89');assert.equal(t.sent[0].data,release.membership.bytecode);
+  assert.equal(t.sent[0].to,undefined);
+  const reload=screen({storage:t.storage});await tick();
+  assert.equal(reload.id('prepare').disabled,true);
+  assert.equal(reload.id('receipt').value,record.txHash);
+  await reload.id('register').onclick();await tick();
+  assert.equal(reload.id('contract').textContent,record.address);
+  assert.equal(reload.sent.length,0);assert.equal(reload.storage.size,0);
+});
+
+test('Polygon native USDC cannot be configured as the vault or the AGR token',async()=>{
+  const {checkVault}=await import('../contracts/operator/polygon-check.mjs');
+  const {usdc}=await import('./polygon-config.mjs');
+  assert.equal((await checkVault({vault:null,agr:null},assert.fail)).status,'unconfigured');
+  for(const opts of [{vault:usdc},{agr:usdc.toLowerCase()},{vault:ethers.ZeroAddress},
+    {vault:operator,agr:operator.toLowerCase()},{vault:operator,agr:'invalid'}])
+    await assert.rejects(checkVault(opts,assert.fail),/distinct/);
+});

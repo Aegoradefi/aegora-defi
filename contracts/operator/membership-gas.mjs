@@ -128,18 +128,20 @@ export async function verifyPayout(bot,input,hash) {
   return checkTransfer(bot,payoutRequest(feeOrder(input),input.botNonce),hash);
 }
 
-export async function estimateJoin(bot,input,inviteSignature) {
+export async function estimateJoin(network,input,inviteSignature,{chainId=677,registryAddress=registry}={}) {
+  if (![137,677].includes(chainId)) throw Error('Unsupported membership chain');
+  const target=address(registryAddress);
   const payer=address(input.payer), referrer=address(input.referrer);
   if(payer===referrer || !ethers.isHexString(inviteSignature) || inviteSignature==='0x') throw Error('Invalid invitation');
-  const block=await finalized(bot,677);
+  const block=await finalized(network,chainId);
   const call=async(fn,args)=>{
-    const result=await bot.send('eth_call',[{to:registry,data:membership.encodeFunctionData(fn,args)},block.number]);
+    const result=await network.send('eth_call',[{to:target,data:membership.encodeFunctionData(fn,args)},block.number]);
     return membership.decodeFunctionResult(fn,result);
   };
   const [member,valid]=await Promise.all([call('members',[payer]),call('validInvite',[referrer,inviteSignature])]);
   if (member.level!==0n || !valid[0]) throw Object.assign(Error('Check the existing membership and referral invitation before taking payment'),{code:'ineligible_invite'});
-  const join={from:payer,to:registry,data:membership.encodeFunctionData('join',[referrer,inviteSignature]),value:'0x0'};
-  const [gas,price]=await Promise.all([bot.send('eth_estimateGas',[join]),bot.send('eth_gasPrice',[])]);
+  const join={from:payer,to:target,data:membership.encodeFunctionData('join',[referrer,inviteSignature]),value:'0x0'};
+  const [gas,price]=await Promise.all([network.send('eth_estimateGas',[join]),network.send('eth_gasPrice',[])]);
   return {gas:BigInt(gas),gasPrice:BigInt(price),estimatedWei:BigInt(gas)*BigInt(price),join};
 }
 

@@ -7,6 +7,7 @@ window.AegoraAccount = (() => {
   const balanceOf = new ethers.Interface(['function balanceOf(address) view returns (uint256)']);
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let switching = false;
   let selected, announced, account = null, network = null, balance = '—';
   let session, saved = null, balanceRead = 0, requesting = false, restoring = null, resuming = false, message = '';
   try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
@@ -32,13 +33,15 @@ window.AegoraAccount = (() => {
     for (const el of document.querySelectorAll('[data-tp-connect]')) {
       const caption = el.querySelector('[data-tp-label]') || el;
       caption.textContent = label;
-      el.disabled = requesting;
+      el.disabled = requesting || switching;
       el.setAttribute('data-tp-state',account ? 'connected' : requesting ? 'pending' : 'idle');
       el.title = account ? '연결한 계정 보기'+' · '+account : requesting ? label : '지갑 연결';
       el.setAttribute('aria-label',el.title);
     }
     setAll('[data-tp-address]',account || '연결 전');
-    setAll('[data-tp-balance]',balance);
+    setAll('[data-tp-balance]',network===chain.id ? balance : '—');
+    setAll('[data-polygon-usdc]',network===137n ? balance : '—');
+    for (const panel of document.querySelectorAll('[data-polygon-wallet]')) panel.hidden=network!==137n || !account;
     setAll('[data-tp-network]',network === chain.id ? 'BOT 메인넷' : network === 137n ? 'Polygon PoS' : network === 56n ? 'BNB Smart Chain' : network !== null ? '체인 ID '+network : '연결 전');
     setAll('[data-tp-status]',message || (account && ![chain.id,137n,56n].includes(network) ? 'BOT Chain · Polygon PoS · BNB Smart Chain' : ''));
   }
@@ -53,14 +56,16 @@ window.AegoraAccount = (() => {
     if (changed) window.dispatchEvent(new Event('aegora:account'));
   }
   async function readBalance() {
-    if (!account || network !== chain.id) return;
+    const asset=network===137n ? AegoraChains.polygon.assets?.find(t=>t.symbol==='USDC') :
+      network===chain.id ? chain.assets[0] : null;
+    if (!account || !asset) return;
     const tag = ++balanceRead;
     try {
-      const response = await selected.request({method:'eth_call',params:[{
-        to:chain.assets[0].address,data:balanceOf.encodeFunctionData('balanceOf',[account])
-      },'latest']});
+      const response = await AegoraWalletSession.wait(selected.request({method:'eth_call',params:[{
+        to:asset.address,data:balanceOf.encodeFunctionData('balanceOf',[account])
+      },'latest']}));
       const [raw] = balanceOf.decodeFunctionResult('balanceOf',response);
-      if (tag === balanceRead) balance = ethers.formatUnits(raw,chain.assets[0].decimals).replace(/\.0$/,'');
+      if (tag === balanceRead) balance = ethers.formatUnits(raw,asset.decimals).replace(/\.0$/,'');
     } catch { if (tag === balanceRead) balance = '조회 실패'; }
     if (tag === balanceRead) paint();
   }
@@ -90,7 +95,7 @@ window.AegoraAccount = (() => {
   }
   async function restore() {
     const provider = detect();
-    if (access?.gate || !saved || requesting || restoring || account || !provider?.request) return;
+    if (access?.gate || !saved || requesting || switching || restoring || account || !provider?.request) return;
     restoring = {interrupted:false};
     const candidate = saved;
     try {
@@ -121,8 +126,8 @@ window.AegoraAccount = (() => {
     paint();
     if (!dialog.open) dialog.showModal();
   }
-  async function connect() {
-    if (requesting || restoring) return;
+  async function connect(targetChain) {
+    if (requesting || restoring || (switching && targetChain==null)) return;
     if (account) { details('토큰포켓에서 선택한 계정입니다.'); readBalance(); return; }
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     const provider = detect();
@@ -130,7 +135,11 @@ window.AegoraAccount = (() => {
       message = '';
       if (mobile) {
         details('앱이 열리면 연결 버튼을 눌러 주세요. 앱이 열리지 않으면 토큰포켓의 DApp 브라우저에서 이 사이트를 여세요.',true);
-        const url = location.href;
+        const route = new URL(location.href);
+        if (targetChain != null && /^\/membership(?:\/index\.html|\/)?$/.test(route.pathname)) {
+          route.searchParams.set('chain', String(targetChain));
+        }
+        const url = route.href;
         location.href = 'tpdapp://open?params='+encodeURIComponent(JSON.stringify({url,source:'Aegora'}));
       } else details('토큰포켓 브라우저 확장 프로그램을 활성화한 뒤 다시 연결해 주세요. 휴대폰에서는 토큰포켓 앱으로 접속할 수 있습니다.',true);
       return;
@@ -139,7 +148,7 @@ window.AegoraAccount = (() => {
     requesting = true;
     paint();
     try {
-      const pending = session.sign(access?.challenge);
+      const pending = session.sign(access?.challenge,targetChain);
       message = '토큰포켓에서 연결 메시지에 서명해 주세요.';
       paint();
       const proof = await pending;
@@ -149,7 +158,12 @@ window.AegoraAccount = (() => {
       showProof(proof);
     } catch (err) {
       session.invalidate();
-      message = err?.code === 4001 ? '연결 요청을 취소했습니다.' : '연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
+      const code=err?.code ?? err?.error?.code;
+      if (Number(code)===4001 || code==='ACTION_REJECTED') message='연결 요청을 취소했습니다.';
+      else if (code==='WALLET_NOT_READY') message='지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.';
+      else if (code==='WALLET_TIMEOUT' || Number(code)===-32002) message='TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.';
+      else if (err?.status || err?.name==='TimeoutError' || err?.name==='TypeError') message='서버 인증이 지연되고 있습니다. 잠시 후 다시 연결해 주세요.';
+      else message='연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
       details('');
     } finally { requesting = false; paint(); }
   }
@@ -215,30 +229,52 @@ window.AegoraAccount = (() => {
   async function switchNetwork(id) {
     const target = [AegoraChains.bot,AegoraChains.bnb,AegoraChains.polygon].find(chain => chain?.id === id);
     if (!target || requesting || restoring) throw Error('참여 네트워크를 확인해 주세요.');
-    const wallet = selected || detect();
-    if (!wallet?.request) { await connect(); return; }
-    const chainId = ethers.toQuantity(id);
-    const switchChain = () => wallet.request({method:'wallet_switchEthereumChain',params:[{chainId}]});
-    if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) {
-      try { await switchChain(); }
-      catch (error) {
-        if (Number(error?.code) !== 4902) throw error;
-        await wallet.request({method:'wallet_addEthereumChain',params:[{chainId,chainName:target.name,
-          rpcUrls:[target.rpc],blockExplorerUrls:[target.explorer],nativeCurrency:{name:target.gas,symbol:target.gas,decimals:18}}]});
-        if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) await switchChain();
+    if(switching)return;
+    switching=true;
+    paint();
+    try {
+      window.dispatchEvent(new Event('eip6963:requestProvider'));
+      const wallet=detect() || selected;
+      if(!wallet?.request){await connect(id);return;}
+      if(selected && wallet!==selected)bind(wallet);
+      const chainId=ethers.toQuantity(id);
+      const request=(method,params)=>AegoraWalletSession.wait(wallet.request({method,params}),30000);
+      const current=async()=>BigInt(await request('eth_chainId',[]));
+      const switchChain=()=>request('wallet_switchEthereumChain',[{chainId}]);
+      if(await current()!==id){
+        try { await switchChain(); }
+        catch(error) {
+          if(Number(error?.code)!==4902)throw error;
+          await request('wallet_addEthereumChain',[{chainId,chainName:target.name,
+            rpcUrls:[target.rpc],blockExplorerUrls:[target.explorer],nativeCurrency:{name:target.gas,symbol:target.gas,decimals:18}}]);
+          if(await current()!==id)await switchChain();
+        }
       }
-    }
-    if (BigInt(await wallet.request({method:'eth_chainId'})) !== id) throw Error('참여 네트워크를 확인해 주세요.');
-    if (account && network !== id) session.invalidate();
-    if (!account) await connect();
+      for(const delay of [0,150,350,700,1200]){
+        if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+        if(await current()===id)break;
+        if(delay===1200)throw Error('참여 네트워크를 확인해 주세요.');
+      }
+      if(account && network!==id)session.invalidate();
+      if(!account)await connect(id);
+    } finally { switching=false;paint(); }
   }
   async function signReferral(registry){
     const checked=session;
     const proof=await checked?.check();
-    if(!proof || proof.chainId!=='677' || registry!=='0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2')
-      throw Error('TokenPocket · BOT (677)');
+    if(!proof || !['137','677'].includes(proof.chainId) || !ethers.isAddress(registry) || registry===ethers.ZeroAddress)
+      throw Error('참여 네트워크를 확인해 주세요.');
+    if(proof.chainId==='677' && registry!=='0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2')throw checked.invalid();
+    if(proof.chainId==='137'){
+      const response=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'Content-Type':'application/json'},body:'{}'});
+      if(!response.ok)throw checked.invalid();
+      const state=await response.json();
+      if(state.address!==proof.address || state.chainId!=='137' || state.registry!==registry ||
+          !(state.needsDefault || state.canIssue) || checked.proof!==proof)throw checked.invalid();
+    }
     const signer=await new ethers.BrowserProvider(selected).getSigner(proof.address);
-    const signature=await signer.signTypedData({name:'Aegora ILO',version:'1',chainId:677,verifyingContract:registry},
+    const signature=await signer.signTypedData({name:'Aegora ILO',version:'1',chainId:Number(proof.chainId),verifyingContract:registry},
       {ReferralInvite:[{name:'referrer',type:'address'}]},{referrer:proof.address});
     if(session!==checked || await checked.check()!==proof)throw checked.invalid();
     return signature;

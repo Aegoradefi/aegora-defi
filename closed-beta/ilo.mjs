@@ -260,9 +260,10 @@ function select(id, updateUrl=false) {
   el('network-name').textContent=(chain?.name || (id==='bnb-usdt'?'BNB':'Polygon PoS'))+' · '+symbol;
   for (const node of document.querySelectorAll('[data-unit]')) node.textContent=symbol;
   el('stable-form').hidden=!chain; el('source-note').hidden=!['pol-usdc','bnb-usdt'].includes(id);
+  el('bot-payment-note').hidden=id!=='bot-usdt';
+  el('pol-asset-note').hidden=id!=='pol-usdc';
   el('polygon-unit').textContent=symbol;
   quotePolygon();
-  window.AegoraPolygonOrder?.select(id,config);
   el('bnb-note').hidden=id!=='bnb-usdt';
   el('vesting').hidden=true; el('immediate-issue').hidden=true;
    el('quote').textContent='—'; action.disabled=true;
@@ -274,7 +275,7 @@ function select(id, updateUrl=false) {
   el('referral-terms').hidden=false;
   el('referral-terms').textContent=tieredReferralTerms;
   el('settlement-terms').textContent=actualReceiptsTerms;
-  if (!chain) { el('phase').textContent=config?.[id==='bnb-usdt'?'bnb-usdt':'pol-usdc']?.intake && !el('source-note').hidden ? '주문 확인' : '준비 중'; return; }
+  if (!chain) { el('phase').textContent='준비 중'; return; }
   el('phase').textContent=config?'납입 계약 미연결':'계약 확인 중';
   action.textContent='납입 계약 미연결';
   status('납입 계약이 연결되면 이 화면에서 참여할 수 있습니다.');
@@ -293,7 +294,9 @@ for (const [index,tab] of tabs.entries()) {
   };
 }
 window.addEventListener('aegora:account',accountChanged);
-select(tabs.some(tab=>tab.id===pending)?pending:'bot-usdt');
+const connectedChain=String(connection.chainId ?? document.documentElement.dataset?.chain ?? '');
+const preferredAsset=invitation?.asset || (connectedChain==='677'?'bot-usdt':connectedChain==='56'?'bnb-usdt':'pol-usdc');
+select([pending,preferredAsset].find(id=>tabs.some(tab=>tab.id===id)) || 'pol-usdc');
 connection.paint();
 async function init() {
   const response=await fetch('/ilo-config.json',{cache:'no-store'});

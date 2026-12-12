@@ -186,6 +186,22 @@ test('mobile without TokenPocket opens the same route; desktop provides installa
   assert.equal(d.account.address,null);
 });
 
+test('mobile membership keeps the selected chain and invite on the handoff to TokenPocket',async()=>{
+  for(const id of [677n,137n]){
+    const m=fixture({mobile:true,injected:false});
+    m.location.href='https://aegora-defi.com/membership/?ref=example&sig=signed&chain=137&next=%2Fdashboard%2F';
+    await m.account.switchNetwork(id);
+    const link=new URL(m.location.href);
+    assert.equal(link.protocol,'tpdapp:');
+    const target=new URL(JSON.parse(link.searchParams.get('params')).url);
+    assert.equal(target.pathname,'/membership/');
+    assert.deepEqual(target.searchParams.getAll('chain'),[String(id)]);
+    assert.equal(target.searchParams.get('ref'),'example');
+    assert.equal(target.searchParams.get('sig'),'signed');
+    assert.equal(target.searchParams.get('next'),'/dashboard/');
+  }
+});
+
 test('network switches authenticate the real chain from a disconnected or existing wallet',async()=>{
   const t=fixture();
   await t.account.switchNetwork(56n);
@@ -281,6 +297,51 @@ test('membership can reauthenticate a restored wallet after the server session c
       assert.equal(element('enter').href,context.location.origin+'/ko/ilo/?asset=pol-usdc#terms');
     });
   }
+});
+
+test('POL waits for the selected account, signs once and reads only native Polygon USDC',async()=>{
+  const t=fixture({mobile:true});
+  t.state.chain='0x89';
+  const usdc='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
+  t.context.AegoraChains.polygon.assets=[{symbol:'USDT',address:token},{symbol:'USDC',address:usdc,decimals:6}];
+  let reads=0, balances=0;
+  const request=t.rpc.request;
+  t.rpc.request=async req=>{
+    if(req.method==='eth_accounts' && reads++===0)return [];
+    if(req.method==='eth_call'){
+      assert.equal(req.params[0].to,usdc);
+      balances++;
+      return ethers.toBeHex(1250000n,32);
+    }
+    return request(req);
+  };
+  const attempt=t.account.switchNetwork(137n);
+  await t.account.switchNetwork(137n);
+  await new Promise(r=>setTimeout(r,230));
+  await attempt;
+  assert.equal(t.account.address,first);
+  assert.equal(t.account.chainId,137n);
+  assert.equal(t.calls.filter(m=>m==='personal_sign').length,1);
+  assert.equal(balances,1);
+  assert.equal(t.element('[data-polygon-usdc]').textContent,'1.25');
+  assert.equal(t.element('[data-tp-balance]').textContent,'—');
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
+test('a wallet that changes chain during POL connection cannot sign a BOT challenge',async()=>{
+  const t=fixture({mobile:true});
+  t.state.chain='0x89';
+  const request=t.rpc.request;
+  t.rpc.request=async req=>{
+    if(req.method==='eth_requestAccounts')t.state.chain='0x2a5';
+    return request(req);
+  };
+  const keepAlive=setTimeout(()=>{},3500);
+  try { await t.account.switchNetwork(137n); }
+  finally { clearTimeout(keepAlive); }
+  assert.equal(t.account.address,null);
+  assert.ok(!t.calls.includes('personal_sign'));
+  assert.match(t.element('[data-tp-status]').textContent,/계정과 네트워크/);
 });
 
 test('member restoration retries an empty accountsChanged event without accepting the interrupted read',async()=>{
