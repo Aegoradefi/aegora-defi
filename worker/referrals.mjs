@@ -3,9 +3,9 @@ import stakePolicy from '../closed-beta/referral-policy.json' with {type:'json'}
 import {estimateJoin, registry as botRegistry} from '../contracts/operator/membership-gas.mjs';
 import {rpc,finalized} from './operating-settlement.mjs';
 
-export const rootReferrer='0xfba46849FF30982b7cF1747780f4B13669f122Cb';
+import {rootReferrer,polygonRPC as polygonRpc,deployment} from './polygon-launch.mjs';
+export {rootReferrer};
 const bot={chainId:677,registry:botRegistry};
-const polygonRpc=(method,params)=>rpc(method,params,'https://polygon-bor-rpc.publicnode.com');
 const existingMembersBlock='0x1f4568d';
 const abi=new ethers.Interface([
   'function members(address) view returns(uint256 level,address referrer)',
@@ -15,9 +15,10 @@ const abi=new ethers.Interface([
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 const signatureOk=s=>typeof s==='string' && /^0x(?:[0-9a-f]{2}){1,8192}$/i.test(s);
 
-function polygon(env,query){
-  if(!env.POLYGON_MEMBERSHIP)return null;
-  const registry=ethers.getAddress(env.POLYGON_MEMBERSHIP);
+async function polygon(env,query){
+  const info=await deployment(env);
+  if(!info)return null;
+  const registry=ethers.getAddress(info.address);
   if(registry===ethers.ZeroAddress)throw Error('Invalid Polygon membership registry');
   return {chainId:137,registry,query};
 }
@@ -63,7 +64,7 @@ async function member(env,address,network,block){
 }
 
 async function membership(env,session,query,polQuery){
-  const primary=session.chainId==='137'?polygon(env,polQuery):{...bot,query};
+  const primary=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
   const owner=session.ownerKey===true;
   const localSession=primary && String(primary.chainId)===session.chainId;
   let block, failure;
@@ -75,7 +76,7 @@ async function membership(env,session,query,polQuery){
   }
   // An ERC-1271 contract at the same address on another chain has a different authority.
   if(owner && ['677','137'].includes(session.chainId)){
-    const other=session.chainId==='137'?{...bot,query}:polygon(env,polQuery);
+    const other=session.chainId==='137'?{...bot,query}:await polygon(env,polQuery);
     if(other && await member(env,session.address,other,await checkedBlock(other)))
       return {joined:true,primary,local:false};
   }
@@ -95,7 +96,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     if(route==='resolve' && req.method==='GET'){
       const chain=url.searchParams.get('chain')??'677';
       if(!['137','677'].includes(chain) || url.searchParams.getAll('chain').length>1)return reply({error:'wrong_network'},400);
-      const network=chain==='137'?polygon(env,polQuery):bot;
+      const network=chain==='137'?await polygon(env,polQuery):bot;
       if(!network)return reply({error:'polygon_unconfigured'},409);
       const refs=url.searchParams.getAll('ref');
       if(refs.length>1 || (refs.length===1 && (!ethers.isAddress(refs[0]) || ethers.getAddress(refs[0])===ethers.ZeroAddress)))return reply({error:'invalid_ref'},400);
@@ -111,7 +112,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     const who=session.address;
     if(route==='join-cost'){
       if(!['677','137'].includes(session.chainId))return reply({error:'wrong_network'},403);
-      const network=session.chainId==='137'?polygon(env,polQuery):{...bot,query};
+      const network=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
       if(!network)return reply({error:'polygon_unconfigured'},409);
       const raw=await req.text();
       if(raw.length>256)return reply(null,413);

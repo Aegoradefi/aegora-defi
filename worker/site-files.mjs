@@ -14,7 +14,7 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
-  'membership/index.html','membership/member.mjs','membership/gas.mjs',
+  'membership/index.html','membership/member.mjs','membership/gas.mjs','membership/polygon-setup.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
   'settlement/surplus.mjs','settlement/surplus-form.mjs',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'

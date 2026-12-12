@@ -1,3 +1,4 @@
+import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
 import {gasDesk,gasRoute} from './membership-gas.mjs';
 import {referralsRoute,admitted} from './referrals.mjs';
@@ -35,6 +36,7 @@ export class WalletAccess {
   constructor(ctx,env){ this.storage=ctx.storage; this.env=env; }
   async fetch(req) {
     const op=new URL(req.url).pathname;
+    if(op==='/polygon/read' || op==='/polygon/register')return launchRecord(this.storage,req);
     if(op==='/membership-gas')return gasDesk(this.storage,this.env,await req.json());
     if(op==='/referrals/invite'){
       if(req.method==='POST'){
@@ -162,6 +164,7 @@ function memberDocument(html,session,url){
 }
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if(path==='/api/polygon/plan' || path==='/api/polygon/register')return launchRoute(req,env,readSession);
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   if (path.startsWith('/api/membership-gas/'))return gasRoute(req,env,readSession);

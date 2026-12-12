@@ -1,0 +1,102 @@
+import ethers from '../public/evm/ethers.umd.min.js';
+import {operator} from '../closed-beta/bot.mjs';
+import artifacts from '../contracts/operator/polygon-release.json' with {type:'json'};
+import {rpc,finalized} from './operating-settlement.mjs';
+
+export const polygonRPC=(method,params)=>rpc(method,params,'https://polygon-bor-rpc.publicnode.com');
+export const rootReferrer='0xfba46849FF30982b7cF1747780f4B13669f122Cb';
+const abi=new ethers.Interface(['function rootReferrer() view returns(address)',
+  'function members(address) view returns(uint256,address)']);
+const reply=(body,status=200)=>Response.json(body,{status,headers:{
+  'Cache-Control':'private, no-store','Vary':'Cookie','X-Content-Type-Options':'nosniff'}});
+const validHash=value=>typeof value==='string' && /^0x[0-9a-f]{64}$/i.test(value);
+function store(env,kind){
+  const binding=env.WALLET_ACCESS;
+  return binding.get(binding.idFromName('polygon-launch:137:'+kind+':v1'));
+}
+export async function deployment(env,kind='membership'){
+  if(kind==='membership' && env.POLYGON_MEMBERSHIP){
+    const address=ethers.getAddress(env.POLYGON_MEMBERSHIP);
+    if(address===ethers.ZeroAddress)throw Error('Invalid registry');
+    return {address,configured:true};
+  }
+  const result=await store(env,kind).fetch('https://internal/polygon/read',{method:'GET'});
+  if(!result.ok)throw Error('Polygon registry unavailable');
+  return result.json();
+}
+
+// One durable record per release. Never replace a previous deployment with a second transaction.
+export async function launchRecord(storage,req){
+  if(req.method==='GET')return reply(await storage.get('deployment')??null);
+  const entry=await req.json();
+  const stored=await storage.transaction(async tx=>{
+    const existing=await tx.get('deployment');
+    if(existing)return existing;
+    await tx.put('deployment',entry);
+    return entry;
+  });
+  return stored.txHash===entry.txHash?reply(stored):reply({error:'already_registered'},409);
+}
+
+async function checkContract(kind,address,block,query){
+  const call=async(method,args=[])=>{
+    const data=abi.encodeFunctionData(method,args);
+    const result=await query('eth_call',[{to:address,data},block]);
+    return abi.decodeFunctionResult(method,result);
+  };
+  if(kind!=='membership')return false;
+  const [[root],[level,parent]]=await Promise.all([call('rootReferrer'),call('members',[rootReferrer])]);
+  return root===rootReferrer && level===1n && parent===ethers.ZeroAddress;
+}
+
+export async function verifyLaunch(kind,hash,query=polygonRPC){
+  if(!Object.hasOwn(artifacts,kind) || !validHash(hash))return {error:'invalid_deployment'};
+  const [tx,receipt,block]=await Promise.all([query('eth_getTransactionByHash',[hash]),
+    query('eth_getTransactionReceipt',[hash]),finalized(query,137n)]);
+  if(!tx || !receipt)return {error:'awaiting_finality'};
+  if(tx.hash?.toLowerCase()!==hash.toLowerCase() || receipt.transactionHash?.toLowerCase()!==hash.toLowerCase() ||
+     tx.to!==null || receipt.to!==null || BigInt(tx.chainId)!==137n ||
+     ethers.getAddress(tx.from)!==operator || ethers.getAddress(receipt.from)!==operator ||
+     BigInt(tx.value)!==0n || tx.input?.toLowerCase()!==artifacts[kind].bytecode ||
+     !validHash(tx.blockHash) || tx.blockHash!==receipt.blockHash || tx.blockNumber!==receipt.blockNumber)
+    return {error:'invalid_deployment'};
+  if(BigInt(receipt.blockNumber)>BigInt(block.number))return {error:'awaiting_finality'};
+  const mined=await query('eth_getBlockByNumber',[receipt.blockNumber,false]);
+  if(mined?.hash!==receipt.blockHash || mined.number!==receipt.blockNumber)return {error:'invalid_deployment'};
+  if(BigInt(receipt.status)!==1n)return {error:'reverted'};
+  const address=ethers.getCreateAddress({from:operator,nonce:tx.nonce});
+  if(!ethers.isAddress(receipt.contractAddress) || ethers.getAddress(receipt.contractAddress)!==address)
+    return {error:'invalid_deployment'};
+  const code=await query('eth_getCode',[address,block.number]);
+  if(!ethers.isHexString(code,true) || code.length<=2 || !await checkContract(kind,address,block.number,query))
+    return {error:'invalid_deployment'};
+  return {address,txHash:hash.toLowerCase(),blockNumber:receipt.blockNumber,blockHash:receipt.blockHash,
+    codeHash:ethers.keccak256(code),chainId:137,kind};
+}
+
+export async function launchRoute(req,env,readSession,query=polygonRPC){
+  const url=new URL(req.url);
+  if(req.method!=='POST' || req.headers.get('Origin')!==url.origin ||
+     req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return reply(null,403);
+  const session=await readSession(req,env);
+  if(!session?.ownerKey || session.address!==operator || session.chainId!=='137')return reply(null,403);
+  const raw=await req.text();
+  if(raw.length>300)return reply(null,413);
+  let input;
+  try{input=JSON.parse(raw);}catch{return reply(null,400);}
+  const {kind,txHash}=input??{};
+  if(typeof kind!=='string' || !Object.hasOwn(artifacts,kind))return reply(null,400);
+  try{
+    const current=await deployment(env,kind);
+    if(url.pathname==='/api/polygon/plan'){
+      if(current)return reply({current});
+      return reply({kind,operator,rootReferrer,chainId:137,...artifacts[kind]});
+    }
+    if(url.pathname!=='/api/polygon/register')return reply(null,404);
+    if(!validHash(txHash))return reply({error:'invalid_deployment'},400);
+    if(current)return current.txHash===txHash.toLowerCase()?reply(current):reply({error:'already_registered'},409);
+    const record=await verifyLaunch(kind,txHash,query);
+    if(record.error)return reply(record,409);
+    return await store(env,kind).fetch('https://internal/polygon/register',{method:'POST',body:JSON.stringify(record)});
+  }catch{return reply({error:'verification_unavailable'},503);}
+}

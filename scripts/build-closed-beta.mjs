@@ -1,3 +1,4 @@
+import {checkPolygonTargets} from './polygon-config.mjs';
 import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
 import {cp, mkdir, mkdtemp, readFile, rename, rm} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
@@ -40,6 +41,7 @@ try {
   if (config['pol-usdc'].sale !== null || config['pol-usdc'].gsAGR !== null) {
     throw Error('Polygon is a source-network route. The ILO contract must settle on BOT.');
   }
+  checkPolygonTargets(config['pol-usdc']);
   const intake=config['pol-usdc'].intake;
   if (intake != null && (!valid(config['bot-usdt'].sale) || ![intake.source,intake.gateway,intake.settlement].every(valid)))
     throw Error('Incomplete Polygon intake deployment');

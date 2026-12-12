@@ -106,3 +106,7 @@
 .pol-assets span, .pol-assets small { color:var(--blue-ink); }
 .pol-assets strong { font-variant-numeric:tabular-nums; font-size:1.25rem; }
 #gas-networks button[aria-pressed="true"]:enabled { background:var(--blue); color:white; }
+
+#pol-setup { margin-top:1.25rem; overflow-wrap:anywhere; }
+#pol-setup input:not([type="hidden"]) { width:100%; box-sizing:border-box; margin:.5rem 0; }
+#pol-setup .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1rem 0; }
