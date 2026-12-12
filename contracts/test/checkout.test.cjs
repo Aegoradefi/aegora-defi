@@ -174,7 +174,50 @@ test('POL launch rehearsal, pinned deployments, atomic signup and repeat partici
   };
   await assert.rejects(run('join',null),/changed/);
   await assert.rejects(run('join'),/closed/);
-  await mine(sale.activate());
+  const {openingRoute,releaseStatus}=await import('../../worker/polygon-opening.mjs');
+  const {activeSale,hashes}=await import('../../site/one-touch/preflight.mjs');
+  const {launchRecord}=await import('../../worker/polygon-launch.mjs');
+  const db=new Map(),storage={get:k=>db.get(k),put:(k,v)=>db.set(k,v),transaction:fn=>fn(storage)};
+  const pins={membership:{address:candidate.registry},checkout:{address:collector,codeHash:hashes.collector},
+    receipts:{address:candidate.sale,codeHash:hashes.sale}};
+  const env={WALLET_ACCESS:{idFromName:k=>k,get:key=>({fetch:(url,init)=>{
+    const kind=key.split(':')[2];
+    return kind==='opening'?launchRecord(storage,new Request(url,init)):Response.json(pins[kind]);
+  }})}};
+  const origin='https://example.test';
+  const request=(input,query=send)=>openingRoute(new Request(origin+'/api/polygon/opening',{
+    method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(input)
+  }),env,async()=>({address:operator,chainId:'137',ownerKey:true}),query,()=>at).then(r=>r.json());
+  const current=()=>activeSale(path=>releaseStatus(new Request(origin+path),env));
+  assert.equal(await current(),null);
+  const review={action:'review'};
+  const before=await request(review);
+  assert.equal(before.state,'review',JSON.stringify(before));
+  assert.equal(before.tx.to,candidate.sale);
+  assert.equal(before.tx.value,'0x0');
+  assert.equal(before.tx.data,e.id('activate()').slice(0,10));
+  assert.equal((await request(review,(m,p)=>m==='eth_getCode' && p[0]===candidate.sale?'0x00':send(m,p))).error,'pin');
+  const activation=await mine(sale.activate());
+  assert.equal((await request(review)).state,'opened');
+  assert.equal(await current(),null);
+  const confirm={action:'confirm',hash:activation.hash};
+  const corrupt=field=>async(m,p)=>{
+    const result=await send(m,p);
+    if(m==='eth_getTransactionReceipt' && field==='logs')return {...result,logs:[]};
+    if(m==='eth_getTransactionByHash' && field==='to')return {...result,to:collector};
+    if(m==='eth_getBlockByNumber' && p[0]!=='finalized' && field==='block')return {...result,hash:e.ZeroHash};
+    return result;
+  };
+  for(const field of ['logs','to','block']){
+    assert.equal((await request(confirm,corrupt(field))).error,'mismatch');
+    assert.equal(await current(),null);
+  }
+  const ok=await request(confirm);
+  assert.equal(ok.state,'connected',JSON.stringify(ok));
+  assert.equal(ok.opening.txHash,activation.hash);
+  assert.equal((await request(confirm)).state,'connected');
+  assert.deepEqual(await current(),candidate);
+  assert.equal((await request(review)).tx,undefined);
   for(support of ['ready','unsupported',undefined])await assert.rejects(run('join'),/unsupported/);
   support='supported';
   await fund('9');

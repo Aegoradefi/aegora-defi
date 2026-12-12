@@ -1,4 +1,5 @@
 import {oneTouchRoute,saveIntent} from './one-touch.mjs';
+import {openingRoute,releaseStatus} from './polygon-opening.mjs';
 import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
@@ -181,6 +182,8 @@ export default {async fetch(req,env) {
   if(['/api/polygon/status','/api/polygon/plan','/api/polygon/estimate','/api/polygon/register'].includes(path))
     return launchRoute(req,env,readSession);
   if(path==='/api/macro-index')return macroIndex(req);
+  if(path==='/api/polygon/opening')return openingRoute(req,env,readSession);
+  if(path==='/api/polygon/ilo')return releaseStatus(req,env);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
   if(path==='/one-touch')return new Response(null,{status:303,headers:{...noStore,Location:'/one-touch/'+url.search}});
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});

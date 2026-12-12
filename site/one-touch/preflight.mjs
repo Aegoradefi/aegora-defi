@@ -1,5 +1,5 @@
 // Deployment identities for read-only checks. This record cannot enable payment.
-// polygonRoute is the independent, reviewed switch for the member site.
+// The server stores the independent, finalized and operator-confirmed opening.
 import {abi,cents,runtimeHash} from '../membership/checkout.mjs';
 import {polygonSale} from './polygon.mjs';
 import {outputs} from './flow.mjs?v=2';
@@ -92,4 +92,17 @@ export async function preflight(e,send,owner,amount,clock=()=>Math.floor(Date.no
   const max=limit-prior<cap-raised?limit-prior:cap-raised;
   return {block:at,stamp,open:open && now<end,start,end,level,parent,joined,balance,allowance,native,prior,raised,max,
     amount,steps,...rate,fees,shortage:fees>native?fees-native:0n,expected:outputs(amount,candidate)};
+}
+
+// A response can select only the pinned candidate. The Worker separately
+// verifies the saved opening and rechecks the live chain for every order.
+// null is an explicit closed status. undefined indicates a failed lookup.
+export async function activeSale(lookup=fetch){
+  try{
+    const result=await lookup('/api/polygon/ilo',{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(12000)});
+    if(!result.ok)return;
+    const data=await result.json();
+    if(data.opening===null && data.sale===null)return null;
+    if(data.sale===candidate.sale && /^0x[0-9a-f]{64}$/i.test(data.opening) && !/^0x0{64}$/i.test(data.opening))return candidate;
+  }catch{}
 }

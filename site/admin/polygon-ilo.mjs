@@ -86,7 +86,8 @@ function show(record){
   }
   registered=true;reset();list.hidden=false;id('receipt').value=record.txHash;
   try{localStorage.removeItem(key());}catch{}
-  say('배포 거래와 토큰 계약을 검증했습니다. 판매 개시는 별도로 확인하세요.');
+  say('배포 거래와 토큰 계약을 검증했습니다. 아래에서 판매 상태를 확인하세요.');
+  id('opening').hidden=false;
 }
 async function run(fn){
   if(busy || registered || !active())return;

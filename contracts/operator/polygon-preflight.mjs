@@ -1,9 +1,9 @@
 // Read only. No signing keys, registration or broadcasts. Supply a public
 // address and the proposed amount in human-readable native USDC.
 import {ethers} from 'ethers';
-import {preflight} from '../../site/one-touch/preflight.mjs';
+import {preflight,activeSale} from '../../site/one-touch/preflight.mjs';
 import {readAmount} from '../../site/one-touch/flow.mjs';
-import {polygonRoute} from '../../site/one-touch/polygon.mjs';
+
 
 const [owner,input]=process.argv.slice(2);
 if(!ethers.isAddress(owner) || !input)throw Error('Usage: node contracts/operator/polygon-preflight.mjs 0x… USDC');
@@ -12,8 +12,9 @@ const provider=new ethers.JsonRpcProvider(process.env.POLYGON_READ_RPC || 'https
 try{
   const result=await preflight(ethers,(method,params)=>provider.send(method,params),owner,readAmount(input));
   const {native,fees,shortage,balance,allowance,max,open,joined,expected}=result;
+  const polygonRoute=open?await activeSale((path,init)=>fetch(new URL(path,'https://aegora-defi.com'),init)):null;
   console.log(JSON.stringify({block:Number(result.block),asOf:new Date(Number(result.stamp)*1000),
-    contractOpen:open,webEnabled:!!polygonRoute,joined,steps:result.steps,
+    contractOpen:open,webEnabled:polygonRoute===undefined?null:!!polygonRoute,joined,steps:result.steps,
     balanceUSDC:ethers.formatUnits(balance,6),allowanceUSDC:ethers.formatUnits(allowance,6),
     remainingUSDC:ethers.formatUnits(max,6),amountWithinLimit:result.amount<=max && result.amount<=balance,
     expectedUSDR:ethers.formatUnits(expected.usdr,6),expectedGsAGR:ethers.formatUnits(expected.gsAgr,9),
