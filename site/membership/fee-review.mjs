@@ -2,12 +2,15 @@ import {api,symbol,units} from './gas-api.mjs?v=paired-1';
 
 // The original transaction and the service charge always need separate, explicit wallet decisions.
 const button=document.createElement('button'),dialog=document.createElement('dialog');
-button.id='fee-open';button.type='button';button.hidden=true;
+button.id='fee-open';button.type='button';
+const pendingLink=document.createElement('a');
+pendingLink.href='#fee-review';
+pendingLink.textContent='미정산 거래 보기';
 dialog.id='fee-review';
 dialog.innerHTML=`<div><h2>가스비 수수료 정산</h2><button type="button" data-close aria-label="닫기">×</button></div>
 <p data-info role="status"></p><dl></dl><button type="button" data-pay hidden>지갑에서 수수료 이체 검토</button>
 <button type="button" data-check>거래 상태 확인</button><p>수수료 이체에도 네트워크 가스비가 듭니다. 이체 자체에는 추가 수수료가 없습니다.</p>`;
-document.body.append(button,dialog);
+document.body.append(dialog);
 const pay=dialog.querySelector('[data-pay]'),retry=dialog.querySelector('[data-check]'),info=dialog.querySelector('[data-info]');
 const details=dialog.querySelector('dl');
 const prefix='aegora.fee.v1.';
@@ -22,14 +25,26 @@ function save(item){
   items.set(key(item),item);
   try{localStorage.setItem(key(item),JSON.stringify(item));}catch{}
 }
+function clearEntry(){
+  button.remove();
+  pendingLink.remove();
+}
 function restore(){
   if(!live(active)){
     version++;draft=active=null;
     if(dialog.open)dialog.close();
   }
   const next=[...items.values()].find(live);
-  button.hidden=!next || dialog.open;
-  if(next)button.textContent=symbol(next.chainId)+' · 건별 수수료 확인';
+  if(!next || dialog.open)clearEntry();
+  else if(wallet().chainId===137n){
+    // Polygon resumes from wallet details, including older POL-funded BOT orders.
+    button.remove();
+    if(!pendingLink.isConnected)document.querySelector('.tp-dialog [data-tp-detail]')?.after(pendingLink);
+  }else{
+    pendingLink.remove();
+    button.textContent=symbol(next.chainId)+' · 건별 수수료 확인';
+    if(!button.isConnected)document.body.append(button);
+  }
   return next;
 }
 function finish(item,message){
@@ -38,7 +53,7 @@ function finish(item,message){
   info.textContent=message;
   pay.hidden=retry.hidden=true;
   draft=null;version++;
-  button.hidden=true;
+  clearEntry();
   window.dispatchEvent(new CustomEvent('aegora:fee-settled',{detail:{payer:item.payer,chainId:item.chainId,hash:item.hash}}));
   if(dialog.open)dialog.querySelector('[data-close]').focus();
 }
@@ -56,7 +71,7 @@ async function review(item,attempt=0){
   if(item.paymentHash)row('이체 거래',item.paymentHash);
   info.textContent=item.paymentHash?'수수료 납부를 확인하고 있습니다.':'원거래 확정을 기다리고 있습니다.';
   if(!dialog.open)dialog.showModal();
-  button.hidden=true;
+  clearEntry();
   try{
     const bill=await stage(item,item.paymentHash?'fee-confirm':'fee-review');
     if(!current(item,tag))return;
@@ -122,6 +137,13 @@ pay.onclick=async()=>{
 dialog.querySelector('[data-close]').onclick=()=>dialog.close();
 dialog.onclose=()=>{version++;active=draft=null;restore();};
 button.onclick=()=>void review(restore());
+pendingLink.onclick=event=>{
+  event.preventDefault();
+  const item=restore();
+  if(!item || wallet().chainId!==137n || sending)return;
+  pendingLink.closest('dialog')?.close();
+  void review(item);
+};
 retry.onclick=()=>void review(active);
 async function pending(){
   restore();
