@@ -1,7 +1,8 @@
 import {checkPolygonTargets} from './polygon-config.mjs';
 import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
-import {cp, mkdir, mkdtemp, readFile, rename, rm} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readFile, writeFile, rename, rm} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {buildLocales} from './build-locales.mjs';
 
@@ -47,10 +48,16 @@ try {
   checkPolygonTargets(polygon);
   await buildLocales(stage);
   // The protocol introduction owns /. The Worker routes localized landing URLs.
+  // In-app browsers can retain the previous wallet script across deploys.
+  const walletVersion=createHash('sha256').update(await readFile(join(stage,'l/ko/tokenpocket.js'))).digest('hex').slice(0,12);
   for (const path of siteFiles) {
     const dest=join(stage,path);
     await mkdir(dirname(dest),{recursive:true});
-    await cp(join(root,'site',path),dest);
+    const source=join(root,'site',path);
+    if(path.endsWith('.html')){
+      const html=await readFile(source,'utf8');
+      await writeFile(dest,html.replace(/(\/l\/ko\/tokenpocket\.js)\?v=[\w-]+/g,'$1?v='+walletVersion));
+    }else await cp(source,dest);
   }
   await rm(join(root,'dist'),{recursive:true,force:true});
   await rename(stage,join(root,'dist'));
