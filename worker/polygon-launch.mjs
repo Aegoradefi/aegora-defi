@@ -126,6 +126,8 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
   if(typeof kind!=='string' || !Object.hasOwn(artifacts,kind))return reply(null,400);
   try{
     const current=await deployment(env,kind);
+    // Restore existing registrations without generating a plan or querying Polygon on page load.
+    if(url.pathname==='/api/polygon/status')return reply({current});
     if(kind==='receipts' && !current){
       const payment=await deployment(env,'checkout');
       if(!payment || !await checkoutReady(payment.address,await finalized(query,137n),query))

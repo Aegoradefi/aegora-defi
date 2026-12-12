@@ -178,7 +178,8 @@ export default {async fetch(req,env) {
     return adminRoute(req,env,readSession);
   if(['/membership','/membership/','/membership/index.html'].includes(path) && url.searchParams.get('setup')==='1')
     return new Response(null,{status:303,headers:{...noStore,Location:'/admin/?chain=137'}});
-  if(path==='/api/polygon/plan' || path==='/api/polygon/estimate' || path==='/api/polygon/register')return launchRoute(req,env,readSession);
+  if(['/api/polygon/status','/api/polygon/plan','/api/polygon/estimate','/api/polygon/register'].includes(path))
+    return launchRoute(req,env,readSession);
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
   if(path==='/one-touch')return new Response(null,{status:303,headers:{...noStore,Location:'/one-touch/'+url.search}});
