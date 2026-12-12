@@ -1,4 +1,4 @@
-import {walletSession,walletProvider,authorize,connectionError} from './wallet.mjs?v=admin';
+import {walletSession,walletProvider,authorize,connectionError} from './wallet.mjs?v=pol-proof-2';
 const el=id=>document.getElementById(id);
 const connect=el('connect'),status=el('connection-status');
 const requested=new URL(location.href).searchParams.get('chain');

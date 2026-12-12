@@ -80,7 +80,11 @@ globalThis.AegoraWalletSession = class {
     if (!p || !/^[0-9a-f]{32}$/.test(p.nonce) || !ethers.isHexString(p.signature) ||
         !this.validTime(p)) throw this.invalid();
     await this.confirm(p,tag);
-    const text = this.message(p);
+    await this.verifySigner(p,this.message(p));
+    await this.confirm(p,tag);
+  }
+
+  async verifySigner(p,text) {
     const code = await AegoraWalletSession.wait(this.raw.request({method:'eth_getCode',params:[p.address,'latest']}));
     let ownerSignature = false;
     if (code === '0x' || /^0xef0100[0-9a-f]{40}$/i.test(code)) {
@@ -93,7 +97,6 @@ globalThis.AegoraWalletSession = class {
       const answer = await AegoraWalletSession.wait(this.raw.request({method:'eth_call',params:[{to:p.address,data},'latest']}));
       if (answer.toLowerCase() !== abi.encodeFunctionResult('isValidSignature',['0x1626ba7e'])) throw this.invalid();
     }
-    await this.confirm(p,tag);
   }
 
   activate(p, tag) {
