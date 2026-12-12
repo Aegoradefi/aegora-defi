@@ -87,7 +87,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
     document.dispatchEvent(event);
     return settle();
   }
-  return {clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
+  return {context,clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
 }
 
 test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
@@ -231,4 +231,173 @@ test('an empty wallet during member startup can recover, while a different walle
   await settle();
   assert.equal(changed.account.address,null);assert.equal(changed.storage.has(savedKey),false);
   assert.equal(logouts,1);assert.equal(unlocks,1);
+});
+
+test('membership can reauthenticate a restored wallet after the server session changes',async t=>{
+  const member=await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8');
+  for(const failure of ['expired','different account','old response']){
+    await t.test(failure,async()=>{
+      const session=fixture();await session.click();
+      const wallet=fixture({mobile:true,storage:new Map(session.storage)});
+      await settle();
+      assert.equal(wallet.account.address,first);
+      const {context,element}=wallet;
+      context.location.origin=new URL(context.location.href).origin;
+      context.location.href=context.location.origin+'/membership/?next='+encodeURIComponent('/ko/ilo/?asset=pol-usdc#terms');
+      context.document.getElementById=element;
+      element('gas-networks').querySelectorAll=()=>[];
+      let reply;
+      Object.assign(context,{AbortSignal,refreshGas:async()=>null,setGasInvite(){},
+        fetch:async path=>{
+          assert.equal(path,'/api/referrals/status');
+          return new Promise(resolve=>{reply=resolve;});
+        }
+      });
+      vm.runInContext(member.replace(/^import [^;]+;/,''),context);
+      const oldReply=reply;
+      if(failure==='old response'){
+        context.window.dispatchEvent(new Event('aegora:account'));
+        reply(Response.json({address:first,joined:true}));
+        await settle();
+      }
+      oldReply(failure==='different account' ? Response.json({address:second,joined:true}) : Response.json(null,{status:401}));
+      await settle();
+      assert.ok(!wallet.calls.includes('personal_sign'));
+      if(failure==='old response'){
+        assert.equal(wallet.account.address,first);
+        assert.equal(element('enter').hidden,false);
+        return;
+      }
+      assert.equal(wallet.account.address,null);
+      assert.equal(wallet.storage.has(savedKey),false);
+      assert.equal(element('enter').hidden,true);
+      assert.match(element('notice').textContent,/다시 연결/);
+      await wallet.click();
+      reply(Response.json({address:first,joined:true}));
+      await settle();
+      assert.equal(wallet.account.address,first);
+      assert.equal(wallet.calls.filter(method=>method==='personal_sign').length,1);
+      assert.equal(element('enter').hidden,false);
+      assert.equal(element('enter').href,context.location.origin+'/ko/ilo/?asset=pol-usdc#terms');
+    });
+  }
+});
+
+test('member restoration retries an empty accountsChanged event without accepting the interrupted read',async()=>{
+  const signed=fixture();await signed.click();
+  let opens=0, logouts=0;
+  const access={protectedPage:true,memberPage:true,ready(){opens++;},lock(){logouts++;}};
+  const t=fixture({mobile:true,storage:new Map(signed.storage),access,injected:false});
+  t.announce();
+  t.rpc.emit('accountsChanged',[]);
+  await settle();
+  assert.equal(t.account.provider,null);
+  assert.equal(opens,0);
+  assert.equal(logouts,0);
+  assert.ok(t.storage.has(savedKey));
+  t.announce();await settle();
+  assert.equal(t.account.address,first);
+  assert.equal(opens,1);
+  assert.ok(!t.calls.includes('personal_sign'));
+  // Explicit revocation after a completed check is still a logout.
+  t.rpc.emit('accountsChanged',[]);
+  assert.equal(t.account.provider,null);
+  assert.equal(logouts,1);
+  assert.equal(t.storage.size,0);
+});
+
+test('an empty passive member check suspends access until the same wallet verifies again',async()=>{
+  const signed=fixture();await signed.click();
+  let opens=0, logouts=0;
+  const access={protectedPage:true,memberPage:true,ready(){opens++;},lock(){logouts++;}};
+  const t=fixture({mobile:true,storage:new Map(signed.storage),access});
+  await settle();
+  assert.equal(opens,1);
+  t.state.address=null;
+  await assert.rejects(t.account.resumeAccess(),{code:'WALLET_NOT_READY'});
+  assert.equal(t.account.provider,null);
+  assert.equal(logouts,0);
+  assert.ok(t.storage.has(savedKey));
+  await assert.rejects(t.account.resumeAccess());
+  assert.equal(opens,1);
+  t.state.address=first;
+  await t.account.resumeAccess();
+  assert.equal(opens,2);
+  assert.equal(t.account.address,first);
+  assert.ok(!t.calls.includes('personal_sign'));
+  t.state.address=second;
+  await assert.rejects(t.account.resumeAccess());
+  assert.equal(logouts,1);
+  assert.equal(t.storage.size,0);
+});
+
+test('a transaction never uses the temporary member recovery path',async()=>{
+  const signed=fixture();await signed.click();
+  let logouts=0;
+  const access={protectedPage:true,memberPage:true,ready(){},lock(){logouts++;}};
+  const t=fixture({storage:new Map(signed.storage),access});
+  await settle();
+  t.state.address=null;
+  await assert.rejects(t.account.provider.request({method:'eth_sendTransaction',params:[{from:first,to:token}]}));
+  assert.equal(t.storage.size,0);
+  assert.equal(logouts,1);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
+test('a member without a saved proof can explicitly reconnect in place',async()=>{
+  let checks=0, opens=0;
+  const access={memberPage:true,protectedPage:true,async verify(p){checks++;assert.equal(p.address,first);},
+    ready(){opens++;},lock(){assert.fail('unexpected logout');}};
+  const t=fixture({mobile:true,access});
+  await settle();
+  assert.equal(opens,0);
+  assert.equal(t.calls.length,0);
+  const event=new Event('click',{cancelable:true});
+  Object.defineProperty(event,'target',{value:{closest:selector=>selector==='#member-connection a'}});
+  t.context.document.dispatchEvent(event);
+  await settle();
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(checks,1);
+  assert.equal(opens,1);
+  assert.equal(t.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
+test('an interrupted restore still rejects another chain and a tampered proof',async()=>{
+  const signed=fixture();await signed.click();
+  for(const change of ['chain','signature']){
+    let logouts=0;
+    const storage=new Map(signed.storage);
+    if(change==='signature'){
+      const p=JSON.parse(storage.get(savedKey));
+      storage.set(savedKey,JSON.stringify({...p,signature:'0x1234'}));
+    }
+    const access={protectedPage:true,memberPage:true,ready(){assert.fail('unexpected unlock');},lock(){logouts++;}};
+    const t=fixture({storage,access,injected:false});
+    t.announce();t.rpc.emit('accountsChanged',[]);await settle();
+    if(change==='chain')t.state.chain='0x89';
+    t.announce();await settle();
+    assert.equal(t.account.provider,null);
+    assert.equal(logouts,1);
+    assert.equal(t.storage.size,0);
+  }
+});
+
+test('an empty wallet event while the server rechecks the member waits for a fresh proof check',async()=>{
+  const signed=fixture();await signed.click();
+  let opens=0,logouts=0;
+  const access={memberPage:true,protectedPage:true,ready(){opens++;},lock(){logouts++;}};
+  const t=fixture({storage:new Map(signed.storage),access});
+  await settle();
+  access.waitingForServer=true;
+  t.rpc.emit('accountsChanged',[]);
+  assert.equal(t.account.provider,null);
+  assert.ok(t.storage.has(savedKey));
+  assert.equal(logouts,0);
+  assert.equal(opens,1);
+  access.waitingForServer=false;
+  await t.account.resumeAccess();
+  assert.equal(t.account.address,first);
+  assert.equal(opens,2);
+  assert.ok(!t.calls.includes('personal_sign'));
 });
