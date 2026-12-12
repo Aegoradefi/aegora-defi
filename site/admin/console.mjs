@@ -1,5 +1,5 @@
 import {operator} from '../bot.mjs';
-import {walletSession,handoffKey} from '../ilo-access/wallet.mjs?v=admin';
+import {walletSession,handoffKey} from '../ilo-access/wallet.mjs?v=pol-proof-2';
 
 const el=id=>document.getElementById(id);
 const sessionKey='aegora.admin.session';
@@ -129,7 +129,7 @@ async function start(){
   el('refresh').onclick=()=>{window.dispatchEvent(new Event('aegora:refresh'));void refresh();};
   for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>view(btn.dataset.view);
   view(pol?'polygon':'bot');
-  if(pol)await import('./polygon-setup.mjs');
+  if(pol)await import('./polygon-setup.mjs?v=pol-proof-2');
   else await import('./gas-admin.mjs');
   await check();
   opened=true;

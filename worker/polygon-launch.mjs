@@ -92,6 +92,18 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
       if(current)return reply({current});
       return reply({kind,operator,rootReferrer,chainId:137,...artifacts[kind]});
     }
+    if(url.pathname==='/api/polygon/estimate'){
+      if(current)return reply({current});
+      if(BigInt(await query('eth_chainId',[]))!==137n)throw Error('Expected Polygon');
+      // Only estimate the pinned creation transaction. No user-supplied call data or RPC methods.
+      const tx={from:operator,data:artifacts[kind].bytecode,value:'0x0'};
+      const [gas,price,balance]=await Promise.all([
+        query('eth_estimateGas',[tx]),query('eth_gasPrice',[]),query('eth_getBalance',[operator,'latest'])
+      ]);
+      if(![gas,price,balance].every(x=>typeof x==='string' && /^0x[0-9a-f]{1,64}$/i.test(x))
+         || !BigInt(gas) || !BigInt(price))throw Error('Invalid estimate');
+      return reply({chainId:137,operator,kind,hash:artifacts[kind].hash,gas,price,balance});
+    }
     if(url.pathname!=='/api/polygon/register')return reply(null,404);
     if(!validHash(txHash))return reply({error:'invalid_deployment'},400);
     if(current)return current.txHash===txHash.toLowerCase()?reply(current):reply({error:'already_registered'},409);

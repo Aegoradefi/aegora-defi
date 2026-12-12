@@ -61,19 +61,59 @@ export function connectionError(error){
   const code=Number(error.code);
   if(code===4001) connection('지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.');
   else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
-  else if(transportFailure(error) || error?.name==='TimeoutError')
+  else if(connectionStage==='TokenPocket 서명 결과 수신' && (transportFailure(error) || error?.code==='WALLET_TIMEOUT'))
+    connection('TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.');
+  else if(transportFailure(error) || error?.name==='TimeoutError' || error?.code==='WALLET_TIMEOUT')
     connection(connectionStage+' 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
   else if(error.message==='Authentication unavailable')
     connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
   else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
 }
+// POL administration accepts only the designated owner's message signature, as
+// required by adminRoute and launchRoute. The base class still checks nonce,
+// origin, expiry and current wallet identity before and after verifying.
+class PolygonOperatorSession extends AegoraWalletSession {
+  async verifySigner(proof,text){
+    if(proof.address!==operator || proof.chainId!=='137')throw this.invalid();
+    let recovered;
+    try{recovered=ethers.verifyMessage(text,proof.signature);}catch{}
+    if(recovered!==operator)throw Error('지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.');
+  }
+  async identity(){
+    // TokenPocket may briefly return no selected account while its signing
+    // sheet closes. Never repeat a signature, authorization or transaction.
+    const tag=this.generation;
+    for(const delay of [0,180,480]){
+      if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+      if(tag!==this.generation)throw this.invalid();
+      try{return await super.identity();}
+      catch(error){
+        if(!this.expected || delay===480 || !(transportFailure(error) || error.code==='WALLET_NOT_READY'))throw error;
+      }
+    }
+  }
+}
+
 export function walletSession(onInvalidate,network=chainId){
   const wallet=walletProvider();
   el('wallet-help').hidden=!!wallet;
   if(!wallet) throw Error('지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.');
   connectionStage='지갑 계정 연결';
-  // Keep Polygon verification on the selected provider. Never use the BOT read fallback for POL.
-  if(network===137n)return new AegoraWalletSession(wallet,onInvalidate);
+  if(network===137n){
+    const selected={
+      on:wallet.on?.bind(wallet),removeListener:wallet.removeListener?.bind(wallet),
+      async request(input){
+        if(input.method==='personal_sign')stage('TokenPocket 서명 결과 수신');
+        const result=await wallet.request(input);
+        if(input.method==='personal_sign'){
+          stage('서명 후 POL 계정 확인');
+          connection('서명을 받았습니다. Polygon 계정과 네트워크를 확인하고 있습니다.');
+        }
+        return result;
+      }
+    };
+    return new PolygonOperatorSession(selected,onInvalidate);
+  }
   const transport=operatorWallet(wallet,()=>{
     connectionStage='운영 지갑 서명 검증';
     connection('BOT 메인넷에서 운영 지갑의 서명을 검증하는 중입니다.');
@@ -95,7 +135,7 @@ export async function authorize(attempt,network=chainId){
     connectionStage='서명 메시지 발급';
     connection('계정 확인 메시지를 불러오는 중입니다.');
     const challenge=await AegoraAccess.challenge(identity);
-    connectionStage='TokenPocket 메시지 서명';
+    connectionStage=network===137n?'서명 전 POL 계정 확인':'TokenPocket 메시지 서명';
     connection('TokenPocket에서 계정 확인 메시지에 서명해 주세요.');
     return challenge;
   });
@@ -105,7 +145,9 @@ export async function authorize(attempt,network=chainId){
   connection('아고라 서버에서 계정 서명을 확인하는 중입니다.');
   await AegoraAccess.verify(proof);
   try{
+    if(network===137n)stage('운영 세션 확인');
     const status=await AegoraAccess.status();
+    if(network===137n)stage('서명 후 POL 계정 확인');
     if(status?.address!==operator || status.chainId!==String(network) || await attempt.check()!==proof)
       throw attempt.invalid();
   }catch(error){

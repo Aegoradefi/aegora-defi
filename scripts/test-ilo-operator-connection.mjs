@@ -15,12 +15,16 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
-  failWallet=[],walletError,failFetch,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,storage=new Map()}={}) {
+  failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,storage=new Map()}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
     async request({method,params}){
       calls.push(method);
+      if(afterSign && calls.includes('personal_sign') && method!=='personal_sign'){
+        const result=afterSign(method,handlers);
+        if(result!==undefined)return result;
+      }
       if(failWallet.includes(method))throw walletError || TypeError('Failed to fetch');
       switch(method){
         case 'eth_requestAccounts': return [address];
@@ -28,7 +32,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
         case 'eth_chainId': return chain;
         case 'personal_sign':
           if(reject)throw Object.assign(new Error('wallet error'),{code:reject});
-          return wallet.signMessage(ethers.getBytes(params[0]));
+          return signer.signMessage(ethers.getBytes(params[0]));
         case 'eth_getCode': return '0x';
         case 'eth_call': return ethers.toBeHex(6,32);
         default: throw Error('Unexpected request '+method);
@@ -48,7 +52,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
   if(source==='multiple')window.ethereum={providers:[{...raw,isTokenPocket:true}]};
   const context=vm.createContext({window,document:{hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:()=>[],addEventListener(){}},
     Event,URL,location:{href:location.href,replace:path=>calls.push('navigate:'+path)},TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
-    setTimeout:(fn,delay)=>setTimeout(fn,delay).unref(),clearTimeout,
+    setTimeout:(fn,delay)=>delay<1000?setTimeout(fn,delay):setTimeout(fn,delay).unref(),clearTimeout,
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     AegoraAccess:{
       async logout(){calls.push('logout');},async status(){return {address,chainId:String(BigInt(chain))};},
@@ -242,10 +246,51 @@ test('network mismatch never prompts or silently switches networks',async()=>{
   }
 });
 
-test('POL verification never falls back to BOT RPC on a transport error',async()=>{
-  const gate=fixture({login:true,chain:'0x89',failWallet:['eth_getCode']});
+const polLogin=async overrides=>{
+  const gate=fixture({login:true,chain:'0x89',...overrides});
   gate.node('choose-pol').onclick();
   await gate.connect();
-  assert.ok(!gate.calls.includes('verify'));
-  assert.ok(!gate.calls.some(x=>x.startsWith('rpc:')));
+  return gate;
+};
+test('POL owner signature survives failed code lookup and never uses the BOT RPC',async()=>{
+  const gate=await polLogin({failWallet:['eth_getCode','eth_call']});
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.equal(gate.calls.filter(x=>x==='verify').length,1);
+  assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+  assert.ok(!gate.calls.some(x=>x.startsWith('rpc:') || x==='eth_getCode' || x==='eth_call' || x==='eth_sendTransaction'));
+});
+test('brief loss of wallet identity after POL approval rechecks the same provider, without re-signing',async()=>{
+  for(const failure of ['network','empty']){
+    let failed=false;
+    const gate=await polLogin({afterSign(method){
+      if(failed || method!=='eth_accounts')return;
+      failed=true;
+      if(failure==='network')throw TypeError('Failed to fetch');
+      return [];
+    }});
+    assert.equal(failed,true);
+    assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+    assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+  }
+});
+test('POL rejects wrong signer, wrong wallet, changed chain and missing signature',async()=>{
+  for(const options of [{signer:ethers.Wallet.createRandom()},{reject:4001},
+    {afterSign:m=>m==='eth_accounts'?[ethers.ZeroAddress]:undefined},
+    {afterSign:m=>m==='eth_chainId'?'0x2a5':undefined},
+    {afterSign(m,handlers){if(m==='eth_accounts')handlers.chainChanged('0x2a5');}}]){
+    const gate=await polLogin(options);
+    assert.ok(!gate.calls.includes('verify'));
+    assert.ok(!gate.calls.some(s=>s.startsWith('navigate:')));
+    assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  }
+});
+test('POL distinguishes failure to receive a signature from identity failure after approval',async()=>{
+  const sign=await polLogin({failWallet:['personal_sign']});
+  assert.match(sign.node('connection-status').textContent,/서명 결과를 받지 못했습니다/);
+  const check=await polLogin({afterSign(method){if(method==='eth_accounts')throw TypeError('Failed to fetch');}});
+  assert.match(check.node('connection-status').textContent,/서명 후 POL 계정 확인/);
+  for(const gate of [sign,check]){
+    assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+    assert.ok(!gate.calls.includes('verify'));
+  }
 });

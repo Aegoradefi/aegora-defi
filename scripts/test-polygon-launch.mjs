@@ -15,7 +15,7 @@ const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origi
   {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
 
 test('Polygon launch requires the designated owner on Polygon, same origin and a known release',async()=>{
-  for(const path of ['plan','register']){
+  for(const path of ['plan','estimate','register']){
     assert.equal((await worker.fetch(req(path),env)).status,403);
     for(const user of [null,{...session,address:rootReferrer},{...session,chainId:'677'},{...session,ownerKey:false}]){
       assert.equal((await launchRoute(req(path),env,async()=>user)).status,403);
@@ -44,11 +44,12 @@ test('first confirmed launch wins and repeat registration is idempotent',async()
 
 const js=(await readFile(new URL('../dist/admin/polygon-setup.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/,'');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false,progress}={}){
+function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false,progress,gasError,estimate}={}){
   const nodes=new Map(),sent=[],events=new EventTarget();
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:id==='pol-kind'?'membership':''});return nodes.get(id);};
   let current=null;
   const provider={request:async({method,params})=>{
+    if(method==='eth_estimateGas' && gasError)throw gasError;
     if(method==='eth_sendTransaction'){
       if(cancel)throw Object.assign(Error(),{code:4001});
       sent.push(params[0]);return record.txHash;
@@ -60,6 +61,7 @@ function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=
   const fetch=async(path,{body})=>{
     if(path==='/api/referrals/resolve?chain=137')return progress();
     const input=JSON.parse(body);
+    if(path==='/api/polygon/estimate')return estimate();
     if(path==='/api/polygon/plan')return Response.json(current?{current}:{...release.membership,kind:'membership',
       chainId:137,operator,rootReferrer,...tamper?{bytecode:'0x6000'}:{}});
     assert.equal(path,'/api/polygon/register');
@@ -120,4 +122,33 @@ test('read-only setup guide tracks both approvals and never sends a transaction'
   assert.equal(page.id('scan').hidden,true);
   assert.match(page.id('step').textContent,/반복하지/);
   assert.equal(page.sent.length,0);
+});
+
+test('POL gas check only queries the exact pinned transaction and chain',async()=>{
+  const calls=[];
+  const input={kind:'membership',data:'0xdead',from:rootReferrer,value:'0x7'};
+  const out=await launchRoute(req('estimate',origin,input),env,async()=>session,async(method,params)=>{
+    calls.push([method,params]);
+    return {eth_chainId:'0x89',eth_estimateGas:'0x300',eth_gasPrice:'0x42',eth_getBalance:'0x100000'}[method];
+  });
+  assert.equal(out.status,200);
+  assert.equal((await out.json()).hash,release.membership.hash);
+  assert.deepEqual(calls,[['eth_chainId',[]],['eth_estimateGas',[{from:operator,data:release.membership.bytecode,value:'0x0'}]],
+    ['eth_gasPrice',[]],['eth_getBalance',[operator,'latest']]]);
+  const wrong=await launchRoute(req('estimate'),env,async()=>session,async()=>'0x2a5');
+  assert.equal(wrong.status,503);
+});
+test('a POL gas transport error uses a read-only fallback, but cancellation or wrong code cannot authorize an action',async()=>{
+  let calls=0;
+  const estimate=()=>{calls++;return Response.json({operator,chainId:137,kind:'membership',hash:release.membership.hash,gas:'0x300',price:'0x42',balance:'0x100000'});};
+  const gasError=TypeError('Failed to fetch');
+  const gate=screen({gasError,estimate});await tick();await gate.id('prepare').onclick();
+  assert.equal(calls,1);assert.equal(gate.sent.length,0);assert.equal(gate.id('deploy').disabled,false);
+  for(const code of [4001,3,-32002]){
+    const denied=screen({gasError:Object.assign(Error('Failed to fetch'),{code}),estimate});
+    await tick();await denied.id('prepare').onclick();
+    assert.equal(calls,1);assert.equal(denied.id('deploy').disabled,true);assert.equal(denied.sent.length,0);
+  }
+  const wrong=screen({gasError,estimate:()=>Response.json({operator,chainId:137,kind:'membership',hash:ethers.ZeroHash})});
+  await tick();await wrong.id('prepare').onclick();assert.equal(wrong.id('deploy').disabled,true);
 });

@@ -1,6 +1,6 @@
 import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, operatingWallet, exitReserveWallet, saleEnd} from './transactions.mjs';
 
-import {walletSession,walletProvider,authorize,stage,connectionError,handoffKey} from '../ilo-access/wallet.mjs?v=admin';
+import {walletSession,walletProvider,authorize,stage,connectionError,handoffKey} from '../ilo-access/wallet.mjs?v=pol-proof-2';
 
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();

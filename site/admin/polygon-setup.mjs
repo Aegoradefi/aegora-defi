@@ -38,6 +38,7 @@ async function api(action,kind,txHash){
       try{localStorage.removeItem(key());}catch{}
       id('receipt').value='';
     }
+    if(action==='estimate' && data?.error==='verification_unavailable')throw Error('Polygon 가스비를 조회하지 못했습니다. 거래는 전송되지 않았습니다.');
     throw Error(reasons[data?.error] || '운영 지갑으로 Polygon에 다시 연결하세요.');
   }
   return data;
@@ -90,13 +91,34 @@ id('prepare').onclick=()=>run(async(tag,kind)=>{
   if(!data || saved())return;
   const tx={from:operator,chainId:'0x89',data:data.bytecode,value:'0x0'};
   const send=(method,params=[])=>wallet.provider.request({method,params});
-  const [chain,accounts,gas,price,balance]=await Promise.all([send('eth_chainId'),send('eth_accounts'),
-    send('eth_estimateGas',[tx]),send('eth_gasPrice'),send('eth_getBalance',[operator,'latest'])]);
-  guard(tag);
-  if(BigInt(chain)!==137n || ethers.getAddress(accounts[0])!==operator || !BigInt(gas) || !BigInt(price))
-    throw Error('Polygon 운영 지갑과 가스비를 확인하세요.');
+  const confirmWallet=async()=>{
+    const [chain,accounts]=await Promise.all([send('eth_chainId'),send('eth_accounts')]);
+    guard(tag);
+    if(BigInt(chain)!==137n || !accounts?.[0] || ethers.getAddress(accounts[0])!==operator)
+      throw Error('Polygon 운영 지갑과 네트워크를 확인하세요.');
+  };
+  await confirmWallet();
+  let gas,price,balance,viaServer=false;
+  try{
+    [gas,price,balance]=await Promise.all([send('eth_estimateGas',[tx]),send('eth_gasPrice'),send('eth_getBalance',[operator,'latest'])]);
+  }catch(error){
+    guard(tag);
+    if([4001,-32002,3].includes(Number(error?.code)) || error?.revert || error?.data?.startsWith?.('0x') ||
+       !/failed to fetch|network ?error|network request failed|load failed|timed? ?out/i.test(error?.message))throw error;
+    info('지갑의 조회가 지연되어 Polygon에서 예상 가스비를 다시 확인합니다.');
+    const estimate=await api('estimate',kind);
+    guard(tag);
+    if(estimate.current){showCurrent(estimate.current);return;}
+    if(estimate.operator!==operator || estimate.chainId!==137 || estimate.kind!==kind || estimate.hash!==data.hash)
+      throw Error('예상 가스비와 배포 대상이 일치하지 않습니다.');
+    ({gas,price,balance}=estimate);
+    viaServer=true;
+  }
+  await confirmWallet();
+  if(![gas,price,balance].every(x=>typeof x==='string' && /^0x[0-9a-f]{1,64}$/i.test(x)) ||
+     !BigInt(gas) || !BigInt(price))throw Error('Polygon 가스비를 확인하세요.');
   const cost=BigInt(gas)*BigInt(price);
-  id('estimate').textContent=ethers.formatEther(cost)+' POL';
+  id('estimate').textContent=ethers.formatEther(cost)+' POL'+(viaServer?' · 서버 조회':'');
   id('signer').textContent=operator;
   id('root').textContent=data.rootReferrer;
   id('code').textContent=data.hash;
