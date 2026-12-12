@@ -19,6 +19,7 @@ try {
     }
   }
   await cp(join(root,'closed-beta/operator/operator.css'),join(stage,'operator.css'));
+  await cp(join(root,'site/admin'),join(stage,'admin'),{recursive:true});
   const launchDir = join(stage,'ilo-launch');
   await mkdir(launchDir);
   for (const name of ['index.html','operator.css','operator.mjs','transactions.mjs','deploy-artifacts.json']) {

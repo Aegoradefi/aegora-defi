@@ -36,7 +36,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
     }
   };
   for(const [,id] of (login?gateHtml:html).matchAll(/id="([^"]+)"/g))
-    nodes.set(id,{replaceChildren(){},disabled:false,textContent:'',hidden:id==='operator-panel'});
+    nodes.set(id,{setAttribute(key,val){this[key]=val;},replaceChildren(){},disabled:false,textContent:'',hidden:id==='operator-panel'});
   const window={
     addEventListener(name,fn){listeners.set(name,fn);},
     dispatchEvent(event){
@@ -51,7 +51,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
     setTimeout:(fn,delay)=>setTimeout(fn,delay).unref(),clearTimeout,
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
     AegoraAccess:{
-      async logout(){calls.push('logout');},async status(){return {address,chainId:'677'};},
+      async logout(){calls.push('logout');},async status(){return {address,chainId:String(BigInt(chain))};},
       async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
       async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');}
     },
@@ -192,13 +192,14 @@ test('login transfers one signature to the protected panel and a wallet change l
   const storage=new Map();
   const gate=fixture({login:true,storage});
   await gate.connect();
-  assert.ok(gate.calls.includes('navigate:/ilo-launch/'));
+  assert.ok(gate.calls.includes('navigate:/admin/?chain=677'));
+  storage.set('aegora.ilo.operator.handoff',storage.get('aegora.admin.session'));
   assert.equal(gate.calls.filter(m=>m==='personal_sign').length,1);
   const panel=fixture({storage});
   assert.equal(panel.node('operator-panel').hidden,true);
   for(let i=0;i<100 && panel.node('operator-panel').hidden;i++)await new Promise(r=>setTimeout(r,5));
   assert.equal(panel.node('operator-panel').hidden,false);
-  assert.equal(storage.size,0);
+  assert.equal(storage.has("aegora.ilo.operator.handoff"),false);assert.equal(storage.has("aegora.admin.session"),true);
   assert.ok(!panel.calls.includes('personal_sign'));
   panel.handlers.get('accountsChanged')([]);
   assert.equal(panel.node('operator-panel').hidden,true);
@@ -214,21 +215,37 @@ test('a different wallet stays at the login screen',async()=>{
   assert.ok(!gate.calls.some(m=>m.startsWith('navigate:')));
 });
 
-test('both operator entry screens point to the POL guide without requesting a BOT signature on chain 137',async()=>{
-  for(const login of [true,false]){
-    const markup=login?gateHtml:html;
-    const href=markup.match(/<a id="pol-launch"[^>]*href="([^"]+)"/)[1].replaceAll('&amp;','&');
-    assert.equal(new URL(href,location).href,'https://aegora-defi.com/membership/?chain=137&setup=1');
-    const storage=new Map();
-    const panel=fixture({login,chain:'0x89',storage});
-    await panel.connect();
-    const status=panel.node('connection-status').textContent;
-    assert.match(status,/Polygon PoS.*137.*POL 회원 계약 설정/);
-    assert.doesNotMatch(status,/677/);
-    assert.equal(storage.size,0);
-    for(const method of ['challenge','verify','personal_sign','eth_sendTransaction','wallet_switchEthereumChain','eth_call'])
-      assert.equal(panel.calls.includes(method),false,method);
-    assert.equal(panel.calls.some(entry=>entry.startsWith('navigate:')),false);
-    if(!login)assert.equal(panel.node('operator-panel').hidden,true);
+test('POL admin signs on 137 only and cannot enter the BOT panel with that proof',async()=>{
+  const storage=new Map();
+  const gate=fixture({login:true,chain:'0x89',storage});
+  gate.node('choose-pol').onclick();
+  await gate.connect();
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+  assert.equal(JSON.parse(storage.get('aegora.admin.session')).chainId,'137');
+  assert.equal(storage.has('aegora.ilo.operator.handoff'),false);
+  const panel=fixture({chain:'0x89',storage});
+  await panel.connect();
+  assert.equal(panel.node('operator-panel').hidden,true);
+  assert.ok(!panel.calls.includes('personal_sign'));
+  assert.match(panel.node('connection-status').textContent,/Polygon PoS/);
+});
+
+test('network mismatch never prompts or silently switches networks',async()=>{
+  for(const [chain,choice] of [['0x89','bot'],['0x2a5','pol']]){
+    const gate=fixture({login:true,chain});
+    gate.node('choose-'+choice).onclick();
+    await gate.connect();
+    assert.match(gate.node('connection-status').textContent,/Polygon PoS/);
+    for(const name of ['personal_sign','eth_sendTransaction','challenge','wallet_switchEthereumChain'])
+      assert.ok(!gate.calls.includes(name));
   }
+});
+
+test('POL verification never falls back to BOT RPC on a transport error',async()=>{
+  const gate=fixture({login:true,chain:'0x89',failWallet:['eth_getCode']});
+  gate.node('choose-pol').onclick();
+  await gate.connect();
+  assert.ok(!gate.calls.includes('verify'));
+  assert.ok(!gate.calls.some(x=>x.startsWith('rpc:')));
 });

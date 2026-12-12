@@ -220,3 +220,90 @@ test('only the BOT deployment signer can read the operator page and its release 
   await t.api('logout',{},cookie);
   assert.equal((await t.request('/ilo-launch/',{headers:{Cookie:cookie},method:'HEAD'})).status,303);
 });
+
+test('signup has no admin tools, setup bookmarks resolve only through the operator gate',async()=>{
+  const t=fixture();
+  const signup=await (await t.request('/membership/?chain=137')).text();
+  assert.doesNotMatch(signup,/pol-setup|pol-prepare|pol-progress|gas-queue|gas-admin|polygon-setup/);
+  assert.match(signup,/id="bootstrap"/);
+  assert.equal((await t.request('/membership/polygon-setup.mjs')).status,404);
+  for(const path of ['/membership/','/membership','/membership/index.html']){
+    const r=await t.request(path+'?chain=137&setup=1&next=https://example.com');
+    assert.equal(r.status,303);assert.equal(r.headers.get('Location'),'/admin/?chain=137');
+    assert.equal((await t.request(r.headers.get('Location'))).headers.get('Location'),'/ilo-access/?chain=137');
+  }
+  assert.equal((await t.request('/api/admin/overview')).status,403);
+  assert.equal((await t.request('/admin/',{method:'POST'})).status,405);
+});
+
+test('admin HTML, scripts and tools require the signed operator on their own network',async()=>{
+  const t=fixture(),key='8'.repeat(64),headers={Cookie:'__Host-aegora_session='+key};
+  const signer='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+  for(const [address,chainId,ownerKey,valid,allow] of [
+    [null,'677',false,true,false],[developer,'677',true,true,false],[developer,'137',true,true,false],
+    [signer,'56',true,true,false],[signer,'137',false,true,false],[signer,'137',true,false,false],
+    [signer,'137',true,true,true],[signer,'677',true,true,true]
+  ]){
+    if(address)await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({
+      kind:'session',origin,address,chainId,ownerKey,expiry:Date.now()+(valid?60000:-1000)})});
+    for(const path of ['/admin','/admin/','/admin/index.html']){
+      const r=await t.request(path,{headers});
+      assert.equal(r.status,allow?200:303);
+      assert.match(r.headers.get('Cache-Control'),/private, no-store/);
+      assert.equal(r.headers.get('Vary'),'Cookie');
+      if(allow)assert.match(await r.text(),/운영 대시보드/);
+      else assert.equal(await r.text(),'');
+    }
+    for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs']){
+      const allowed=allow && !(name==='gas-admin.mjs' && chainId!=='677') && !(name==='polygon-setup.mjs' && chainId!=='137');
+      assert.equal((await t.request('/admin/'+name,{headers})).status,allowed?200:403);
+    }
+    assert.equal((await t.request('/api/admin/overview',{headers,method:'HEAD'})).status,allow?200:403);
+    if(allow){
+      const other=chainId==='137'?'677':'137';
+      assert.equal((await t.request('/admin/?chain='+other,{headers})).headers.get('Location'),'/ilo-access/?chain='+other);
+    }
+  }
+});
+
+test('admin overview verifies BOT sale, preserves zero, separates POL and isolates endpoint failures',async()=>{
+  const {overview}=await import('../worker/admin.mjs');
+  const config=JSON.parse(await file('ilo-config.json'))['bot-usdt'];
+  const settlement='0x'+'1'.repeat(40);
+  const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.json(null)})}};
+  const block={hash:'0x'+'d'.repeat(64),number:'0x45',timestamp:'0x1'};
+  const encoded=addr=>ethers.zeroPadValue(addr,32);
+  const network=(id,reverse=config.sale)=>async(method,params)=>{
+    if(method==='eth_chainId')return ethers.toQuantity(id);
+    if(method==='eth_getBlockByNumber'){assert.equal(params[0],'finalized');return block;}
+    assert.equal(params.at(-1),block.number);
+    if(method==='eth_getBalance')return id===137?'0xa':'0x0';
+    if(method==='eth_getCode')return '0x1234';
+    if(method==='eth_call'){
+      const {data,to}=params[0];
+      if(data===ethers.id('sale()').slice(0,10)){assert.equal(to,settlement);return encoded(reverse);}
+      assert.equal(to,config.sale);
+      if(data===ethers.id('settlement()').slice(0,10))return encoded(settlement);
+      if(data===ethers.id('gsAGR()').slice(0,10))return encoded(config.gsAGR);
+      if(data===ethers.id('totalRaised()').slice(0,10))return ethers.ZeroHash;
+    }
+    assert.fail(method);
+  };
+  const data=await overview(env,network(677),network(137));
+  assert.equal(data.bot.gas,'0');assert.equal(data.bot.info.raised,'0');
+  assert.equal(data.bot.info.settlement,settlement);
+  assert.equal(data.polygon.gas,'10');assert.equal(data.polygon.stage,'unconfigured');
+  const wrong=await overview(env,network(677,ethers.ZeroAddress),network(677));
+  assert.equal(wrong.bot.info,null);assert.equal(wrong.polygon,null);
+  const outage=await overview(env,async()=>{throw Error('timeout');},network(137));
+  assert.equal(outage.bot,null);assert.deepEqual(outage.polygon,data.polygon);
+});
+
+test('member and operator gas controls reference only their own page elements',async()=>{
+  for(const [doc,script] of [['membership/index.html','membership/gas.mjs'],['admin/index.html','admin/gas-admin.mjs']]){
+    const html=await file(doc),code=await file(script);
+    const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(match=>match[1]));
+    for(const [,id] of code.matchAll(/(?:get|button)\('(gas-[^']+)'/g))assert.ok(ids.has(id),script+' missing '+id);
+    if(doc.startsWith('membership/'))assert.doesNotMatch(code,/queueCursor|gas-orders|gas-queue|gas-admin/);
+  }
+});

@@ -1,0 +1,144 @@
+import {operator} from '../bot.mjs';
+import {walletSession,handoffKey} from '../ilo-access/wallet.mjs?v=admin';
+
+const el=id=>document.getElementById(id);
+const sessionKey='aegora.admin.session';
+const abbreviate=s=>s.slice(0,6)+'…'+s.slice(-4);
+let proof,session,network,locked=false,opened=false,loading=false;
+const wallet={address:null,chainId:null,provider:null};
+const home='/ilo-access/';
+async function lock(logout=false){
+  if(locked)return;
+  locked=true;
+  el('app').hidden=true;
+  wallet.address=wallet.chainId=wallet.provider=null;
+  try{sessionStorage.removeItem(sessionKey);sessionStorage.removeItem(handoffKey);}catch{}
+  if(logout)await AegoraAccess.logout().catch(()=>{});
+  location.replace(home+(network?'?chain='+network:''));
+}
+async function check(){
+  const status=await AegoraAccess.status();
+  if(locked || status?.address!==operator || status.chainId!==proof.chainId ||
+    status.expiry!==proof.issued+AegoraWalletSession.duration || await session.check()!==session.proof || locked)
+    throw Error('운영 지갑을 다시 인증하세요.');
+}
+async function resume(){
+  if(locked || !opened || document.hidden)return;
+  try{await check();if(!locked && !document.hidden)el('app').hidden=false;}
+  catch{void lock();}
+}
+function badge(id,text,state=''){
+  el(id).textContent=text;
+  el(id).dataset.state=state;
+}
+function rows(id,items,base){
+  const root=el(id);
+  root.replaceChildren();
+  for(const [label,address] of items){
+    if(!ethers.isAddress(address) || address===ethers.ZeroAddress)continue;
+    const row=document.createElement('div'),name=document.createElement('span');
+    const link=document.createElement('a'),copy=document.createElement('button');
+    row.className='address-row';name.textContent=label;
+    link.href=base+'/address/'+address;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=abbreviate(address)+' ↗';link.title=address;
+    copy.textContent='복사';copy.setAttribute('aria-label',label+' 주소 복사');
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(address);copy.textContent='완료';setTimeout(()=>{copy.textContent='복사';},1500);}
+      catch{link.textContent=address;copy.hidden=true;}
+    };
+    row.append(name,link,copy);root.append(row);
+  }
+}
+const amount=value=>value==null?'—':Number(value).toLocaleString('ko-KR',{maximumFractionDigits:6});
+function draw(data){
+  const {bot,polygon}=data;
+  for(const [id,chain] of Object.entries({bot,polygon})){
+    const gas=chain?.gas;
+    const visible=gas==null?'—':BigInt(gas)>0n && BigInt(gas)<1000000000000n?'<0.000001':amount(ethers.formatEther(gas));
+    el(id+'-gas').textContent=visible;
+    el(id+'-gas').title=gas==null?'':ethers.formatEther(gas);
+    el(id+'-block').textContent=chain?.block?'#'+amount(BigInt(chain.block)):'';
+  }
+  const ok=!!(bot?.memberVerified && bot.info);
+  badge('bot-badge',ok?'계약 확인 완료':'계약 확인 필요',ok?'ok':'');
+  const stages={ready:'가입 가능',root_setup:'추천인 서명 대기',unconfigured:'계약 연결 대기'};
+  badge('polygon-badge',stages[polygon?.stage]||'계약 확인 필요',polygon?.stage==='ready'?'ok':polygon?'wait':'');
+  el('raised').textContent=bot?.info?amount(ethers.formatUnits(bot.info.raised,6))+' USDT':'조회 불가';
+  rows('bot-addresses',[['회원 계약',bot?.registry],['ILO',bot?.sale],['gsAGR',bot?.gsAGR],['정산 계약',bot?.info?.settlement]],'https://scan.botchain.ai');
+  rows('pol-addresses',[['회원 계약',polygon?.registry]],'https://polygonscan.com');
+  el('pol-readonly').textContent=stages[polygon?.stage]||'현재 Polygon 회원 계약 상태를 확인하지 못했습니다.';
+  const partial=!ok || !polygon || bot?.gas==null || polygon?.gas==null;
+  el('asof').textContent=(partial?'일부 조회 지연 · ':'최근 조회 · ')+new Date().toLocaleTimeString('ko-KR',{hour12:false});
+}
+async function refresh(){
+  if(loading || locked)return;
+  loading=el('refresh').disabled=true;
+  try{
+    const r=await fetch('/api/admin/overview',{cache:'no-store',signal:AbortSignal.timeout(30000)});
+    if(r.status===403 || r.status===401)return void lock();
+    if(!r.ok)throw Error();
+    draw(await r.json());
+  }catch{
+    draw({bot:null,polygon:null});
+    el('asof').textContent='네트워크 조회 실패 · 다시 시도하세요.';
+  }finally{loading=el('refresh').disabled=false;}
+}
+function view(name){
+  const target=name==='polygon'?137n:677n;
+  const current=network===target;
+  for(const key of ['bot','polygon','fees'])el('view-'+key).hidden=key!==name;
+  document.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view===name)));
+  el('switch').hidden=current;
+  el('switch-text').textContent=(target===137n?'POL':'BOT')+'에서 관리하려면 해당 네트워크로 전환한 후 다시 인증하세요.';
+  el('reauth').href=home+'?chain='+target;
+  el('reauth').textContent=(target===137n?'POL':'BOT')+' 운영 지갑 인증';
+}
+async function start(){
+  const candidate=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
+  if(candidate?.address!==operator || !['137','677'].includes(candidate.chainId))return void lock();
+  network=BigInt(candidate.chainId);
+  const requested=new URL(location.href).searchParams.get('chain');
+  if(requested && String(network)!==requested) return void lock();
+  session=walletSession(()=>{if(opened)void lock(true);},network);
+  proof=await session.restore(candidate);
+  await check();
+  wallet.address=operator;wallet.chainId=network;
+  wallet.provider={request:async req=>{
+    if(locked)throw Error('운영 계정이 잠겼습니다.');
+    if(req.method==='eth_sendTransaction'){
+      try{await check();}catch{void lock();throw Error('운영 지갑을 다시 인증하세요.');}
+    }
+    return session.request(req);
+  }};
+  window.AegoraAccount=wallet;
+  const pol=network===137n;
+  el('active-network').textContent=pol?'POL':'BOT';
+  el('on-bot').hidden=pol;el('on-polygon').hidden=!pol;
+  el('owner').textContent=abbreviate(operator);el('address').textContent=operator;
+  el('bot-tools').hidden=el('gas-admin').hidden=pol;
+  el('pol-readonly').hidden=pol;
+  el('bot-launch').onclick=async event=>{
+    event.preventDefault();
+    try{
+      await check();
+      sessionStorage.setItem(handoffKey,JSON.stringify(proof));
+      location.assign('/ilo-launch/');
+    }catch{void lock();}
+  };
+  el('lock').onclick=()=>lock(true);
+  el('refresh').onclick=()=>{window.dispatchEvent(new Event('aegora:refresh'));void refresh();};
+  for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>view(btn.dataset.view);
+  view(pol?'polygon':'bot');
+  if(pol)await import('./polygon-setup.mjs');
+  else await import('./gas-admin.mjs');
+  await check();
+  opened=true;
+  window.addEventListener('aegora:account',refresh);
+  el('waiting').hidden=true;
+  el('app').hidden=document.hidden;
+  void refresh();
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)el('app').hidden=true;else void resume();});
+window.addEventListener('pageshow',e=>{if(e.persisted)void resume();});
+window.addEventListener('pagehide',()=>{el('app').hidden=true;});
+start().catch(()=>{el('app').hidden=true;el('reason').textContent='지갑과 인증 내역을 확인할 수 없습니다. 같은 운영 지갑으로 다시 연결하세요.';});

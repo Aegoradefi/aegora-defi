@@ -81,7 +81,7 @@ function reset(){
   void run(async(tag,kind)=>{
     info('등록 상태를 확인합니다.');
     if(await plan(tag,kind))info(saved()?'이전 배포 거래가 있습니다. 거래를 다시 보내지 말고 확정을 확인하세요.':
-      '배포한 적이 있다면 해당 거래 해시로 연결하세요. 처음 배포할 때만 예상 가스비를 확인하세요.');
+      '처음 배포할 때는 예상 가스비부터 확인하세요. USDC는 이동하지 않습니다.');
   });
 }
 id('prepare').onclick=()=>run(async(tag,kind)=>{
@@ -135,23 +135,24 @@ id('kind').onchange=reset;
 window.addEventListener('aegora:account',reset);
 reset();
 
-// This optional guide only reads the existing signup status. Every write still requires the correct wallet.
-if(window.location && new URL(window.location.href).searchParams.get('setup')==='1'){
+// Status reads never request signatures. The dashboard refresh button updates both networks.
+if(window.location){
   id('progress').hidden=false;
   let check=0;
   async function progress(){
     const tag=++check;
-    id('refresh').disabled=true;
     id('scan').hidden=true;
+    id('invite').hidden=true;
     id('step').textContent='계약 연결 상태를 확인하고 있습니다.';
     try{
       const res=await fetch('/api/referrals/resolve?chain=137',{cache:'no-store',signal:AbortSignal.timeout(15000)});
       const data=await res.json();
       if(tag!==check)return;
       if(res.status===409 && data.error==='polygon_unconfigured'){
-        id('step').textContent='1단계 · 운영 지갑 0x4697…0D0C를 연결하세요. 아래 Polygon 운영 설정에서 계약을 배포하고 연결합니다. 이미 배포했다면 기존 거래 해시를 사용하세요.';
+        id('step').textContent='1단계 · 회원 계약 연결 전입니다. 이미 배포했다면 기존 거래 해시로 연결하세요.';
       }else if(res.status===409 && data.error==='root_setup'){
-        id('step').textContent='2단계 · 계약이 연결됐습니다. 기본 추천인 지갑 0xfba4…22Cb로 전환하고 기본 추천인 1회 등록을 눌러 초대 서명만 진행하세요.';
+        id('invite').hidden=false;
+        id('step').textContent='2단계 · 가입 화면에서 기본 추천인 지갑 0xfba4…22Cb로 전환하고 기본 추천인 1회 등록을 선택하세요.';
       }else if(res.ok && data.chainId===137 && ethers.isAddress(data.registry) && data.registry!==ethers.ZeroAddress && ethers.isHexString(data.signature,true) && data.signature!=='0x'){
         id('step').textContent='회원 계약과 기본 추천인 등록이 완료됐습니다. Polygon에서 가입할 수 있습니다.';
         id('scan').href='https://polygonscan.com/address/'+data.registry;
@@ -159,10 +160,9 @@ if(window.location && new URL(window.location.href).searchParams.get('setup')===
       }else throw Error('unavailable');
     }catch{
       if(tag===check)id('step').textContent='연결 상태를 확인하지 못했습니다. 배포를 반복하지 말고 상태를 다시 확인하세요.';
-    }finally{if(tag===check)id('refresh').disabled=false;}
+    }
   }
-  id('refresh').onclick=progress;
   window.addEventListener('aegora:account',progress);
-  window.addEventListener('aegora:default-registered',progress);
+  window.addEventListener('aegora:refresh',progress);
   void progress();
 }

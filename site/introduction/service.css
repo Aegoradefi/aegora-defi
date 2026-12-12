@@ -110,3 +110,8 @@
 #pol-setup { margin-top:1.25rem; overflow-wrap:anywhere; }
 #pol-setup input:not([type="hidden"]) { width:100%; box-sizing:border-box; margin:.5rem 0; }
 #pol-setup .actions { display:flex; flex-wrap:wrap; gap:.75rem; margin:1rem 0; }
+
+.ops.admin-signin {max-width: 39rem; margin-inline:auto;}
+.admin-signin .actions>button {flex:1; min-height:48px;}
+.admin-signin .actions>button[aria-pressed="false"] {color:var(--blue-ink);background:white;border-color:var(--input-border);}
+.admin-signin #connect {width:100%;min-height:48px;}
