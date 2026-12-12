@@ -16,16 +16,28 @@ const translations = {
   "충분한 자금이 모이면 운용처와 회수 조건을 안건으로 공개하고 참여자가 투표하는 구조를 준비합니다. 안건이 통과돼도 해당 사업에 자금을 넣을지는 각자가 결정합니다.": ["Once enough funds are available, the plan is to put investment venues and exit terms to a participant vote. Each person chooses whether to commit funds to an approved project.", "资金达到要求后，计划公布资金用途和退出条件，由参与者投票。即使提案通过，是否实际投入仍由个人决定。", "十分な資金が集まった段階で、運用先と回収条件を議案として公表し、参加者が投票する仕組みを準備しています。可決後も資金を出すかは本人が選びます。", "Une fois les fonds suffisants, il est prévu de soumettre les placements et les conditions de sortie au vote. Chacun choisit ensuite de financer ou non un projet approuvé.", "Когда средств будет достаточно, направления вложений и условия выхода планируется выносить на голосование. После одобрения каждый сам решит, вкладываться ли в проект."],
   "호텔 건설에 참여한다면": ["A hotel construction proposal", "以酒店建设提案为例", "ホテル建設を例に", "Exemple d’un projet hôtelier", "Пример со строительством отеля"],
   "예를 들어 호텔 건설안을 검토할 때, 숙박 서비스나 회원권을 참여금액에 따라 제공하는 조건을 제안할 수 있습니다. 실제 참여를 받기 전에 제휴사, 이용 기간, 예약 제한과 공사 지연 시 처리 방식을 공개하는 구상입니다.": ["A hotel construction proposal could offer stays or membership benefits tied to the amount contributed. The plan is to disclose the partner, validity period, booking limits and arrangements for construction delays before accepting contributions.", "酒店建设提案可按参与金额设计住宿服务或会员权益。计划在接受出资前公布合作方、有效期、预订限制及工期延误的处理办法。", "ホテル建設案では参加額に応じた宿泊サービスや会員権を提案できます。募集前に提携先、利用期間、予約制限、工事遅延時の対応を公表する構想です。", "Un projet de construction hôtelière pourrait proposer des séjours ou une adhésion selon le montant engagé. Le partenaire, la durée de validité, les restrictions de réservation et le traitement des retards seraient publiés avant tout apport.", "В предложении о строительстве отеля можно предусмотреть проживание или клубное членство соразмерно взносу. До сбора средств планируется раскрыть партнёра, срок действия, ограничения бронирования и порядок действий при задержке стройки."],
-  "신규 자금은 Polygon에서만 받을 예정입니다. BOT는 향후 확장용으로 유지하며 BOT와 BNB에서는 신규 납입을 받지 않습니다.": ["New deposits are planned only on Polygon. BOT is reserved for future expansion. New deposits on BOT and BNB are closed.", "新入金将仅通过 Polygon 接收。BOT 保留用于未来扩展。BOT 和 BNB 均不接受新入金。", "新規入金は Polygon のみで受け付ける予定です。BOT は将来の拡張用として維持し、BOT と BNB での新規入金は受け付けません。", "Les nouveaux versements sont prévus uniquement sur Polygon. BOT est réservé à une future extension. Les versements sur BOT et BNB sont fermés.", "Новые взносы планируются только в сети Polygon. BOT оставлена для дальнейшего расширения. Взносы в сетях BOT и BNB закрыты."],
+  "현재는 Polygon 네이티브 USDC 기준으로 예상 수량만 계산할 수 있습니다. 금고 검증 전에는 송금하지 마세요.": [
+    "Currently you can only estimate amounts using native USDC on Polygon. Do not send funds before vault verification.",
+    "目前只能按 Polygon 原生 USDC 估算数量。金库验证完成前请勿转账。",
+    "現在は Polygon のネイティブ USDC に基づく試算のみ可能です。金庫の検証が終わるまで送金しないでください。",
+    "Pour le moment, seul le calcul des montants estimés en USDC natif sur Polygon est disponible. N’envoyez pas de fonds avant la vérification du coffre.",
+    "Сейчас доступен только расчёт на основе нативного USDC в сети Polygon. Не переводите средства до проверки хранилища."
+  ],
   "자금 배분과 사업 참여 조건 읽기": ["Read the allocation and project terms", "阅读资金分配和项目参与条件", "資金配分と事業参加条件を読む", "Lire les conditions de répartition et de participation", "Условия распределения средств и участия"],
-  "Polygon PoS · 네이티브 USDC · 준비 중": ["Polygon PoS · Native USDC · In preparation", "Polygon PoS · 原生 USDC · 准备中", "Polygon PoS · ネイティブ USDC · 準備中", "Polygon PoS · USDC natif · En préparation", "Polygon PoS · Нативный USDC · Подготовка"],
+  "신규 납입 준비 중": [
+    "Deposits are not open yet",
+    "新入金暂未开放",
+    "新規入金の準備中",
+    "Ouverture des versements en préparation",
+    "Приём взносов готовится к открытию"
+  ],
   "아고라 AI 앱 다운로드": ["Download Aegora AI app", "下载 Aegora AI 应用", "Aegora AIアプリをダウンロード", "Télécharger l’application Aegora AI", "Скачать приложение Aegora AI"],
-  "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
-    "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
-    "了解 Aegora 共同储蓄协议的参与方式与代币结构，并访问 ILO 和仪表板。",
-    "Aegoraの共同積立プロトコルへの参加方法とトークンの仕組みを確認し、ILOとダッシュボードをご利用ください。",
-    "Découvrez le protocole d’épargne collective Aegora, ses jetons, son ILO et son tableau de bord.",
-    "Узнайте, как устроен протокол совместных накоплений Aegora, его токены, ILO и панель управления."
+  "아고라의 POL·BNB·BOT 담보금 분산 예치 계획과 참여 방법, 토큰 구조를 확인하세요.": [
+    "Explore Aegora’s plan to distribute collateral across POL, BNB and BOT, how to participate and how the tokens work.",
+    "了解 Aegora 在 POL、BNB 和 BOT 三条链上分散存放抵押资金的计划、参与方式及代币结构。",
+    "Aegora が POL・BNB・BOT に担保資金を分散して預ける計画、参加方法、トークンの仕組みをご覧ください。",
+    "Découvrez le projet d’Aegora de répartir les garanties entre POL, BNB et BOT, les modalités de participation et le fonctionnement des jetons.",
+    "Узнайте, как Aegora планирует распределить обеспечение между сетями POL, BNB и BOT, как участвовать и как устроены токены."
   ],
   "Aegora · 함께 성장하는 프로토콜": [
     "Aegora · A protocol for growing together",
@@ -217,7 +229,13 @@ const translations = {
     "Подключите кошелёк для участия."
   ],
   "ILO 미리보기": ["ILO preview", "预览 ILO", "ILO プレビュー", "Aperçu ILO", "Просмотр ILO"],
-  "Polygon USDC 납입 준비 상태를 확인하세요.": ["Check the status of USDC deposits on Polygon.", "查看 Polygon USDC 入金准备情况。", "Polygon USDC 入金の準備状況を確認してください。", "Vérifiez la disponibilité des dépôts en USDC sur Polygon.", "Проверьте готовность приёма USDC в сети Polygon."],
+  "현재 납입 가능 여부를 확인하세요.": [
+    "Check whether deposits are open.",
+    "查看当前是否开放入金。",
+    "入金の受付状況を確認できます。",
+    "Vérifiez si les versements sont ouverts.",
+    "Проверьте, открыт ли приём взносов."
+  ],
   "AGR 배정 확인": [
     "Review AGR allocation",
     "查看 AGR 分配",
@@ -240,12 +258,12 @@ const translations = {
     "Vous décidez d’investir ou non et assumez les gains ou pertes qui en découlent. Vous pouvez perdre une partie ou la totalité de votre capital investi.",
     "Решение об инвестициях принимаете вы и сами несёте связанные с ним прибыли или убытки. Возможна частичная или полная потеря вложенных средств."
   ],
-  "아고라는 커뮤니티를 위한 공동 적립 프로토콜입니다. 초기 유동성 모집에 참여하거나, 담보를 맡기고 그에 대한 권리를 토큰으로 보유하도록 설계했습니다.": [
-    "Aegora is a collective savings protocol for communities. It is designed to let you participate in the initial liquidity offering or post collateral and hold the corresponding rights as tokens.",
-    "Aegora 是面向社区的共同储蓄协议，旨在让用户参与初始流动性募集，或存入抵押品并以代币形式持有相应权利。",
-    "Aegoraはコミュニティ向けの共同積立プロトコルです。初期流動性募集に参加するか、担保を預けて対応する権利をトークンとして保有する設計です。",
-    "Aegora est un protocole d’épargne collective pour les communautés. Il permet, par sa conception, de participer à l’offre initiale de liquidité ou de déposer une garantie et de détenir les droits correspondants sous forme de jetons.",
-    "Aegora — протокол совместных накоплений для сообществ. По его модели можно принять участие в первичном привлечении ликвидности или внести залог и получить связанные с ним права в виде токенов."
+  "아고라는 커뮤니티를 위한 공동 적립 프로토콜입니다. 담보금을 안전하게 보관하기 위해 POL·BNB·BOT 세 체인의 금고에 나누어 예치할 계획입니다.": [
+    "Aegora is a community savings protocol. To help safeguard collateral, Aegora plans to distribute it across vaults on three networks, POL, BNB and BOT.",
+    "Aegora 是面向社区的共同储蓄协议。为妥善保管抵押资金，Aegora 计划将其分散存入 POL、BNB 和 BOT 三条链上的金库。",
+    "Aegora はコミュニティのための共同積立プロトコルです。担保資金を安全に保管するため、POL・BNB・BOT の3つのチェーンの金庫に分けて預ける計画です。",
+    "Aegora est un protocole d’épargne collective. Pour mieux protéger les garanties, Aegora prévoit de les répartir dans des coffres sur les trois réseaux POL, BNB et BOT.",
+    "Aegora — протокол совместных накоплений. Для защиты залоговых средств Aegora планирует распределить их между хранилищами в трёх сетях — POL, BNB и BOT."
   ],
   "초기 유동성 모집": [
     "Initial liquidity offering",
@@ -261,20 +279,26 @@ const translations = {
     "Voir les conditions de participation",
     "Условия участия"
   ],
-  "담보 금고": [
-    "Collateral vault",
-    "抵押金库",
-    "担保金庫",
-    "Coffre de garantie",
-    "Хранилище залога"
+  "담보금 분산 예치": [
+    "Distributing collateral",
+    "抵押资金分散存放",
+    "担保資金の分散保管",
+    "Répartition des garanties",
+    "Распределение обеспечения"
   ],
-  "금고 주소와 출금 권한을 검증한 뒤 납입을 열 예정입니다. 지금은 USDC를 보내지 마세요.": ["Deposits will open after we verify the vault address and withdrawal permissions. Do not send USDC yet.", "金库地址和提款权限验证后才会开放入金。现在请勿发送 USDC。", "保管庫のアドレスと出金権限の検証後に入金を開始する予定です。まだ USDC を送金しないでください。", "Les dépôts ouvriront après vérification de l’adresse du coffre et des droits de retrait. N’envoyez pas encore d’USDC.", "Приём средств откроется после проверки адреса хранилища и прав на вывод. Пока не отправляйте USDC."],
-  "토큰 구조 보기": [
-    "Explore the token model",
-    "查看代币结构",
-    "トークンの仕組みを見る",
-    "Voir le modèle des jetons",
-    "Модель токенов"
+  "한 체인에서 출금이 지연될 때 담보금 전체가 묶일 위험을 줄이는 것이 목표입니다. 체인별 금고 주소와 인출 권한, 실제 출금 가능액을 확인할 계획입니다.": [
+    "The aim is to limit how much collateral a withdrawal delay on one chain could affect. We plan to verify each vault’s address, withdrawal permissions and available balance.",
+    "分散存放旨在降低单条链提现延迟影响全部抵押资金的风险。我们计划逐链核实金库地址、提现权限和实际可提取金额。",
+    "一つのチェーンで出金が遅れた際に、担保資金全体に影響が及ぶリスクを抑えることが目的です。各チェーンの金庫のアドレス、出金権限、実際に引き出せる金額を確認する予定です。",
+    "L’objectif est de limiter le risque qu’un retard de retrait sur un réseau bloque toutes les garanties. Nous prévoyons de vérifier l’adresse de chaque coffre, les droits de retrait et le montant disponible.",
+    "Цель — снизить риск блокировки всего обеспечения при задержке вывода в одной сети. Для каждого хранилища планируется проверять адрес, права на вывод и доступную сумму."
+  ],
+  "백서에서 예치 계획 보기": [
+    "Read the custody plan",
+    "查看白皮书中的保管计划",
+    "ホワイトペーパーで保管計画を確認",
+    "Lire le plan de conservation",
+    "План хранения в белой книге"
   ],
   "투자풀 운용과 담보": [
     "Investment pool and collateral",
@@ -389,12 +413,12 @@ const translations = {
     "Livre blanc technique d’Aegora",
     "Техническая белая книга Aegora"
   ],
-  "ILO 정산, 신규 운용금 배분, 수당과 투자 위험을 확인하세요.": [
-    "Review ILO settlement, allocation of new funds, compensation and investment risks.",
-    "查看 ILO 结算、新增运营资金的分配、报酬和投资风险。",
-    "ILOの精算、新規運用資金の配分、報酬と投資リスクを確認できます。",
-    "Consultez le règlement de l’ILO, l’affectation des nouveaux fonds, les rémunérations et les risques d’investissement.",
-    "Сведения о расчётах ILO, распределении новых средств, вознаграждениях и инвестиционных рисках."
+  "담보금 분산 예치 계획과 ILO 정산, 자금 배분, 수당 및 투자 위험을 확인하세요.": [
+    "Review the collateral custody plan, ILO settlement, fund allocation, rewards and investment risks.",
+    "查看抵押资金分散存放计划、ILO 结算、资金分配、奖励及投资风险。",
+    "担保資金の分散保管計画、ILO 精算、資金配分、報酬、投資リスクを確認できます。",
+    "Découvrez la répartition prévue des garanties, le règlement de l’ILO, l’affectation des fonds, les rémunérations et les risques.",
+    "Изучите план распределения обеспечения, расчёты по ILO, распределение средств, вознаграждения и инвестиционные риски."
   ],
   "2026.12 · 한국어 · 웹 문서": [
     "2026.12 · Korean · Web document",
@@ -504,7 +528,8 @@ for (const link of document.querySelectorAll('[data-app-link], .home-brand-locku
     // Older signed invitations predate chain selection and belong to BOT.
     const id = target.searchParams.get('chain') || '677';
     const network = id==='56' ? 'BNB' : id==='677' ? 'BOT' : 'Polygon';
-    link.textContent = translate('Polygon 지갑 연결').replace('Polygon', network);
+    const directed = incoming.has('chain') || incoming.has('ref') || incoming.has('recommId');
+    link.textContent = directed ? translate('Polygon 지갑 연결').replace('Polygon', network) : translate('지갑 연결');
   }
   link.href = target.href;
 }

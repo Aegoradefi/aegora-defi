@@ -92,9 +92,9 @@ test('the language switch preserves referral and selected payment asset',async()
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
 
-test('home wallet button names the network used for direct and legacy invitations',async()=>{
+test('home uses a neutral wallet label and names the network on directed links',async()=>{
   const source=await file('introduction/home.js');
-  for(const [search,route,label] of [['','137','Polygon'],['?ref=old&sig=proof',null,'BOT'],
+  for(const [search,route,label] of [['','137',''],['?ref=old&sig=proof',null,'BOT'],
       ['?recommId=old',null,'BOT'],['?ref=new&chain=137','137','Polygon'],['?chain=677','677','BOT'],['?chain=56','56','BNB']]){
     const button={href:'https://example.org/membership/?chain=137',matches:()=>true};
     const element={setAttribute(){},addEventListener(){}};
@@ -102,7 +102,7 @@ test('home wallet button names the network used for direct and legacy invitation
     vm.runInNewContext(source,{URL,URLSearchParams,document,location:{search}});
     const url=new URL(button.href);
     assert.equal(url.searchParams.get('chain'),route);
-    assert.equal(button.textContent,label+' 지갑 연결');
+    assert.equal(button.textContent,label ? label+' 지갑 연결' : '지갑 연결');
     for(const [key,value] of new URLSearchParams(search))assert.equal(url.searchParams.get(key),value);
   }
 });
@@ -126,10 +126,29 @@ test('old clients see no purchase targets, while claims use the original BOT con
   }
 });
 
-test('site entry and published terms consistently describe Polygon preview only', async()=>{
+test('custody plans are distinct from current deposit availability', async()=>{
   const home=await file('index.html'),terms=await file('whitepapers/terms/index.html');
-  assert.doesNotMatch(home+terms,/asset=bot-usdt|사전 납입 시작일|현재 ILO 납입은 BOT/);
-  assert.match(home,/신규 자금은 Polygon에서만/);
-  assert.match(terms,/신규 납입은 Polygon PoS의 네이티브 USDC로만/);
+  const deck=await readFile(new URL('../docs/introduction-deck.ko.html',import.meta.url),'utf8');
+  assert.doesNotMatch(home+terms+deck,/asset=bot-usdt|사전 납입 시작일|현재 ILO 납입은 BOT|신규 자금은 Polygon|BOT는 향후 확장용/);
+  for(const page of [home,terms,deck]) assert.match(page,/POL·BNB·BOT[^<]*예치[^<]*계획/);
+  assert.match(home,/href="\/whitepapers\/terms\/#collateral-plan"/);
+  assert.match(terms,/id="collateral-plan"/);
+  assert.match(terms,/현재 이 사이트에서는 신규 납입을 받지 않습니다/);
   assert.match(terms,/기존 BOT 계약은 체인에 남아/);
+  assert.match(home,/네이티브 USDC 기준으로 예상 수량만/);
+});
+
+test('the homepage custody explanation and its whitepaper link are translated in every language',async()=>{
+  const html=await file('index.html'),source=await file('introduction/home.js');
+  const translations=vm.runInNewContext(source.slice(0,source.indexOf('const localeOptions'))+'\ntranslations');
+  const sections=html.match(/<section class="protocol wrap"[^]*?<\/section>/)[0];
+  const messages=[...sections.matchAll(/>([^<>]*[가-힣][^<>]*)</g)].map(m=>m[1].trim());
+  for(const message of messages){
+    const values=translations[message];
+    assert.equal(values?.length,5,message);
+    for(const value of values){
+      assert.ok(value.trim().length>0 && !/[가-힣]/.test(value),value);
+      if(message.includes('POL·BNB·BOT'))assert.match(value,/POL.*BNB.*BOT/);
+    }
+  }
 });
