@@ -10,7 +10,7 @@ const stage = await mkdtemp(join(root, '.beta-build-'));
 try {
   const sources = {
     public: [...sharedDashboardFiles,'mark.svg','aegora-hex.png','theme.css','chains.js','evm/ethers.umd.min.js','evm/wallet-session.js'],
-    'closed-beta': ['bot.mjs','ilo-access/index.html','ilo-access/wallet.mjs','ilo-access/login.mjs','account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','operator/rwa-launch.json','usdr.mjs','sale.mjs','polygon-order.mjs','ilo.mjs','ilo-config.json']
+    'closed-beta': ['bot.mjs','ilo-access/index.html','ilo-access/wallet.mjs','ilo-access/login.mjs','account.css','access.js','language.css','language.js','beta.css','wallet.svg','tokenpocket.js','operator/rwa-launch.json','usdr.mjs','sale.mjs','ilo.mjs','ilo-config.json']
   };
   for (const [folder, files] of Object.entries(sources)) {
     for (const name of files) {
@@ -37,18 +37,13 @@ try {
       throw Error('Invalid USDR vault and AGR pair for '+asset);
     }
   }
-  if (Object.keys(config).length !== 3 || !config['bnb-usdt'] || Object.keys(config['bnb-usdt']).some(key=>key!=='intake')) throw Error('Unsupported ILO payment asset');
-  if (config['pol-usdc'].sale !== null || config['pol-usdc'].gsAGR !== null) {
-    throw Error('Polygon is a source-network route. The ILO contract must settle on BOT.');
-  }
-  checkPolygonTargets(config['pol-usdc']);
-  const intake=config['pol-usdc'].intake;
-  if (intake != null && (!valid(config['bot-usdt'].sale) || ![intake.source,intake.gateway,intake.settlement].every(valid)))
-    throw Error('Incomplete Polygon intake deployment');
-  const bnb=config['bnb-usdt'].intake;
-  if (bnb != null && (!valid(config['bot-usdt'].sale) || ![bnb.source,bnb.gateway,bnb.settlement].every(valid) ||
-      (intake && (bnb.gateway.toLowerCase()===intake.gateway.toLowerCase() || bnb.settlement.toLowerCase()!==intake.settlement.toLowerCase()))))
-    throw Error('Invalid BNB USDT intake deployment');
+  const polygon=config['pol-usdc'],bnb=config['bnb-usdt'];
+  if (Object.keys(config).length!==3 || !bnb || bnb.constructor!==Object || Object.keys(bnb).length)
+    throw Error('Unsupported ILO payment asset');
+  if (polygon.sale!==null || polygon.gsAGR!==null ||
+      Object.keys(polygon).some(key=>!['sale','gsAGR','vault','agr'].includes(key)))
+    throw Error('Polygon ILO deposits are disabled');
+  checkPolygonTargets(polygon);
   await buildLocales(stage);
   // The protocol introduction owns /. The Worker routes localized landing URLs.
   for (const path of siteFiles) {

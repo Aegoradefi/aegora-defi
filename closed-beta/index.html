@@ -8,7 +8,7 @@
   <title>1차 ILO 모집 · Aegora</title>
   <link rel="icon" type="image/png" href="/aegora-hex.png?v=2">
   <link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/beta.css?v=v34-nav">
-  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js?v=pol-join"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css?v=pol-join"><script defer src="/tokenpocket.js?v=pol-join"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/polygon-order.mjs"></script><script type="module" src="/ilo.mjs"></script>
+  <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/evm/wallet-session.js?v=pol-join"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css?v=pol-join"><script defer src="/tokenpocket.js?v=pol-join"></script><script type="module" src="/usdr.mjs"></script><script type="module" src="/ilo.mjs"></script>
   <link rel="stylesheet" href="/invitation/invite.css"><script defer src="/invitation/invite.js"></script>
 <link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=v34-nav"></head>
 <body>
@@ -25,7 +25,7 @@
   </div>
   <div id="asset-panel" role="tabpanel" aria-labelledby="pol-usdc" tabindex="0">
   <div class="heading"><h2 id="network-name">Polygon PoS · USDC</h2><span id="phase" class="badge" aria-live="polite">계약 확인 중</span></div>
-  <p id="bnb-note" hidden>BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.</p>
+  <p id="bnb-note" hidden>BNB Smart Chain의 USDT 납입은 준비 중입니다. 아래 수량은 예상치입니다.</p>
   <div id="pol-asset-note">
     <p>네이티브 USDC를 사용하며 가스비는 POL로 결제합니다.</p>
     <p data-polygon-wallet hidden>네이티브 USDC 잔액 · <strong data-polygon-usdc>—</strong> USDC</p>
@@ -41,13 +41,6 @@
       <div><dt>일반 참여</dt><dd><output id="source-regular-agr">—</output> AGR</dd></div>
     </dl>
     <p id="source-error" hidden>참여 금액을 확인하세요.</p>
-    <div id="polygon-order" hidden>
-      <label>예약 주문 파일 <input id="polygon-package" type="file" accept=".json,application/json"></label>
-      <pre id="polygon-details"></pre>
-      <button type="button" id="polygon-submit" disabled>주문 확인</button>
-      <p id="polygon-status" role="status"></p>
-      <a id="polygon-tx" target="_blank" rel="noopener noreferrer" hidden>거래 확인</a>
-    </div>
   </div>
   <div class="ilo-dates">
     <p><strong>정식 오픈</strong> · <time id="ilo-official" datetime="2026-12-14">2026-12-14</time></p>

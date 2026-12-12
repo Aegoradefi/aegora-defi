@@ -143,7 +143,7 @@ const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
-const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|polygon-order\.mjs|usdr\.mjs)$/;
+const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
 function memberDocument(html,session,url){
   const labels={

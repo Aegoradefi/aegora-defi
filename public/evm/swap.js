@@ -18,10 +18,10 @@ globalThis.AegoraSwap = function ({provider, contracts, signers, report, deploy,
     const factory = await deploy('ZuniswapV2Factory',[]);
     const router = await deploy('ZuniswapV2Router',[factory.target],{ZuniswapV2Library:library.target});
     const minter = treasury.connect(signers.manager);
-    await send('유동성 공급자에게 AGR 발행',minter.mint(admin,units(10000,9),gas));
-    await send('풀 공급용 testUSDC 승인',stable.approve(router.target,units(20000,6),gas));
-    await send('풀 공급용 AGR 승인',AGR.approve(router.target,units(10000,9),gas));
-    await send('testUSDC·AGR 풀 생성 및 유동성 공급',router.addLiquidity(stable.target,AGR.target,
+    await send('테스트 풀 초기 AGR 발행',minter.mint(admin,units(10000,9),gas));
+    await send('테스트 풀의 testUSDC 승인',stable.approve(router.target,units(20000,6),gas));
+    await send('테스트 풀의 AGR 승인',AGR.approve(router.target,units(10000,9),gas));
+    await send('testUSDC·AGR 테스트 풀 초기화',router.addLiquidity(stable.target,AGR.target,
       units(20000,6),units(10000,9),units(20000,6),units(10000,9),admin,gas));
     const pairAddress = await factory.pairs(stable.target,AGR.target);
     if (pairAddress===ethers.ZeroAddress || await provider.getCode(pairAddress)==='0x') throw Error('생성된 풀의 바이트코드를 확인할 수 없습니다.');

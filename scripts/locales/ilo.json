@@ -131,19 +131,11 @@
     "120 USDT 입금 시 108 USDR와 함께 ILO는 20 AGR, 일반 참여는 10 AGR를 받습니다. 출금준비금 배정액은 32.4 USDT입니다.": "缴纳 120 USDT 可获 108 USDR，另获 ILO 的 20 AGR 或常规参与的 10 AGR。提现准备金分配额为 32.4 USDT。",
     "일반 참여": "常规参与",
     "참여 금액을 확인하세요.": "请检查金额。",
-    "예약 주문 파일": "已预留的订单文件",
-    "주문 확인": "核对订单",
-    "Polygon 입금": "Polygon 入金",
-    "입금이 확인됐습니다.": "已确认入金。",
-    "BOT 수령 지갑": "BOT 收款地址",
-    "입금 기한": "入金截止时间",
-    "예약 주문을 다시 확인하세요.": "请重新核对预留订单。",
     "참여 가액": "参与计价",
     "정식 오픈": "正式开放",
     "사전 납입 시작일": "提前认购起始日",
     "사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.": "提前认购期间会实际支付 USDT。确认合约已连接后，认购按钮才会启用。",
-    "BNB 입금": "BNB 链入金",
-    "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "使用 BNB Smart Chain 上的 USDT 认购，以已预留的 BOT USDT 结算后发放至 BOT 钱包。"
+    "BNB Smart Chain의 USDT 납입은 준비 중입니다. 아래 수량은 예상치입니다.": "BNB Smart Chain 上的 USDT 充值尚未开放。以下数量为估算值。"
   },
   "ja": {
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "ウォレットのアカウントとネットワークを確認し、再接続してください。",
@@ -277,19 +269,11 @@
     "120 USDT 입금 시 108 USDR와 함께 ILO는 20 AGR, 일반 참여는 10 AGR를 받습니다. 출금준비금 배정액은 32.4 USDT입니다.": "120 USDTの入金で108 USDRと、ILOでは20 AGR、一般参加では10 AGRを受け取ります。出金準備金への配分は32.4 USDTです。",
     "일반 참여": "一般参加",
     "참여 금액을 확인하세요.": "金額をご確認ください。",
-    "예약 주문 파일": "予約済み注文ファイル",
-    "주문 확인": "注文確認",
-    "Polygon 입금": "Polygon 入金",
-    "입금이 확인됐습니다.": "入金を確認しました。",
-    "BOT 수령 지갑": "BOT受取アドレス",
-    "입금 기한": "入金期限",
-    "예약 주문을 다시 확인하세요.": "予約注文を再確認してください。",
     "참여 가액": "参加評価額",
     "정식 오픈": "正式オープン",
     "사전 납입 시작일": "事前払込開始日",
     "사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.": "事前受付期間にも実際に USDT を払い込みます。コントラクトの接続が確認されると参加ボタンが有効になります。",
-    "BNB 입금": "BNBチェーンで入金",
-    "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "BNB Smart ChainのUSDTで参加します。確保済みのBOT USDTで精算後、BOTウォレットに発行されます。"
+    "BNB Smart Chain의 USDT 납입은 준비 중입니다. 아래 수량은 예상치입니다.": "BNB Smart Chain の USDT 入金は準備中です。以下の数量は見込みです。"
   },
   "fr": {
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "Vérifiez le compte et le réseau du portefeuille, puis reconnectez-vous.",
@@ -423,19 +407,11 @@
     "120 USDT 입금 시 108 USDR와 함께 ILO는 20 AGR, 일반 참여는 10 AGR를 받습니다. 출금준비금 배정액은 32.4 USDT입니다.": "Un versement de 120 USDT émet 108 USDR et 20 AGR en ILO ou 10 AGR en participation ordinaire. La réserve de retrait reçoit 32,4 USDT.",
     "일반 참여": "Participation ordinaire",
     "참여 금액을 확인하세요.": "Vérifiez le montant.",
-    "예약 주문 파일": "Fichier de réservation",
-    "주문 확인": "Vérifier la réservation",
-    "Polygon 입금": "Dépôt Polygon",
-    "입금이 확인됐습니다.": "Dépôt confirmé.",
-    "BOT 수령 지갑": "Adresse de réception BOT",
-    "입금 기한": "Échéance du dépôt",
-    "예약 주문을 다시 확인하세요.": "Vérifiez de nouveau la réservation.",
     "참여 가액": "Valeur de souscription",
     "정식 오픈": "Ouverture officielle",
     "사전 납입 시작일": "Début des versements anticipés",
     "사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.": "Les versements anticipés engagent des USDT réels. Le bouton de souscription devient actif après vérification de la connexion au contrat.",
-    "BNB 입금": "Dépôt sur BNB Chain",
-    "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "Souscrivez en USDT sur BNB Smart Chain. Les jetons sont versés sur le portefeuille BOT après règlement avec les USDT réservés sur BOT."
+    "BNB Smart Chain의 USDT 납입은 준비 중입니다. 아래 수량은 예상치입니다.": "Les dépôts en USDT sur BNB Smart Chain sont en préparation. Les montants ci-dessous sont des estimations."
   },
   "ru": {
     "지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.": "Проверьте аккаунт и сеть в кошельке и подключитесь снова.",
@@ -569,18 +545,10 @@
     "120 USDT 입금 시 108 USDR와 함께 ILO는 20 AGR, 일반 참여는 10 AGR를 받습니다. 출금준비금 배정액은 32.4 USDT입니다.": "За 120 USDT вы получаете 108 USDR и 20 AGR в ILO или 10 AGR при обычном участии. В резерв для вывода выделяется 32,4 USDT.",
     "일반 참여": "Обычное участие",
     "참여 금액을 확인하세요.": "Проверьте сумму.",
-    "예약 주문 파일": "Файл зарезервированного заказа",
-    "주문 확인": "Проверить заказ",
-    "Polygon 입금": "Взнос Polygon",
-    "입금이 확인됐습니다.": "Взнос подтверждён.",
-    "BOT 수령 지갑": "Адрес получения в BOT",
-    "입금 기한": "Срок внесения",
-    "예약 주문을 다시 확인하세요.": "Проверьте зарезервированный заказ.",
     "참여 가액": "Расчётная стоимость",
     "정식 오픈": "Официальное открытие",
     "사전 납입 시작일": "Начало предварительного приёма взносов",
     "사전 접수 기간에도 실제 USDT를 납입합니다. 계약 연결이 확인되면 참여 버튼이 활성화됩니다.": "В период предварительного приёма вносятся реальные USDT. Кнопка участия становится доступной после проверки подключения контракта.",
-    "BNB 입금": "Внести в сети BNB",
-    "BNB Smart Chain의 USDT로 참여합니다. 예약된 BOT USDT로 정산한 뒤 BOT 지갑에 지급합니다.": "Взнос вносится в USDT в сети BNB Smart Chain. Токены поступят в кошелёк BOT после расчёта зарезервированными USDT в BOT."
+    "BNB Smart Chain의 USDT 납입은 준비 중입니다. 아래 수량은 예상치입니다.": "Приём USDT в сети BNB Smart Chain готовится к запуску. Ниже показаны расчётные суммы."
   }
 }

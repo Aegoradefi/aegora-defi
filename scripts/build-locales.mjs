@@ -2,7 +2,7 @@ import {readFile, writeFile, mkdir} from 'node:fs/promises';
 import {join, dirname} from 'node:path';
 
 const languages = {ko:['ko','한국어'], zh:['zh-Hans','简体中文'], ja:['ja','日本語'], fr:['fr','Français'], ru:['ru','Русский']};
-const scripts = ['tokenpocket.js','evm/wallet-session.js','ilo.mjs','usdr.mjs','sale.mjs','polygon-order.mjs'];
+const scripts = ['tokenpocket.js','evm/wallet-session.js','ilo.mjs','usdr.mjs','sale.mjs'];
 function translator(messages) {
   const keys = Object.keys(messages).sort((a,b) => b.length-a.length);
   const pattern = new RegExp(keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'gu');
@@ -42,7 +42,7 @@ export async function buildLocales(stage) {
       .replaceAll('href="/dashboard/#','href="/dashboard/?lang='+code+'#');
     if (code!=='ko' && /[가-힣]/u.test(html)) throw Error('Missing '+code+' translation in ILO HTML');
     for (const name of scripts) html = html.replace('src="/'+name,'src="/l/'+code+'/'+name);
-    html = html.replace('src="/l/'+code+'/ilo.mjs"','src="/l/'+code+'/ilo.mjs?v=pol-join"');
+    html = html.replace('src="/l/'+code+'/ilo.mjs"','src="/l/'+code+'/ilo.mjs?v=direct-entry"');
     html = html.replace('</head>','<script src="/access.js?v=pol-join"></script><link rel="stylesheet" href="/language.css"><script src="/language.js"></script></head>')
       .replace('</div></header>',select+'</div></header>');
     for (const dest of ['index.html','ilo/index.html']) {

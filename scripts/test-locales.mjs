@@ -11,6 +11,9 @@ for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
+    assert.doesNotMatch(html,/<input[^>]*type="file"/i);
+    assert.match(html,/<p id="bnb-note" hidden>[^<]+<\/p>/);
+    assert.match(html,/<p id="pol-preview" class="note">[^<]+<\/p>/);
     assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
     assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
@@ -50,6 +53,9 @@ for(const [lang,tag] of Object.entries(languages)){
     vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
+    assert.equal(element('source-note').hidden,false);
+    const phase=element('phase').textContent;
+    assert.ok(phase);
     assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);
     const sourceAmount=element('source-amount');
     sourceAmount.value='120';sourceAmount.input();
@@ -67,7 +73,11 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('exit-reserve').textContent,new Intl.NumberFormat(tag).format(32.4));
     assert.equal(element('immediate-issue').hidden,false);
     assert.equal(element('vesting').hidden,true);
+    assert.equal(element('source-note').hidden,true);
     tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
+    assert.equal(element('phase').textContent,phase);
+    assert.equal(element('pol-asset-note').hidden,true);
+    assert.equal(element('action').disabled,true);
     sourceAmount.value='120';sourceAmount.input();
     assert.equal(element('source-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
     assert.equal(element('stable-form').hidden,true);
@@ -100,5 +110,18 @@ test('home wallet button names the network used for direct and legacy invitation
     assert.equal(url.searchParams.get('chain'),route);
     assert.equal(button.textContent,label+' 지갑 연결');
     for(const [key,value] of new URLSearchParams(search))assert.equal(url.searchParams.get(key),value);
+  }
+});
+
+test('only the BOT tab has a purchase contract and the other tabs cannot load extra transaction modules',async()=>{
+  const config=JSON.parse(await file('ilo-config.json'));
+  assert.ok(ethers.isAddress(config['bot-usdt'].sale));
+  assert.deepEqual(config['bnb-usdt'],{});
+  assert.deepEqual(Object.keys(config['pol-usdc']).sort(),['agr','gsAGR','sale','vault']);
+  assert.equal(config['pol-usdc'].sale,null);
+  for(const language of Object.keys(languages)){
+    const html=await file(language+'/ilo/index.html');
+    const modules=[...html.matchAll(/<script type="module" src="([^"?]+)/g)].map(m=>m[1]);
+    assert.deepEqual(modules,['/l/'+language+'/usdr.mjs','/l/'+language+'/ilo.mjs']);
   }
 });

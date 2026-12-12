@@ -2,7 +2,7 @@
 
 ## December BOT offering
 
-The new offering runs on BOT mainnet (677). Record subscriptions, reserve referral payments, allocate AGR and process claims there. The predeployment Polygon intake accepts only native USDC through reserved orders. Its gateway funds each order in BOT USDT. The BNB Smart Chain (56) path accepts the 18-decimal Binance-Peg USDT and settles reserved six-decimal USDT on BOT. External routes require separate verified contract pairs and provider funding.
+The offering runs on BOT mainnet (677). Subscriptions, referral payments, AGR allocation and claims are recorded there.
 
 The BOT ILO issues net USDR and AGR together as soon as its bound settlement contract receives the exact BOT USDT payment into sale escrow. A 120 USDT subscription mints 108 USDR and 20 AGR to the buyer. USDR equals gross payment less the 10% referral budget rounded down to six decimals. The ILO grants twice the regular AGR quantity for the gross payment (1 AGR per 6 USDT during the ILO, 1 AGR per 12 USDT in the regular sale). Round once to nine decimals. The regular sale charges 12 BOT USDT per AGR. At 240 USDT the ILO issues 216 USDR and 40 AGR. The regular sale delivers 216 USDR and 20 AGR. At 240 BOT USDT the direct referrer accrues 12 BOT USDT. With ten registered ancestors the combined commission is 24 BOT USDT. The regular sale credits the same referral tiers and settles its 10% / 63% / 27% allocation in each purchase.
 
@@ -22,7 +22,7 @@ On each subscription, walk the immutable referral chain from the buyer’s paren
 
 At closing or at the hard cap, anyone can finalize the gross receipts once. The sale retains 10% for referral claims, rounds down in six-decimal token units, and sends 70% of the remainder to the operating wallet. The balance goes to the exit-reserve wallet. For 1,000 USDT the split is 100 / 630 / 270. Tier credits use the amount of each purchase. An unearned tier remains in the sale's referral budget. There is no withdrawal method for that surplus. No AMM liquidity is created. Run `npm run preview:settlement -- 1000 80` from `contracts` to reconcile receipts and earned credits.
 
-The designated BOT signer opens `/ilo-launch/` in the wallet browser. Review the two receiving addresses before signing the BotSettlement deployment. Both addresses are immutable. The launcher then creates the sale and receipt contracts, and the deployer binds the sale. The existing AGR issuance treasury is a separate role. The sale opens to members once bound and in its scheduled window. Sponsor inventory is unnecessary. The settlement address is the USDT approval spender for both ILO and regular BOT purchases.
+The designated BOT signer opens `/ilo-launch/` in the wallet browser. Review the two receiving addresses before signing the BotSettlement deployment. Both addresses are immutable. The launcher then creates the sale and receipt contracts, and the deployer binds the sale. The existing AGR issuance treasury is a separate role. The sale opens to members once bound and in its scheduled window. The settlement address is the USDT approval spender for both ILO and regular BOT purchases.
 
 After the binding is finalized, run `node contracts/operator/verify-bot-ilo.cjs <settlement-deployment-tx> <launch-deployment-tx>`. The read-only command prints the configuration with the verified BOT sale and receipt addresses.
 
@@ -42,8 +42,8 @@ Generate artifacts from the contracts directory with `node operator/compile.cjs 
 
 ## Polygon and BNB participation
 
-120 native USDC has a gross participation value of 120 USD. A configured pair of contracts and a certified, funded reservation are required before a participant can deposit.
+Polygon native USDC and BNB Smart Chain USDT deposits are not open. Their amount previews do not submit transactions. The [Polygon starting vault](usdr/POLYGON-USDC-INTAKE.md) is independent of the membership registry.
 
 ## Regular sale
 
-Registered members buy on BOT using `buyRegular`. Every 120 BOT USDT issues 108 USDR and 10 AGR. Each order through the sale uses a sequential identifier. Direct and funded BOT-side orders verify the same incoming USDT and apply the same issuance and three-way split. Regular purchases require a finalized ILO and the scheduled close.
+Registered members buy on BOT using `buyRegular`. Every 120 BOT USDT issues 108 USDR and 10 AGR. Each order through the sale uses a sequential identifier. The sale checks the USDT received before issuance and allocation. Regular purchases require a finalized ILO and the scheduled close.

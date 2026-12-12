@@ -9,10 +9,7 @@
     "sale": null,
     "gsAGR": null,
     "vault": null,
-    "agr": null,
-    "intake": null
+    "agr": null
   },
-  "bnb-usdt": {
-    "intake": null
-  }
+  "bnb-usdt": {}
 }

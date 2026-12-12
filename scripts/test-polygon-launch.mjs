@@ -92,11 +92,11 @@ test('mobile approval is explicit, the plan is pinned and the same transaction r
   assert.equal(reload.sent.length,0);assert.equal(reload.storage.size,0);
 });
 
-test('Polygon native USDC cannot be configured as its own vault, AGR or the BOT order escrow',async()=>{
+test('Polygon native USDC cannot be configured as the vault or the AGR token',async()=>{
   const {checkVault}=await import('../contracts/operator/polygon-check.mjs');
   const {usdc}=await import('./polygon-config.mjs');
   assert.equal((await checkVault({vault:null,agr:null},assert.fail)).status,'unconfigured');
-  for(const opts of [{vault:usdc},{agr:usdc.toLowerCase()},{intake:{source:usdc}},
-    {vault:operator,agr:operator.toLowerCase()},{vault:operator,intake:{source:operator}}])
+  for(const opts of [{vault:usdc},{agr:usdc.toLowerCase()},{vault:ethers.ZeroAddress},
+    {vault:operator,agr:operator.toLowerCase()},{vault:operator,agr:'invalid'}])
     await assert.rejects(checkVault(opts,assert.fail),/distinct/);
 });

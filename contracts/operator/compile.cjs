@@ -4,11 +4,9 @@ const solc = require('solc');
 const root=path.resolve(__dirname,'../..');
 const entries={'BotSettlement':'contracts/settlement/BotSettlement.sol','ClosedBetaLaunch':'contracts/ClosedBetaLaunch.sol'};
 const usdrEntries = {OperatingCashSettlement:'contracts/settlement/OperatingCashSettlement.sol',OperatingTerms:'contracts/usdr/OperatingTerms.sol',USDRVault:'contracts/usdr/USDRVault.sol',USDREpochTerms:'contracts/usdr/USDREpochTerms.sol'};
-function compile(polygon = false, usdr = false, intake = false) {
-  const selected = intake ? {
-    PolygonSourceEscrow:'contracts/settlement/PolygonParticipation.sol', BotPolygonGateway:'contracts/settlement/PolygonParticipation.sol',
-    BnbUsdtSourceEscrow:'contracts/settlement/PolygonParticipation.sol', BotBnbUsdtGateway:'contracts/settlement/PolygonParticipation.sol'
-  } : usdr ? usdrEntries : polygon ? {
+function compile(polygon = false, usdr = false) {
+  if (arguments.length>2) throw Error('Unexpected compiler option');
+  const selected = usdr ? usdrEntries : polygon ? {
     PolygonInventorySettlement:'contracts/settlement/PolygonInventorySettlement.sol',
     PolygonILOLaunch:'contracts/ClosedBetaLaunch.sol'
   } : entries;
@@ -32,8 +30,10 @@ function compileEntries(selected) {
   }));
 }
 if (require.main === module) {
+  const flags=process.argv.slice(2);
+  if (flags.length && (flags.length!==1 || !['--polygon-membership','--usdr','--polygon'].includes(flags[0])))
+    throw Error('Unexpected compiler option');
   if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
-  else if ((process.argv.includes('--polygon-intake') || process.argv.includes('--source-intake'))) process.stdout.write(JSON.stringify(compile(false,false,true))+'\n');
   else if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
   else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
