@@ -166,7 +166,7 @@ test('a POL gas transport error uses a read-only fallback, but cancellation or w
 });
 
 const iloSource=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/m,'');
-async function iloScreen({overrides={},planError,estimate,fastTimeout=false}={}){
+async function iloScreen({overrides={},planError,estimate,register,fastTimeout=false}={}){
   const dom=new Map(),sent=[],storage=new Map();
   const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false});return dom.get(k);};
   const at=n=>el('ilo137-'+n);
@@ -191,7 +191,7 @@ async function iloScreen({overrides={},planError,estimate,fastTimeout=false}={})
     const plan={...release.checkout,kind,operator,chainId:137};
     if(action==='status')return Response.json({current:null});
     if(action==='estimate')return estimate ? estimate(plan) : Response.json({...plan,gas:'0x123',price:'0x11',balance:'0x10000'});
-    if(action==='register')return Response.json({...record,kind,codeHash:release.checkout.runtimeHash});
+    if(action==='register')return register ? register() : Response.json({...record,kind,codeHash:release.checkout.runtimeHash});
     assert.equal(action,'plan');
     const problem=planError?.();
     if(problem)return problem;
@@ -273,6 +273,30 @@ test('POL admin blocks wallet rejections, reverts, malformed estimates, insuffic
     assert.equal(page.at('send').disabled,true);
     assert.equal(page.sent.length,0);
   }
+});
+
+test('a lost POL submission or registration response never triggers an automatic retry',async()=>{
+  const interrupted=await iloScreen({overrides:{eth_sendTransaction:network}});
+  await interrupted.at('prepare').onclick();
+  interrupted.at('consent').checked=true;
+  await interrupted.at('send').onclick();
+  assert.match(interrupted.at('status').textContent,/거래 해시/);
+  assert.equal(interrupted.requests.filter(r=>r.method==='eth_sendTransaction').length,1);
+  assert.equal(interrupted.at('send').disabled,true);
+  assert.deepEqual(interrupted.actions,['status','plan','plan']);
+
+  const saved=await iloScreen({register:()=>new Response(null,{status:503})});
+  await saved.at('prepare').onclick();
+  saved.at('consent').checked=true;
+  await saved.at('send').onclick();
+  await saved.at('confirm').onclick();
+  assert.deepEqual(saved.actions,['status','plan','plan','register']);
+  assert.equal(saved.sent.length,1);
+  assert.equal(saved.at('receipt').value,record.txHash);
+  assert.match(saved.at('status').textContent,/같은 거래 해시/);
+  assert.equal(saved.at('confirm').disabled,false);
+  assert.equal(saved.at('prepare').disabled,true);
+  assert.equal(saved.at('send').disabled,true);
 });
 
 test('Polygon operator signing checks the exact fee contract first and never auto-submits',async()=>{
