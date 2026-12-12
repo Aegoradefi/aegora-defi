@@ -1,3 +1,4 @@
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -263,13 +264,13 @@ test('membership can reauthenticate a restored wallet after the server session c
       context.document.getElementById=element;
       element('gas-networks').querySelectorAll=()=>[];
       let reply;
-      Object.assign(context,{AbortSignal,refreshGas:async()=>null,setGasInvite(){},
+      Object.assign(context,{readMembershipStatus,AbortSignal,refreshGas:async()=>null,setGasInvite(){},
         fetch:async path=>{
           assert.equal(path,'/api/referrals/status');
           return new Promise(resolve=>{reply=resolve;});
         }
       });
-      vm.runInContext(member.replace(/^import [^;]+;/,''),context);
+      vm.runInContext(member.replace(/^import [^;]+;/gm,''),context);
       const oldReply=reply;
       if(failure==='old response'){
         context.window.dispatchEvent(new Event('aegora:account'));

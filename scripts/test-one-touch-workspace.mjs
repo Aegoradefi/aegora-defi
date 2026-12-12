@@ -165,3 +165,46 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   assert.deepEqual(jumps,['/dashboard/#one-touch']);
   assert.equal(elements['ref-fields'].hidden,true);
 });
+
+test('one-touch retries only one unavailable status read for the same wallet',async()=>{
+  const wallet={address:owner,chainId:137n};
+  const calls=[];
+  const result=await participationStatus(wallet,137,(path,options)=>{
+    calls.push({path,options});
+    return calls.length===1?Response.json({error:'verification_unavailable'},{status:503}):Response.json(status);
+  });
+  assert.deepEqual(result,status);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].options.signal,calls[1].options.signal);
+  for(const {path,options} of calls){
+    assert.equal(path,'/api/referrals/status');
+    assert.equal(options.body,'{}');
+    assert.equal(options.cache,'no-store');
+  }
+});
+
+test('one-touch never retries a refusal, unrelated outage or a changed wallet',async()=>{
+  for(const [code,error,change] of [[401,'verification_unavailable'],[409,'verification_unavailable'],
+    [503,'other'],[503,'verification_unavailable',{address:polygon.root}],[503,'verification_unavailable',{chainId:677n}]]){
+    let count=0;
+    const wallet={address:owner,chainId:137n};
+    await assert.rejects(participationStatus(wallet,137,()=>{
+      count++;
+      Object.assign(wallet,change);
+      return Response.json({error},{status:code});
+    }),code===401||change?/signin/:/unavailable/);
+    assert.equal(count,1);
+  }
+});
+
+test('a network change during the retry delay cancels the second status lookup',async()=>{
+  const wallet={address:owner,chainId:137n};
+  let count=0;
+  const pending=participationStatus(wallet,137,()=>{
+    count++;
+    setImmediate(()=>{wallet.chainId=677n;});
+    return Response.json({error:'verification_unavailable'},{status:503});
+  });
+  await assert.rejects(pending,/signin/);
+  assert.equal(count,1);
+});
