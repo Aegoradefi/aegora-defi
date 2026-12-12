@@ -18,13 +18,7 @@ import {OfferingPrices, ISettlementSale} from "./OfferingPrices.sol";
 import {BotDepositOrder} from "./BotDepositOrder.sol";
 
 interface IRegularReceiptAllocation {
-    function recordFundedILO(address buyer, bytes32 orderId, uint256 paid) external;
     function allocateRegularPayment(address buyer, uint256 paid) external;
-}
-
-interface IFundingGateway {
-    function sourceChainId() external view returns (uint256);
-    function settlement() external view returns (address);
 }
 
 /// @notice Canonical AGR issuance funded by BOT USDT. A source-chain event carries no mint rights.
@@ -42,10 +36,6 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     address public immutable operatingWallet;
     address public immutable exitReserveWallet;
 
-    address public polygonGateway;
-    address public bnbGateway;
-    event BnbGatewayBound(address indexed gateway);
-    event PolygonGatewayBound(address indexed gateway);
     mapping(address => mapping(bytes32 => bool)) public directDeposits;
     mapping(address => mapping(bytes32 => BotDepositOrder)) public bnbOrders;
 
@@ -85,30 +75,6 @@ contract BotSettlement is IBotSettlement, OfferingPrices, ReentrancyGuard {
     function bindSale(ISettlementSale offering) external {
         if (msg.sender != inventorySponsor) revert InvalidOffering();
         _bindSale(offering, address(USDT), address(agr));
-    }
-
-    function bindPolygonGateway(IFundingGateway gateway) external {
-        if (msg.sender != inventorySponsor || polygonGateway != address(0) || gateway.sourceChainId() != 137 || gateway.settlement() != address(this))
-            revert InvalidConfiguration();
-        polygonGateway = address(gateway);
-        emit PolygonGatewayBound(address(gateway));
-    }
-
-    function bindBnbGateway(IFundingGateway gateway) external {
-        if (msg.sender != inventorySponsor || bnbGateway != address(0) || gateway.sourceChainId() != 56 || gateway.settlement() != address(this))
-            revert InvalidConfiguration();
-        bnbGateway = address(gateway);
-        emit BnbGatewayBound(address(gateway));
-    }
-
-    function settleSourceOrder(address buyer, bytes32 orderId, uint256 gross, bool ilo) external nonReentrant {
-        if ((msg.sender != polygonGateway && msg.sender != bnbGateway) || address(sale) == address(0)) revert InvalidOffering();
-        uint256 previous = USDT.balanceOf(address(sale));
-        USDT.safeTransferFrom(msg.sender,address(sale),gross);
-        _issueReceived(buyer,orderId,gross,previous,ilo);
-        IRegularReceiptAllocation registry = IRegularReceiptAllocation(address(sale));
-        if (ilo) registry.recordFundedILO(buyer,orderId,gross);
-        else registry.allocateRegularPayment(buyer,gross);
     }
 
     /// @notice The bound sale submits an order after validating the buyer, window and limits.

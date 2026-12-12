@@ -44,7 +44,7 @@ test('first confirmed launch wins and repeat registration is idempotent',async()
 
 const js=(await readFile(new URL('../dist/membership/polygon-setup.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/,'');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false}={}){
+function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false,progress}={}){
   const nodes=new Map(),sent=[],events=new EventTarget();
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:id==='pol-kind'?'membership':''});return nodes.get(id);};
   let current=null;
@@ -55,8 +55,10 @@ function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=
     }
     return {eth_chainId:'0x89',eth_accounts:[operator],eth_estimateGas:'0x200000',eth_gasPrice:'0x30000',eth_getBalance:'0x10000000000000'}[method];
   }};
+  if(progress)events.location={href:origin+'/membership/?chain=137&setup=1'};
   events.AegoraAccount={provider,address:user,chainId:chain};
   const fetch=async(path,{body})=>{
+    if(path==='/api/referrals/resolve?chain=137')return progress();
     const input=JSON.parse(body);
     if(path==='/api/polygon/plan')return Response.json(current?{current}:{...release.membership,kind:'membership',
       chainId:137,operator,rootReferrer,...tamper?{bytecode:'0x6000'}:{}});
@@ -65,7 +67,7 @@ function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=
     current=record;
     return Response.json(record);
   };
-  vm.runInNewContext(js,{window:events,document:{getElementById:node},fetch,ethers,operator,AbortSignal,Event,
+  vm.runInNewContext(js,{URL,window:events,document:{getElementById:node},fetch,ethers,operator,AbortSignal,Event,
     localStorage:{setItem:(key,value)=>storage.set(key,value),getItem:key=>storage.get(key),removeItem:key=>storage.delete(key)}});
   return {sent,events,id:key=>node('pol-'+key),storage};
 }
@@ -87,8 +89,9 @@ test('mobile approval is explicit, the plan is pinned and the same transaction r
   const reload=screen({storage:t.storage});await tick();
   assert.equal(reload.id('prepare').disabled,true);
   assert.equal(reload.id('receipt').value,record.txHash);
+  assert.equal(reload.id('tx').href,'https://polygonscan.com/tx/'+record.txHash);
   await reload.id('register').onclick();await tick();
-  assert.equal(reload.id('contract').textContent,record.address);
+  assert.equal(reload.id('contract').textContent,'Polygon PoS · '+record.address);
   assert.equal(reload.sent.length,0);assert.equal(reload.storage.size,0);
 });
 
@@ -99,4 +102,22 @@ test('Polygon native USDC cannot be configured as the vault or the AGR token',as
   for(const opts of [{vault:usdc},{agr:usdc.toLowerCase()},{vault:ethers.ZeroAddress},
     {vault:operator,agr:operator.toLowerCase()},{vault:operator,agr:'invalid'}])
     await assert.rejects(checkVault(opts,assert.fail),/distinct/);
+});
+
+test('read-only setup guide tracks both approvals and never sends a transaction',async()=>{
+  let result={error:'polygon_unconfigured'},status=409;
+  const page=screen({user:rootReferrer,progress:()=>Response.json(result,{status})});
+  await tick();
+  assert.equal(page.id('setup').hidden,true);
+  assert.match(page.id('step').textContent,/1단계/);
+  result={error:'root_setup'};await page.id('refresh').onclick();
+  assert.match(page.id('step').textContent,/2단계/);
+  result={chainId:137,registry:record.address,signature:'0x1234'};status=200;
+  page.events.dispatchEvent(new Event('aegora:default-registered'));await tick();
+  assert.equal(page.id('scan').href,'https://polygonscan.com/address/'+record.address);
+  assert.match(page.id('step').textContent,/등록이 완료/);
+  result.chainId=677;await page.id('refresh').onclick();
+  assert.equal(page.id('scan').hidden,true);
+  assert.match(page.id('step').textContent,/반복하지/);
+  assert.equal(page.sent.length,0);
 });

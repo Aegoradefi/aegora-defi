@@ -7,13 +7,26 @@ export const saleABI=['function gsAGR() view returns(address)','function settlem
   'function sponsor() view returns(address)','function endsAt() view returns(uint64)','function settleBy() view returns(uint64)',
   'function poolBps() view returns(uint256)','function totalRaised() view returns(uint256)','function HARD_CAP() view returns(uint256)','function SOFT_CAP() view returns(uint256)',
   'function rewardBudget() view returns(uint256)','function fundRewards()','function finalized() view returns(bool)','function finalize()'];
+// Recovery only. Pin the previous release by its complete creation code (without constructor arguments).
+// New transactions always use the current artifact, never a recovered bytecode prefix.
+const previousInit = new Map([
+  [2, {length:54010,hash:'0x849fbe574eeaa17300760f6da46e258aabe5125ff7371e09e32198571d4fdff2'}],
+  [1, {length:89582,hash:'0x2a869a3c3344bda77d79bc38934e43da8e4bae8e424403f2932b7d44c356a215'}]
+]);
+function matchesInit(data,artifact,count) {
+  if (!ethers.isHexString(data,true) || !previousInit.has(count)) return false;
+  const init=data.slice(0,-64*count);
+  if (init.toLowerCase()===artifact.bytecode.toLowerCase()) return true;
+  const prior=previousInit.get(count);
+  const constructor=artifact.abi.find(item=>item.type==='constructor');
+  return constructor?.inputs.length===count && init.length===prior.length && ethers.keccak256(init)===prior.hash;
+}
 export async function deployed(provider,hash,artifact,argumentCount,expectedSender=operator) {
   if (!ethers.isHexString(hash,32)) throw Error('배포 거래 해시를 확인해 주세요.');
   const [tx,r]=await Promise.all([provider.getTransaction(hash),provider.getTransactionReceipt(hash)]);
   if (!r) throw Error('배포 거래의 블록 확인을 기다리고 있습니다.');
   if (!tx || tx.chainId!==chainId || tx.to!==null || tx.from!==expectedSender ||
-      tx.data.length!==artifact.bytecode.length+64*argumentCount ||
-      !tx.data.toLowerCase().startsWith(artifact.bytecode.toLowerCase()))
+      !matchesInit(tx.data,artifact,argumentCount))
     throw Error('현재 ILO 버전과 운영 지갑의 배포 거래인지 확인해 주세요.');
   if(r.status!==1)throw Object.assign(Error('이 배포 거래는 실패했습니다.'),{failedReceipt:true});
   if(!r.contractAddress || await provider.getCode(r.contractAddress)==='0x')throw Error('배포된 계약 코드를 찾을 수 없습니다.');

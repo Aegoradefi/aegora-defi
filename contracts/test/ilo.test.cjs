@@ -50,6 +50,17 @@ async function localInvites(rpc,provider,admin,registry) {
   };
 }
 
+test('only direct subscription entry points ship in the new release', () => {
+  const settlement=new ethers.Interface(production.BotSettlement.abi);
+  const sale=new ethers.Interface(contracts.ReferralILO.abi);
+  for(const name of ['bindPolygonGateway','bindBnbGateway','polygonGateway','bnbGateway','settleSourceOrder'])
+    assert.equal(settlement.hasFunction(name),false);
+  assert.equal(sale.hasFunction('recordFundedILO'),false);
+  assert.ok(sale.hasFunction('subscribe') && settlement.hasFunction('issueSubscription'));
+  const bundle=fs.readFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'));
+  assert.ok(fs.readFileSync(path.join(root,'closed-beta/operator/operator.mjs'),'utf8').includes(ethers.sha256(bundle)));
+});
+
 test('BOT subscriptions, ten referral tiers, actual-receipts settlement and claims', async t => {
   const rpc = ganache.provider({chain:{chainId:677,hardfork:'shanghai',time:new Date('2026-11-26T00:00:00Z')},
     miner:{timestampIncrement:0}, wallet:{deterministic:true,totalAccounts:16,unlockedAccounts:['0x5dC9cd28dBe17DC11e3DcEB0623C22b551b102b4']}, logging:{quiet:true}});
@@ -88,6 +99,10 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   const launch=await deploy('ClosedBetaLaunch',gate.target);
   const receipt=new ethers.Contract(await launch.gsAGR(),contracts.ILOGsAGR.abi,admin);
   const ilo=new ethers.Contract(await launch.sale(),contracts.ReferralILO.abi,admin);
+  for(const [target,sig] of [[gate.target,'bindPolygonGateway(address)'],[gate.target,'bindBnbGateway(address)'],
+      [gate.target,'settleSourceOrder(address,bytes32,uint256,bool)'],[ilo.target,'recordFundedILO(address,bytes32,uint256)']]){
+    await assert.rejects(provider.call({from:admin.address,to:target,data:ethers.id(sig).slice(0,10)+'0'.repeat(256)}));
+  }
   const nft=new ethers.Contract(await launch.nft(),contracts.SenatorNFT.abi,admin);
   assert.equal(await nft.hasRole(await nft.MINTER_ROLE(),ilo.target),true);
   assert.equal(await receipt.issuer(),ilo.target);
