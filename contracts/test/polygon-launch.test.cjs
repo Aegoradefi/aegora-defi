@@ -6,7 +6,7 @@ const release=require('../operator/polygon-release.json');
 
 test('the Polygon init code is reproducible and pinned on the signing screen',()=>{
   assert.deepEqual(release,require('../operator/polygon-release.cjs').release());
-  const ui=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../site/membership/polygon-setup.mjs'),'utf8');
+  const ui=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../site/admin/polygon-setup.mjs'),'utf8');
   for(const data of Object.values(release))assert.ok(ui.includes(data.hash));
 });
 
