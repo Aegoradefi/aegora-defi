@@ -583,3 +583,17 @@ test('membership and all member routes refresh the same TokenPocket build',async
     assert.ok(html.includes('/l/ko/tokenpocket.js?v='+stamp+'"'),area);
   }
 });
+
+test('one-touch mobile handoff keeps exactly the current referral and its own signature',async()=>{
+  const {referral}=await import('../site/one-touch/flow.mjs');
+  for(const signature of [undefined,'0x1234']){
+    const m=fixture({mobile:true,injected:false});
+    const origin='https://aegora-defi.com',ref=ethers.Wallet.createRandom().address;
+    m.location.href=origin+'/one-touch/?recommId='+first+'&chain=677&sig=0xdead';
+    await m.account.switchNetwork(677n,ref,signature);
+    const target=new URL(JSON.parse(new URL(m.location.href).searchParams.get('params')).url);
+    assert.equal(target.searchParams.has('recommId'),false);
+    assert.deepEqual(target.searchParams.getAll('ref'),[ref]);
+    assert.deepEqual(referral(ethers,target.href,origin,677),{ref,chainId:677,signature:signature??null});
+  }
+});

@@ -156,7 +156,7 @@ window.AegoraAccount = (() => {
     paint();
     if (!dialog.open) dialog.showModal();
   }
-  async function connect(targetChain,oneTouchRef) {
+  async function connect(targetChain,oneTouchRef,inviteSignature) {
     if (requesting || restoring || (switching && targetChain==null)) return;
     if (account) { details('토큰포켓에서 선택한 계정입니다.'); readBalance(); return; }
     window.dispatchEvent(new Event('eip6963:requestProvider'));
@@ -167,7 +167,13 @@ window.AegoraAccount = (() => {
         details('앱이 열리면 연결 버튼을 눌러 주세요. 앱이 열리지 않으면 토큰포켓의 DApp 브라우저에서 이 사이트를 여세요.',true);
         const route = new URL(location.href);
         if (oneTouchRef && targetChain != null && route.pathname.startsWith('/one-touch/')){
-          route.searchParams.set('ref',oneTouchRef);route.searchParams.set('chain',String(targetChain));
+          // Carry only the invitation currently displayed, including when
+          // it replaced a legacy recommId link in the same browser tab.
+          route.searchParams.delete('recommId');
+          route.searchParams.delete('sig');
+          route.searchParams.set('ref',oneTouchRef);
+          route.searchParams.set('chain',String(targetChain));
+          if(inviteSignature)route.searchParams.set('sig',inviteSignature);
         }
         if (targetChain != null && /^\/membership(?:\/index\.html|\/)?$/.test(route.pathname)) {
           route.searchParams.set('chain', String(targetChain));
@@ -296,7 +302,7 @@ window.AegoraAccount = (() => {
       void readBalance();
     } finally {resuming=false;}
   }
-  async function switchNetwork(id,oneTouchRef) {
+  async function switchNetwork(id,oneTouchRef,inviteSignature) {
     const target = [AegoraChains.bot,AegoraChains.bnb,AegoraChains.polygon].find(chain => chain?.id === id);
     if (!target || requesting || restoring) throw Error('참여 네트워크를 확인해 주세요.');
     if(switching)return;
@@ -305,7 +311,7 @@ window.AegoraAccount = (() => {
     try {
       window.dispatchEvent(new Event('eip6963:requestProvider'));
       const wallet=detect() || selected;
-      if(!wallet?.request){await connect(id,oneTouchRef);return;}
+      if(!wallet?.request){await connect(id,oneTouchRef,inviteSignature);return;}
       if(selected && wallet!==selected)bind(wallet);
       const chainId=ethers.toQuantity(id);
       const request=(method,params)=>AegoraWalletSession.wait(wallet.request({method,params}),30000);
@@ -326,7 +332,7 @@ window.AegoraAccount = (() => {
         if(delay===1200)throw Error('참여 네트워크를 확인해 주세요.');
       }
       if(account && (network!==id || (oneTouchRef && session?.proof?.oneTouchRef!==oneTouchRef)))session.invalidate();
-      if(!account)await connect(id,oneTouchRef);
+      if(!account)await connect(id,oneTouchRef,inviteSignature);
     } finally { switching=false;paint(); }
   }
   async function signReferral(registry){

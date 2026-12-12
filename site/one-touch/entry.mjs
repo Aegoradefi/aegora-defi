@@ -209,7 +209,7 @@ $('signup').onsubmit=async ev=>{
     if(invite.chainId!==677)throw Error('polygon');
     if(!window.AegoraGasFees)throw Error('unavailable');
     status('TokenPocket에서 추천인과 연결 지갑을 확인하고 서명하세요.');
-    await wallet.switchNetwork(677n,invite.ref);
+    await wallet.switchNetwork(677n,invite.ref,invite.signature);
     if(!wallet.address || wallet.chainId!==677n)throw Error('signin');
     current={...invite,owner:wallet.address};
     await run(current,'review');
