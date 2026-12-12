@@ -39,7 +39,7 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   class Contract {constructor(address){return ({[vault]:vaultContract,[token]:stable,[agr]:{target:agr,balanceOf:()=>1_000_000_000n},
     [addr(5)]:{termsAt:()=>({variableBps:15n,price:12000000n})}})[address];}}
   const wallet={address:addr(1),provider:{},chainId:677n};
-  const window={AegoraAccount:wallet,addEventListener(){}};
+  const window={AegoraGasFees:{consent:()=>true,track(){}},AegoraAccount:wallet,addEventListener(){}};
   const chains={bot:{id:677n,name:'BOT',assets:[{symbol:'USDT',address:token}],explorer:'https://example.com'},
     polygon:{id:137n,assets:[{symbol:'USDC',address:addr(6)}]}};
   vm.runInNewContext(source,{document:{getElementById:element},window,AegoraChains:chains,AegoraRevenueWallet:config.AegoraRevenueWallet,setInterval(){},

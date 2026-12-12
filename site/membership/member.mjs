@@ -1,4 +1,4 @@
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=separate-admin';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=paired-1';
 const el=id=>document.getElementById(id);
 const api=async(path,data)=>{
   const tag=version;
@@ -33,6 +33,18 @@ const requestedChain=params.get('chain') || (local && dest.searchParams.get('cha
 const chainByAsset=new Map([['pol-usdc',137n],['bot-usdt',677n],['bnb-usdt',56n]]);
 const linkedChain=[...networkNames.keys()].find(id=>String(id)===requestedChain);
 let chosen=linkedChain ?? chainByAsset.get(requestedAsset) ?? (refs.length ? 677n : 137n);
+const bnbTarget=params.get('target')==='137'?137:677;
+const destination=id=>id===56n?bnbTarget:id===137n?137:677;
+for(const [id,name] of [[677,'target-bot'],[137,'target-pol']]){
+  el(name).disabled=id===bnbTarget;
+  el(name).onclick=()=>{
+    if(busy || switching || id===bnbTarget)return;
+    const url=new URL(location.href);
+    url.searchParams.set('chain','56');
+    url.searchParams.set('target',String(id));
+    location.assign(url.href);
+  };
+}
 const direct=id=>id===677n || id===137n;
 const joinABI=new ethers.Interface(['function join(address,bytes)']);
 let version=0, busy=false, switching=false, state, invite, inviteKind;
@@ -68,8 +80,9 @@ function controls(){
     choice.setAttribute('aria-pressed',String(active));
     choice.disabled=(active && !!account?.address) || switching || busy;
   }
+  el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
-  el('join').textContent=hash?'가입 거래 상태 확인':name?name+'로 가입':'가입';
+  el('join').textContent=hash?'가입 거래 상태 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
 }
 async function refresh(){
@@ -81,7 +94,8 @@ async function refresh(){
   controls();
   const id=account?.chainId;
   if(networkNames.has(id))chosen=id;
-  const gasState=refreshGas();
+  const target=destination(id);
+  const gasState=refreshGas(target);
   if(!account?.address){el('notice').textContent=networkNames.get(chosen)+' 지갑을 연결하고 서명해 주세요.';return;}
   el('notice').textContent='가입 상태와 추천인을 확인하고 있습니다.';
   try{
@@ -101,34 +115,34 @@ async function refresh(){
       el('notice').textContent='Polygon 가입 계약 연결을 준비하고 있습니다. 지금은 BOT에서 가입할 수 있습니다.';
       return;
     }
-    const gasOrder=id===137n?null:await gasState;
+    const gasOrder=await gasState;
     if(tag!==version)return;
     const invalid=refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) ||
       sigs.length>1 || (sigs.length && (!refs.length || !ethers.isHexString(sigs[0]) || sigs[0]==='0x'));
     if(invalid)throw Error('추천 링크 형식이 잘못되었습니다.');
-    const funded=gasOrder?.stage==='funded' && account.chainId===677n;
+    const funded=gasOrder?.stage==='funded' && account.chainId===BigInt(target);
     const ref=funded?gasOrder.referrer:refs.length?ethers.getAddress(refs[0]):data.root;
     const kind=funded?gasOrder.invitation:refs.length?'issued':'default';
     el('parent').textContent=ref;
     el('enrollment').hidden=false;
-    const target=id===137n?137:677;
+    const unit=networkNames.get(BigInt(target));
     el('join-terms').textContent=direct(id) ?
-      networkNames.get(id)+'에서 가입 거래에 서명합니다. 가입 후 추천인은 고정됩니다.' :
-      'BNB로 가스비를 결제하고 같은 주소로 BOT에서 가입합니다.';
+      unit+'에서 가입 후 추천인이 고정됩니다. '+(funded?'가스비 대행 수수료는 이미 포함되어 있습니다.':'실제 가스비의 50%를 수익금 지갑에 별도 납부합니다. 이체 가스비는 별도입니다.') :
+      'BNB로 가스비를 결제하고 같은 주소로 '+unit+'에서 가입합니다.';
     const resolved=await api('resolve?chain='+target+(kind==='issued'?'&ref='+encodeURIComponent(ref):''));
     if(tag!==version)return;
-    if(resolved.chainId!==target || resolved.registry!==data.registry || resolved.ref!==ref)
+    if(resolved.chainId!==target || !ethers.isAddress(resolved.registry) || (direct(id) && resolved.registry!==data.registry) || resolved.ref!==ref || (funded && gasOrder.targetRegistry && gasOrder.targetRegistry!==resolved.registry))
       throw Error('가입 네트워크와 추천 계약을 다시 확인해 주세요.');
     if(!funded && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
     invite=resolved;
     inviteKind=kind;
-    if(id!==137n)setGasInvite({ref:resolved.ref,kind});
+    setGasInvite({ref:resolved.ref,kind});
     const name=networkNames.get(account.chainId);
     const notice=el('notice');
     if(!name)notice.textContent='위에서 가입 네트워크를 선택해 주세요.';
     else if(ref===account.address)notice.textContent='본인 지갑은 추천인으로 등록할 수 없습니다.';
     else if(id===56n)notice.textContent='BNB 가입비 견적을 확인해 주세요.';
-    else if(funded)notice.textContent='BOT 가스비 지급을 확인했습니다. 결제 때 지정한 추천인으로 가입해 주세요.';
+    else if(funded)notice.textContent=unit+' 가스비 지급을 확인했습니다. 결제 때 지정한 추천인으로 가입해 주세요.';
     else notice.textContent=refs.length?'링크의 추천인을 확인해 주세요.':'기본 추천인을 적용했습니다.';
     const hash=pendingHash(data.address,id);
     if(hash)joinStatus('제출한 가입 거래 · '+hash);
@@ -191,14 +205,17 @@ el('join').onclick=()=>run(async()=>{
   joinStatus(name+' 가입 가스비와 지갑 잔액을 확인하고 있습니다.');
   const {gas,gasPrice,balance}=await api('join-cost',{ref,kind:inviteKind,chainId:Number(id),registry});
   if(tag!==version || account.address!==who || account.chainId!==id)return;
-  const shortfall=BigInt(gas)*BigInt(gasPrice)-BigInt(balance);
+  const gasCost=BigInt(gas)*BigInt(gasPrice);
+  const shortfall=gasCost-BigInt(balance);
   if(shortfall>0n)throw Error('현재 예상 가스비 기준으로 '+ethers.formatEther(shortfall)+' '+name+'가 더 필요합니다.');
-  joinStatus('TokenPocket에서 '+name+' 가입 거래를 확인하고 승인해 주세요.');
+  if(!window.AegoraGasFees)throw Error('수수료 화면을 불러오지 못했습니다. 새로고침해 주세요.');
+  joinStatus('예상 가입 가스비 '+ethers.formatEther(gasCost)+' '+name+' · 지갑에서 가입 거래를 확인해 주세요.');
   hash=await account.provider.request({method:'eth_sendTransaction',params:[{
     from:who,to:registry,data:joinABI.encodeFunctionData('join',[ref,signature]),chainId:ethers.toQuantity(id),gas,gasPrice
   }]});
   if(!ethers.isHexString(hash,32))throw Error('지갑의 '+name+' 거래내역에서 가입 거래가 제출됐는지 확인해 주세요.');
   saveHash(who,id,hash);
+  window.AegoraGasFees.track(hash,who,id);
   if(tag!==version)return;
   joinStatus('가입 거래를 제출했습니다. 확정을 기다리고 있습니다. '+hash);
   for(let i=0;i<15 && tag===version;i++){

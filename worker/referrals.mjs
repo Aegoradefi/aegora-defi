@@ -30,7 +30,7 @@ function entry(env,address,network,kind='invite',signature){
   }).then(r=>{if(!r.ok)throw Error('store');return r.json();});
 }
 
-// Gas sponsorship orders always refer to the BOT registry.
+// The original BOT registry remains the default for legacy orders.
 export async function enrollmentInvite(env,ref,kind,network=bot) {
   if (!ethers.isAddress(ref) || !['default','issued'].includes(kind)) return null;
   const who=ethers.getAddress(ref);

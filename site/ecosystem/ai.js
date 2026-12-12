@@ -108,9 +108,11 @@ window.AegoraAI = (() => {
          turn!==generation || !signed() || saved('tx'))throw Error();
       const token=new ethers.Interface(['function transfer(address,uint256) returns(bool)']);
       const data=token.encodeFunctionData('transfer',[payment.revenueVault,BigInt(payment.units)]);
+      if(!window.AegoraGasFees.consent())return;
       const hash=await provider.request({method:'eth_sendTransaction',params:[{from:address,to:payment.agr,
         chainId:ethers.toQuantity(677),data,value:'0x0'}]});
       if(!ethers.isHexString(hash,32))throw Error();
+      window.AegoraGasFees.track(hash,address,677);
       try {localStorage.setItem(txKey,JSON.stringify(hash));} catch {}
       if(turn!==generation || !signed())return;
       byId('ai-hash').value=hash;status('결제 확인 중');

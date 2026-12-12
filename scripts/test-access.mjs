@@ -255,10 +255,14 @@ test('admin HTML, scripts and tools require the signed operator on their own net
       else assert.equal(await r.text(),'');
     }
     for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs']){
-      const allowed=allow && !(name==='gas-admin.mjs' && chainId!=='677') && !(name==='polygon-setup.mjs' && chainId!=='137');
+      const allowed=allow && !(name==='polygon-setup.mjs' && chainId!=='137');
       assert.equal((await t.request('/admin/'+name,{headers})).status,allowed?200:403);
     }
     assert.equal((await t.request('/api/admin/overview',{headers,method:'HEAD'})).status,allow?200:403);
+    for(const target of ['137','677']){
+      const r=await t.request('/api/admin/joins?chain='+target,{headers,method:'HEAD'});
+      assert.equal(r.status,allow && target===chainId?200:403);
+    }
     if(allow){
       const other=chainId==='137'?'677':'137';
       assert.equal((await t.request('/admin/?chain='+other,{headers})).headers.get('Location'),'/ilo-access/?chain='+other);

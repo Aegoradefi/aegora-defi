@@ -1,23 +1,27 @@
-const symbol=id=>Number(id)===56?'BNB':'POL';
+const symbol=id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)];
 const units=v=>ethers.formatEther(BigInt(v));
-const stageText={requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
-  checkout:'결제 거래 해시를 확인해 주세요.',paid:'원본 체인의 결제가 확정됐습니다. 운영 지갑의 BOT 지급을 기다리고 있습니다.',
+const stageText=target=>({fee_due:'환산 가스비 결제가 확인됐습니다. 수익금 지갑에 수수료를 이체한 뒤 가스비가 지급됩니다.',requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
+  checkout:'결제 거래 해시를 확인해 주세요.',paid:'원본 체인의 결제가 확정됐습니다. 운영 지갑의 '+symbol(target)+' 지급을 기다리고 있습니다.',
   late:'결제가 견적 만료 후 블록에 포함돼 운영자가 환율과 지급을 확인하고 있습니다.',
-  paying:'운영 지갑이 BOT 지급을 처리하고 있습니다.',funded:'BOT 가스비 지급이 확정됐습니다.',cancelled:'종료된 견적입니다.'};
+  paying:'운영 지갑이 '+symbol(target)+' 지급을 처리하고 있습니다.',funded:symbol(target)+' 가스비 지급이 확정됐습니다.',cancelled:'종료된 견적입니다.'});
 async function api(action,data={}){
   const res=await fetch('/api/membership-gas/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const x=await res.json();
   if(!res.ok){
+    const unit=symbol(data.targetChainId??677);
     const messages={
+      'Fee verification unavailable':'수수료 확인이 지연되고 있습니다. 거래 상태를 다시 확인하세요.',
+      'Check network or revenue wallet':'네트워크와 수익금 지갑을 확인하세요.',
+      'Transfer does not match the fee':'이체 거래가 수수료 정보와 일치하지 않습니다.',
       'Quote expired or changed':'견적이 만료되거나 변경됐습니다. 상태를 확인하고 새 견적을 받아 주세요.',
-      'Quote changed or BOT reserve unavailable':'견적이 변경됐거나 운영 지갑의 BOT 지급 가능 잔액이 부족합니다.',
-      'Insufficient BOT reserve':'운영 지갑의 BOT 지급 가능 잔액이 부족합니다.',
+      'Quote changed or gas reserve unavailable':'견적이 변경됐거나 운영 지갑의 '+unit+' 지급 가능 잔액이 부족합니다.',
+      'Insufficient gas reserve':'운영 지갑의 '+unit+' 지급 가능 잔액이 부족합니다.',
       'Awaiting a successful finalized transaction':'성공한 거래가 확정되기를 기다리고 있습니다. 거래 해시와 상태를 확인해 주세요.',
       'Check the original payment hash before retrying':'지갑의 최근 거래에서 기존 결제 해시를 확인해 주세요.',
       'Source payment located':'기존 결제가 발견됐습니다. 아래 해시로 결제를 확인해 주세요.',
       'Gas estimate increased; request an updated quote':'가입 예상 가스비가 올랐습니다. 운영자에게 새 견적을 요청해 주세요.',
       'Transfer does not match the membership gas order':'거래의 주소, 금액 또는 주문 정보가 견적과 다릅니다.',
-      'Invalid exchange rate':'1 BOT에 해당하는 BNB 또는 POL 금액을 입력해 주세요.'
+      'Invalid exchange rate':'1 '+unit+'에 해당하는 결제 금액을 입력해 주세요.'
     };
     const e=Error((messages[x?.error]||x?.error||'가입비 상태를 확인하지 못했습니다.')+(x?.hash?' · '+x.hash:''));
     e.awaiting=x?.error==='Awaiting a successful finalized transaction';

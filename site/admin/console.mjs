@@ -83,15 +83,63 @@ async function refresh(){
     el('asof').textContent='네트워크 조회 실패 · 다시 시도하세요.';
   }finally{loading=el('refresh').disabled=false;}
 }
-function view(name){
-  const target=name==='polygon'?137n:677n;
-  const current=network===target;
-  for(const key of ['bot','polygon','fees'])el('view-'+key).hidden=key!==name;
-  document.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view===name)));
+let selected,tab='join',requestId=0;
+function view(key,mode){
+  selected=key;tab=mode;
+  const target=key==='polygon'?137n:677n, unit=key==='polygon'?'POL':'BOT';
+  const current=network===target, fees=mode==='fees';
+  document.querySelectorAll('[data-network]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.network===key)));
+  document.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view===mode)));
+  el('join-tab').textContent=unit+' 가입 · 계약';
+  el('fees-tab').textContent=unit+' 가입비 정산';
+  el('join-links').hidden=fees;
+  el('join-link').href='/membership/?chain='+target;
+  el('join-link').textContent=unit+' 가입 화면 ↗';
+  el('copy-join').textContent='가입 링크 복사';
+  el('view-bot').hidden=fees || key!=='bot';
+  el('view-polygon').hidden=fees || key!=='polygon';
+  el('view-fees').hidden=!fees || !current;
+  if(fees && current && !el('fee-reload').disabled)el('fee-reload').click();
   el('switch').hidden=current;
-  el('switch-text').textContent=(target===137n?'POL':'BOT')+'에서 관리하려면 해당 네트워크로 전환한 후 다시 인증하세요.';
+  el('switch-text').textContent=unit+'에서 관리하려면 해당 네트워크로 전환한 후 다시 인증하세요.';
   el('reauth').href=home+'?chain='+target;
-  el('reauth').textContent=(target===137n?'POL':'BOT')+' 운영 지갑 인증';
+  el('reauth').textContent=unit+' 운영 지갑 인증';
+}
+async function loadJoins(recent){
+  const id=++requestId,hash=el('join-hash').value.trim(),result=el('join-result'),list=el('join-rows');
+  const pol=network===137n,unit=pol?'POL':'BOT';
+  list.replaceChildren();
+  if(!recent && !ethers.isHexString(hash,32)){
+    result.textContent='0x로 시작하는 가입 거래 해시 66자를 입력하세요.';return;
+  }
+  if(recent)el('join-hash').value='';
+  result.textContent=unit+'에서 확정된 가입 거래를 확인하고 있습니다.';
+  const url='/api/admin/joins?chain='+network+(recent?'':'&tx='+hash);
+  try{
+    const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(30000)});
+    if(r.status===403 || r.status===401)return void lock();
+    const data=await r.json();
+    if(locked || id!==requestId)return;
+    if(!r.ok || data.chainId!==Number(network)){
+      result.textContent=({unconfirmed:'확정된 '+unit+' 가입 거래를 확인하지 못했습니다. 네트워크와 거래 해시를 확인하세요.',
+        unconfigured:'회원 계약을 먼저 연결해 주세요.'})[data.error]||'가입 거래 조회가 지연되고 있습니다. 잠시 후 다시 시도하세요.';
+      return;
+    }
+    const total=data.rows.reduce((sum,row)=>sum+BigInt(row.gasWei),0n);
+    result.textContent=(recent?'최근 100개 확정 블록 · 최대 5건'+(data.incomplete?' · 일부 검증 보류':'')+' · ':'')+
+      (data.rows.length?'확인된 '+data.rows.length+'건의 가스비 합계 '+ethers.formatEther(total)+' '+unit:'확인된 가입 거래가 없습니다.');
+    for(const row of data.rows){
+      const box=document.createElement('div'),name=document.createElement('span'),value=document.createElement('strong');
+      const detail=document.createElement('small'),link=document.createElement('a');
+      box.className='address-row';
+      name.textContent=abbreviate(row.member);name.title=row.member;
+      value.textContent=ethers.formatEther(row.gasWei)+' '+unit;
+      link.href=(pol?'https://polygonscan.com':'https://scan.botchain.ai')+'/tx/'+row.hash;
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent='거래 ↗';
+      detail.textContent='블록 #'+BigInt(row.block)+' · 추천인 '+abbreviate(row.referrer);detail.title=row.referrer;
+      box.append(name,value,link,detail);list.append(box);
+    }
+  }catch{if(id===requestId)result.textContent='가입 거래를 조회하지 못했습니다. 다시 시도하세요.';}
 }
 async function start(){
   const candidate=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
@@ -115,7 +163,8 @@ async function start(){
   el('active-network').textContent=pol?'POL':'BOT';
   el('on-bot').hidden=pol;el('on-polygon').hidden=!pol;
   el('owner').textContent=abbreviate(operator);el('address').textContent=operator;
-  el('bot-tools').hidden=el('gas-admin').hidden=pol;
+  el('bot-tools').hidden=pol;
+  el('gas-admin').hidden=false;
   el('pol-readonly').hidden=pol;
   el('bot-launch').onclick=async event=>{
     event.preventDefault();
@@ -127,10 +176,23 @@ async function start(){
   };
   el('lock').onclick=()=>lock(true);
   el('refresh').onclick=()=>{window.dispatchEvent(new Event('aegora:refresh'));void refresh();};
-  for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>view(btn.dataset.view);
-  view(pol?'polygon':'bot');
+  for(const btn of document.querySelectorAll('[data-network]'))btn.onclick=()=>view(btn.dataset.network,tab);
+  for(const btn of document.querySelectorAll('[data-view]'))btn.onclick=()=>view(selected,btn.dataset.view);
+  view(pol?'polygon':'bot','join');
+  el('copy-join').onclick=async()=>{
+    const href=el('join-link').href;
+    try{
+      await navigator.clipboard.writeText(href);
+      if(href===el('join-link').href)el('copy-join').textContent='복사 완료';
+    }catch{if(href===el('join-link').href)el('copy-join').textContent=href;}
+  };
+  el('history-title').textContent=(pol?'POL':'BOT')+' 가입 거래';
+  el('history-chain').textContent='Chain ID '+network;
+  el('recent-joins').onclick=()=>loadJoins(true);
+  el('lookup-join').onclick=()=>loadJoins(false);
+  el('join-hash').oninput=()=>{requestId++;el('join-result').textContent='';el('join-rows').replaceChildren();};
   if(pol)await import('./polygon-setup.mjs?v=pol-proof-2');
-  else await import('./gas-admin.mjs');
+  await import('./gas-admin.mjs?v=paired-1');
   await check();
   opened=true;
   window.addEventListener('aegora:account',refresh);

@@ -1,0 +1,161 @@
+import {api,symbol,units} from './gas-api.mjs?v=paired-1';
+
+// The original transaction and the service charge always need separate, explicit wallet decisions.
+const button=document.createElement('button'),dialog=document.createElement('dialog');
+button.id='fee-open';button.type='button';button.hidden=true;
+dialog.id='fee-review';
+dialog.innerHTML=`<div><h2>가스비 수수료 정산</h2><button type="button" data-close aria-label="닫기">×</button></div>
+<p data-info role="status"></p><dl></dl><button type="button" data-pay hidden>지갑에서 수수료 이체 검토</button>
+<button type="button" data-check>거래 상태 확인</button><p>수수료 이체에도 네트워크 가스비가 듭니다. 이체 자체에는 추가 수수료가 없습니다.</p>`;
+document.body.append(button,dialog);
+const pay=dialog.querySelector('[data-pay]'),retry=dialog.querySelector('[data-check]'),info=dialog.querySelector('[data-info]');
+const details=dialog.querySelector('dl');
+const prefix='aegora.fee.v1.';
+const items=new Map();
+let active,version=0,draft,sending=false;
+const wallet=()=>window.AegoraAccount;
+const live=item=>item && wallet()?.address===item.payer && wallet().chainId===BigInt(item.chainId);
+const key=item=>prefix+item.chainId+'.'+item.payer+'.'+item.hash;
+const current=(item,tag)=>active===item && live(item) && tag===version;
+const stage=(item,action)=>api(action,{targetChainId:item.target,hash:item.hash,key:item.orderKey,paymentHash:item.paymentHash});
+function save(item){
+  items.set(key(item),item);
+  try{localStorage.setItem(key(item),JSON.stringify(item));}catch{}
+}
+function restore(){
+  if(!live(active)){
+    version++;draft=active=null;
+    if(dialog.open)dialog.close();
+  }
+  const next=[...items.values()].find(live);
+  button.hidden=!next || dialog.open;
+  if(next)button.textContent=symbol(next.chainId)+' · 건별 수수료 확인';
+  return next;
+}
+function finish(item,message){
+  items.delete(key(item));
+  try{localStorage.removeItem(key(item));}catch{}
+  info.textContent=message;
+  pay.hidden=retry.hidden=true;
+  draft=null;version++;
+  button.hidden=true;
+  window.dispatchEvent(new Event('aegora:fee-settled'));
+  if(dialog.open)dialog.querySelector('[data-close]').focus();
+}
+function row(label,value){
+  const dt=document.createElement('dt'),dd=document.createElement('dd');
+  dt.textContent=label;dd.textContent=value;details.append(dt,dd);
+}
+async function review(item,attempt=0){
+  if(!live(item) || sending)return;
+  const tag=++version;
+  active=item;draft=null;
+  pay.hidden=retry.hidden=true;
+  details.replaceChildren();
+  row('원거래',item.hash);
+  if(item.paymentHash)row('이체 거래',item.paymentHash);
+  info.textContent=item.paymentHash?'수익금 지갑 입금을 확인하고 있습니다.':'원거래 확정을 기다리고 있습니다.';
+  if(!dialog.open)dialog.showModal();
+  button.hidden=true;
+  try{
+    const bill=await stage(item,item.paymentHash?'fee-confirm':'fee-review');
+    if(!current(item,tag))return;
+    if(bill.stage==='reverted')return finish(item,'원거래가 실패해 추가 수수료가 없습니다.');
+    if(bill.stage==='transfer_failed'){
+      delete item.paymentHash;save(item);
+      info.textContent='수수료 이체가 실패했습니다. 원거래는 다시 제출하지 마세요. 상태를 확인하고 이체를 재시도할 수 있습니다.';
+      retry.hidden=false;return;
+    }
+    if(bill.stage==='paid')return finish(item,'수익금 지갑에 입금이 확인되었습니다. '+bill.paymentHash);
+    if(bill.stage==='included' || bill.stage==='free')return finish(item,bill.stage==='free'?'납부할 수수료가 없습니다.':'대행 주문에 포함된 가입 수수료입니다.');
+    const unit=' '+symbol(item.chainId);
+    const amount=BigInt(bill.feeWei),gas=BigInt(bill.gasWei),orderFee=BigInt(bill.orderFeeWei);
+    if(bill.original!==item.hash || bill.chainId!==item.chainId || bill.target!==item.target ||
+       bill.payer!==item.payer || bill.revenueVault!==AegoraRevenueWallet || bill.feeBps!==5000 ||
+       amount!==(gas+1n)/2n+orderFee || orderFee!==BigInt(item.orderFeeWei||0))throw Error('수수료 정보가 일치하지 않습니다.');
+    row('실제 네트워크 가스비',units(gas)+unit);
+    row('가스비의 50%',units((gas+1n)/2n)+unit);
+    if(orderFee)row('가입 대행 수수료 50%',units(orderFee)+unit);
+    row('이번 이체액',units(amount)+unit);row('수익금 지갑',bill.revenueVault);
+    info.textContent='이체에 필요한 네트워크 가스비를 조회하고 있습니다.';
+    const provider=wallet().provider;
+    const request={from:item.payer,to:bill.revenueVault,value:ethers.toQuantity(amount),data:bill.id};
+    const [limit,price]=await Promise.all([provider.request({method:'eth_estimateGas',params:[request]}),provider.request({method:'eth_gasPrice',params:[]})]);
+    if(!current(item,tag))return;
+    const cost=BigInt(limit)*BigInt(price);
+    row('이체 예상 가스비',units(cost)+unit);
+    row('지갑에서 나갈 예상 합계',units(cost+amount)+unit);
+    info.textContent='원거래가 확정됐습니다. 이체액과 수익금 지갑을 확인하세요.';
+    draft=bill;pay.hidden=false;
+  }catch(e){
+    if(!current(item,tag))return;
+    info.textContent=e.shortMessage||e.message;
+    if(e.awaiting && attempt<20){
+      setTimeout(()=>{if(current(item,tag) && dialog.open)void review(item,attempt+1);},4000);
+      return;
+    }
+  }
+  if(current(item,tag))retry.hidden=false;
+}
+pay.onclick=async()=>{
+  if(sending || !draft || !live(active))return;
+  const item=active,tag=version,quote=draft;
+  sending=pay.disabled=retry.disabled=true;
+  try{
+    const data=await stage(item,'fee-prepare');
+    if(!current(item,tag))return;
+    if(data.stage==='paid')return finish(item,'이미 입금된 거래입니다. '+data.paymentHash);
+    const tx=data.tx;
+    if(!tx || Object.keys(tx).some(k=>!['from','to','value','data','nonce','chainId'].includes(k)) || tx.from!==item.payer || tx.to!==AegoraRevenueWallet || BigInt(tx.chainId)!==BigInt(item.chainId) ||
+       tx.data!==quote.id || BigInt(tx.value)!==BigInt(quote.feeWei) || tx.nonce==null)throw Error('수수료 이체 정보가 다릅니다.');
+    info.textContent='지갑에서 수익금 지갑 주소와 금액을 확인하세요.';
+    const hash=await wallet().provider.request({method:'eth_sendTransaction',params:[tx]});
+    if(!ethers.isHexString(hash,32))throw Error('지갑 거래 내역을 먼저 확인하세요.');
+    item.paymentHash=hash;
+    save(item);
+  }catch(e){
+    if(current(item,tag))info.textContent=e.shortMessage||e.message;
+    return;
+  }finally{sending=pay.disabled=retry.disabled=false;}
+  if(current(item,tag))void review(item);
+};
+dialog.querySelector('[data-close]').onclick=()=>dialog.close();
+dialog.onclose=()=>{version++;active=draft=null;restore();};
+button.onclick=()=>void review(restore());
+retry.onclick=()=>void review(active);
+async function pending(){
+  restore();
+  const payer=wallet()?.address,chainId=Number(wallet()?.chainId);
+  if(!payer || ![677,137,56].includes(chainId))return;
+  const targets=chainId===56?[677,137]:chainId===137?[137,677]:[677];
+  await Promise.allSettled(targets.map(async targetChainId=>{
+    const records=await api('fee-pending',{targetChainId});
+    for(const item of records){
+      if(item.payer===payer && item.chainId===chainId && item.target===targetChainId && !items.has(key(item)))save(item);
+    }
+  }));
+  restore();
+}
+window.addEventListener('aegora:account',pending);
+try{
+  for(const name of Object.keys(localStorage).filter(x=>x.startsWith(prefix))){
+    const item=JSON.parse(localStorage.getItem(name));
+    if(name===key(item) && [56,137,677].includes(item.chainId) && ethers.isHexString(item.hash,32))items.set(name,item);
+  }
+}catch{}
+void pending();
+window.AegoraGasFees={
+  consent:()=>{
+    const open=restore();
+    if(open){void review(open);return false;}
+    return window.confirm('이 거래가 성공하면 실제 가스비의 50%를 수익금 지갑에 별도로 납부합니다. 수수료 이체 가스비는 별도입니다. 계속하시겠습니까?');
+  },
+  track(hash,payer,chainId,order){
+    const item={hash:hash.toLowerCase(),payer,chainId:Number(chainId),target:order?.targetChainId??Number(chainId),
+      orderKey:order?.key,orderFeeWei:order?.feeWei};
+    const existing=items.get(key(item));
+    if(!existing)save(item);
+    restore();
+    if(live(item) && !dialog.open)void review(existing||item);
+  }
+};

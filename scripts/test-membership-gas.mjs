@@ -64,6 +64,7 @@ test('quotes bind both native legs and reject mismatching or unfinalized payment
 });
 
 import {gasDesk,gasRoute,quoteAmounts} from '../worker/membership-gas.mjs';
+import {revenueVault} from '../worker/ai-deployment.mjs';
 import {operator} from '../closed-beta/bot.mjs';
 
 function memoryStore(){
@@ -76,23 +77,26 @@ function memoryStore(){
     transaction:async function(fn){return fn(this);}
   };
 }
-test('fee uses the quoted native exchange rate and adds five percent once',()=>{
+test('fee uses the quoted native exchange rate and adds 50 percent once, rounding only in wei',()=>{
   assert.deepEqual(quoteAmounts(ethers.parseEther('0.01'),ethers.parseEther('0.2')),{
-    baseWei:'2000000000000000',feeWei:'100000000000000',amountWei:'2100000000000000'});
-  assert.deepEqual(quoteAmounts(1n,ethers.parseEther('1.1')),{baseWei:'2',feeWei:'0',amountWei:'2'});
+    baseWei:'2000000000000000',feeWei:'1000000000000000',amountWei:'3000000000000000'});
+  assert.deepEqual(quoteAmounts(1n,ethers.parseEther('1.1')),{baseWei:'2',feeWei:'1',amountWei:'3'});
   assert.throws(()=>quoteAmounts(10n,0n));
 });
-for(const chainId of [56,137]){
-  test('membership gas desk settles one funded checkout on '+chainId,async()=>{
-    const applicant={address:order.payer,chainId:String(chainId)}, admin={address:operator,chainId:'677'};
+for(const [chainId,targetChainId] of [[56,677],[137,677],[56,137]]){
+  test('membership gas desk settles one funded checkout on '+chainId+' for '+targetChainId,async()=>{
+    const applicant={address:order.payer,chainId:String(chainId),ownerKey:true}, admin={address:operator,chainId:String(targetChainId),ownerKey:true};
     const sample=paymentRequest({...order,chainId});
-    const source=ledger(chainId,sample),bot=ledger(677,sample);
+    const source=ledger(chainId,sample),bot=ledger(targetChainId,sample);
     Object.assign(source.values,{eth_getCode:'0x',eth_getTransactionCount:'0x0'});
     Object.assign(bot.values,{eth_getCode:'0x',eth_getBalance:'0x1000000'});
     const storage=memoryStore();
     let clock=98, signature=null;
     const api=async(action,input={},session=applicant)=>{
-      const r=await gasDesk(storage,{}, {action,input,session},id=>id===677?bot:source,async()=>signature,()=>clock);
+      const r=await gasDesk(storage,{POLYGON_MEMBERSHIP:address(77)}, {action,input:{...input,targetChainId},session},
+        id=>id===targetChainId?bot:source,async(_env,_ref,_kind,selected)=>{
+          assert.equal(selected.registry,targetChainId===137?address(77):registry);return signature;
+        },()=>clock);
       return [r.status,await r.json()];
     };
     const joinRequest={referrer:order.referrer,invitation:'issued'};
@@ -114,7 +118,11 @@ for(const chainId of [56,137]){
     clock=1000;
     assert.equal((await checkout(first.id))[0],409);
     const [,priced]=await quote();
-    assert.equal(priced.amountWei,'220500');
+    assert.equal(priced.amountWei,'315000');
+    assert.equal(priced.feeWei,'105000');
+    assert.equal(priced.feeBps,5000);
+    assert.equal(priced.targetChainId,targetChainId);
+    assert.equal((await api('queue',{}, {...admin,chainId:targetChainId===137?'677':'137'}))[0],403);
     assert.equal(priced.botWei,'105000');
     assert.equal((await checkout(first.id))[0],409);
     bot.values.eth_getBalance='0x0';
@@ -122,6 +130,7 @@ for(const chainId of [56,137]){
     bot.values.eth_getBalance='0x1000000';
     const [ok,accepted]=await checkout(priced.id);
     assert.equal(ok,200);
+    assert.equal(BigInt(accepted.tx.value),210000n);
     assert.deepEqual((await checkout(priced.id))[1].tx,accepted.tx);
     assert.equal((await api('prepare',{key},admin))[0],409);
     source.values.eth_getTransactionCount='0x1';
@@ -131,7 +140,30 @@ for(const chainId of [56,137]){
     source.values.eth_getTransactionReceipt.status='0x0';
     assert.equal((await api('payment',{key,hash:hash(42)}))[0],422);
     source.values.eth_getTransactionReceipt.status='0x1';
-    const received=(await api('payment',{key,hash:hash(42)}))[1];
+    const pending=(await api('payment',{key,hash:hash(42)}))[1];
+    assert.equal(pending.stage,'fee_due');
+    assert.equal((await api('prepare',{key},admin))[0],409);
+    const bill={key,hash:hash(42)};
+    const baseTx=source.values.eth_getTransactionByHash,baseReceipt=source.values.eth_getTransactionReceipt;
+    Object.assign(baseReceipt,{effectiveGasPrice:'0x3',gasUsed:'0x5'});
+    const quoteFee=(await api('fee-prepare',bill))[1];
+    assert.equal(quoteFee.feeWei,'105008');
+    assert.equal(quoteFee.tx.to,revenueVault);
+    assert.equal(quoteFee.tx.chainId,ethers.toQuantity(chainId));
+    const feeTx={...baseTx,...quoteFee.tx,input:quoteFee.tx.data,hash:hash(43)};
+    const read=source.send;
+    source.send=async(method,params)=>{
+      if(params[0]===hash(43) && method==='eth_getTransactionByHash')return feeTx;
+      if(params[0]===hash(43) && method==='eth_getTransactionReceipt')return {...baseReceipt,transactionHash:hash(43)};
+      return read(method,params);
+    };
+    const confirm=()=>api('fee-confirm',{...bill,paymentHash:hash(43)});
+    assert.equal((await confirm())[1].stage,'paid');
+    assert.equal((await confirm())[1].stage,'paid');
+    const fees=(await api('fee-report',{},admin))[1];
+    assert.equal(fees.totals[chainId],'105008');
+    assert.equal(fees.due[chainId],'0');
+    const received=(await api('order'))[1];
     if(chainId===56){
       assert.equal(received.stage,'late');
       assert.equal((await api('prepare',{key},admin))[0],409);
@@ -141,6 +173,7 @@ for(const chainId of [56,137]){
     assert.equal((await api('payment',{key,hash:hash(42)}))[1].stage,'paid');
     const [,payout]=await api('prepare',{key},admin);
     assert.equal(payout.order.stage,'paying');
+    assert.equal(payout.tx.chainId,ethers.toQuantity(targetChainId));
     assert.equal(payout.tx.from,operator);
     assert.equal(payout.tx.to,applicant.address);
     const funded=await api('payout',{key,hash:hash(42)},admin);
@@ -183,4 +216,117 @@ test('BOT payout recovery returns the confirmed hash or renews a definitively co
   assert.deepEqual(await payoutSlot(bot,o),{botBlock:'0x9',botNonce:'9'});
   bot.values.eth_getTransactionCount='0x8';
   assert.deepEqual(await payoutSlot(bot,o),{botBlock:'0x9',botNonce:'8'});
+});
+
+for(const target of [677,137]){
+  test('direct fee on '+target+' validates the actual gas, recipient and receipt and never charges a fee transfer',async()=>{
+    const from=order.payer,to=target===677?registry:address(77);
+    const storage=memoryStore(),user={address:from,chainId:String(target),ownerKey:true};
+    const admin={address:operator,chainId:String(target),ownerKey:true};
+    const chain=ledger(target,{from,to,value:'0x0',data:abi.encodeFunctionData('join',[order.referrer,'0x1234'])},{eth_getCode:'0x'});
+    const tx=chain.values.eth_getTransactionByHash,receipt=chain.values.eth_getTransactionReceipt;
+    Object.assign(receipt,{gasUsed:'0x5208',effectiveGasPrice:'0x9'});
+    Object.assign(tx,{gasPrice:'0x12345',type:'0x2'});
+    const api=async(action,more={},session=user)=>{
+      const r=await gasDesk(storage,{POLYGON_MEMBERSHIP:address(77)},{action,session,input:{targetChainId:target,hash:hash(42),...more}},()=>chain);
+      return [r.status,await r.json()];
+    };
+    receipt.status='0x0';
+    assert.equal((await api('fee-review'))[1].stage,'reverted');
+    receipt.status='0x1';
+    assert.equal((await api('fee-review',{},{...user,address:address(99)}))[0],409);
+    const [,bill]=await api('fee-review');
+    assert.equal((await api('fee-pending'))[1].length,1);
+    assert.equal((await api('fee-pending',{},{...user,address:address(8)}))[1].length,0);
+    assert.equal(bill.gasWei,'189000');
+    assert.equal(bill.feeWei,'94500');
+    assert.equal((await api('fee-report'))[0],403);
+    assert.equal((await api('fee-report',{},admin))[1].due[target],'94500');
+    const [,draft]=await api('fee-prepare');
+    assert.equal(draft.tx.to,revenueVault);
+    assert.deepEqual((await api('fee-prepare'))[1].tx,draft.tx);
+    const confirm=()=>api('fee-confirm',{paymentHash:hash(43)});
+    Object.assign(tx,draft.tx,{hash:hash(43),input:draft.tx.data});
+    receipt.transactionHash=hash(43);
+    for(const change of [{from:address(4)},{to:address(6)},{value:'0x1'},{nonce:'0x1'},{input:hash(5)},{chainId:'0x38'}]){
+      const before={...tx};Object.assign(tx,change);
+      assert.notEqual((await confirm())[0],200);Object.assign(tx,before);
+    }
+    assert.equal((await api('fee-review',{hash:hash(43)}))[0],409);
+    assert.equal((await confirm())[1].stage,'paid');
+    assert.equal((await confirm())[1].stage,'paid');
+    assert.equal((await api('fee-prepare'))[1].tx,undefined);
+    const report=(await api('fee-report',{},admin))[1];
+    assert.equal(report.totals[target],'94500');assert.equal(report.due[target],'0');
+    assert.equal(report.rows.length,1);
+    assert.deepEqual((await api('fee-pending'))[1],[]);
+  });
+}
+test('the old BOT desk remains intact and only the signed Polygon operator enters its isolated desk',async()=>{
+  const desks=[];
+  const env={WALLET_ACCESS:{idFromName:n=>n,get:n=>({fetch:async()=>{desks.push(n);return Response.json([]);}})}};
+  const check=async(chainId,targetChainId,ownerKey=true)=>{
+    const origin='https://aegora-defi.com';
+    const req=new Request(origin+'/api/membership-gas/queue',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({targetChainId})});
+    return (await gasRoute(req,env,async()=>({chainId:String(chainId),address:operator,ownerKey}))).status;
+  };
+  assert.equal(await check(677,137),403);assert.equal(await check(137,677),403);
+  assert.equal(await check(137,137,false),403);
+  assert.equal(await check(137,56),400);assert.equal(await check(677,undefined),200);
+  assert.equal(await check(137,137),200);
+  assert.deepEqual(desks,['membership-gas-desk-v1','membership-gas-desk:137:v1']);
+});
+
+import {joinReceipts} from '../worker/join-receipts.mjs';
+for(const chainId of [677,137]){
+  test('admin join receipts match the canonical registration, not setup or a reverted call on '+chainId,async()=>{
+    const member=address(9),ref=address(10),target=chainId===677?registry:address(77);
+    const env={POLYGON_MEMBERSHIP:address(77)};
+    const iface=new ethers.Interface(['event MemberJoined(uint256 level,address indexed member,address indexed referrer)']);
+    const event=(level,who,parent)=>({address:target,transactionHash:hash(42),...iface.encodeEventLog('MemberJoined',[level,who,parent])});
+    const log=event(2,member,ref);
+    const chain=ledger(chainId,{from:member,to:target,data:abi.encodeFunctionData('join',[ref,'0x1234']),value:'0x0'},
+      {eth_getLogs:[event(1,ref,ethers.ZeroAddress),log,log]});
+    const r=chain.values.eth_getTransactionReceipt;
+    Object.assign(r,{from:member,to:target,effectiveGasPrice:'0x3',gasUsed:'0x5208',logs:[log]});
+    const report=(extra='')=>joinReceipts(env,chainId,new URLSearchParams('chain='+chainId+extra),chain.send,chain.send);
+    assert.equal((await report()).rows.length,1);
+    assert.equal((await report('&tx='+hash(42))).rows[0].gasWei,'63000');
+    assert.equal((await report('&chain=137')).error,'wrong_network');
+    assert.equal((await report('&tx=0x22')).error,'bad_hash');
+    r.status='0x0';
+    assert.equal((await report()).incomplete,true);
+    r.status='0x1';r.logs=[event(2,member,address(98))];
+    assert.equal((await report('&tx='+hash(42))).error,'unconfirmed');
+    r.logs=[log];r.to=address(2);
+    assert.equal((await report()).rows.length,0);
+  });
+}
+
+test('a paid sponsorship covers its matching join, but not an unrelated paid member transaction',async()=>{
+  const user={address:order.payer,chainId:'677',ownerKey:true};
+  const storage=memoryStore(),key=hash(11);
+  await storage.put('gas-active:'+user.address,key);
+  await storage.put('gas-order:'+key,{...order,targetRegistry:registry,stage:'funded'});
+  const chain=ledger(677,{from:user.address,to:registry,data:abi.encodeFunctionData('join',[order.referrer,'0xaaff']),value:'0x0'});
+  const review=async()=>gasDesk(storage,{}, {action:'fee-review',input:{hash:hash(42)},session:user},()=>chain);
+  assert.equal((await (await review()).json()).stage,'included');
+  const tx=chain.values.eth_getTransactionByHash;
+  tx.to=address(33);tx.input='0x12341234';
+  assert.equal((await review()).status,409);
+  tx.to='0x4E35c3aa6F0890CCF971eb99EF92a7D024C1c94F';
+  Object.assign(chain.values.eth_getTransactionReceipt,{gasUsed:'0x1',effectiveGasPrice:'0x1'});
+  assert.equal((await (await review()).json()).feeWei,'1');
+});
+
+test('pre-upgrade gas quotes keep their previous v1 digest and full transfer amount',()=>{
+  const v1=ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
+    ['string','uint256','uint256','address','address','address','address','address','uint256','uint256','bytes32','uint256','uint256'],
+    ['Aegora membership gas v1',order.chainId,677,registry,order.payer,order.referrer,order.collector,order.sponsor,
+      order.amountWei,order.botWei,order.orderNonce,order.validFrom,order.validUntil]));
+  const old=paymentRequest({...order,baseWei:'4040',feeWei:'202'});
+  assert.equal(old.data,v1);assert.equal(BigInt(old.value),4242n);
+  assert.notEqual(feeOrder({...order,targetChainId:137,targetRegistry:address(77)}).id,v1);
+  assert.throws(()=>feeOrder({...order,chainId:137,targetChainId:137,targetRegistry:address(77)}));
+  assert.throws(()=>feeOrder({...order,feeBps:5000,baseWei:'4121'}));
 });

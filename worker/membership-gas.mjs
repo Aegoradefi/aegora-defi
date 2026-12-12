@@ -1,7 +1,9 @@
 import ethers from '../public/evm/ethers.umd.min.js';
 import {operator} from '../closed-beta/bot.mjs';
 import {enrollmentInvite} from './referrals.mjs';
-import {feeOrder,paymentRequest,estimateJoin,preparePayout,payoutSlot,paymentEvidence,verifyPayout,sourcePaymentAtNonce} from '../contracts/operator/membership-gas.mjs';
+import {deployment} from './polygon-launch.mjs';
+import {feeActions,gasFee} from './gas-fees.mjs';
+import {serviceFee,feeBps,registry,feeOrder,paymentRequest,estimateJoin,preparePayout,payoutSlot,paymentEvidence,verifyPayout,sourcePaymentAtNonce} from '../contracts/operator/membership-gas.mjs';
 
 const urls={56:'https://bsc-dataseed.bnbchain.org',137:'https://polygon-bor-rpc.publicnode.com',677:'https://rpc.botchain.ai'};
 const scale=10n**18n;
@@ -10,8 +12,8 @@ export function quoteAmounts(gasWei,rateWei) {
   if(gasWei<=0n || rateWei<=0n)throw Error('Invalid gas estimate or exchange rate');
   const cost=gasWei*rateWei;
   const base=(cost+scale-1n)/scale;
-  const total=(cost*105n+100n*scale-1n)/(100n*scale);
-  return {baseWei:String(base),feeWei:String(total-base),amountWei:String(total)};
+  const fee=serviceFee(base);
+  return {baseWei:String(base),feeWei:String(fee),amountWei:String(base+fee)};
 }
 function chain(id) {
   return {send:async(method,params)=>{
@@ -28,26 +30,43 @@ const isHash=s=>typeof s==='string' && /^0x[0-9a-f]{64}$/i.test(s);
 const orderKey=id=>'gas-order:'+id;
 const activeKey=payer=>'gas-active:'+payer;
 const queueKey=id=>'gas-queue:'+id;
-const isOperator=s=>s?.address===operator && s.chainId==='677';
-const desk=env=>env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName('membership-gas-desk-v1'));
+const isOperator=(s,target)=>s?.address===operator && s.chainId===String(target) &&
+  (target===677 || (target===137 && s.ownerKey===true));
+const protectedActions=new Set(['queue','quote','prepare','payout','accept-late','fee-report']);
+const targetFor=input=>input.targetChainId===undefined?677:input.targetChainId;
+// Each membership network has a separate queue, reserve balance and payout nonce space.
+export const desk=(env,target)=>env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName(
+  target===677?'membership-gas-desk-v1':'membership-gas-desk:137:v1'));
 
 export async function gasRoute(req,env,readSession){
   if(req.method!=='POST' || req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return result(null,403);
   const session=await readSession(req,env);
-  if(!session || (!isOperator(session) && !(session.ownerKey===true && [ '56','137','677' ].includes(session.chainId))))return result(null,403);
+  if(!session || (!isOperator(session,677) && !(session.ownerKey===true && [ '56','137','677' ].includes(session.chainId))))return result(null,403);
   const raw=await req.text();if(raw.length>1800)return result(null,413);
   let input;try{input=JSON.parse(raw);}catch{return result(null,400);}
   if(!input || typeof input!=='object')return result(null,400);
   const action=new URL(req.url).pathname.split('/').pop();
-  if(!['order','request','queue','quote','checkout','payment','prepare','payout','accept-late','cancel'].includes(action))return result(null,404);
-  if(['queue','quote','prepare','payout','accept-late'].includes(action) && !isOperator(session))return result(null,403);
-  return desk(env).fetch('https://internal/membership-gas',{method:'POST',body:JSON.stringify({action,input,session:{address:session.address,chainId:session.chainId}})});
+  if(!feeActions.has(action) && !['order','request','queue','quote','checkout','payment','prepare','payout','accept-late','cancel'].includes(action))return result(null,404);
+  const target=targetFor(input);
+  if(![677,137].includes(target) || Object.hasOwn(input,'targetRegistry'))return result(null,400);
+  if((protectedActions.has(action) || session.address===operator) && !isOperator(session,target))return result(null,403);
+  return desk(env,target).fetch('https://internal/membership-gas',{method:'POST',body:JSON.stringify({action,input,session:{address:session.address,chainId:session.chainId,ownerKey:session.ownerKey===true}})});
 }
 
 export async function gasDesk(storage,env,{action,input,session},network=chain,inviteLookup=enrollmentInvite,now=()=>Math.floor(Date.now()/1000)){
-  const payer=session.address,admin=isOperator(session);
-  const bot=network(677);
+  const target=targetFor(input);
+  if(![677,137].includes(target))return result(null,400);
+  const payer=session.address,admin=isOperator(session,target);
+  const destination=network(target);
+  async function estimate(order){
+    const contract=target===677?registry:(await deployment(env))?.address;
+    if(!contract || (order.targetRegistry && order.targetRegistry!==ethers.getAddress(contract)))return null;
+    const targetRegistry=ethers.getAddress(contract);
+    const invite=await inviteLookup(env,order.referrer,order.invitation,{chainId:target,registry:targetRegistry});
+    if(!invite)return null;
+    return {...await estimateJoin(destination,order,invite,{chainId:target,registryAddress:targetRegistry}),targetRegistry};
+  }
   const problem=(error,status=409)=>result({error},status);
   async function update(o,expected,patch,txExtra){
     return storage.transaction(async tx=>{
@@ -61,7 +80,7 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
     });
   }
   async function finishPayout(o,hash) {
-    await verifyPayout(bot,o,hash);
+    await verifyPayout(destination,o,hash);
     const saved=await update(o,'paying',{stage:'funded',payoutHash:hash.toLowerCase()},async tx=>{
       const reserved=BigInt(await tx.get('gas-reserved')||0);
       await tx.put('gas-reserved',String(reserved-BigInt(o.reserveWei)));
@@ -70,7 +89,8 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
     return saved;
   }
   try{
-    if(['queue','quote','prepare','payout','accept-late'].includes(action) && !admin)return problem('Forbidden',403);
+    if((protectedActions.has(action) || payer===operator) && !admin)return problem('Forbidden',403);
+    if(feeActions.has(action))return gasFee(storage,env,{action,input,session,target},network);
     if(action==='queue'){
       const waiting=await storage.list({prefix:'gas-queue:',limit:50,startAfter:isHash(input.after)?queueKey(input.after):undefined});
       if(!waiting.size)return result([]);
@@ -79,19 +99,19 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
     }
     const key=input.key || await storage.get(activeKey(payer));
     const o=isHash(key)?await storage.get(orderKey(key)):null;
+    if(o && targetFor(o)!==target)return problem('Wrong membership chain',403);
     if(o && !admin && o.payer!==payer)return problem('Forbidden',403);
     if(action==='order')return result(o||null);
     if(action==='request'){
-      if(!allowedSource(session.chainId) || !ethers.isAddress(input.referrer) || payer===operator)return problem('Invalid source wallet',400);
+      if(!allowedSource(session.chainId) || Number(session.chainId)===target || !ethers.isAddress(input.referrer) || payer===operator)return problem('Invalid source wallet',400);
       const referrer=ethers.getAddress(input.referrer);
-      const invite=await inviteLookup(env,referrer,input.invitation);
-      if(!invite)return problem('A registered referral invitation is required');
-      await estimateJoin(bot,{payer,referrer},invite);
+      const quote=await estimate({payer,referrer,invitation:input.invitation});
+      if(!quote)return problem('A registered referral invitation is required');
       const newKey=ethers.hexlify(crypto.getRandomValues(new Uint8Array(32)));
       return result(await storage.transaction(async tx=>{
         const active=await tx.get(activeKey(payer)), previous=active?await tx.get(orderKey(active)):null;
         if(previous && previous.stage!=='cancelled')return previous;
-        const next={key:newKey,payer,referrer,invitation:input.invitation,chainId:Number(session.chainId),stage:'requested',revision:1};
+        const next={key:newKey,payer,referrer,targetChainId:target,targetRegistry:quote.targetRegistry,invitation:input.invitation,chainId:Number(session.chainId),stage:'requested',revision:1};
         await tx.put(orderKey(newKey),next);await tx.put(activeKey(payer),newKey);await tx.put(queueKey(newKey),orderKey(newKey));
         return next;
       }));
@@ -113,20 +133,20 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
     if(action==='quote'){
       if(o.stage!=='requested' && o.stage!=='quoted')return problem('Order already in payment');
       if(typeof input.rate!=='string' || !/^\d{1,15}(\.\d{1,18})?$/.test(input.rate))return problem('Invalid exchange rate',400);
-      const sig=await inviteLookup(env,o.referrer,o.invitation);
-      if(!sig)return problem('Invitation unavailable');
-      const {gas,gasPrice,estimatedWei}=await estimateJoin(bot,o,sig);
+      const checked=await estimate(o);
+      if(!checked)return problem('Invitation unavailable');
+      const {gas,gasPrice,estimatedWei}=checked;
       const rate=ethers.parseUnits(input.rate,18);
       const amounts=quoteAmounts(estimatedWei,rate);
       const start=now();
-      const q={...o,...amounts,orderNonce:o.key,botWei:String(estimatedWei),validFrom:String(start),validUntil:String(start+900),collector:operator,sponsor:operator};
+      const q={...o,...amounts,feeBps,orderNonce:o.key,botWei:String(estimatedWei),validFrom:String(start),validUntil:String(start+900),collector:operator,sponsor:operator};
       const order=feeOrder(q);
       const [sourceId,receiverCode,beneficiaryCode,balance,payoutGas]=await Promise.all([
-        src.send('eth_chainId',[]),src.send('eth_getCode',[operator,'latest']),bot.send('eth_getCode',[o.payer,'latest']),
-        bot.send('eth_getBalance',[operator,'pending']),bot.send('eth_estimateGas',[{from:operator,to:o.payer,value:ethers.toQuantity(estimatedWei),data:order.id}])
+        src.send('eth_chainId',[]),src.send('eth_getCode',[operator,'latest']),destination.send('eth_getCode',[o.payer,'latest']),
+        destination.send('eth_getBalance',[operator,'pending']),destination.send('eth_estimateGas',[{from:operator,to:o.payer,value:ethers.toQuantity(estimatedWei),data:order.id}])
       ]);
       if(BigInt(sourceId)!==BigInt(o.chainId)||receiverCode!=='0x'||beneficiaryCode!=='0x')return problem('Unsupported native transfer account');
-      if(BigInt(balance)<estimatedWei+BigInt(payoutGas)*gasPrice)return problem('Insufficient BOT reserve');
+      if(BigInt(balance)<estimatedWei+BigInt(payoutGas)*gasPrice)return problem('Insufficient gas reserve');
       const saved=await update(o,o.stage,{...order,...amounts,gas:String(gas),gasPrice:String(gasPrice),rate:input.rate,stage:'quoted'});
       return saved?result(saved):problem('Order changed');
     }
@@ -138,12 +158,12 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
         return result({order:o,tx:paymentRequest(o)});
       }
       if(o.stage!=='quoted')return problem('Quote expired or changed');
-      const sig=await inviteLookup(env,o.referrer,o.invitation);
-      if(!sig)return problem('Invitation unavailable');
-      const {estimatedWei,gasPrice}=await estimateJoin(bot,o,sig);
+      const checked=await estimate(o);
+      if(!checked)return problem('Invitation unavailable');
+      const {estimatedWei,gasPrice}=checked;
       if(estimatedWei>BigInt(o.botWei))return problem('Gas estimate increased; request an updated quote');
-      const gasLimit=BigInt(await bot.send('eth_estimateGas',[{from:operator,to:o.payer,value:ethers.toQuantity(BigInt(o.botWei)),data:o.id}]));
-      const balance=BigInt(await bot.send('eth_getBalance',[operator,'pending']));
+      const gasLimit=BigInt(await destination.send('eth_estimateGas',[{from:operator,to:o.payer,value:ethers.toQuantity(BigInt(o.botWei)),data:o.id}]));
+      const balance=BigInt(await destination.send('eth_getBalance',[operator,'pending']));
       const reserve=BigInt(o.botWei)+gasLimit*gasPrice;
       const [sourceHead,sourceNonce]=await Promise.all([src.send('eth_getBlockByNumber',['finalized',false]),src.send('eth_getTransactionCount',[o.payer,'pending'])]);
       if(!sourceHead?.hash || Number(BigInt(sourceHead.timestamp))>=Number(o.validUntil))return problem('Quote expired');
@@ -152,12 +172,12 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
         if(held+reserve>balance)return false;
         await tx.put('gas-reserved',String(held+reserve));return true;
       });
-      return saved?result({order:saved,tx:paymentRequest(saved)}):problem('Quote changed or BOT reserve unavailable');
+      return saved?result({order:saved,tx:paymentRequest(saved)}):problem('Quote changed or gas reserve unavailable');
     }
     if(action==='payment'){
       if(o.stage!=='checkout' && !(o.stage==='cancelled' && o.acceptedAt))return o.paymentHash===input.hash?result(o):problem('Order is not awaiting payment');
       const {late}=await paymentEvidence(src,o,input.hash);
-      const saved=await update(o,o.stage,{stage:late?'late':'paid',paymentHash:input.hash.toLowerCase(),reserveWei:o.stage==='cancelled'?'0':o.reserveWei},async tx=>{await tx.put(queueKey(o.key),orderKey(o.key));return true;});
+      const saved=await update(o,o.stage,{stage:o.feeBps===feeBps?'fee_due':late?'late':'paid',late,paymentHash:input.hash.toLowerCase(),reserveWei:o.stage==='cancelled'?'0':o.reserveWei},async tx=>{await tx.put(queueKey(o.key),orderKey(o.key));return true;});
       return saved?result(saved):problem('Order changed');
     }
     if(action==='accept-late'){
@@ -167,20 +187,21 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
       return saved?result(saved):problem('Order changed');
     }
     if(action==='prepare'){
+      if(o.feeBps===feeBps && !o.feeHash)return problem('Service fee not confirmed');
       if(!['paid','paying'].includes(o.stage))return problem('No finalized payment');
-      const slot=await payoutSlot(bot,o);
+      const slot=await payoutSlot(destination,o);
       if(slot.hash){
         const saved=await finishPayout(o,slot.hash);
         return saved?result({order:saved}):problem('Order changed');
       }
-      const tx=await preparePayout(src,bot,{...o,...slot},o.paymentHash);
+      const tx=await preparePayout(src,destination,{...o,...slot},o.paymentHash);
       if(o.botNonce===slot.botNonce)return result({order:o,tx});
       const saved=await update(o,o.stage,{stage:'paying',...slot},async store=>{
         const lock='gas-nonce:'+slot.botNonce;
         if(await store.get(lock))return false;
         await store.put(lock,o.key);return true;
       });
-      return saved?result({order:saved,tx}):problem('Another payout holds this BOT nonce');
+      return saved?result({order:saved,tx}):problem('Another payout holds this payout nonce');
     }
     if(action==='payout'){
       if(o.stage!=='paying')return o.payoutHash===input.hash?result(o):problem('Payout not prepared');
