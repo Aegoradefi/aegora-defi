@@ -73,8 +73,7 @@
   </div>
   <div class="view" id="view-fees" hidden>
     <section id="fee-summary">
-      <div class="line"><h2>수익금 지갑</h2><span class="label">건별 50%</span></div>
-      <p id="fee-address"></p>
+      <h2>수수료 정산</h2>
       <p>이 네트워크에서 처리한 주문과 거래의 수수료입니다. 결제 통화별로 구분합니다.</p>
       <button type="button" id="fee-reload" class="secondary">정산 내역 조회</button>
       <div id="fee-balances" aria-live="polite"></div>
@@ -82,14 +81,14 @@
     </section>
     <section id="join-history">
       <div class="line"><h2 id="history-title">가입 거래</h2><span id="history-chain" class="label"></span></div>
-      <p>가입 거래의 실제 가스비입니다. 네트워크에 낸 금액은 운영 수입에 포함되지 않습니다.</p>
+      <p>가입 거래별로 실제 가스비를 확인합니다.</p>
       <label>가입 거래 해시<input id="join-hash" placeholder="0x…" autocomplete="off" spellcheck="false" maxlength="66"></label>
       <div class="actions"><button id="lookup-join">거래 확인</button><button id="recent-joins" class="secondary">최근 가입 조회</button></div>
       <p id="join-result" role="status"></p>
       <div id="join-rows"></div>
     </section>
     <section id="gas-admin" hidden>
-      <h2 id="order-title">가스비 대행 정산</h2><p>신규 대행 주문은 환산 가스비의 50%를 수익금 지갑에서 확인한 뒤 처리합니다. 지급하려면 운영 지갑에서 서명해야 합니다.</p>
+      <h2 id="order-title">가스비 대행 정산</h2><p>수수료 납부를 확인한 뒤 운영 지갑에서 지급 거래에 서명해 주세요.</p>
       <div class="actions"><button id="gas-queue">운영 주문 조회</button><button id="gas-more" class="secondary" hidden>다음 주문 조회</button></div>
       <div id="gas-orders" aria-live="polite"></div>
     </section>

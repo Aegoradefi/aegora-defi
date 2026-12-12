@@ -91,7 +91,6 @@ nav button{flex:1;min-width:0}
 #join-links{padding:20px 26px 0;justify-content:flex-start;flex-wrap:wrap}
 #join-links>*{font-size:14px}
 #join-rows .address-row{flex-wrap:wrap;gap:7px 14px}
-#fee-address{font:13px/1.6 ui-monospace,monospace;text-wrap:balance}
 #join-rows strong{font-variant-numeric:tabular-nums}
 #join-rows small{flex-basis:100%}
 #gas-orders input{margin-bottom:10px}

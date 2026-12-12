@@ -46,7 +46,6 @@ function paint(){
         '견적 합계 (전송 비용 별도) · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
-    if(order.feeBps===5000)rows.push('수익금 지갑 · '+AegoraRevenueWallet);
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
     if(order.paymentHash)rows.push('결제 거래 · '+order.paymentHash);
     if(order.payoutHash)rows.push(unitName+' 지급 거래 · '+order.payoutHash);
