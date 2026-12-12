@@ -1,8 +1,8 @@
 <!doctype html><html class="aegora-brand service-theme" lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'">
 <title>Aegora · 운영 지갑 인증</title><link rel="icon" href="/aegora-hex.png?v=2">
-<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs"></script><meta name="theme-color" content="#050d20">
-<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=1">
+<script defer src="/evm/ethers.umd.min.js"></script><script defer src="/l/ko/evm/wallet-session.js"></script><script defer src="/chains.js"></script><link rel="stylesheet" href="/account.css"><script defer src="/access.js?v=2"></script><script type="module" src="/ilo-access/login.mjs?v=admin"></script><meta name="theme-color" content="#050d20">
+<link rel="stylesheet" href="/theme.css"><link rel="stylesheet" href="/introduction/brand.css?v=1"><link rel="stylesheet" href="/introduction/service.css?v=admin">
 </head>
 <body>
 <header class="service-top">
@@ -12,12 +12,17 @@
   </div>
 </header>
 
-<main class="ops"><div class="page-lead"><h1>운영 지갑 인증</h1><p>BOT 메인넷의 지정된 배포 지갑으로 서명해 주세요.</p></div>
-<section aria-label="운영 지갑 연결">
-<div class="actions"><button id="connect" type="button" disabled>운영 계정 연결</button></div>
-<p id="connection-status" role="status" aria-live="polite">연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.</p>
+<main class="ops admin-signin">
+<div class="page-lead"><h1>운영 지갑 인증</h1><p>운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.</p></div>
+<section aria-labelledby="login-title">
+<h2 id="login-title">운영 네트워크</h2>
+<div class="actions" role="group" aria-label="운영 네트워크 선택">
+<button type="button" id="choose-bot" aria-pressed="true">BOT 운영</button>
+<button type="button" id="choose-pol" aria-pressed="false">POL 운영</button>
+</div>
+<p id="connection-status" role="status" aria-live="polite">지갑 연결을 준비하고 있습니다.</p>
+<button id="connect" type="button" disabled>운영 계정 연결</button>
+<p><small>인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.</small></p>
+<p id="wallet-help" class="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Fadmin%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱에서 열 주소 <code>https://aegora-defi.com/admin/</code></p>
 
-<p id="wallet-help" class="wallet-help"><a href="tpdapp://open?params=%7B%22url%22%3A%22https%3A%2F%2Faegora-defi.com%2Filo-launch%2F%22%2C%22source%22%3A%22Aegora%22%7D">TokenPocket에서 열기</a> · 앱에서 열 주소 <code>https://aegora-defi.com/ilo-launch/</code></p>
-
-</section>
-</main></body></html>
+</section></main></body></html>

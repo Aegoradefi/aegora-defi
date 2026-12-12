@@ -1,4 +1,4 @@
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=pol-join';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=separate-admin';
 const el=id=>document.getElementById(id);
 const api=async(path,data)=>{
   const tag=version;
@@ -216,7 +216,6 @@ el('bootstrap').onclick=()=>run(async()=>{
   const signature=await account.signReferral(state.registry);
   if(tag!==version)return;
   await api('default',{signature});
-  window.dispatchEvent(new Event('aegora:default-registered'));
   await refresh();
   el('notice').textContent='기본 추천인을 등록했습니다.';
 });

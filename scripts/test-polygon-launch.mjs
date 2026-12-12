@@ -42,7 +42,7 @@ test('first confirmed launch wins and repeat registration is idempotent',async()
   assert.deepEqual(await (await launchRecord(storage,new Request(origin))).json(),record);
 });
 
-const js=(await readFile(new URL('../dist/membership/polygon-setup.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/,'');
+const js=(await readFile(new URL('../dist/admin/polygon-setup.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/,'');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=false,progress}={}){
   const nodes=new Map(),sent=[],events=new EventTarget();
@@ -55,7 +55,7 @@ function screen({user=operator,chain=137n,cancel=false,storage=new Map(),tamper=
     }
     return {eth_chainId:'0x89',eth_accounts:[operator],eth_estimateGas:'0x200000',eth_gasPrice:'0x30000',eth_getBalance:'0x10000000000000'}[method];
   }};
-  if(progress)events.location={href:origin+'/membership/?chain=137&setup=1'};
+  if(progress)events.location={href:origin+'/admin/?chain=137'};
   events.AegoraAccount={provider,address:user,chainId:chain};
   const fetch=async(path,{body})=>{
     if(path==='/api/referrals/resolve?chain=137')return progress();
@@ -110,13 +110,13 @@ test('read-only setup guide tracks both approvals and never sends a transaction'
   await tick();
   assert.equal(page.id('setup').hidden,true);
   assert.match(page.id('step').textContent,/1단계/);
-  result={error:'root_setup'};await page.id('refresh').onclick();
+  result={error:'root_setup'};page.events.dispatchEvent(new Event('aegora:refresh'));await tick();
   assert.match(page.id('step').textContent,/2단계/);
   result={chainId:137,registry:record.address,signature:'0x1234'};status=200;
-  page.events.dispatchEvent(new Event('aegora:default-registered'));await tick();
+  page.events.dispatchEvent(new Event('aegora:refresh'));await tick();
   assert.equal(page.id('scan').href,'https://polygonscan.com/address/'+record.address);
   assert.match(page.id('step').textContent,/등록이 완료/);
-  result.chainId=677;await page.id('refresh').onclick();
+  result.chainId=677;page.events.dispatchEvent(new Event('aegora:refresh'));await tick();
   assert.equal(page.id('scan').hidden,true);
   assert.match(page.id('step').textContent,/반복하지/);
   assert.equal(page.sent.length,0);

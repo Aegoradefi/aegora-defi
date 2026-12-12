@@ -1,6 +1,6 @@
 import {network, deployed, fundingPlan, saleABI, chainId, treasury, operator, operatingWallet, exitReserveWallet, saleEnd} from './transactions.mjs';
 
-import {walletSession,walletProvider,authorize,stage,connectionError,handoffKey} from '../ilo-access/wallet.mjs';
+import {walletSession,walletProvider,authorize,stage,connectionError,handoffKey} from '../ilo-access/wallet.mjs?v=admin';
 
 const el=id=>document.getElementById(id);
 const input=id=>el(id).value.trim();
@@ -36,6 +36,7 @@ function closePanel(){
   el('operator-panel').hidden=true;
   if(leaving)return;
   leaving=true;
+  try{sessionStorage.removeItem('aegora.admin.session');}catch{}
   who=null;draft=null;
   el('review-link').hidden=true;
   el('wallet').textContent='';

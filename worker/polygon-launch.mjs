@@ -38,7 +38,7 @@ export async function launchRecord(storage,req){
   return stored.txHash===entry.txHash?reply(stored):reply({error:'already_registered'},409);
 }
 
-async function checkContract(kind,address,block,query){
+export async function checkContract(kind,address,block,query){
   const call=async(method,args=[])=>{
     const data=abi.encodeFunctionData(method,args);
     const result=await query('eth_call',[{to:address,data},block]);

@@ -67,21 +67,28 @@ export function connectionError(error){
     connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
   else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
 }
-export function walletSession(onInvalidate){
+export function walletSession(onInvalidate,network=chainId){
   const wallet=walletProvider();
   el('wallet-help').hidden=!!wallet;
   if(!wallet) throw Error('지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.');
   connectionStage='지갑 계정 연결';
+  // Keep Polygon verification on the selected provider. Never use the BOT read fallback for POL.
+  if(network===137n)return new AegoraWalletSession(wallet,onInvalidate);
   const transport=operatorWallet(wallet,()=>{
     connectionStage='운영 지갑 서명 검증';
     connection('BOT 메인넷에서 운영 지갑의 서명을 검증하는 중입니다.');
   });
   return new AegoraWalletSession(transport,onInvalidate);
 }
-export async function authorize(attempt){
+export async function authorize(attempt,network=chainId){
   // Request wallet permission on the tap, before any network or contract reads.
   const signing=attempt.sign(async identity=>{
-    if(BigInt(identity.chainId)!==chainId)
+    if(network!==chainId && network!==137n)throw Error('지원하지 않는 운영 네트워크입니다.');
+    if(network===137n && BigInt(identity.chainId)!==137n)
+      throw Error('POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.');
+    if(network===chainId && BigInt(identity.chainId)===137n)
+      throw Error('현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.');
+    if(BigInt(identity.chainId)!==network)
       throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
     if(identity.address!==operator)
       throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
@@ -99,7 +106,7 @@ export async function authorize(attempt){
   await AegoraAccess.verify(proof);
   try{
     const status=await AegoraAccess.status();
-    if(status?.address!==operator || status.chainId!==String(chainId) || await attempt.check()!==proof)
+    if(status?.address!==operator || status.chainId!==String(network) || await attempt.check()!==proof)
       throw attempt.invalid();
   }catch(error){
     await AegoraAccess.logout().catch(()=>{});

@@ -1,3 +1,4 @@
+import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
 import {gasDesk,gasRoute} from './membership-gas.mjs';
@@ -164,6 +165,10 @@ function memberDocument(html,session,url){
 }
 export default {async fetch(req,env) {
   const url=new URL(req.url),path=url.pathname;
+  if(path==='/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/'))
+    return adminRoute(req,env,readSession);
+  if(['/membership','/membership/','/membership/index.html'].includes(path) && url.searchParams.get('setup')==='1')
+    return new Response(null,{status:303,headers:{...noStore,Location:'/admin/?chain=137'}});
   if(path==='/api/polygon/plan' || path==='/api/polygon/register')return launchRoute(req,env,readSession);
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/membership')return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
@@ -231,6 +236,6 @@ export default {async fetch(req,env) {
     result.headers.set('Content-Disposition','attachment; filename="'+path.slice('/downloads/'.length)+'"');
     result.headers.set('Cache-Control','public, max-age=3600');
   }
-  if (path.startsWith('/ilo-access/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
+  if (path.startsWith('/ilo-access/') || path.startsWith('/membership/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
 }};
