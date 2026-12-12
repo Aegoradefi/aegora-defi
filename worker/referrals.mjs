@@ -147,9 +147,36 @@ async function lineage(env,session,query,polQuery){
   return reply({...result,kind});
 }
 
+// One shared retry budget across both networks for a POL quote. Never
+// replay a contract revert, registry write, order or wallet request.
+const quoteReads=new Set(['eth_chainId','eth_getBlockByNumber','eth_call','eth_estimateGas','eth_gasPrice','eth_getBalance']);
+function quoteReader(signal){
+  const start=Date.now();
+  let retried=false;
+  return (chain,send)=>async(method,params)=>{
+    if(!quoteReads.has(method))throw Error('Unexpected quote method');
+    for(;;){
+      try{return await send(method,params);}
+      catch(error){
+        const http=error?.rpcHttpStatus;
+        // The RPC timeout is 10s. Leave room for the UI's own bounded retry.
+        if(!retried && !signal.aborted && Date.now()-start<4000 && [502,503,504].includes(http)){
+          retried=true;
+          await new Promise(resolve=>setTimeout(resolve,250));
+          if(!signal.aborted)continue;
+        }
+        // Never include RPC arguments, response bodies or error text.
+        const reason=Number.isInteger(http)?'http_'+http:error?.name==='TimeoutError'?'timeout':'rpc';
+        throw Object.assign(Error('Quote read failed'),{quoteRead:{chain,method,reason,retried}});
+      }
+    }
+  };
+}
+
 export async function referralsRoute(req,env,readSession,eligibility,query=rpc,polQuery=polygonRpc){
   const url=new URL(req.url);
   const route=url.pathname.slice('/api/referrals/'.length);
+  let quoteStage;
   try{
     if(route==='resolve' && req.method==='GET'){
       const chain=url.searchParams.get('chain')??'677';
@@ -171,7 +198,14 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     if(route==='lineage')return await lineage(env,session,query,polQuery);
     if(route==='join-cost'){
       if(!['677','137'].includes(session.chainId))return reply({error:'wrong_network'},403);
-      const network=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
+      const polQuote=session.chainId==='137';
+      if(polQuote){
+        quoteStage='registry';
+        const reader=quoteReader(req.signal);
+        query=reader(677,query);
+        polQuery=reader(137,polQuery);
+      }
+      const network=polQuote?await polygon(env,polQuery):{...bot,query};
       if(!network)return reply({error:'polygon_unconfigured'},409);
       const raw=await req.text();
       if(raw.length>350)return reply(null,413);
@@ -183,19 +217,23 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
       if(network.chainId===137 || input?.chainId!=null || input?.registry!=null){
         if(input?.chainId!==network.chainId || input?.registry!==network.registry)return reply({error:'wrong_network'},409);
       }
+      if(polQuote)quoteStage='invitation';
       const signature=await enrollmentInvite(env,ref,kind,network);
       if(!signature || ethers.getAddress(ref)===who)return reply({error:'invalid_ref'},409);
       const parent=ethers.getAddress(ref);
       if(input.inviteHash!=null && input.inviteHash!==ethers.keccak256(signature))return reply({error:'invalid_ref'},409);
+      if(polQuote)quoteStage='lineage';
       const path=session.ownerKey?await inspect(env,who,network,query,polQuery,parent):null;
       const error=path && blocked(path);
       if(error)return reply({error},409);
       if(!path && network.chainId===137)await checkedBlock(network);
+      if(polQuote)quoteStage='estimate';
       const [estimate,balance]=await Promise.all([
         estimateJoin({send:network.query},{payer:who,referrer:ref},signature,{chainId:network.chainId,registryAddress:network.registry}),
         network.query('eth_getBalance',[who,'pending'])
       ]);
       if(path?.polygonRegistry){
+        if(polQuote)quoteStage='gas_order';
         const desk=env.WALLET_ACCESS.get(env.WALLET_ACCESS.idFromName('membership-gas-desk-v1'));
         const active=await desk.fetch('https://internal/membership-gas',{method:'POST',body:JSON.stringify({
           action:'order',input:{},session:{address:who,chainId:session.chainId}
@@ -204,6 +242,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
         const order=await active.json();
         if(order && !['requested','quoted','cancelled'].includes(order.stage) && order.referrer!==parent)
           return reply({error:'gas_parent_conflict'},409);
+        if(polQuote)quoteStage='referrer_check';
         if(!await reserveParent(env,who,path.polygonRegistry,parent))return reply({error:'parent_pending'},409);
       }
       return reply({gas:ethers.toQuantity(estimate.gas),gasPrice:ethers.toQuantity(estimate.gasPrice),balance:ethers.toQuantity(balance)});
@@ -253,6 +292,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
     return reply({ref:who,registry:primary.registry,signature:issued});
   }catch(error){
     if(error?.code==='ineligible_invite')return reply({error:'ineligible_invite'},409);
+    if(quoteStage)console.warn('POL join-cost unavailable',{stage:quoteStage,...error?.quoteRead});
     return reply({error:'verification_unavailable'},503);
   }
 }
