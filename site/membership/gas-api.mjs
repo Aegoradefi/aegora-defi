@@ -1,6 +1,6 @@
 const symbol=id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)];
 const units=v=>ethers.formatEther(BigInt(v));
-const stageText=target=>({fee_due:'환산 가스비 결제가 확인됐습니다. 수수료를 납부하면 가스비가 지급됩니다.',requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
+const stageText=target=>({requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
   checkout:'결제 거래 해시를 확인해 주세요.',paid:'원본 체인의 결제가 확정됐습니다. 운영 지갑의 '+symbol(target)+' 지급을 기다리고 있습니다.',
   late:'결제가 견적 만료 후 블록에 포함돼 운영자가 환율과 지급을 확인하고 있습니다.',
   paying:'운영 지갑이 '+symbol(target)+' 지급을 처리하고 있습니다.',funded:symbol(target)+' 가스비 지급이 확정됐습니다.',cancelled:'종료된 견적입니다.'});
@@ -11,7 +11,6 @@ async function api(action,data={}){
     const unit=symbol(data.targetChainId??677);
     const messages={
       'Fee verification unavailable':'수수료 확인이 지연되고 있습니다. 거래 상태를 다시 확인하세요.',
-      'Check network or revenue wallet':'네트워크와 이체 정보를 확인할 수 없습니다. 결제 전에 다시 확인해 주세요.',
       'Transfer does not match the fee':'이체 거래가 수수료 정보와 일치하지 않습니다.',
       'Quote expired or changed':'견적이 만료되거나 변경됐습니다. 상태를 확인하고 새 견적을 받아 주세요.',
       'Quote changed or gas reserve unavailable':'견적이 변경됐거나 운영 지갑의 '+unit+' 지급 가능 잔액이 부족합니다.',

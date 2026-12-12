@@ -47,6 +47,9 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
         const signer=state.wrongSigner?signers[1]:signers.find(s=>s.address===address);
         return state.pendingSignature || (signer?signer.signMessage(ethers.getBytes(data)):'0x1234');
       }
+      case 'wallet_getCapabilities':return {[state.chain]:{atomic:{status:'supported'}}};
+      case 'wallet_sendCalls':state.batch=params[0];return {id:state.batch.id};
+      case 'wallet_getCallsStatus':return {id:params[0],status:100};
       case 'eth_sendTransaction':
         state.sent=params[0];
         if(state.rejectTransaction)throw Object.assign(Error('declined'),{code:4001});
@@ -596,4 +599,26 @@ test('one-touch mobile handoff keeps exactly the current referral and its own si
     assert.deepEqual(target.searchParams.getAll('ref'),[ref]);
     assert.deepEqual(referral(ethers,target.href,origin,677),{ref,chainId:677,signature:signature??null});
   }
+});
+
+test('authenticated transport allows atomic checkout only on the verified address and chain',async()=>{
+  const t=fixture();t.state.chain='0x89';await t.click();
+  const wallet=t.account.provider;
+  const id=ethers.id('batch');
+  const fee=new ethers.Interface(['function charge(bytes32,uint80,uint256,uint256)']);
+  const tx={version:'2.0.0',id,from:first,chainId:'0x89',atomicRequired:true,calls:[
+    {to:token,data:'0x1234',value:'0x0'},
+    {to:second,data:fee.encodeFunctionData('charge',[id,1,0,99]),value:'0x1'}]};
+  assert.equal((await wallet.request({method:'wallet_getCapabilities',params:[first,['0x89']]}))['0x89'].atomic.status,'supported');
+  await assert.rejects(wallet.request({method:'wallet_getCapabilities',params:[second,['0x89']]}));
+  const send=change=>wallet.request({method:'wallet_sendCalls',params:[{...tx,...change}]});
+  for(const invalid of [{chainId:'0x38'},{from:second},{id:'0xaa'},{atomicRequired:false},
+    {calls:tx.calls.slice(0,1)},{calls:[tx.calls[0],{...tx.calls[1],data:'0x'}]}])
+    await assert.rejects(send(invalid));
+  assert.equal((await send()).id,id);
+  assert.equal((await wallet.request({method:'wallet_getCallsStatus',params:[id]})).id,id);
+  t.state.address=second;
+  await assert.rejects(send());
+  assert.equal(t.calls.filter(m=>m==='wallet_sendCalls').length,1);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
 });

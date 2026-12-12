@@ -31,8 +31,8 @@ window.AegoraAI = (() => {
     byId('ai-send').disabled=!active || !question || (!hasCredit() && !saved('retry'));
     byId('ai-refresh').disabled=busy;
     const button=byId('ai-pay');
-    button.disabled=!active || !!saved('tx') || hasCredit() || state.address===state.revenueVault;
-    button.textContent=tr(!state?.ready?'AGR 결제 준비 중':saved('tx')?'결제 확인 중':'수익금고로 1회 결제');
+    button.disabled=true;
+    button.textContent=tr(saved('tx')?'결제 확인 중':'BOT 공식 달러 시세 확인 대기');
     byId('ai-restore').disabled=!signed() || !state?.payment || busy || !/^0x[0-9a-f]{64}$/i.test(byId('ai-hash').value.trim());
   }
   const format = (value, digits=0) => new Intl.NumberFormat(document.documentElement.lang,{maximumFractionDigits:digits}).format(value);
@@ -108,11 +108,8 @@ window.AegoraAI = (() => {
          turn!==generation || !signed() || saved('tx'))throw Error();
       const token=new ethers.Interface(['function transfer(address,uint256) returns(bool)']);
       const data=token.encodeFunctionData('transfer',[payment.revenueVault,BigInt(payment.units)]);
-      if(!window.AegoraGasFees.consent())return;
-      const hash=await provider.request({method:'eth_sendTransaction',params:[{from:address,to:payment.agr,
-        chainId:ethers.toQuantity(677),data,value:'0x0'}]});
-      if(!ethers.isHexString(hash,32))throw Error();
-      window.AegoraGasFees.track(hash,address,677);
+      const {hash}=await window.AegoraCheckout.send(provider,{from:address,to:payment.agr,
+        chainId:ethers.toQuantity(677),data,value:'0x0'},()=>turn===generation && signed() && !saved('tx'));
       try {localStorage.setItem(txKey,JSON.stringify(hash));} catch {}
       if(turn!==generation || !signed())return;
       byId('ai-hash').value=hash;status('결제 확인 중');

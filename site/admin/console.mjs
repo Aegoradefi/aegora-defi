@@ -91,7 +91,7 @@ function view(key,mode){
   document.querySelectorAll('[data-network]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.network===key)));
   document.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view===mode)));
   el('join-tab').textContent=unit+' 가입 · 계약';
-  el('fees-tab').textContent=unit+' 가입비 정산';
+  el('fees-tab').textContent=unit+' 가입비 내역';
   el('join-links').hidden=fees;
   el('join-link').href='/membership/?chain='+target;
   el('join-link').textContent=unit+' 가입 화면 ↗';

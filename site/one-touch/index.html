@@ -6,12 +6,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
 <title>원터치 참여 · Aegora</title>
 <link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/account.css">
-<link rel="stylesheet" href="/introduction/brand.css"><link rel="stylesheet" href="/membership/fee-review.css?v=1">
+<link rel="stylesheet" href="/introduction/brand.css">
 <link rel="stylesheet" href="/one-touch/style.css">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
-<script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
+<script defer src="/l/ko/evm/wallet-session.js?v=combined-1"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
-<script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
+<script type="module" src="/membership/fee-review.mjs?v=combined-1"></script>
 <script type="module" src="/one-touch/entry.mjs"></script>
 </head>
 <body>
@@ -36,10 +36,10 @@
 <button type="button" id="pol" aria-pressed="false"><i>∞</i>POL <small>준비 중</small></button>
 </div>
 <p id="pol-note" class="hint" hidden>Polygon의 USDC ILO 계약은 아직 연결되지 않았습니다. POL 초대 링크는 BOT에서 사용할 수 없습니다.</p>
-<p id="sign-note" class="hint">첫 서명은 지갑과 추천인만 확인합니다. 가입과 결제는 금액을 선택한 뒤 진행합니다.</p>
+<p id="sign-note" class="hint">BOT 공식 달러 시세 확인 전까지 신규 결제는 중단됩니다. 지갑과 기존 거래 상태는 확인할 수 있습니다.</p>
 <button class="primary" id="sign">확인하고 지갑 서명</button>
 </form>
-<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 대시보드에서 ILO에 참여할 수 있습니다.</p></div>
+<div id="existing" hidden><h2>이미 가입한 지갑입니다</h2><p>기존 회원은 대시보드에서 참여 내역을 확인할 수 있습니다.</p></div>
 <form id="participate" hidden>
 <div class="between"><h2>ILO 참여 금액</h2><span id="wallet"></span></div>
 <p id="limits"></p>
@@ -52,9 +52,9 @@
 </div>
 <div id="confirm">
 <p id="details"></p>
-<p class="hint">가입, 필요 시 USDT 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 각 거래가 성공하면 실제 가스비의 50%를 별도로 납부합니다. 수수료 이체에도 네트워크 가스비가 듭니다.</p>
+<p class="hint">유료 거래마다 0.50달러에 해당하는 기본 코인과 네트워크 가스비를 함께 결제합니다. BOT는 공식 달러 시세를 확인할 때까지 새 결제를 받지 않습니다.</p>
 <p>지갑에서 각 거래를 확인해 주세요. 중단해도 이미 완료된 가입과 승인은 유지됩니다.</p>
-<label class="accept"><input id="agree" type="checkbox" required><span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>과 건별 수수료를 확인했습니다.</span></label>
+<label class="accept"><input id="agree" type="checkbox" required><span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>과 아고라 수수료를 확인했습니다.</span></label>
 <button class="primary" id="go" disabled>금액 확인 후 ILO 참여</button>
 </div>
 </form>

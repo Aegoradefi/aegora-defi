@@ -1,3 +1,4 @@
+import {pinned,paymentData,cents,currentQuote} from './checkout.mjs';
 import {api as send,symbol,units,stageText} from './gas-api.mjs?v=paired-1';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
@@ -14,15 +15,14 @@ function paint(){
   const onSource=account?.chainId!==BigInt(target), stage=order?.stage, sameChain=order?.chainId===Number(account?.chainId);
   const refMatches=!!invitation && (!order || order.referrer===invitation.ref);
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
-  button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
+  button('gas-request',target===137 && account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
   if(stage==='checkout' && !get('gas-hash').value){
     try{get('gas-hash').value=localStorage.getItem('aegora.gas.payment.'+order.key)||'';}catch{}
   }
   const retry=stage==='checkout' && !get('gas-hash').value;
-  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && Date.now()<Number(order.validUntil)*1000);
-  get('gas-pay').textContent=retry?'같은 결제 다시 열기':order?.feeBps===5000?'환산 가스비 결제':'견적 금액 결제';
+  button('gas-pay',target===137 && order?.version===3 && sameChain && refMatches && (stage==='quoted'||retry) && Date.now()<Number(order.validUntil)*1000);
+  get('gas-pay').textContent=retry?'같은 결제 다시 열기':'한 번에 결제';
   get('gas-refresh').disabled=busy;
-  button('gas-fee',sameChain && stage==='fee_due');
   button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&Date.now()>Number(order.validUntil)*1000));
   get('gas-evidence').hidden=stage!=='checkout';
   button('gas-confirm',stage==='checkout');
@@ -42,8 +42,8 @@ function paint(){
     if(order.rate){
       const unit=symbol(order.chainId);
       rows.push('적용 환율 · 1 '+unitName+' = '+order.rate+' '+unit,'예상 가스비 지급량 · '+units(order.botWei)+' '+unitName,
-        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(order.feeBps===5000?'대행 수수료 50%':'기존 수수료 5%')+' · '+units(order.feeWei)+' '+unit,
-        '견적 합계 (전송 비용 별도) · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
+        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(order.version===3?'아고라 수수료 $0.50':'기존 견적 수수료')+' · '+units(order.feeWei)+' '+unit,
+        '결제액 (네트워크 가스비 별도) · '+units(order.amountWei)+' '+unit,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
@@ -56,6 +56,8 @@ function paint(){
     const term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;return [term,detail];
   }));
+  if(target===677 && (!order || ['cancelled','requested','quoted'].includes(stage))){report('BOT 공식 달러 시세 확인 전까지 신규 주문을 받지 않습니다.');return;}
+  if(stage==='quoted' && order.version!==3){report('이전 견적은 사용할 수 없습니다. 취소한 뒤 새 견적을 요청하세요.');return;}
   report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
 }
 export async function refreshGas(destination){
@@ -111,11 +113,6 @@ async function updateOrder(action,data){
   if(tag===serial){order=next;paint();}
 }
 get('gas-refresh').onclick=()=>run(()=>updateOrder('order'));
-get('gas-fee').onclick=()=>{
-  if(order?.stage==='fee_due' && Number(account.chainId)===order.chainId && order.payer===account.address)
-    window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);
-};
-window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
 get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
 async function watchTransfer(action,key,hash,onSuccess,show){
   const tag=serial;
@@ -132,24 +129,36 @@ async function watchTransfer(action,key,hash,onSuccess,show){
 }
 get('gas-pay').onclick=()=>run(async()=>{
   const key=order.key,who=order.payer,id=order.chainId,expected=order,tag=serial;
-  if(order.feeBps===5000 && !window.AegoraGasFees)throw Error('수수료 화면을 불러오지 못했습니다. 새로고침해 주세요.');
-  const data=await api('checkout',{key,id:order.id});
+  if(target!==137 || order.version!==3 || order.collector!==pinned(ethers,id))throw Error('신규 견적을 확인하세요.');
+  const provider=account.provider;
+  const fresh=await currentQuote(ethers,(method,params)=>provider.request({method,params}),id,
+    Math.floor(Date.now()/1000),expected.round);
+  if(tag!==serial || account.provider!==provider || fresh.feeWei!==expected.feeWei ||
+      fresh.priceE8!==expected.priceE8 || BigInt(fresh.validUntil)<BigInt(expected.validUntil))throw Error('시세와 견적을 다시 확인하세요.');
+  const data=await api('checkout',{key,id:expected.id});
   if(tag!==serial)return;
   sameWallet(who,id);
-  if(BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
-      data.tx.data!==expected.id || BigInt(data.tx.value)!==BigInt(expected.feeBps===5000?expected.baseWei:expected.amountWei))throw Error('결제 거래와 견적이 다릅니다.');
+  if(data.order.stage!=='checkout' || BigInt(data.tx.nonce)!==BigInt(data.order.sourceNonce) ||
+      BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
+      data.tx.data!==paymentData(ethers,expected) || data.order.id!==expected.id || BigInt(data.tx.value)!==BigInt(expected.amountWei) ||
+      BigInt(expected.feeWei)!==cents(expected.priceE8) || BigInt(expected.baseWei)+BigInt(expected.feeWei)!==BigInt(expected.amountWei) ||
+      Object.keys(data.tx).some(k=>!['from','to','value','nonce','chainId','data'].includes(k)))throw Error('결제 거래와 견적이 다릅니다.');
   order=data.order;paint();
-  const hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});
+  const [chain,addresses]=await Promise.all([provider.request({method:'eth_chainId'}),provider.request({method:'eth_accounts'})]);
+  if(tag!==serial || account.provider!==provider || BigInt(chain)!==BigInt(id) || !addresses?.length ||
+    ethers.getAddress(addresses[0])!==who || Date.now()>=Number(expected.validUntil)*1000)throw Error('지갑과 견적을 다시 확인하세요.');
+  sameWallet(who,id);
+  const hash=await provider.request({method:'eth_sendTransaction',params:[data.tx]});
   try{localStorage.setItem('aegora.gas.payment.'+key,hash);}catch{}
   sameWallet(who,id);get('gas-hash').value=hash;paint();
   report('거래를 제출했습니다. 결제 확정을 확인하고 있습니다. 화면을 다시 열면 거래 해시로 확인할 수 있습니다.');
-  void watchTransfer('payment',key,hash,next=>{if(order?.key===key){order=next;paint();if(order.stage==='fee_due')get('gas-fee').click();}},report);
+  void watchTransfer('payment',key,hash,next=>{if(order?.key===key){order=next;paint();}},report);
 });
 get('gas-confirm').onclick=()=>run(async()=>{
   await updateOrder('payment',{key:order.key,hash:get('gas-hash').value.trim()});
 });
 get('gas-next').onclick=()=>run(async()=>{await account.switchNetwork(BigInt(target));});
-get('gas-hash').oninput=()=>{get('gas-pay').hidden=!!get('gas-hash').value || !order || Date.now()>=Number(order.validUntil)*1000 || order.chainId!==Number(account.chainId) || invitation?.ref!==order.referrer;};
+get('gas-hash').oninput=()=>{get('gas-pay').hidden=target!==137 || order?.version!==3 || order.stage!=='checkout' || !!get('gas-hash').value || Date.now()>=Number(order.validUntil)*1000 || order.chainId!==Number(account.chainId) || invitation?.ref!==order.referrer;};
 export function setGasInvite(value,joined=false){
   if(account.chainId!==137n || target===137)invitation=value;
   paint();

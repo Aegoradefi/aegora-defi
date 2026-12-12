@@ -68,7 +68,7 @@ test('invited wallet confirms its parent and joins without loading the removed g
       async getSigner(){return {signTypedData:async(domain,types,value)=>{
         assert.equal(domain.verifyingContract,other);assert.equal(domain.chainId,677n);assert.equal(value.referrer,owner);return signature;
       }};} async send(method){return method==='eth_chainId'?'0x2a5':[owner];}
-    }},window:{AegoraAccount:wallet,AegoraGasFees:{consent:()=>true,track(){}},addEventListener(){}},AegoraChains:{bot:{id:677n,name:'BOT'},polygon:{id:137n}},
+    }},window:{AegoraAccount:wallet,AegoraCheckout:{contract:(_provider,fn,args,_from,chainId)=>fn(...args,{chainId})},addEventListener(){}},AegoraChains:{bot:{id:677n,name:'BOT'},polygon:{id:137n}},
     fetch:async()=>({ok:true,json:async()=>({'bot-usdt':{sale:parent,gsAGR:other}})})});
   const script=await readFile(new URL('../dist/l/ko/ilo.mjs',import.meta.url),'utf8');
   vm.runInContext(script.replace(/^import [^;]+;/,''),context);

@@ -17,7 +17,10 @@ async function mount(id=137,search='',state='link'){
   const session={address:owner,chainId:String(id),registry};
   const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
   const window=new EventTarget();
-  window.AegoraGasFees={track(){}};
+  window.AegoraCheckout={async send(provider,tx,current){
+    assert.ok(current());assert.equal(tx.chainId,'0x89');
+    return {hash:await provider.request({method:'eth_sendTransaction',params:[tx]})};
+  }};
   window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
     if(method==='eth_chainId')return ethers.toQuantity(id);
     if(method==='eth_accounts')return [live.active];
@@ -52,6 +55,12 @@ for(const id of [137,677]){
     const {el,live,sent,storage}=await mount(id);
     assert.equal(el('enter').hidden,false);
     assert.equal(el('parent').textContent,parent);
+    if(id===677){
+      assert.equal(el('join').disabled,true);
+      await el('join').onclick();
+      assert.equal(sent.length,0);
+      return;
+    }
     assert.equal(el('join').disabled,false);
     assert.equal(sent.length,0);
     live.wait=true;

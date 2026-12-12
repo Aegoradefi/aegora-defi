@@ -91,7 +91,7 @@ function fixture(){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,ref,chainId:677,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:'677',ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),async()=>state.paid?'paid':'due');
+      query(false),query(true),()=>state.paid);
     return response.json();
   }
   return {api,state,env,mine,store};
@@ -108,13 +108,13 @@ test('members on either chain, mismatched referrals, closed sales, limits and ba
   for(const amount of ['99.999999','120.000001','50001'])assert.equal((await api('next',amount)).error,'amount');
   assert.equal(store.size,0);
 });
-test('reload reconciles the reserved nonce, per-transaction fees and all delivery events exactly once',async()=>{
+test('reload reconciles the reserved nonce, legacy waivers and all delivery events exactly once',async()=>{
   const {api,state,mine}=fixture();
   assert.equal((await api()).balance,plan.amount);
   assert.equal((await api('next')).step,'join');
   state.pending=true;assert.equal((await api('next')).error,'pending');state.pending=false;
   mine('join');state.paid=false;
-  assert.equal((await api('next')).fee,state.last.tx.hash);
+  assert.equal((await api('next')).error,'paused');
   state.paid=true;
   assert.equal((await api()).joined,true);
   assert.equal((await api('next','100')).error,'changed');

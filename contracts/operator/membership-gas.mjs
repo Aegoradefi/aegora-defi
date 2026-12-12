@@ -1,6 +1,8 @@
 // Amounts are strings in the native currency's smallest unit.
 import ethers from '../../public/evm/ethers.umd.min.js';
 
+import {cents,paid,paymentData} from '../../site/membership/checkout.mjs';
+// V2 values are retained solely to verify payments submitted before the transition.
 export const feeBps=5000;
 export function serviceFee(wei){
   if(typeof wei!=='bigint' || wei<0n)throw Error('Invalid gas amount');
@@ -38,6 +40,17 @@ export function feeOrder(input) {
   const start = uint(input.validFrom), end = uint(input.validUntil);
   if (!ethers.isHexString(input.orderNonce,32)) throw Error('Invalid order nonce');
   if (!amount || !gasCredit || end <= start) throw Error('Invalid quote');
+  if(input.version===3){
+    const fee=uint(input.feeWei),base=uint(input.baseWei);
+    if(!base || input.feeBps!==undefined || !uint(input.round) || !uint(input.priceE8) ||
+       fee!==cents(input.priceE8) || amount!==base+fee || collector===sponsor)throw Error('Incorrect checkout amount');
+    const id=ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
+      ['string','uint256','uint256','address','address','address','address','address','uint256','uint256','uint256','uint80','bytes32','uint256','uint256'],
+      ['Aegora membership gas v3',input.chainId,target,destination,payer,referrer,collector,sponsor,base,fee,gasCredit,input.round,input.orderNonce,start,end]));
+    return {version:3,id,chainId:input.chainId,targetChainId:target,targetRegistry:destination,payer,referrer,collector,sponsor,
+      amountWei:String(amount),botWei:String(gasCredit),orderNonce:input.orderNonce,validFrom:String(start),validUntil:String(end),
+      feeWei:String(fee),baseWei:String(base),round:input.round,priceE8:input.priceE8};
+  }
   const split=input.feeBps===feeBps;
   if(input.feeBps!==undefined && !split)throw Error('Unknown quote version');
   if(split && (uint(input.baseWei)===0n || uint(input.baseWei)+serviceFee(uint(input.baseWei))!==amount))
@@ -52,7 +65,7 @@ export function feeOrder(input) {
 
 export function paymentRequest(input) {
   const o = feeOrder(input);
-  return {chainId:ethers.toQuantity(o.chainId),from:o.payer,to:o.collector,value:ethers.toQuantity(BigInt(o.baseWei??o.amountWei)),data:o.id,
+  return {chainId:ethers.toQuantity(o.chainId),from:o.payer,to:o.collector,value:ethers.toQuantity(BigInt(o.version===3?o.amountWei:o.baseWei??o.amountWei)),data:o.version===3?paymentData(ethers,o):o.id,
     ...(input.sourceNonce==null?{}:{nonce:ethers.toQuantity(uint(input.sourceNonce))})};
 }
 function payoutRequest(o,nonce) {
@@ -80,16 +93,18 @@ export async function finalizedTx(rpc,chainId,hash) {
   if (BigInt(r.status)!==1n) throw Error('Finalized transaction reverted');
   return {tx,block,receipt:r};
 }
-async function checkTransfer(rpc,request,hash) {
-  const {tx,block} = await finalizedTx(rpc,request.chainId,hash);
+async function checkTransfer(rpc,request,hash,order) {
+  const {tx,block,receipt} = await finalizedTx(rpc,request.chainId,hash);
   if (address(tx.from)!==request.from || address(tx.to)!==request.to || BigInt(tx.value)!==BigInt(request.value) ||
       tx.input.toLowerCase()!==request.data || (request.nonce!=null && BigInt(tx.nonce)!==BigInt(request.nonce)))
+    throw Error('Transfer does not match the membership gas order');
+  if(order?.version===3 && !paid(ethers,receipt.logs||[],order.collector,order.payer,order.id,order.feeWei,order.baseWei,order.round))
     throw Error('Transfer does not match the membership gas order');
   return block;
 }
 export async function paymentEvidence(source,input,hash) {
   const o=feeOrder(input);
-  const block=await checkTransfer(source,paymentRequest(input),hash);
+  const block=await checkTransfer(source,paymentRequest(input),hash,o);
   if(BigInt(block.timestamp)<BigInt(o.validFrom))throw Error('Payment outside quote window; requires reconciliation');
   return {block,late:BigInt(block.timestamp)>BigInt(o.validUntil)};
 }
@@ -104,7 +119,7 @@ export async function sourcePaymentAtNonce(source,input) {
   const head=await finalized(source,o.chainId);
   if(BigInt(head.timestamp)<=BigInt(o.validUntil))throw Error('Wait until quote expiry is finalized');
   const found=await transactionAtNonce(source,o.payer,nonce,input.sourceBlock,head);
-  if (!found || !found.success || found.tx.to?.toLowerCase()!==o.collector.toLowerCase() || found.tx.input?.toLowerCase()!==o.id) return null;
+  if (!found || !found.success || found.tx.to?.toLowerCase()!==o.collector.toLowerCase() || found.tx.input?.toLowerCase()!==paymentRequest(input).data) return null;
   return found.tx.hash;
 }
 

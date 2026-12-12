@@ -32,8 +32,8 @@
     <span class="bottom"><span class="badge" id="polygon-badge">확인 중</span><span class="block" id="polygon-block"></span></span>
   </button>
 </div>
-<section class="workspace" aria-label="가입 및 정산 관리">
-  <nav aria-label="운영 메뉴"><button data-view="join" id="join-tab">회원 가입 · 계약</button><button data-view="fees" id="fees-tab">가입비 정산</button></nav>
+<section class="workspace" aria-label="가입 및 결제 관리">
+  <nav aria-label="운영 메뉴"><button data-view="join" id="join-tab">회원 가입 · 계약</button><button data-view="fees" id="fees-tab">가입비 내역</button></nav>
   <div id="switch" hidden><span id="switch-text"></span><a class="button" id="reauth">운영 지갑 인증</a></div>
   <div id="join-links" class="line" hidden>
     <a class="button" id="join-link" target="_blank" rel="noopener noreferrer">가입 화면 열기 ↗</a>
@@ -73,9 +73,9 @@
   </div>
   <div class="view" id="view-fees" hidden>
     <section id="fee-summary">
-      <h2>수수료 정산</h2>
-      <p>이 네트워크에서 처리한 주문과 거래의 수수료입니다. 결제 통화별로 구분합니다.</p>
-      <button type="button" id="fee-reload" class="secondary">정산 내역 조회</button>
+      <h2>기존 수수료 납부 내역</h2>
+      <p>합산 결제 전 납부한 수수료입니다. 미납은 면제되며 납부액에 포함되지 않습니다.</p>
+      <button type="button" id="fee-reload" class="secondary">납부 내역 조회</button>
       <div id="fee-balances" aria-live="polite"></div>
       <div id="fee-transfers"></div>
     </section>
@@ -88,7 +88,7 @@
       <div id="join-rows"></div>
     </section>
     <section id="gas-admin" hidden>
-      <h2 id="order-title">가스비 대행 정산</h2><p>수수료 납부를 확인한 뒤 운영 지갑에서 지급 거래에 서명해 주세요.</p>
+      <h2 id="order-title">가스비 대행 주문</h2><p>입금을 확인한 뒤 운영 지갑에서 지급 거래에 서명해 주세요.</p>
       <div class="actions"><button id="gas-queue">운영 주문 조회</button><button id="gas-more" class="secondary" hidden>다음 주문 조회</button></div>
       <div id="gas-orders" aria-live="polite"></div>
     </section>
