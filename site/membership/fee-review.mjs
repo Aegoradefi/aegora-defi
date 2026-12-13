@@ -34,9 +34,11 @@ async function result(send,record,key){
   }
   throw Error(waiting);
 }
-async function sendCombined(provider,tx,current=()=>true,actionGasWei=0n){
+async function sendCombined(provider,tx,current=()=>true,actionGasWei=0n,charge=null){
   const chainId=ethers.toQuantity(tx.chainId),from=ethers.getAddress(tx.from);
-  pinned(ethers,chainId);
+  const collector=pinned(ethers,chainId);
+  if(charge && (Number(chainId)!==137 || charge.collector!==collector ||
+    !ethers.isHexString(charge.id,32) || charge.id===ethers.ZeroHash))throw Error(changed);
   if(BigInt(tx.value??0)!==0n || !ethers.isAddress(tx.to) || !ethers.isHexString(tx.data,true))throw Error('Invalid action');
   const send=(method,params)=>provider.request({method,params});
   const key='aegora.checkout.v1.'+chainId+'.'+from;
@@ -49,14 +51,14 @@ async function sendCombined(provider,tx,current=()=>true,actionGasWei=0n){
     if(old){
       if(old.from!==from || old.chainId!==chainId)throw Error(waiting);
       const prior=await result(send,old,key);
-      if(old.intent!==intent)throw Error('이전 거래를 확인했습니다. 새 거래 내용을 다시 확인하세요.');
+      if(old.intent!==intent || (charge && old.ref!==charge.id))throw Error('이전 거래를 확인했습니다. 새 거래 내용을 다시 확인하세요.');
       return prior;
     }
     const caps=await send('wallet_getCapabilities',[from,[chainId]]).catch(()=>null);
     if(caps?.[chainId]?.atomic?.status!=='supported')throw Error(unsupported);
     const q=await currentQuote(ethers,send,chainId,now());
     const id=ethers.hexlify(ethers.randomBytes(32));
-    const ref=ethers.keccak256(ethers.concat([intent,id]));
+    const ref=charge?.id??ethers.keccak256(ethers.concat([intent,id]));
     const amount=ethers.toQuantity(BigInt(q.feeWei));
     const balance=await send('eth_getBalance',[from,'pending']);
     const unit=BigInt(chainId)===137n?'POL':'BNB';

@@ -42,7 +42,7 @@ function mount(change={}){
   }};
   const reload=()=>vm.runInNewContext(moduleText,{...checkout,window,ethers,localStorage,setTimeout});
   reload();
-  return {calls,batch:()=>batch,storage,reload,send:(action=tx)=>window.AegoraCheckout.send(provider,action,()=>true,5n)};
+  return {calls,batch:()=>batch,storage,reload,send:(action=tx,charge)=>window.AegoraCheckout.send(provider,action,()=>true,5n,charge)};
 }
 test('one atomic request preserves caller and combines action with the USD 0.50 native charge',async()=>{
   const ui=mount();
@@ -118,4 +118,12 @@ test('BNB sponsorship validates the wallet quote and makes exactly one payment, 
     }
     if(['wrongCode','BOT'].includes(mode))assert.deepEqual(requests,['order']);
   }
+});
+
+test('a one-touch fee uses the server reservation and rejects a different collector before sending',async()=>{
+  const ui=mount(),id=ethers.id('slot');
+  await assert.rejects(ui.send(tx,{id,collector:to}));
+  assert.equal(ui.batch(),undefined);
+  await ui.send(tx,{id,collector:contract});
+  assert.equal(abi.decodeFunctionData('charge',ui.batch().calls[1].data).referenceId,id);
 });
