@@ -246,3 +246,26 @@ test('POL recovers a bundled call by its charge and action logs even when a bund
   assert.equal(next.completed,true);
   assert.equal(next.gsAgr,'20000000000');
 });
+
+test('Polygon signup reconciles the original charge after a pending amount edit',async()=>{
+  const {api,state,mine}=fixture(example);
+  state.collector={address:e.Wallet.createRandom().address,hash:e.keccak256('0x1234')};
+  const original=await api('next','120');
+  const edited=await api('next','110');
+  assert.equal(edited.step,'join');
+  assert.equal(edited.amount,'110000000');
+
+  mine('join');
+  const fees=new e.Interface(['event Charged(address indexed payer,bytes32 indexed referenceId,uint256 fee,uint256 principal,uint80 round)']);
+  state.last.receipt.logs.push({address:original.charge.collector,
+    ...fees.encodeEventLog('Charged',[owner,original.charge.id,10n,0n,3n])});
+  const resumed=await api('review');
+  assert.equal(resumed.error,undefined);
+  assert.equal(resumed.joined,true);
+  assert.deepEqual(edited.charge,original.charge);
+  assert.equal(resumed.amount,edited.amount);
+  assert.equal((await api('next','120')).error,'changed');
+  const approval=await api('next','110');
+  assert.equal(approval.step,'approve');
+  assert.notEqual(approval.charge.id,original.charge.id);
+});

@@ -254,7 +254,10 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     }
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
-    if(!p.slot || p.amount!==String(amount)){
+    if(p.slot?.charge && step==='join' && p.amount!==String(amount)){
+      // A previously submitted signup may still settle under this charge ID.
+      await save({...p,amount:String(amount)});
+    }else if(!p.slot || p.amount!==String(amount)){
       const slot={nonce:pending,step,first:block.number,until:Date.now()+120000};
       if(isPol && collector){
         slot.charge={collector:collector.address,id:ethers.hexlify(ethers.randomBytes(32))};
