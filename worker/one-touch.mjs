@@ -312,7 +312,11 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     // The signup call carries no amount. A user can correct the amount
     // before signing it, never once registration is finalized.
     if(combined){
-      if(p.slot && p.amount!==String(amount))return fail('changed');
+      if(p.slot && p.amount!==String(amount)){
+        if(step!=='join')return fail('changed');
+        // Keep the original charge, deadline and search window for a late signup receipt.
+        await save({...p,amount:String(amount)});
+      }
       if(!p.slot){
         const charge={collector,id:ethers.hexlify(ethers.randomBytes(32)),deadline:String(BigInt(block.timestamp)+900n)};
         await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,
