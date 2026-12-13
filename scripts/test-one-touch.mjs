@@ -395,6 +395,29 @@ for(const registered of [true,false])test('POL verifies same-receipt charge and 
   assert.equal(current.usdr,'108000000');
   assert.equal(current.gsAgr,'20000000000');
 });
+test('POL signup recovers the original charge after a pending amount edit',async()=>{
+  const {api,state,mine}=fixture(candidate);
+  const original=await api('next','120');
+  assert.equal(original.step,'join');
+  state.stamp='0x70';
+  const edited=await api('next','110');
+  assert.equal(edited.step,'join');
+  assert.equal(edited.amount,'110000000');
+  assert.deepEqual(edited.charge,original.charge);
+
+  mine('join');
+  const fees=new e.Interface(feeAbi);
+  state.last.receipt.logs.push({address:collector,
+    ...fees.encodeEventLog('Charged',[owner,original.charge.id,10n,0n,3n])});
+  state.charged=true;
+  const resumed=await api('review');
+  assert.equal(resumed.joined,true);
+  assert.equal(resumed.amount,edited.amount);
+  assert.equal((await api('next','120')).error,'changed');
+  const approval=await api('next','110');
+  assert.equal(approval.step,'approve');
+  assert.notEqual(approval.charge.id,original.charge.id);
+});
 test('unspent POL reservations expire before a changed amount can receive a fresh checkout ID',async()=>{
   const {member,state}=fixture(candidate);
   state.pol=2;state.end=2100;
