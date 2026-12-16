@@ -55,6 +55,20 @@ test('built signup quotes and principal labels preserve reviewed meanings',async
   assert.match(signup.en[quote],/converted signup gas cost and a 5% service fee/);
   assert.doesNotMatch(signup.en[quote],/refund/i);
 });
+test('translated prices and deployment checks preserve their operational meaning',async()=>{
+  const dict=async page=>JSON.parse((await get(page+'/index.html')).match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1]);
+  const dashboard=await dict('dashboard');
+  const launch=await dict('ilo-launch');
+  const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
+  assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatch]])),{
+    en:'The operating funds or withdrawal reserve recipient address in the deployed contract does not match the confirmed address.',
+    zh:'已部署合约的运营资金或提现准备金收款地址与已确认的地址不一致。',
+    ja:'デプロイ済みコントラクトの運用資金または出金準備金の受取アドレスが、確定済みのアドレスと一致しません。',
+    fr:'L’adresse de réception des fonds d’exploitation ou de la réserve de retrait du contrat déployé ne correspond pas à l’adresse confirmée.',
+    ru:'Адрес получателя операционных средств или резерва для вывода в развернутом контракте не совпадает с подтвержденным адресом.',
+  });
+});
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
   for(const page of pages){
     const m=(await get(page)).match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/);
