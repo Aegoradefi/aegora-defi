@@ -406,3 +406,31 @@ test('unspent POL reservations expire before a changed amount can receive a fres
   assert.equal(retry.amount,'100000000');
   assert.notEqual(retry.charge.id,first.charge.id);
 });
+
+for(const [registered,reset] of [[false,false],[true,false],[true,true]])test('atomic POL order needs every action and fee in one receipt, member='+registered+' reset='+reset,async()=>{
+  const {api,member,state,mine}=fixture(candidate);
+  if(registered)state.pol=2;
+  if(reset)state.allowed=1;
+  const request=(amount='120')=>registered?member('next',{order:'0',amount,atomic:true}):api('next',amount,{atomic:true});
+  const {charge}=await request();
+  assert.deepEqual(charge.steps,reset?['reset','approve','subscribe']:registered?['approve','subscribe']:['join','approve','subscribe']);
+  assert.deepEqual((await request()).charge,charge);
+  assert.equal((await request('110')).error,'changed');
+  const fees=new e.Interface(feeAbi),logs=[];
+  for(const [i,step] of charge.steps.entries()){
+    const zero={address:candidate.stable,...new e.Interface(['event Approval(address indexed,address indexed,uint256)'])
+      .encodeEventLog('Approval',[owner,candidate.sale,0n])};
+    if(step!=='reset')mine(step);
+    if(reset && step==='subscribe')logs.push(zero);
+    logs.push(...(step==='reset'?[zero]:state.last.receipt.logs),{address:collector,
+      ...fees.encodeEventLog('Charged',[owner,charge.ids[i],10n,0n,3n])});
+  }
+  state.charged=true;
+  const review=()=>registered?member('review'):api('review');
+  for(const bad of [logs.slice(1),logs.slice(0,-1),[...logs,logs.at(-1)]]){
+    state.last.receipt.logs=bad;
+    assert.equal((await review()).error,'evidence');
+  }
+  state.last.receipt.logs=logs;
+  assert.equal((await review()).completed,true);
+});

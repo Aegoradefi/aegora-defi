@@ -18,19 +18,31 @@ export function clearProof(owner,hash){
 export function checkedBatch(e,batch,account,release=polygonRoute){
   if(!matchesRelease(release) || batch?.version!=='2.0.0' || !e.isHexString(batch.id,32) ||
      batch.atomicRequired!==true || batch.from!==account || batch.chainId!=='0x89' ||
-     !Array.isArray(batch.calls) || batch.calls.length!==2)throw Error('changed');
+     !Array.isArray(batch.calls) || ![2,4,6,8].includes(batch.calls.length))throw Error('changed');
   const calls=batch.calls.map(({to,data,value})=>({to,data,value}));
-  const [action,fee]=calls;
-  if(action.value!=='0x0' || fee.to!==collector || !e.isHexString(fee.value) || BigInt(fee.value)<=0n)throw Error('changed');
   const abi=new e.Interface([...feeAbi,'function approve(address,uint256)','function subscribe(bytes32,uint256)','function join(address,bytes)']);
-  const name=action.to===candidate.stable?'approve':action.to===candidate.registry?'join':
-    action.to===candidate.sale?'subscribe':null;
-  if(!name)throw Error('changed');
-  const [target,n]=abi.decodeFunctionData(name,action.data);
-  if((name==='approve' && (target!==candidate.sale || n>50000000000n)) ||
-     (name==='subscribe' && (n<100000000n || n>50000000000n)))throw Error('changed');
-  const [ref,round,principal,end]=abi.decodeFunctionData('charge',fee.data);
-  if(!round || ref===e.ZeroHash || principal!==0n || end<=BigInt(now()+10) || end>BigInt(now()+930))throw Error('rate');
+  const steps=[],refs=new Set();
+  let approved,quote;
+  for(let i=0;i<calls.length;i+=2){
+    const action=calls[i],fee=calls[i+1];
+    if(action.value!=='0x0' || fee.to!==collector || !e.isHexString(fee.value) || BigInt(fee.value)<=0n)throw Error('changed');
+    const name=action.to===candidate.stable?'approve':action.to===candidate.registry?'join':
+      action.to===candidate.sale?'subscribe':null;
+    if(!name)throw Error('changed');
+    const [target,n]=abi.decodeFunctionData(name,action.data);
+    if(name==='approve'){
+      if(target!==candidate.sale || n>50000000000n)throw Error('changed');
+      if(n)approved=n;
+    }
+    if(name==='subscribe' && (n<100000000n || n>50000000000n || (approved && approved!==n)))throw Error('changed');
+    steps.push(name==='approve' && !n?'reset':name);
+    const [ref,round,principal,end]=abi.decodeFunctionData('charge',fee.data);
+    const price=[fee.value,round,end].join();
+    if(!round || ref===e.ZeroHash || refs.has(ref) || principal!==0n || end<=BigInt(now()+10) ||
+       end>BigInt(now()+930) || (quote && quote!==price))throw Error('rate');
+    refs.add(ref);quote=price;
+  }
+  if(steps.length>1 && !/^(join,)?((reset,)?approve,)?subscribe$/.test(steps.join()))throw Error('changed');
   return {version:'2.0.0',id:batch.id,from:account,chainId:'0x89',atomicRequired:true,calls};
 }
 
@@ -50,8 +62,9 @@ async function recover(e,send,record){
     const abi=new e.Interface(feeAbi);
     const events=receipt.logs.filter(l=>!l.removed && l.address.toLowerCase()===collector.toLowerCase() &&
       l.topics[0]===abi.getEvent('Charged').topicHash).map(l=>abi.parseLog(l).args).filter(a=>a.payer===owner);
-    if(events.length!==1 || events[0].referenceId!==ref || events[0].principal!==0n ||
-       events[0].round!==BigInt(record.round) || events[0].fee!==BigInt(record.fee))throw Error('evidence');
+    const ids=record.ids??[ref];
+    if(events.length!==ids.length || events.some((v,i)=>v.referenceId!==ids[i] || v.principal!==0n ||
+       v.round!==BigInt(record.round) || v.fee!==BigInt(record.fee)))throw Error('evidence');
     record.hash=receipt.transactionHash;
     localStorage.setItem(key(owner),JSON.stringify(record));
     return record.hash;
@@ -63,7 +76,13 @@ export async function sendStep(e,provider,plan,step,charge,current,confirm,relea
   if(!matchesRelease(release) || charge?.collector!==collector || !e.isHexString(charge.id,32) ||
      charge.id===e.ZeroHash || !/^\d+$/.test(charge.deadline))throw Error('changed');
   const {owner}=plan,amount=BigInt(plan.amount);
-  const tx=orders(e,candidate).transaction(plan,step);
+  const {transaction}=orders(e,candidate);
+  const tx=transaction(plan,step);
+  const steps=charge.steps??[step],ids=charge.ids??[charge.id];
+  if(!Array.isArray(steps) || !Array.isArray(ids) || steps.length!==ids.length ||
+     steps[0]!==step || ids[0]!==charge.id || ids.length>4)throw Error('changed');
+  const actions=steps.map(k=>transaction(plan,k));
+  const binding=JSON.stringify([plan.amount,plan.order,plan.ref,ids,actions]);
   const send=(method,params)=>provider.request({method,params});
   const verify=async()=>{
     const [chain,accounts]=await Promise.all([send('eth_chainId',[]),send('eth_accounts',[])]);
@@ -75,25 +94,28 @@ export async function sendStep(e,provider,plan,step,charge,current,confirm,relea
     await verify();
     const old=JSON.parse(localStorage.getItem(key(owner))||'null');
     if(old && old.ref===charge.id){
-      if(old.owner!==owner || old.data!==tx.data || old.to!==tx.to)throw Error('changed');
+      if((charge.steps && old.binding!==binding) || old.owner!==owner || old.data!==tx.data || old.to!==tx.to)throw Error('changed');
       return await recover(e,send,old);
     }
     const [view,support]=await Promise.all([preflight(e,send,owner,amount),capabilities(send,owner)]);
     if(!view.open)throw Error('closed');
     if(support!=='supported')throw Error('unsupported');
-    if(view.steps[0]!==step || view.prior!==BigInt(plan.order) ||
+    if((charge.steps && view.steps.join()!==steps.join()) || view.steps[0]!==step || view.prior!==BigInt(plan.order) ||
       (view.joined && view.parent!==plan.ref))throw Error('changed');
     if(amount>view.balance || amount>view.max)throw Error('amount');
     if(view.native<=view.fees)throw Error('budget');
     const {fee,round}=view,ref=charge.id;
     const deadline=BigInt(charge.deadline)<view.validUntil?BigInt(charge.deadline):view.validUntil;
-    const data=new e.Interface(feeAbi).encodeFunctionData('charge',[ref,round,0n,deadline]);
-    const calls=[{to:tx.to,data:tx.data,value:'0x0'},{to:collector,data,value:e.toQuantity(fee)}];
+    const abi=new e.Interface(feeAbi);
+    const calls=actions.flatMap(({to,data},i)=>[
+      {to,data,value:'0x0'},
+      {to:collector,data:abi.encodeFunctionData('charge',[ids[i],round,0n,deadline]),value:e.toQuantity(fee)}
+    ]);
     const id=e.hexlify(e.randomBytes(32));
     const batch=checkedBatch(e,{version:'2.0.0',id,from:owner,chainId:'0x89',atomicRequired:true,calls},owner,release);
-    // The wallet estimates its own batch overhead. Reserve the full remaining
-    // fee budget plus this action and charge, not just the first $0.50.
-    const [a,b,price]=await Promise.all([ ...calls.map(c=>send('eth_estimateGas',[{...c,from:owner}])),send('eth_gasPrice',[])]);
+    // Later calls depend on earlier state changes. Only the wallet can
+    // simulate the complete batch. Check the first pair as a lower bound.
+    const [a,b,price]=await Promise.all([...calls.slice(0,2).map(c=>send('eth_estimateGas',[{...c,from:owner}])),send('eth_gasPrice',[])]);
     const gas=(BigInt(a)+BigInt(b))*BigInt(price);
     if(gas<=0n || view.native<view.fees+gas)throw Error('budget');
     if(!current() || !confirm(view,gas))throw Error('cancel');
@@ -101,7 +123,7 @@ export async function sendStep(e,provider,plan,step,charge,current,confirm,relea
     if(deadline<=BigInt(now()+10))throw Error('rate');
     if(BigInt(await send('eth_getBalance',[owner,'pending']))<view.fees+gas)throw Error('budget');
     if(!current())throw Error('signin');
-    const record={id,owner,ref,data:tx.data,to:tx.to,fee:String(fee),round:String(round)};
+    const record={id,owner,ref,ids,binding,data:tx.data,to:tx.to,fee:String(fee),round:String(round)};
     localStorage.setItem(key(owner),JSON.stringify(record));
     let response;
     try{response=await send('wallet_sendCalls',[batch]);}

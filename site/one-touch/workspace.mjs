@@ -122,7 +122,7 @@ export async function mount(panel){
     el('fields').hidden=held;
     el('network-note').textContent=text(held?botHold:next===137&&!polygonRoute?
       'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
-      '가입과 납입은 지갑에서 각각 승인합니다.');
+      next===137?'가입과 납입을 지갑에 한 번에 요청합니다.':'가입과 납입은 지갑에서 각각 승인합니다.');
   }
   el('pol').onclick=()=>choose(137);el('bot').onclick=()=>choose(677);
   el('default').onclick=()=>{clear();el('ref').value=polygon.root;};

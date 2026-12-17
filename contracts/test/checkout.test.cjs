@@ -29,6 +29,11 @@ contract Stable {
 }
 contract Wallet {
   function isValidSignature(bytes32,bytes calldata) external pure returns(bytes4){return 0x1626ba7e;}
+  function executeAll(address[] calldata to,bytes[] calldata data,uint256[] calldata values) external {
+    for(uint i=0;i<to.length;i++){
+      (bool ok,)=to[i].call{value:values[i]}(data[i]);require(ok);
+    }
+  }
   function batch(address registry,bytes calldata data,address checkout,bytes calldata charge) external payable {
     (bool ok,)=registry.call(data);require(ok);
     (ok,)=checkout.call{value:msg.value}(charge);require(ok);
@@ -152,7 +157,11 @@ test('POL launch rehearsal, pinned deployments, atomic signup and repeat partici
       assert.equal(payment.to,collector);
       const value=BigInt(payment.value)-(short?1n:0n);
       try{
-        receipt=await mine(batch.batch(tx.to,tx.data,payment.to,payment.data,{value,gasLimit:1800000}));
+        if(arg.calls.length>2){
+          const values=arg.calls.map(c=>BigInt(c.value));
+          if(short)values[values.length-1]-=1n;
+          receipt=await mine(batch.executeAll(arg.calls.map(c=>c.to),arg.calls.map(c=>c.data),values,{gasLimit:3000000}));
+        }else receipt=await mine(batch.batch(tx.to,tx.data,payment.to,payment.data,{value,gasLimit:1800000}));
       }catch(error){receipt=error.receipt;}
       return {id:arg.id};
     }
@@ -177,6 +186,42 @@ test('POL launch rehearsal, pinned deployments, atomic signup and repeat partici
   await mine(sale.activate());
   for(support of ['ready','unsupported',undefined])await assert.rejects(run('join'),/unsupported/);
   support='supported';
+  const snapshot=await send('evm_snapshot',[]);
+  await fund("21");
+  const purchase=async steps=>{
+    const ids=steps.map(k=>e.id('full'+k+plan.order));
+    return sendStep(e,adapter,plan,steps[0],{collector,id:ids[0],ids,steps,deadline:String(at+800)},
+      ()=>true,view=>view.fees===e.parseEther('4')*BigInt(steps.length),candidate);
+  };
+  const signup=['join','approve','subscribe'];
+  await assert.rejects(purchase(['join','subscribe']),/changed/);
+  assert.equal(posted,0);
+  short=true;
+  await assert.rejects(purchase(signup),/recheck/);
+  assert.equal(receipt.status,0);
+  assert.equal((await check()).joined,false);
+  assert.equal(await stable.allowance(owner,candidate.sale),0n);
+  assert.equal(await stable.balanceOf(owner),220000000n);
+  assert.equal(await sale.totalRaised(),0n);
+  assert.equal(await provider.getBalance(revenue),0n);
+  short=false;posted=0;hide=true;
+  await assert.rejects(purchase(signup),/interrupted/);
+  hide=false;
+  const first=await purchase(signup);
+  assert.equal(posted,1);
+  assert.equal(first,receipt.hash);
+  for(const step of signup)assert(verify(plan,step,receipt.logs));
+  assert.equal(await sale.totalRaised(),120000000n);
+  assert.equal(await provider.getBalance(revenue),e.parseEther('12'));
+  clearProof(owner,first);
+  plan.order='120000000';plan.amount='100000000';
+  const second=await purchase(['approve','subscribe']);
+  assert.equal(posted,2);
+  assert.equal(await sale.totalRaised(),220000000n);
+  assert.equal(await provider.getBalance(revenue),e.parseEther('20'));
+  clearProof(owner,second);
+  assert(await send('evm_revert',[snapshot]));
+  plan.order='0';plan.amount='120000000';posted=0;
   await fund('9');
   await assert.rejects(run('join'),/budget/);
   await fund('20');

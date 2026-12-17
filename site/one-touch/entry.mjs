@@ -183,7 +183,7 @@ async function api(s,action){
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
     body:JSON.stringify({action,chainId:s.chainId,sale:s.route.sale,owner:s.owner,amount:s.amount,
-      proof:s.chainId===137?savedProof(s.owner):undefined,
+      atomic:s.chainId===137,proof:s.chainId===137?savedProof(s.owner):undefined,
       ...(member?{mode:'member',order:s.order}:{ref:s.ref,signature:s.signature})})});
   const data=await res.json();
   check(s);
@@ -259,17 +259,20 @@ async function run(s,action){
     if(data.amount!==String(readAmount(s.amount)) || data.signature!==s.signature || data.order!==(member?s.order:'0') ||
        !Object.hasOwn(labels,data.step))throw Error('changed');
     if(s.chainId===137){
-      const label=labels[data.step].replace('USDT','USDC');
-      status(label+' · 잔액과 합산 결제 시세를 확인하고 있습니다.');
+      if(!Array.isArray(data.charge?.steps) || !Array.isArray(data.charge.ids))throw Error('changed');
+      s.view.amount=data.amount;
+      status('일괄 결제 전 잔액과 수수료를 확인하고 있습니다.');
       const hash=await sendStep(ethers,wallet.provider,{...s,order:data.order,amount:data.amount},
-        data.step,data.charge,()=>live(s),(view,gas)=>window.confirm([
-          label+' · 이번 수수료 $0.50 ('+ethers.formatEther(view.fee)+' POL)',
-          '이번 거래 포함 남은 '+view.steps.length+'건 예상 수수료 '+ethers.formatEther(view.fees)+' POL',
-          '이번 거래 가스비 참고값 '+ethers.formatEther(gas)+' POL',
-          '시세에 따라 금액이 달라집니다. 최종 가스비와 거래 내용을 지갑에서 확인하세요.'
+        data.step,data.charge,()=>live(s),view=>window.confirm([
+          'Polygon 원터치 · '+fmt(data.amount)+' USDC',
+          view.steps.map(k=>labels[k].replace('USDT','USDC')).join(' → '),
+          '예상 수령 '+fmt(view.expected.usdr)+' USDR + '+fmt(view.expected.gsAgr,9)+' gsAGR',
+          '수수료 $0.50 × '+view.steps.length+'건 = $'+(view.steps.length/2).toFixed(2)+' ('+ethers.formatEther(view.fees)+' POL)',
+          '네트워크 가스비는 별도입니다. 지갑에서 전체 거래와 비용을 확인하세요.'
         ].join('\n')));
-      check(s);s.view.amount=data.amount;showHash(hash);
-      status(label+' 거래의 확정과 수수료를 확인합니다. 다시 결제하지 마세요.');
+      check(s);showHash(hash);
+      status('일괄 결제의 확정과 지급 내역을 확인합니다. 다시 결제하지 마세요.');
+      action='review';
       continue;
     }
     const tx=orders(ethers,s.route).transaction({...s,order:data.order,amount:data.amount},data.step);
