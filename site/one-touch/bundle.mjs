@@ -86,7 +86,12 @@ export async function sendStep(e,provider,plan,step,charge,current,confirm,relea
   const send=(method,params)=>provider.request({method,params});
   const verify=async()=>{
     const [chain,accounts]=await Promise.all([send('eth_chainId',[]),send('eth_accounts',[])]);
-    if(!current() || BigInt(chain)!==137n || e.getAddress(accounts[0])!==owner)throw Error('signin');
+    let chainId,address;
+    try{
+      chainId=BigInt(chain);
+      address=e.getAddress(Array.isArray(accounts)?accounts[0]:null);
+    }catch{throw Error('signin');}
+    if(!current() || chainId!==137n || address!==owner)throw Error('signin');
   };
   if(pending.has(owner))throw Error('pending');
   pending.add(owner);
