@@ -4,7 +4,7 @@ import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
 import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
 import {candidate,collector,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
-import {checkedBatch} from '../site/one-touch/bundle.mjs';
+import {checkedBatch,sendStep} from '../site/one-touch/bundle.mjs';
 import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
@@ -355,6 +355,20 @@ test('POL transport remains off, rejects changed network, account, amount and ch
     {calls:[orders(e,candidate).transaction({...plan,amount:e.MaxUint256},'approve'),fee]},
     {calls:[orders(e,example).transaction(plan,'approve'),fee]}])
     assert.throws(()=>checkedBatch(e,{...batch,...patch},owner,candidate));
+});
+test('POL transport stops as sign-in failure when the wallet identity is temporarily missing',async()=>{
+  const charge={collector,id:e.id('wallet identity'),deadline:String(Math.floor(Date.now()/1000)+800)};
+  for(const [chain,accounts] of [['0x89',[]],['invalid',[owner]],['0x89',['not-an-address']]]){
+    const calls=[];
+    const provider={request:async({method})=>{
+      calls.push(method);
+      if(method==='eth_chainId')return chain;
+      if(method==='eth_accounts')return accounts;
+      assert.fail('wallet transaction must not be prepared');
+    }};
+    await assert.rejects(sendStep(e,provider,plan,'approve',charge,()=>true,()=>true,candidate),/^Error: signin$/);
+    assert.deepEqual(new Set(calls),new Set(['eth_chainId','eth_accounts']));
+  }
 });
 for(const registered of [true,false])test('POL verifies same-receipt charge and exact delivery, member='+registered,async()=>{
   assert.equal(e.keccak256(checkoutRuntime),hashes.collector);
