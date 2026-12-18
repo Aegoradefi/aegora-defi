@@ -10,6 +10,7 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
     "POL 납입 사전 점검":["POL 支付预检", "POL 払込の事前確認", "Vérifier avant le versement sur POL", "Проверить платёж в сети POL"],
     "보유 USDC":["USDC 余额", "USDC 残高", "Solde USDC", "Баланс USDC"],
     "보유 POL":["POL 余额", "POL 残高", "Solde POL", "Баланс POL"],

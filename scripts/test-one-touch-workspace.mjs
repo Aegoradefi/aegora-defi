@@ -20,6 +20,14 @@ test('one-touch opens inside the member dashboard next to the dashboard link',as
   assert.doesNotMatch(await file('one-touch/workspace.mjs'),/eth_sendTransaction|personal_sign|\/api\/one-touch/);
 });
 
+test('disabled member transactions explain that no wallet approval or signature will be requested',async()=>{
+  const app=await file('app.js'),locale=await file('aegora-preview-language.js');
+  assert.match(app,/aria-describedby="transaction-unavailable"/);
+  assert.match(app,/id="transaction-unavailable"[^>]*role="status"[^>]*>이 거래는 준비 중입니다\. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다\./);
+  assert.doesNotMatch(app,/토큰 사용 승인이 필요한 거래는 승인과 실행에 각각 서명합니다/);
+  assert.match(locale,/"이 거래는 준비 중입니다\. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다\."\s*:\s*\[[^\]]+\]/);
+});
+
 test('only a local member on a released sale gets a referral-free one-touch link',()=>{
   const local={...status,localMember:true,registry:polygon.registry};
   const release={...polygon,sale:owner};
