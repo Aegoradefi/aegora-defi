@@ -6,6 +6,8 @@ test('a verified member can return to the ILO while the signup gas order is pend
   const address = '0x' + '1'.repeat(40);
   const target = '/ko/ilo/?lang=ko#terms';
   const location = new URL('https://example.test/membership/');
+  let replaced;
+  location.replace = value => { replaced = value; };
   location.searchParams.set('next', target);
   const elements = new Map();
   function getElementById(id) {
@@ -30,6 +32,10 @@ test('a verified member can return to the ILO while the signup gas order is pend
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(enter.hidden, false);
   assert.equal(enter.href, location.origin + target);
+  let prevented = false;
+  enter.onclick({button: 0, preventDefault() { prevented = true; }});
+  assert.equal(prevented, true);
+  assert.equal(replaced, location.origin + target);
   finishOrder(Response.json(null));
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(enter.hidden, false);
