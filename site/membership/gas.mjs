@@ -1,4 +1,4 @@
-import {api as send,symbol,units,stageText} from './gas-api.mjs?v=paired-1';
+import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
@@ -82,7 +82,7 @@ export async function refreshGas(destination){
 }
 async function run(fn){
   if(busy)return;busy=true;const tag=serial;paint();
-  try{await fn();}catch(e){if(tag===serial)report(e.shortMessage||e.message);}
+  try{await fn();}catch(e){if(tag===serial)report(paymentWalletMessage(e,order?.chainId ?? account?.chainId));}
   finally{busy=false;for(const b of get('gas-panel').querySelectorAll('button'))b.disabled=b.hidden;}
 }
 function sameWallet(who,id){
@@ -141,7 +141,9 @@ get('gas-pay').onclick=()=>run(async()=>{
   order=data.order;paint();
   const hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});
   try{localStorage.setItem('aegora.gas.payment.'+key,hash);}catch{}
-  sameWallet(who,id);get('gas-hash').value=hash;paint();
+  get('gas-hash').value=hash;paint();
+  try{sameWallet(who,id);}
+  catch{throw Error('결제 거래가 제출됐지만 지갑 또는 네트워크가 바뀌었습니다. 다시 연결한 뒤 이 거래 해시로 상태를 확인해 주세요. '+hash);}
   report('거래를 제출했습니다. 결제 확정을 확인하고 있습니다. 화면을 다시 열면 거래 해시로 확인할 수 있습니다.');
   void watchTransfer('payment',key,hash,next=>{if(order?.key===key){order=next;paint();if(order.stage==='fee_due')get('gas-fee').click();}},report);
 });
