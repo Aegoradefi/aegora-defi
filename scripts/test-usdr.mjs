@@ -24,9 +24,12 @@ test('USDR screen binds each operation to its signed chain and configured vault'
     destroy(){}
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
-  let allowance=0n,feeWallet=revenueVault;
+  let allowance=0n,feeWallet=revenueVault,rejectMethod='';
   function method(name){
-    const fn=async(...args)=>{txs.push([name,...args]);return {hash:'0x01',wait:async()=>({status:1})};};
+    const fn=async(...args)=>{
+      if(rejectMethod===name)throw Object.assign(Error('provider-specific rejection'),{code:4001});
+      txs.push([name,...args]);return {hash:'0x01',wait:async()=>({status:1})};
+    };
     fn.staticCall=async()=>true;
     return fn;
   }
@@ -59,6 +62,11 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   assert.deepEqual(txs.at(-1).slice(0,3),['claim',3n,50000000n]);
   op.value='redeem';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
   assert.equal(txs.at(-1)[0],'redeem');
+  const sent=txs.length;
+  rejectMethod='stake';op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
+  assert.equal(txs.length,sent);
+  assert.equal(element('usdr-status').textContent,'지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.');
+  assert.equal(element('usdr-tx').hidden,true);
   feeWallet=addr(6);
   op.value='withdraw';op.onchange();await ready();amount.value='100';await amount.oninput();
   assert.equal(send.disabled,true);

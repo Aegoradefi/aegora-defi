@@ -359,6 +359,7 @@
   "계정 연결을 다시 확인해 주세요.": "Vérifiez la connexion de votre compte.",
   "거래 확인을 기다리고 있습니다.": "En attente de confirmation de la transaction.",
   "거래가 완료되지 않았습니다.": "La transaction n’a pas abouti.",
+  "지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.": "La demande a été annulée dans le portefeuille. La transaction n’a pas été envoyée.",
   "승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.": "Autorisation confirmée. Sélectionnez « Souscrire à l’ILO » pour confirmer votre participation.",
   "승인을 초기화했습니다.": "L’autorisation a été remise à zéro.",
   "참여가 확인됐습니다. 정산 후 이 계정에서 gsAGR를 청구하세요.": "Souscription confirmée. Après le règlement, réclamez vos gsAGR depuis ce compte.",

@@ -14,6 +14,7 @@ const policyABI = ['function termsAt(uint256) view returns(uint256 variableBps,u
 const format = ethers.formatUnits;
 let chain,asset,entry,reader,state,requestId=0,contextId=0,busy=false;
 const positionAction=()=>op.value==='withdraw'||op.value==='claim';
+const rejected=e=>Number(e?.code??e?.error?.code)===4001 || e?.code==='ACTION_REJECTED' || e?.error?.code==='ACTION_REJECTED';
 
 function units() {
   const text=amount.value.trim().replace(',','.');
@@ -182,6 +183,6 @@ send.onclick=async()=>{
     }
     if((await tx.wait()).status!==1)throw Error('거래가 완료되지 않았습니다.');
     message='거래 완료';
-  }catch(e){message=e.shortMessage||e.message;}
+  }catch(e){message=rejected(e)?'지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.':e.shortMessage||e.message;}
   finally{busy=false;await refresh(unchanged()?message:'');}
 };
