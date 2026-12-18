@@ -141,6 +141,7 @@ get('gas-pay').onclick=()=>run(async()=>{
   order=data.order;paint();
   const hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});
   try{localStorage.setItem('aegora.gas.payment.'+key,hash);}catch{}
+  if(tag!==serial || order?.key!==key)return;
   get('gas-hash').value=hash;paint();
   try{sameWallet(who,id);}
   catch{throw Error('결제 거래가 제출됐지만 지갑 또는 네트워크가 바뀌었습니다. 다시 연결한 뒤 이 거래 해시로 상태를 확인해 주세요. '+hash);}
