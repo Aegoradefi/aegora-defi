@@ -93,6 +93,8 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
     bool public finalized;
     uint256 public totalRaised;
     uint256 public referralReserve;
+    uint256 public allocatedBudget;
+    uint256 public allocatedOperating;
     mapping(address => uint256) public referralCredit;
     mapping(address => uint256) public contributed;
     mapping(address => mapping(bytes32 => bool)) public usedOrder;
@@ -152,6 +154,10 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         paymentToken.safeTransferFrom(msg.sender,address(this),paid);
         if (paymentToken.balanceOf(address(this)) != prior + paid) revert InexactReceipt();
         _credit(parent,paid);
+        // Settle exactly the sum of individual quotes, including micro-USDC rounding.
+        (uint256 budget,uint256 operating,) = ReceiptAllocation.split(paid);
+        allocatedBudget += budget;
+        allocatedOperating += operating;
         (uint256 stable,uint256 units) = quote(paid);
         positions[msg.sender][id] = Position(stable,units,0,0,0,0,block.timestamp);
         usdr.mint(msg.sender,stable);
@@ -207,7 +213,9 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         if (startsAt == 0 || finalized || (block.timestamp < endsAt && totalRaised + MIN_PER_CALL <= HARD_CAP))
             revert SaleClosed();
         finalized = true;
-        (uint256 budget,uint256 operating,uint256 reserve) = ReceiptAllocation.split(totalRaised);
+        uint256 budget = allocatedBudget;
+        uint256 operating = allocatedOperating;
+        uint256 reserve = totalRaised - budget - operating;
         assert(referralReserve <= budget);
         if (operating != 0) paymentToken.safeTransfer(operatingWallet,operating);
         if (reserve != 0) paymentToken.safeTransfer(exitReserveWallet,reserve);
