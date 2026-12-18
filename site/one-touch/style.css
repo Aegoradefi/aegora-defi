@@ -82,3 +82,21 @@ h1{font-size:25px}
 .hint{margin:14px 0}
 }
 @media(max-width:355px){main{width:calc(100% - 20px)}.card{padding:14px}#steps{font-size:12px}.networks{gap:6px}}
+
+#principal-plan{margin-top:16px;background:white;border:1px solid #e1def1;border-radius:16px;padding:0 16px;font-size:14px;font-variant-numeric:tabular-nums}
+#principal-plan summary{cursor:pointer;color:#53359a;font-weight:700;padding:15px 0;min-height:48px}
+#principal-plan small{font-size:12px;color:#64577d;margin-left:6px}
+#principal-plan .plan-body{border-top:1px solid #ebe8f7;padding-bottom:12px}
+#principal-plan p{color:#575468;font-size:13px;line-height:1.65;margin:12px 0}
+#principal-plan label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+#principal-plan :is(input,select){display:block;width:100%;font:inherit;color:#27203f;background:white;border:1px solid #d5cdeb;border-radius:10px;padding:9px;margin:5px 0;min-height:44px;accent-color:#6242ae}
+#principal-plan input[type=range]{padding:0;margin:0}
+#principal-plan .plan-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#principal-plan .plan-pair div{min-width:0;background:#f4f1ff;border-radius:12px;padding:12px;font-size:13px}
+#principal-plan strong{color:#53359a;font-size:16px}
+#principal-plan .plan-pair strong{display:block}
+#principal-plan dl{display:grid;grid-template-columns: minmax(80px,auto) minmax(0,1fr);gap:8px;margin:12px 0}
+#principal-plan dd{margin:0;text-align:right;font-weight:650}
+#principal-plan h3,#principal-plan details{border-top:1px solid #ebe8f7;font-size:15px;margin:12px 0 0}
+#principal-plan h3{padding-top:14px}
+#principal-plan :is(.negative,[role=alert]){color:#ab3030}

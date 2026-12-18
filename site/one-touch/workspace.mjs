@@ -2,6 +2,7 @@
 // a signup proof, or silently use that wallet as the next member's referrer.
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
 import {capabilities,preflight} from './preflight.mjs';
+import {principal} from './principal.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
 const names={137:'POL',677:'BOT',56:'BNB'};
@@ -20,8 +21,8 @@ export function estimate(raw,id,language){
   if(!Object.hasOwn(names,id))throw Error('network');
   const value=['fr','ru'].includes(language)?raw.replace(',','.'):raw;
   const amount=readAmount(value);
-  const result=outputs(amount,{chainId:id});
-  return {value:value.trim(),usdr:result.usdr,reward:result.gsAgr??result.agr};
+  const result=id===137 && !polygonRoute?principal(amount):outputs(amount,{chainId:id});
+  return {value:value.trim(),usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
 }
 
 export async function verifyInvite(e,raw,id,origin,lookup=fetch){
@@ -167,7 +168,7 @@ export async function mount(panel){
     el('share').hidden=false;
     el('asset').textContent=current.network+' · '+symbol(id);
     el('unit').textContent=symbol(id);
-    el('reward-name').textContent=id===137?'gsAGR':'AGR';
+    el('reward-name').textContent=id===137 && polygonRoute?'gsAGR':'AGR';
     const link=el('ilo');
     const note=id===56?'BNB의 USDT 납입은 준비 중입니다.':
       !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
@@ -185,7 +186,15 @@ export async function mount(panel){
     el('body').hidden=false;
     const amount=el('amount'),buttons=panel.querySelectorAll('[data-value]');
     const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
-    check.hidden=id!==137 || !current.local;
+    check.hidden=id!==137 || !current.local || !polygonRoute;
+    if(id===137 && !polygonRoute){
+      if(current.local)el('availability').textContent=text('신규 기준 미리보기 · 납입 준비 중입니다. AGR는 회원 간 전송할 수 없으며 원금 출금 비율만큼 소각됩니다.');
+      const detail=document.createElement('a');
+      detail.href='/one-touch/?chain=137#principal-plan';
+      detail.textContent=text('출금과 수당 계산하기');
+      detail.className='ot-secondary';
+      el('availability').after(detail);
+    }
     let revision=0,expire;
     function clearCheck(){
       clearTimeout(expire);

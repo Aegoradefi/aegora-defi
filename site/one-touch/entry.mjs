@@ -1,3 +1,4 @@
+import {bindPlan} from './principal.mjs';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
 import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
@@ -66,6 +67,7 @@ document.querySelector('.tabs').onkeydown=ev=>{
 };
 function network(chain){
   selected=chain;
+  $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
@@ -125,6 +127,10 @@ $('paste').onclick=async()=>{
 };
 $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
+if($('principal-plan')?.querySelector){
+  bindPlan($('principal-plan'));
+  if(url.hash==='#principal-plan')$('principal-plan').open=true;
+}
 network(preferredNetwork(url));
 if(member){
   $('signup').hidden=$('join-step').hidden=true;
