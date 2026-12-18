@@ -7,12 +7,12 @@
 <title>원터치 참여 · Aegora</title>
 <link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/account.css">
 <link rel="stylesheet" href="/introduction/brand.css"><link rel="stylesheet" href="/membership/fee-review.css?v=1">
-<link rel="stylesheet" href="/one-touch/style.css?v=2">
+<link rel="stylesheet" href="/one-touch/style.css?v=3">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
 <script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
-<script type="module" src="/one-touch/entry.mjs?v=2"></script>
+<script type="module" src="/one-touch/entry.mjs?v=3"></script>
 </head>
 <body>
 <header><nav><a class="logo" href="/" aria-label="Aegora 홈"><img src="/introduction/aegora-wordmark.webp" width="1536" height="512" alt="aegora"></a>
@@ -60,7 +60,8 @@
 </div>
 <div id="confirm">
 <p id="details"></p>
-<p class="hint"><span id="join-step">가입 후 </span>필요 시 <span id="approval-symbol">USDT</span> 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 각 거래가 성공하면 실제 가스비의 50%를 별도로 납부합니다. 수수료 이체에도 네트워크 가스비가 듭니다.</p>
+<p class="hint" id="pol-cost" hidden>로그인 후 필요한 가입, 승인 초기화, USDC 승인과 납입을 한 번에 요청합니다. 각 단계에 0.50달러 상당의 POL 수수료가 포함되며 네트워크 가스비가 별도로 듭니다. 지갑이 일괄 실행을 지원해야 합니다. 주문 금액은 결제 확인 중 고정됩니다. 취소 후 다른 금액으로 참여하려면 예약 만료(약 15분) 후 다시 조회하세요.</p>
+<p class="hint" id="legacy-cost"><span id="join-step">가입 후 </span>필요 시 <span id="approval-symbol">USDT</span> 승인 초기화와 금액 승인, ILO 참여를 순서대로 요청합니다. 각 거래가 성공하면 실제 가스비의 50%를 별도로 납부합니다. 수수료 이체에도 네트워크 가스비가 듭니다.</p>
 <p>지갑에서 각 거래를 확인해 주세요. 중단해도 이미 완료된 거래는 유지됩니다.</p>
 <label class="accept"><input id="agree" type="checkbox" required><span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>과 건별 수수료를 확인했습니다.</span></label>
 <button class="primary" id="go" disabled>금액 확인 후 ILO 참여</button>
@@ -71,6 +72,40 @@
 <a class="primary" id="dashboard" href="/dashboard/" hidden>대시보드로 이동</a>
 <button type="button" id="back" hidden>처음으로</button>
 </div>
+<details id="principal-plan" hidden>
+<summary>납입·소각 미리보기 <small>Polygon · 납입 전</small></summary>
+<div class="plan-body">
+<p>새 계약의 계산 예시입니다. 지갑 연결이나 자금 이동 없이 확인할 수 있습니다.</p>
+<label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="decimal" maxlength="12" autocomplete="off"></label>
+<p data-plan="invalid" role="alert" hidden>100~50,000 USDC를 소수점 여섯 자리까지 입력하세요.</p>
+<div data-plan="figures" aria-live="polite">
+<div class="plan-pair"><div>원금 기록<strong data-plan="principal"></strong></div><div>참여 수량<strong data-plan="agr"></strong></div></div>
+<p>납입액의 10%를 제외한 금액을 USDR로 기록합니다. 1 USDC당 1 AGR가 발행됩니다. AGR는 회원 간 전송이 불가능하며 별도 달러 상환권이 없습니다.</p>
+<dl>
+<dt>추천 재원</dt><dd data-plan="budget"></dd>
+<dt>운용금</dt><dd data-plan="operating"></dd>
+<dt>출금준비금</dt><dd data-plan="reserve"></dd>
+</dl>
+<h3>원금 출금 시 AGR 소각</h3>
+<label>누적 출금 비율 <strong data-plan="ratio"></strong><input type="range" min="0" max="100" value="1" data-plan="share"></label>
+<dl>
+<dt>누적 출금 원금</dt><dd data-plan="gross"></dd>
+<dt>소각 수량</dt><dd data-plan="burn"></dd>
+<dt>남는 수량</dt><dd data-plan="remaining"></dd>
+</dl>
+<p>각 납입 건의 수수료 차감 전 원금 기준입니다. 누적 비율은 하루 출금 한도나 오늘 받을 금액을 뜻하지 않습니다.</p>
+<details><summary>정적·동적 수당과 재원 점검</summary>
+<p>백서의 30일 운용 가정입니다. 실현 순수익은 해당 납입 건에 배정할 수 있는 금액만 입력하세요. 실제 잔액이나 확정 수익이 아닙니다.</p>
+<label>정적수당 적립 기간<select data-plan="epochs"><option value="27">첫 30일 · 21일 대기 후 27회</option><option value="90">전체 적립 30일 · 90회</option></select></label>
+<label>정적수당 대비 동적수당 가정<select data-plan="match"><option value="0">0%</option><option value="50">50%</option><option value="100">100% · 최대 매칭</option></select></label>
+<label>배정할 순수익 (USDC)<input data-plan="income" value="0" maxlength="14" inputmode="decimal"></label>
+<p data-plan="income-error" hidden>0 이상의 금액을 소수점 여섯 자리까지 입력하세요.</p>
+<div data-plan="results">
+<dl><dt>정적수당</dt><dd data-plan="fixed"></dd><dt>동적수당</dt><dd data-plan="variable"></dd><dt data-plan="coverage"></dt><dd data-plan="balance"></dd></dl>
+<label>재투자 비율 가정<select data-plan="reinvest-rate"><option value="0">0%</option><option value="50">50%</option><option value="100">100%</option></select></label>
+<dl><dt>재투자 가정액</dt><dd data-plan="reinvest"></dd></dl>
+<p>운용금 기준 8시간당 0.03% 단리, 1 USDR를 1 USDC로 가정합니다. 재투자분도 지급 의무에 포함하며 다른 비용과 환원금은 제외합니다. 별도 청구나 재투자는 실행되지 않습니다.</p>
+</div></details></div></div></details>
 </section>
 <section id="staking" class="card" role="tabpanel" aria-labelledby="tab-staking" hidden>
 <span class="tag">준비 중</span><h2>AGR 스테이킹</h2>

@@ -5,6 +5,7 @@ import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contrac
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute,verifiedMember} from './referrals.mjs';
+import {collector,feeAbi,hashes,matchesRelease,stepsFor} from '../site/one-touch/preflight.mjs';
 import {gasRoute} from './membership-gas.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
@@ -108,6 +109,56 @@ async function feeStage(env,session,hash){
   if(!res.ok)throw Error('fee');
   return (await res.json()).stage;
 }
+const payments=new ethers.Interface(feeAbi);
+// Smart accounts can have a different transaction origin. Require the same
+// finalized transaction for the exact action and its unique checkout event.
+async function bundled(query,block,p,verify,proof){
+  const {step,first,charge}=p.slot;
+  if(charge.collector!==collector || !ethers.isHexString(charge.id,32))return 'evidence';
+  const topics=payments.encodeFilterTopics('Charged',[p.owner,charge.id]);
+  let hash=proof?.id===charge.id?proof.hash:null;
+  if(!hash){
+    const data=payments.encodeFunctionData('used',[p.owner,charge.id]);
+    const result=await query('eth_call',[{to:collector,data},'latest']);
+    if(!payments.decodeFunctionResult('used',result)[0])return null;
+    // A checkout deadline is at most 15 minutes after reservation. Limit
+    // historical recovery even when the wallet comes back days later.
+    const bound=BigInt(first)+4096n;
+    const toBlock=BigInt(block.number)<bound?block.number:ethers.toQuantity(bound);
+    const logs=await query('eth_getLogs',[{address:collector,fromBlock:first,toBlock,topics}]);
+    if(!logs.length)return 'pending';
+    if(logs.length!==1 || logs[0].removed)return 'evidence';
+    hash=logs[0].transactionHash;
+  }
+  if(!ethers.isHexString(hash,32))return 'evidence';
+  const tx=await query('eth_getTransactionReceipt',[hash]);
+  if(!tx || BigInt(tx.blockNumber)>BigInt(block.number))return 'pending';
+  const {receipt}=await finalizedTx({send:query},137,hash);
+  if(BigInt(receipt.blockNumber)<BigInt(first))return 'evidence';
+  const code=await query('eth_getCode',[collector,receipt.blockNumber]);
+  if(ethers.keccak256(code)!==hashes.collector)return 'evidence';
+  const events=receipt.logs.filter(l=>!l.removed && l.address.toLowerCase()===collector.toLowerCase() &&
+    l.topics[0]===topics[0] && l.topics[1]===topics[1]);
+  const ids=charge.ids??[charge.id];
+  const steps=charge.steps??[step];
+  if(events.length!==ids.length)return 'evidence';
+  if(charge.steps){
+    // A transfer may emit another zero Approval. Match each action only
+    // within its own log range, ending at its corresponding charge.
+    let start=0;
+    for(const [i,event] of events.entries()){
+      const end=receipt.logs.indexOf(event,start);
+      if(end<start || !verify(p,steps[i],receipt.logs.slice(start,end)))return 'evidence';
+      start=end+1;
+    }
+  }else if(!verify(p,step,receipt.logs))return 'evidence';
+  // All per-action fees must be in this receipt at the same price.
+  const paid=events.map(log=>payments.parseLog(log).args);
+  if(paid.some((v,i)=>v.referenceId!==ids[i] || v.principal!==0n || !v.fee || !v.round ||
+      v.round!==paid[0].round || v.fee!==paid[0].fee))return 'evidence';
+  return hash;
+}
+
 export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
@@ -133,6 +184,8 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
   const isPol=session.chainId==='137';
   const route=isPol?polRelease:botRoute;
   if(!route)return fail('polygon');
+  const combined=isPol && matchesRelease(route);
+  if(isPol && !combined && route===polygonRoute)return fail('polygon');
   if((isPol || input.sale!=null) && input.sale!==route.sale)return fail('changed');
   const {registry,chainId}=route,query=isPol?polygon:bot;
   const {transaction,verify,orderId}=orders(ethers,route);
@@ -186,6 +239,11 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     // before any join, with no broadcast pending for the reserved nonce.
     let priorVersion;
     if(p && p.ref!==ref){
+      if(p.slot?.charge){
+        // No new parent while the signed checkout could still be executed.
+        if(BigInt(block.timestamp)<=BigInt(p.slot.expires) ||
+           await bundled(query,block,p,verify,input.proof))return fail('original');
+      }
       if(p.joined || (p.slot && (p.slot.step!=='join' || Date.now()<p.slot.until ||
          BigInt(await query('eth_getTransactionCount',[owner,'pending']))!==BigInt(p.slot.nonce))))return fail('original');
       priorVersion=p.version;
@@ -193,7 +251,21 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     }
     // Recover an already broadcast transaction even if TokenPocket closed or
     // its hash changed on repricing. Never advance on an unrelated transaction.
-    if(p?.slot){
+    if(p?.slot?.charge){
+      if(!combined)return fail('evidence');
+      const {step}=p.slot;
+      const result=await bundled(query,block,p,verify,input.proof);
+      if(result && !ethers.isHexString(result,32))return fail(result);
+      if(!result && BigInt(block.timestamp)>BigInt(p.slot.expires)){
+        // The old charge is both unused and no longer executable. Let a
+        // buyer correct the amount on the first unexecuted reservation.
+        await save({...p,slot:null,amount:p.last?p.amount:undefined});
+      }else if(result){
+        await save({...p,slot:null,joined:p.joined || step==='join',completed:!!p.slot.charge.steps || step==='subscribe',last:result});
+        if(p.completed)return response({completed:true,hash:result,amount:p.amount,...outputs(BigInt(p.amount),route)});
+      }
+    }else if(p?.slot){
+      if(combined)return fail('evidence');
       const {step,nonce,first}=p.slot;
       const found=await transactionAtNonce(network,owner,BigInt(nonce),first,block);
       if(found){
@@ -231,8 +303,8 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     const view=await inspect(query,block,p,route,orderId);
     if(!view)return fail('closed');
     const pending=await query('eth_getTransactionCount',[owner,'pending']);
-    if(p.slot && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
-    if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
+    if(p.slot && !p.slot.charge && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
+    if(!amount)return response({...view,amount:(p.joined || p.slot?.charge?.steps)?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
     if(p.joined && p.amount!=null && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
     const allowed=BigInt(view.allowance);
@@ -249,8 +321,23 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
       const {gas,gasPrice,balance}=await result.json();
       if(BigInt(balance)<BigInt(gas)*BigInt(gasPrice))return fail('gas');
     }
-    // The signup call carries no amount. A user can correct the amount
-    // before signing it, never once registration is finalized.
+    // A combined reservation binds the amount until expiry or settlement.
+    if(combined){
+      if(p.slot && p.amount!==String(amount))return fail('changed');
+      const steps=stepsFor(amount,allowed,p.joined);
+      if(p.slot && (Boolean(p.slot.charge?.steps)!==(input.atomic===true) ||
+         (input.atomic && p.slot.charge.steps.join()!==steps.join())))return fail('changed');
+      if(!p.slot){
+        const charge={collector,id:ethers.hexlify(ethers.randomBytes(32)),deadline:String(BigInt(block.timestamp)+900n)};
+        if(input.atomic===true){
+          charge.steps=steps;
+          charge.ids=steps.map((_,i)=>i?ethers.hexlify(ethers.randomBytes(32)):charge.id);
+        }
+        await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,
+          until:Date.now()+120000,expires:charge.deadline,charge}});
+      }
+      return response({step,charge:p.slot.charge,order:p.order,signature:member?undefined:p.signature,amount:p.amount});
+    }
     if(!p.slot || p.amount!==String(amount))await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,until:Date.now()+120000}});
     return response({step,nonce:p.slot.nonce,order:p.order,signature:member?undefined:p.signature,amount:p.amount});
   }catch(err){

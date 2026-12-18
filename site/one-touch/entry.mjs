@@ -1,3 +1,5 @@
+import {bindPlan} from './principal.mjs';
+import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
 import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
 
@@ -11,6 +13,10 @@ const gasName=()=>selected===137?'POL':'BOT';
 const fmt=(v,d=6)=>ethers.formatUnits(v,d).replace(/\.0$/,'');
 const labels={join:'추천 가입',reset:'기존 USDT 승인 초기화',approve:'참여 금액만큼 USDT 승인',subscribe:'ILO 참여'};
 const messages={
+  budget:'남은 거래 수수료와 현재 예상 가스비를 낼 POL이 부족합니다. 대시보드에서 사전 점검을 다시 실행하세요.',
+  rate:'POL 환산 시세가 만료됐습니다. 다시 확인하세요.',
+  unsupported:'지갑의 Polygon 합산 결제 지원을 확인할 수 없습니다. 거래를 중단했습니다.',
+  cancel:'결제를 취소했습니다. 이미 완료된 거래는 유지됩니다.',
   local:'이 네트워크에서 회원 등록을 확인하지 못했습니다. 가입한 네트워크를 선택해 주세요.',
   paused:'BOT 공식 달러 시세 확인 전까지 신규 결제는 보류됩니다.',
   invalid_ref:'추천인의 지갑 주소 또는 아고라 초대 링크를 확인해 주세요.',
@@ -19,7 +25,7 @@ const messages={
   network:'초대 링크에 지정된 네트워크를 선택해 주세요.',
   polygon:'POL ILO 계약 상태가 변경됐습니다. 새로고침 후 다시 확인하세요.',
   signin:'서명한 지갑과 네트워크를 확인하고 다시 연결하세요.',
-  original:member?'원래 참여한 지갑과 네트워크를 확인하세요.':'기존 추천인 코드로 다시 연결하세요. 가입 전 요청을 취소한 경우 2분 후 추천인을 변경할 수 있습니다.',
+  original:member?'원래 참여한 지갑과 네트워크를 확인하세요.':'기존 추천인 코드로 다시 연결하세요. 가입 전 요청을 취소한 경우 이전 결제 요청이 만료된 후 추천인을 변경할 수 있습니다.',
   parent:'추천 계보와 가입비 주문을 확인하지 못했습니다. 기존 추천인과 가입 진행 상태를 확인해 주세요.',
   get gas(){return '가입에 필요한 '+gasName()+' 가스비가 부족합니다. 지갑 잔액을 확인하세요.';},
   closed:'현재 ILO에 참여할 수 없습니다. 모집 기간과 참여 한도를 확인하세요.',
@@ -61,6 +67,7 @@ document.querySelector('.tabs').onkeydown=ev=>{
 };
 function network(chain){
   selected=chain;
+  $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
@@ -83,6 +90,8 @@ function network(chain){
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();
+  $('pol-cost').hidden=chain!==137;
+  $('legacy-cost').hidden=chain===137;
   $('reward-symbol').textContent=chain===137?'gsAGR':'AGR';
   $('reward-terms').textContent=chain===137?
     'Polygon의 USDR과 gsAGR은 BOT 토큰과 별개입니다. gsAGR은 양도할 수 없으며 AGR로 교환할 때 5%가 소각됩니다. USDR 자동 상환은 지원하지 않습니다.':
@@ -118,6 +127,10 @@ $('paste').onclick=async()=>{
 };
 $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
+if($('principal-plan')?.querySelector){
+  bindPlan($('principal-plan'));
+  if(url.hash==='#principal-plan')$('principal-plan').open=true;
+}
 network(preferredNetwork(url));
 if(member){
   $('signup').hidden=$('join-step').hidden=true;
@@ -176,6 +189,7 @@ async function api(s,action){
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
     body:JSON.stringify({action,chainId:s.chainId,sale:s.route.sale,owner:s.owner,amount:s.amount,
+      atomic:s.chainId===137,proof:s.chainId===137?savedProof(s.owner):undefined,
       ...(member?{mode:'member',order:s.order}:{ref:s.ref,signature:s.signature})})});
   const data=await res.json();
   check(s);
@@ -232,15 +246,41 @@ function settle(s,hash){
 async function run(s,action){
   while(live(s)){
     status(member?'회원 정보와 ILO 계약을 확인하고 있습니다.':'가입 상태와 ILO 계약을 확인하고 있습니다.');
-    const data=await api(s,action);
+    let data;
+    for(let attempt=0;;attempt++){
+      try{data=await api(s,action);break;}
+      catch(err){
+        if(err.message!=='pending' || s.chainId!==137 || !savedProof(s.owner) || attempt>=6)throw err;
+        await new Promise(r=>setTimeout(r,2000));
+      }
+    }
+    if(s.chainId===137 && data.completed)clearProof(s.owner,data.hash);
     if(data.completed)return display(s,data);
     if(data.fee){
+      if(s.chainId===137)throw Error('evidence');
       if(!await settle(s,data.fee))throw Error('pending');
       continue;
     }
     if(action==='review')return display(s,data);
     if(data.amount!==String(readAmount(s.amount)) || data.signature!==s.signature || data.order!==(member?s.order:'0') ||
        !Object.hasOwn(labels,data.step))throw Error('changed');
+    if(s.chainId===137){
+      if(!Array.isArray(data.charge?.steps) || !Array.isArray(data.charge.ids))throw Error('changed');
+      s.view.amount=data.amount;
+      status('일괄 결제 전 잔액과 수수료를 확인하고 있습니다.');
+      const hash=await sendStep(ethers,wallet.provider,{...s,order:data.order,amount:data.amount},
+        data.step,data.charge,()=>live(s),view=>window.confirm([
+          'Polygon 원터치 · '+fmt(data.amount)+' USDC',
+          view.steps.map(k=>labels[k].replace('USDT','USDC')).join(' → '),
+          '예상 수령 '+fmt(view.expected.usdr)+' USDR + '+fmt(view.expected.gsAgr,9)+' gsAGR',
+          '수수료 $0.50 × '+view.steps.length+'건 = $'+(view.steps.length/2).toFixed(2)+' ('+ethers.formatEther(view.fees)+' POL)',
+          '네트워크 가스비는 별도입니다. 지갑에서 전체 거래와 비용을 확인하세요.'
+        ].join('\n')));
+      check(s);showHash(hash);
+      status('일괄 결제의 확정과 지급 내역을 확인합니다. 다시 결제하지 마세요.');
+      action='review';
+      continue;
+    }
     const tx=orders(ethers,s.route).transaction({...s,order:data.order,amount:data.amount},data.step);
     tx.nonce=ethers.toQuantity(BigInt(data.nonce));
     if(data.step!=='join')s.view.amount=data.amount;
@@ -272,7 +312,6 @@ async function startMember(){
   if(busy || !member || selected!==137 || !polygonRoute)return;
   lock(true);let failure;
   try{
-    if(!window.AegoraGasFees)throw Error('unavailable');
     await wallet.switchNetwork(137n);
     if(!wallet.address || wallet.chainId!==137n)throw Error('signin');
     current={owner:wallet.address,chainId:137,route:polygonRoute};
@@ -309,7 +348,7 @@ $('signup').onsubmit=async ev=>{
       location.assign(next);
       return;
     }
-    if(!window.AegoraGasFees)throw Error('unavailable');
+    if(selected!==137 && !window.AegoraGasFees)throw Error('unavailable');
     status('TokenPocket에서 추천인과 연결 지갑을 확인하고 서명하세요.');
     await wallet.switchNetwork(BigInt(invite.chainId),invite.ref,invite.signature);
     if(!matchesWallet(state))throw Error('signin');
