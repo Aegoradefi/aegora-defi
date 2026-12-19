@@ -9,12 +9,13 @@ const names={137:'POL',677:'BOT',56:'BNB'};
 const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
-export function memberRoute(status,owner,id,release=polygonRoute){
+export function memberRoute(status,owner,id,release=polygonRoute,language){
   if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
   const local=status.localMember===true;
   const available=local && id===137 && release?.chainId===137 && !!release.sale && status.registry===release.registry;
-  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137':null};
+  const lang=['ko','zh','ja','fr','ru'].includes(language)?'&lang='+language:'';
+  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137'+lang:null};
 }
 
 export function estimate(raw,id,language){
@@ -162,7 +163,7 @@ export async function mount(panel){
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
   try{
-    const current=memberRoute(await participationStatus(wallet,id),owner,id);
+    const current=memberRoute(await participationStatus(wallet,id),owner,id,polygonRoute,lang);
     if(!live())return;
     el('state').textContent=text('지갑 확인 완료');
     el('share').hidden=false;
