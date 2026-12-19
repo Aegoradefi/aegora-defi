@@ -167,11 +167,11 @@ test('rejected invitations, mismatched lineage and unrelated errors never trigge
   }
 });
 
-test('one-touch POL handoff preserves the root or issued referral and does not auto-join',async()=>{
+test('one-touch POL handoff preserves the root or issued referral, locale and does not auto-join',async()=>{
   for(const who of [parent,root]){
-    const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+who+'&sig=0x1234','new');
+    const {el,calls,sent}=await mount(137,'&from=one-touch&lang=ja&ref='+who+'&sig=0x1234','new');
     assert.equal(el('one-touch-entry').hidden,true);
-    assert.equal(el('enter').href,'/dashboard/#one-touch');
+    assert.equal(el('enter').href,'/dashboard/?lang=ja#one-touch');
     assert.equal(el('parent').textContent,who);
     assert(calls.includes('/api/referrals/resolve?chain=137'+(who===root?'':'&ref='+who)));
     assert.equal(el('join').disabled,false);
@@ -184,9 +184,9 @@ test('one-touch POL handoff preserves the root or issued referral and does not a
 
 test('one-touch gives members a referral-free path and never requests another join',async()=>{
   for(const state of ['link','shared']){
-    const {el,sent,calls}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0x1234',state);
+    const {el,sent,calls}=await mount(137,'&from=one-touch&lang=fr&ref='+parent+'&sig=0x1234',state);
     assert.equal(el('one-touch-entry').hidden,false);
-    assert.equal(el('one-touch-link').href,'/dashboard/#one-touch');
+    assert.equal(el('one-touch-link').href,'/dashboard/?lang=fr#one-touch');
     assert.equal(el('regular-entry').hidden,false);
     assert.equal(el('enter').hidden,false);
     assert.equal(el('enrollment').hidden,true);
