@@ -12,7 +12,7 @@ const addr=i=>ethers.getAddress('0x'+i.toString(16).padStart(40,'0'));
 const ready=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('USDR screen binds each operation to its signed chain and configured vault',async()=>{
-  const nodes=new Map(),txs=[],localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
+  const nodes=new Map(),txs=[],events={},localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
   function element(id){
     if(!nodes.has(id))nodes.set(id,{value:'',open:true,selectedOptions:[{textContent:'거래'}],addEventListener(){}});
     return nodes.get(id);
@@ -26,11 +26,16 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
   const txHash=ethers.id('usdr transaction');
-  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null;
+  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,deferredWait=null,replacementError=null;
   function method(name){
     const fn=async(...args)=>{
       if(rejectMethod===name)throw Object.assign(Error('provider-specific rejection'),{code:4001});
-      txs.push([name,...args]);return {hash:txHash,wait:async()=>{if(waitError)throw Error('receipt unavailable');return {status:waitStatus};}};
+      txs.push([name,...args]);return {hash:txHash,wait:async()=>{
+        if(deferredWait)return deferredWait.promise;
+        if(replacementError)throw replacementError;
+        if(waitError)throw Error('receipt unavailable');
+        return {status:waitStatus};
+      }};
     };
     fn.staticCall=async()=>true;
     return fn;
@@ -44,7 +49,7 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   class Contract {constructor(address){return ({[vault]:vaultContract,[token]:stable,[agr]:{target:agr,balanceOf:()=>1_000_000_000n},
     [addr(5)]:{termsAt:()=>({variableBps:15n,price:12000000n})}})[address];}}
   const wallet={address:addr(1),provider:{},chainId:677n};
-  const window={AegoraGasFees:{consent:()=>true,track(){}},AegoraAccount:wallet,addEventListener(){}};
+  const window={AegoraGasFees:{consent:()=>true,track(){}},AegoraAccount:wallet,addEventListener(type,handler){events[type]=handler;}};
   const chains={bot:{id:677n,name:'BOT',assets:[{symbol:'USDT',address:token}],explorer:'https://example.com'},
     polygon:{id:137n,assets:[{symbol:'USDC',address:addr(6)}]}};
   vm.runInNewContext(source,{document:{getElementById:element,hidden:false},window,localStorage,AegoraChains:chains,AegoraRevenueWallet:config.AegoraRevenueWallet,setInterval(){},
@@ -87,6 +92,35 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   assert.equal(localStorage[pendingKey],undefined);
   assert.notEqual(element('usdr-send').textContent,'거래 상태 확인');
   waitStatus=1;
+  let finishWait;
+  deferredWait={promise:new Promise(resolve=>{finishWait=resolve;})};
+  op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();
+  const submittedForA=send.onclick();await ready();
+  const walletB=addr(9),pendingHashB=ethers.id('account B pending transaction');
+  const pendingKeyB='aegora.usdr.pending.v1.677.'+walletB.toLowerCase()+'.'+vault.toLowerCase();
+  localStorage.setItem(pendingKeyB,JSON.stringify({hash:pendingHashB,method:'stake',who:walletB,chainId:677,vault}));
+  wallet.address=walletB;events['aegora:account']();await ready();
+  finishWait({status:1});await submittedForA;
+  assert.ok(localStorage[pendingKeyB],'account A completion must not clear account B pending transaction');
+  assert.equal(element('usdr-send').textContent,'거래 상태 확인');
+  receipt={status:1};await send.onclick();
+  assert.equal(localStorage[pendingKeyB],undefined);
+  wallet.address=addr(1);events['aegora:account']();await ready();receipt=null;deferredWait=null;
+  const replacementHash=ethers.id('replacement transaction');
+  replacementError=Object.assign(Error('transaction replaced'),{code:'TRANSACTION_REPLACED',cancelled:false,
+    receipt:{status:1,hash:replacementHash},replacement:{hash:replacementHash}});
+  op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
+  assert.equal(element('usdr-status').textContent,'거래 완료');
+  assert.equal(localStorage[pendingKey],undefined);
+  assert.equal(element('usdr-tx').href,'https://example.com/tx/'+replacementHash);
+  const cancelledHash=ethers.id('cancel replacement transaction');
+  replacementError=Object.assign(Error('transaction replaced'),{code:'TRANSACTION_REPLACED',cancelled:true,
+    receipt:{status:1,hash:cancelledHash},replacement:{hash:cancelledHash}});
+  op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
+  assert.equal(element('usdr-status').textContent,'지갑에서 거래를 취소했습니다. 대체 거래가 확정됐습니다.');
+  assert.equal(localStorage[pendingKey],undefined);
+  assert.equal(element('usdr-tx').href,'https://example.com/tx/'+cancelledHash);
+  replacementError=null;
   const sent=txs.length;
   rejectMethod='stake';op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
   assert.equal(txs.length,sent);
