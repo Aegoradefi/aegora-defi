@@ -6,6 +6,14 @@ import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
 const url=new URL(location.href);
+const language=['ko','zh','ja','fr','ru'].includes(url.searchParams.get('lang'))?url.searchParams.get('lang'):null;
+const localPath=(path,hash)=>{
+  const next=new URL(path,location.origin);
+  if(language)next.searchParams.set('lang',language);
+  if(hash)next.hash=hash;
+  return next.pathname+next.search+next.hash;
+};
+const dashboardRoute=localPath('/dashboard/','one-touch');
 const member=url.searchParams.get('mode')==='member';
 const paymentNetwork=id=>id===137?polygonRoute:route;
 const token=()=>selected===137?'USDC':'USDT';
@@ -135,8 +143,8 @@ network(preferredNetwork(url));
 if(member){
   $('signup').hidden=$('join-step').hidden=true;
   $('member-entry').hidden=$('dashboard').hidden=false;
-  $('account-link').href='/dashboard/';$('account-link').textContent='대시보드';
-  $('dashboard').href='/dashboard/#one-touch';
+  $('account-link').href=localPath('/dashboard/');$('account-link').textContent='대시보드';
+  $('dashboard').href=dashboardRoute;
   const valid=url.searchParams.getAll('chain').length===1 && url.searchParams.get('chain')==='137' &&
     !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
@@ -299,7 +307,7 @@ async function run(s,action){
   }
 }
 function handle(error){
-  if(error.message==='member'){location.replace('/dashboard/#one-touch');return;}
+  if(error.message==='member'){location.replace(dashboardRoute);return;}
   if(error.message==='signin'){reset();wallet.forgetConnection();}
   if(error.message==='참여 네트워크를 확인해 주세요.'){
     status('지갑 연결 상태를 확인 중입니다. 잠시 후 선택한 네트워크로 다시 연결해 주세요.',true);return;
@@ -329,7 +337,7 @@ $('signup').onsubmit=async ev=>{
     const state=await participationStatus(wallet,id);
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
-    if(state.joined){needsReferral=null;location.replace('/dashboard/#one-touch');return;}
+    if(state.joined){needsReferral=null;location.replace(dashboardRoute);return;}
     if(id===677 && botPaused()){status('지갑 확인을 마쳤습니다. 현재 BOT 결제는 보류 중입니다.');return;}
     const confirmed=matchesWallet(needsReferral);
     needsReferral=state;
@@ -345,7 +353,7 @@ $('signup').onsubmit=async ev=>{
       try{next=await polygonSignup(ethers,invite);}
       catch(err){throw Error(['invite','setup'].includes(err.message)?err.message:'unavailable');}
       if(!matchesWallet(state))throw Error('signin');
-      location.assign(next);
+      location.assign(localPath(next));
       return;
     }
     if(selected!==137 && !window.AegoraGasFees)throw Error('unavailable');
