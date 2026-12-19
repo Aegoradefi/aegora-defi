@@ -18,15 +18,19 @@ const rejected=e=>Number(e?.code??e?.error?.code)===4001 || e?.code==='ACTION_RE
 const pendingPrefix='aegora.usdr.pending.v1.';
 const pendingKey=(record={chainId:chain?.id,who:wallet.address,vault:entry?.vault})=>
   record.chainId&&record.who&&record.vault?pendingPrefix+record.chainId+'.'+record.who.toLowerCase()+'.'+record.vault.toLowerCase():null;
+const samePending=(left,right)=>{
+  const leftKey=left&&pendingKey(left),rightKey=right&&pendingKey(right);
+  return !!leftKey && leftKey===rightKey && left.hash?.toLowerCase()===right.hash?.toLowerCase();
+};
 function clearPending(record=pending){
   const key=record&&pendingKey(record);
   if(key)try{localStorage.removeItem(key);}catch{}
-  if(record===pending)pending=null;
+  if(samePending(record,pending))pending=null;
 }
 function rememberPending(hash,method,who,network,vault){
   const record={hash:hash.toLowerCase(),method,who,chainId:Number(network.id),vault};
-  pending=record;
   try{localStorage.setItem(pendingKey(record),JSON.stringify(record));}catch{}
+  if(pendingKey(record)===pendingKey())pending=record;
   return record;
 }
 function restorePending(){
