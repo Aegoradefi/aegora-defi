@@ -24,8 +24,10 @@ function clearPending(record=pending){
   if(record===pending)pending=null;
 }
 function rememberPending(hash,method,who,network,vault){
-  pending={hash:hash.toLowerCase(),method,who,chainId:Number(network.id),vault};
-  try{localStorage.setItem(pendingKey(pending),JSON.stringify(pending));}catch{}
+  const record={hash:hash.toLowerCase(),method,who,chainId:Number(network.id),vault};
+  pending=record;
+  try{localStorage.setItem(pendingKey(record),JSON.stringify(record));}catch{}
+  return record;
 }
 function restorePending(){
   pending=null;
@@ -197,7 +199,7 @@ send.onclick=async()=>{
   const who=wallet.address,version=contextId,network=chain,oldPosition=state.id,n=units(),displayedQuote=state.exitQuote;
   const unchanged=()=>version===contextId && who===wallet.address && network.id===wallet.chainId;
   busy=true;requestId++;render();byId('tx').hidden=true;
-  let message='',submittedHash=null;
+  let message='',submittedHash=null,submitted=null;
   try{
     const provider=new ethers.BrowserProvider(wallet.provider,undefined,{cacheTimeout:-1});
     const current=await read(provider,who);
@@ -218,18 +220,27 @@ send.onclick=async()=>{
     if(!window.AegoraGasFees.consent())return;
     const tx=await fn(...args,{chainId:network.id});
     if(!ethers.isHexString(tx.hash,32))throw Error('지갑 거래 내역을 확인할 수 없습니다.');
-    submittedHash=tx.hash.toLowerCase();rememberPending(submittedHash,method,who,network,current.vault.target);
+    submittedHash=tx.hash.toLowerCase();submitted=rememberPending(submittedHash,method,who,network,current.vault.target);
     window.AegoraGasFees.track(tx.hash,who,network.id);
     if(unchanged()){
       byId('tx').href=network.explorer+'/tx/'+tx.hash;byId('tx').hidden=false;
       byId('status').textContent='거래 확인을 기다리고 있습니다.';
     }
     const receipt=await tx.wait();
-    if(BigInt(receipt.status)!==1n){clearPending(pending);submittedHash=null;throw Error('거래가 완료되지 않았습니다.');}
-    clearPending(pending);
+    if(BigInt(receipt.status)!==1n){clearPending(submitted);submittedHash=null;throw Error('거래가 완료되지 않았습니다.');}
+    clearPending(submitted);
     message='거래 완료';
   }catch(e){
-    if(submittedHash && e.receipt?.status!=null && BigInt(e.receipt.status)!==1n){clearPending(pending);message='거래가 완료되지 않았습니다.';}
+    if(submittedHash && e.code==='TRANSACTION_REPLACED' && e.receipt?.status!=null){
+      clearPending(submitted);
+      const replacementHash=e.replacement?.hash||e.receipt.hash||e.receipt.transactionHash;
+      if(unchanged() && ethers.isHexString(replacementHash,32)){
+        byId('tx').href=network.explorer+'/tx/'+replacementHash;byId('tx').hidden=false;
+      }
+      if(BigInt(e.receipt.status)!==1n)message='거래가 실패했습니다. 지갑 거래 내역을 확인한 뒤 다시 시도하세요.';
+      else message=e.cancelled?'지갑에서 거래를 취소했습니다. 대체 거래가 확정됐습니다.':'거래 완료';
+    }
+    else if(submittedHash && e.receipt?.status!=null && BigInt(e.receipt.status)!==1n){clearPending(submitted);message='거래가 완료되지 않았습니다.';}
     else if(submittedHash)message='거래가 전송됐지만 완료를 확인하지 못했습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
     else message=rejected(e)?'지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.':e.shortMessage||e.message;
   }
