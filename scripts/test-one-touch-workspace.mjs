@@ -27,6 +27,9 @@ test('only a local member on a released sale gets a referral-free one-touch link
   assert.equal(memberRoute(status,owner,137,release).url,null);
   assert.equal(memberRoute({...local,registry:bot.registry},owner,137,release).url,null);
   assert.equal(memberRoute(local,owner,137,release).url,'/one-touch/?mode=member&chain=137');
+  for(const lang of ['ko','zh','ja','fr','ru'])
+    assert.equal(memberRoute(local,owner,137,release,lang).url,'/one-touch/?mode=member&chain=137&lang='+lang);
+  assert.equal(memberRoute(local,owner,137,release,'en').url,'/one-touch/?mode=member&chain=137');
   for(const id of [677,56])assert.equal(memberRoute({...local,chainId:String(id)},owner,id,release).url,null);
   for(const change of [{address:polygon.root},{chainId:'677'},{joined:false},{joined:'true'}])
     assert.throws(()=>memberRoute({...status,...change},owner,137),/session/);
@@ -144,7 +147,7 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   const globals={
     ethers,window:{AegoraAccount:wallet,addEventListener(){}},
     document:{getElementById:id=>elements[id],querySelector:()=>({})},
-    location:{origin,href:origin+'/one-touch/?chain=137&ref='+polygon.root,replace:path=>jumps.push(path)},
+    location:{origin,href:origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root,replace:path=>jumps.push(path)},
     fetch:async()=>new Response(null,{status:503})
   };
   for(const [key,value] of Object.entries(globals)){
@@ -162,6 +165,6 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   globalThis.fetch=async path=>{lookups.push(path);return Response.json(status);};
   await submit();
   assert.deepEqual(lookups,['/api/referrals/status']);
-  assert.deepEqual(jumps,['/dashboard/#one-touch']);
+  assert.deepEqual(jumps,['/dashboard/?lang=zh#one-touch']);
   assert.equal(elements['ref-fields'].hidden,true);
 });

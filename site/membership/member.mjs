@@ -28,6 +28,13 @@ const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   return result;
 };
 const params=new URL(location.href).searchParams;
+const language=['ko','zh','ja','fr','ru'].includes(params.get('lang'))?params.get('lang'):null;
+const oneTouchDashboard=()=>{
+  const next=new URL('/dashboard/',location.origin);
+  if(language)next.searchParams.set('lang',language);
+  next.hash='one-touch';
+  return next.pathname+next.search+next.hash;
+};
 let dest;
 try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
 const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
@@ -36,7 +43,7 @@ if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
 const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
 if(polHandoff && !params.has('next')){
-  el('enter').href='/dashboard/#one-touch';
+  el('enter').href=oneTouchDashboard();
   el('enter').textContent='원터치로 계속하기';
 }
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
@@ -99,10 +106,11 @@ function controls(){
   // Signed links stay on their original network, even when another wallet session is restored.
   const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
   entry.searchParams.set('chain',String(inviteNetwork));
+  if(language)entry.searchParams.set('lang',language);
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
   el('one-touch-entry').hidden=!state?.joined && (polHandoff || (!!account?.address && !state));
   el('one-touch-link').textContent='원터치 참여 →';
-  el('one-touch-link').href=state?.joined?'/dashboard/#one-touch':entry.href;
+  el('one-touch-link').href=state?.joined?oneTouchDashboard():entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
