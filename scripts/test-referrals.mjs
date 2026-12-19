@@ -93,3 +93,11 @@ test('invited wallet confirms its parent and joins without loading the removed g
   assert.equal(element('registration').hidden,true);
   for(const id of ['my-referrals','copy-invite','branch-up','branch-home','children','terms'])assert.equal(nodes.has(id),false);
 });
+
+test('legacy BOT deposit hold keeps join, referral claim and refund available',()=>{
+  const s={regularOpen:true,registry:{},member:{level:2n},finalized:false,depositPaused:true};
+  assert.equal(decision(s,100n)[0],null);
+  assert.equal(decision({...s,member:{level:0n},inviteOnly:true,inviteValid:true},100n)[0],'join');
+  assert.equal(decision({...s,regularOpen:false,finalized:true,credit:0n,referralCredit:2n},100n)[0],'claimReferral');
+  assert.equal(decision({...s,regularOpen:false,settleBy:1n,now:2n,contributed:1n},100n)[0],'refund');
+});
