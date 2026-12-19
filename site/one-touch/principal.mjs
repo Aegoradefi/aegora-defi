@@ -70,3 +70,29 @@ export function v2PositionView(snapshot){
     principal,redeemed,remainingPrincipal,issued,remainingAgr:issued-issued*redeemed/principal,referral
   };
 }
+
+// Roll up one wallet at one confirmed block, only when order discovery is complete.
+// The caller verifies chain/contract and completeness; this model issues no RPCs.
+export function v2WalletPositionView(snapshot){
+  const unavailable=()=>({status:'unavailable'});
+  if(snapshot?.coverage!=='complete'||!Array.isArray(snapshot.orders))return unavailable();
+  const {finalized,referralCredit,orders}=snapshot;
+  const overall=v2PositionView({finalized,referralCredit,order:null});
+  if(overall.status==='unavailable')return unavailable();
+  const seen=new Set(),positions=[];
+  let remainingPrincipal=0n,remainingAgr=0n;
+  for(const row of orders){
+    const id=row?.id;
+    if(typeof id!=='string'||!/^0x[0-9a-f]{64}$/i.test(id)||/^0x0{64}$/i.test(id))return unavailable();
+    const key=id.toLowerCase();
+    if(seen.has(key))return unavailable();
+    seen.add(key);
+    const {referral,...position}=v2PositionView({finalized,order:row,referralCredit:0n});
+    if(position.status==='unavailable')return unavailable();
+    remainingPrincipal+=position.remainingPrincipal;
+    remainingAgr+=position.remainingAgr;
+    positions.push({id:key,...position});
+  }
+  return {status:positions.length?'available':'no-position',positions,remainingPrincipal,remainingAgr,
+    referral:overall.referral,withdrawal:{status:'not-quoted'}};
+}
