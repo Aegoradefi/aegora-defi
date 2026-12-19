@@ -22,17 +22,18 @@ test('USDR screen binds each operation to its signed chain and configured vault'
     getNetwork(){return {chainId:677n};}
     getSigner(){return {address:addr(1)};}
     getTransactionReceipt(hash){receiptQueries.push(hash);return receipt;}
+    getTransactionCount(){return confirmedNonce;}
     destroy(){}
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
   const txHash=ethers.id('usdr transaction');
-  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,deferredSend=null,deferredWait=null,replacementError=null;
+  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,confirmedNonce=7,deferredSend=null,deferredWait=null,replacementError=null;
   function method(name){
     const fn=async(...args)=>{
       if(rejectMethod===name)throw Object.assign(Error('provider-specific rejection'),{code:4001});
       txs.push([name,...args]);
       if(deferredSend)await deferredSend.promise;
-      return {hash:txHash,wait:async()=>{
+      return {hash:txHash,nonce:7,wait:async()=>{
         if(deferredWait)return deferredWait.promise;
         if(replacementError)throw replacementError;
         if(waitError)throw Error('receipt unavailable');
@@ -85,10 +86,11 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   window.AegoraUSDR.select('bot-usdt',{vault,agr,reload:true});await ready();
   assert.equal(element('usdr-send').textContent,'거래 상태 확인');
   assert.equal(element('usdr-tx').hidden,false);
-  receipt={status:1};await send.onclick();
+  confirmedNonce=8;await send.onclick();
   assert.equal(localStorage[pendingKey],undefined);
-  assert.equal(element('usdr-status').textContent,'거래 완료');
-  waitError=false;receipt=null;
+  assert.equal(element('usdr-status').textContent,'원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.');
+  assert.equal(element('usdr-tx').hidden,true);
+  confirmedNonce=7;waitError=false;receipt=null;
   waitStatus=0;op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
   assert.equal(element('usdr-status').textContent,'거래가 완료되지 않았습니다.');
   assert.equal(localStorage[pendingKey],undefined);
