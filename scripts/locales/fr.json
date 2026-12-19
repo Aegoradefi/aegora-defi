@@ -367,6 +367,7 @@
   "지갑 거래 내역을 확인할 수 없습니다.": "Impossible de consulter l’historique du portefeuille.",
   "거래가 전송됐지만 완료를 확인하지 못했습니다. 다시 서명하지 말고 거래 상태를 확인하세요.": "La transaction a été envoyée, mais sa finalisation n’a pas été confirmée. Ne signez pas de nouveau et vérifiez son état.",
   "거래 완료": "Transaction terminée",
+  "지갑에서 거래를 취소했습니다. 대체 거래가 확정됐습니다.": "La transaction a été annulée dans le portefeuille et la transaction de remplacement est confirmée.",
   "지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.": "La demande a été annulée dans le portefeuille. La transaction n’a pas été envoyée.",
   "승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.": "Autorisation confirmée. Sélectionnez « Souscrire à l’ILO » pour confirmer votre participation.",
   "승인을 초기화했습니다.": "L’autorisation a été remise à zéro.",
