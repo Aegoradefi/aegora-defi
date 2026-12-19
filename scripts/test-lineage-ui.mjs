@@ -8,8 +8,8 @@ const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link'){
-  const nodes=new Map(),sent=[],storage=new Map(),calls=[];
+async function mount(id=137,search='',state='link',savedStorage){
+  const nodes=new Map(),sent=[],storage=savedStorage??new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
     return nodes.get(k);
@@ -17,13 +17,16 @@ async function mount(id=137,search='',state='link'){
   const session={address:owner,chainId:String(id),registry};
   const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
   const window=new EventTarget();
+  window.confirm=()=>live.confirmRetry;
   window.AegoraGasFees={track(){}};
   window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
     if(method==='eth_chainId')return ethers.toQuantity(id);
     if(method==='eth_accounts')return [live.active];
     if(method==='eth_getTransactionReceipt')return null;
     assert.equal(method,'eth_sendTransaction');
-    sent.push(params[0]);if(!live.wait)live.local=true;
+    sent.push(params[0]);
+    if(live.sendError)throw live.sendError;
+    if(!live.wait)live.local=true;
     return ethers.id('pending');
   }}};
   const fetch=async(path,{body})=>{
@@ -96,6 +99,42 @@ test('late account switch or a changed parent at quote time stops the wallet tra
   await el('join').onclick();
   assert.match(el('join-status').textContent,/추천 관계가 다릅니다/);
   assert.equal(sent.length,0);
+});
+
+test('a lost direct join response blocks duplicate submission until the wallet history is checked',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.sendError=Object.assign(new Error('provider timeout'),{name:'TimeoutError'});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal([...storage.values()].includes('1'),true);
+  assert.match(el('join-status').textContent,/전송 여부가 미확정.*다시 전송하지 말고/);
+  assert.match(el('join').textContent,/전송 여부 확인/);
+
+  const restored=await mount(137,'','link',storage);
+  assert.match(restored.el('join').textContent,/전송 여부 확인/);
+  restored.live.confirmRetry=false;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.match(restored.el('join-status').textContent,/다시 전송하지 말고/);
+
+  restored.live.confirmRetry=true;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.equal(storage.size,0);
+  assert.match(restored.el('join-status').textContent,/미전송을 확인/);
+  assert.match(restored.el('join').textContent,/POL에 같은 추천인으로 등록/);
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,1);
+});
+
+test('an explicit wallet rejection keeps direct join immediately retryable',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.sendError=Object.assign(new Error('rejected'),{code:4001});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,0);
+  assert.match(el('join-status').textContent,/취소/);
+  assert.match(el('join').textContent,/POL에 같은 추천인으로 등록/);
 });
 
 test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
