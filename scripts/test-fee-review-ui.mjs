@@ -6,11 +6,12 @@ import ethers from '../public/evm/ethers.umd.min.js';
 
 const code=(await readFile(new URL('../dist/membership/fee-review.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
 const payer=ethers.getAddress(ethers.toBeHex(1,20));
+const revenueVault=ethers.getAddress(ethers.toBeHex(2,20));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const record=(chainId,target=chainId)=>({chainId,target,payer,hash:ethers.id(chainId+'-'+target)});
-async function mount({local=[],remote=[]}={}){
+async function mount({local=[],remote=[],reply,provider}={}){
   const calls=[],window=new EventTarget(),body=new Set(),walletLinks=new Set();
-  const wallet={address:payer,chainId:137n};
+  const wallet={address:payer,chainId:137n,provider};
   window.AegoraAccount=wallet;
   const localStorage={getItem(key){return this[key];}};
   for(const entry of local)localStorage['aegora.fee.v1.'+entry.chainId+'.'+payer+'.'+entry.hash]=JSON.stringify(entry);
@@ -31,9 +32,11 @@ async function mount({local=[],remote=[]}={}){
   const api=async(action,data)=>{
     if(action==='fee-pending')return remote.filter(x=>x.target===data.targetChainId);
     calls.push([action,data.hash]);
+    if(reply)return reply(action,data);
     throw Error('pending');
   };
-  vm.runInNewContext(code,{document,window,localStorage,ethers,api,symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id]});
+  vm.runInNewContext(code,{document,window,localStorage,ethers,api,AegoraRevenueWallet:revenueVault,
+    symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id],units:String});
   await tick();
   return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,
     floating:()=>[...body].find(el=>el.id==='fee-open'),
@@ -71,4 +74,35 @@ test('only BOT and BNB keep their existing floating control when switching chain
     assert.equal(ui.walletLinks.size,1);
   }
   assert.deepEqual(ui.calls,[]);
+});
+
+test('rejecting only the fee transfer preserves the original transaction and offers a fee retry',async()=>{
+  for(const rejection of [4001,'ACTION_REJECTED']){
+    const item=record(137),id=ethers.id('fee'),methods=[];
+    const provider={request:async({method})=>{
+      methods.push(method);
+      if(method==='eth_estimateGas')return '0x5208';
+      if(method==='eth_gasPrice')return '0x1';
+      if(method==='eth_sendTransaction')throw Object.assign(Error('User rejected the request'),{code:rejection});
+      throw Error('unexpected '+method);
+    }};
+    const reply=async action=>{
+      if(action==='fee-review')return {stage:'fee_due',original:item.hash,chainId:137,target:137,payer,
+        revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+      if(action==='fee-prepare')return {stage:'fee_due',tx:{from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:'0x89'}};
+      throw Error('unexpected '+action);
+    };
+    const ui=await mount({local:[item],provider,reply});
+    const [link]=ui.walletLinks;
+    await link.onclick({preventDefault(){}});await tick();
+    const pay=ui.dialog.querySelector('[data-pay]'),info=ui.dialog.querySelector('[data-info]');
+    assert.equal(pay.hidden,false);
+    await pay.onclick();
+    assert.match(info.textContent,/수수료 이체를 취소/);
+    assert.match(info.textContent,/원거래는 유지/);
+    assert.match(info.textContent,/수수료 이체만 다시 시도/);
+    assert.equal(pay.disabled,false);
+    assert.deepEqual(methods,['eth_estimateGas','eth_gasPrice','eth_sendTransaction']);
+    assert.deepEqual(ui.calls,[['fee-review',item.hash],['fee-prepare',item.hash]]);
+  }
 });
