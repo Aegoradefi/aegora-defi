@@ -129,7 +129,12 @@ pay.onclick=async()=>{
     item.paymentHash=hash;
     save(item);
   }catch(e){
-    if(current(item,tag))info.textContent=e.shortMessage||e.message;
+    if(current(item,tag)){
+      const cancelled=Number(e.code)===4001 || e.code==='ACTION_REJECTED';
+      info.textContent=cancelled?
+        '수수료 이체를 취소했습니다. 원거래는 유지됩니다. 수수료 이체만 다시 시도할 수 있습니다.':
+        e.shortMessage||e.message;
+    }
     return;
   }finally{sending=pay.disabled=retry.disabled=false;}
   if(current(item,tag))void review(item);
