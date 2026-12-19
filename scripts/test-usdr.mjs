@@ -21,13 +21,13 @@ test('USDR screen binds each operation to its signed chain and configured vault'
     getBlock(){return {number:123,timestamp:1800000000};}
     getNetwork(){return {chainId:677n};}
     getSigner(){return {address:addr(1)};}
-    getTransactionReceipt(hash){receiptQueries.push(hash);return receipt;}
+    getTransactionReceipt(hash){receiptQueries.push(hash);return deferredReceipt?deferredReceipt.promise:receipt;}
     getTransactionCount(){return confirmedNonce;}
     destroy(){}
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
   const txHash=ethers.id('usdr transaction');
-  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,confirmedNonce=7,deferredSend=null,deferredWait=null,replacementError=null;
+  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,confirmedNonce=7,deferredReceipt=null,deferredSend=null,deferredWait=null,replacementError=null;
   function method(name){
     const fn=async(...args)=>{
       if(rejectMethod===name)throw Object.assign(Error('provider-specific rejection'),{code:4001});
@@ -91,6 +91,19 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   assert.equal(element('usdr-status').textContent,'원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.');
   assert.equal(element('usdr-tx').hidden,true);
   confirmedNonce=7;waitError=false;receipt=null;
+  waitError=true;op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
+  waitError=false;
+  let finishReceipt;
+  deferredReceipt={promise:new Promise(resolve=>{finishReceipt=resolve;})};
+  const checkingA=send.onclick();await ready();
+  const walletB=addr(9);
+  wallet.address=walletB;events['aegora:account']();await ready();await ready();
+  assert.equal(send.disabled,true);
+  finishReceipt(null);await checkingA;
+  assert.equal(send.disabled,false,'current account must unlock when a stale status check finishes');
+  assert.equal(amount.disabled,false);
+  wallet.address=addr(1);events['aegora:account']();await ready();
+  deferredReceipt=null;receipt={status:1};await send.onclick();receipt=null;
   waitStatus=0;op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();await send.onclick();
   assert.equal(element('usdr-status').textContent,'거래가 완료되지 않았습니다.');
   assert.equal(localStorage[pendingKey],undefined);
@@ -100,7 +113,7 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   deferredWait={promise:new Promise(resolve=>{finishWait=resolve;})};
   op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();
   const submittedForA=send.onclick();await ready();
-  const walletB=addr(9),pendingHashB=ethers.id('account B pending transaction');
+  const pendingHashB=ethers.id('account B pending transaction');
   const pendingKeyB='aegora.usdr.pending.v1.677.'+walletB.toLowerCase()+'.'+vault.toLowerCase();
   localStorage.setItem(pendingKeyB,JSON.stringify({hash:pendingHashB,method:'stake',who:walletB,chainId:677,vault}));
   wallet.address=walletB;events['aegora:account']();await ready();
