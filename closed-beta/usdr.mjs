@@ -202,7 +202,11 @@ async function checkPending(){
     else if(BigInt(receipt.status)===1n){clearPending(current);message='거래 완료';}
     else{clearPending(current);message='거래가 실패했습니다. 지갑 거래 내역을 확인한 뒤 다시 시도하세요.';}
   }catch{message='거래 상태 확인이 지연되고 있습니다. 다시 서명하지 말고 잠시 후 확인하세요.';}
-  finally{busy=false;if(version===contextId)await refresh(message);}
+  finally{
+    busy=false;
+    if(version===contextId)await refresh(message);
+    else render();
+  }
 }
 send.onclick=async()=>{
   const [method]=action();
