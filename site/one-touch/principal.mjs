@@ -52,3 +52,21 @@ export function bindPlan(box){
   box.addEventListener('change',update);
   update();
 }
+
+// Read-only model for one confirmed Polygon V2 snapshot. This is not an exit quote.
+export function v2PositionView(snapshot){
+  if(snapshot==null)return {status:'unavailable'};
+  const {finalized,order,referralCredit}=snapshot;
+  const isAmount=n=>typeof n==='bigint'&&n>=0n;
+  if(typeof finalized!=='boolean'||!isAmount(referralCredit)||
+      (order!==null&&(!order||![order.principal,order.redeemed,order.issued].every(isAmount)||
+      order.principal===0n||order.issued===0n||order.redeemed>order.principal)))return {status:'unavailable'};
+  const referral={pending:finalized?0n:referralCredit,claimable:finalized?referralCredit:0n};
+  if(order===null)return {status:'no-position',referral};
+  const {principal,redeemed,issued}=order;
+  const remainingPrincipal=principal-redeemed;
+  return {
+    status:remainingPrincipal===0n?'settled':finalized?'finalized':'pending-finalization',
+    principal,redeemed,remainingPrincipal,issued,remainingAgr:issued-issued*redeemed/principal,referral
+  };
+}
