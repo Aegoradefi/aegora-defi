@@ -27,8 +27,9 @@ function clearPending(record=pending){
   if(key)try{localStorage.removeItem(key);}catch{}
   if(samePending(record,pending))pending=null;
 }
-function rememberPending(hash,method,who,network,vault){
+function rememberPending(hash,method,who,network,vault,nonce){
   const record={hash:hash.toLowerCase(),method,who,chainId:Number(network.id),vault};
+  if(Number.isSafeInteger(nonce) && nonce>=0)record.nonce=nonce;
   try{localStorage.setItem(pendingKey(record),JSON.stringify(record));}catch{}
   if(pendingKey(record)===pendingKey())pending=record;
   return record;
@@ -188,7 +189,16 @@ async function checkPending(){
   try{
     const receipt=await reader.getTransactionReceipt(current.hash);
     if(version!==contextId||current!==pending)return;
-    if(!receipt)message='거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
+    let nonceConsumed=false;
+    if(!receipt && Number.isSafeInteger(current.nonce) && current.nonce>=0){
+      nonceConsumed=BigInt(await reader.getTransactionCount(current.who,'latest'))>BigInt(current.nonce);
+      if(version!==contextId||current!==pending)return;
+    }
+    if(!receipt && nonceConsumed){
+      clearPending(current);byId('tx').hidden=true;
+      message='원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.';
+    }
+    else if(!receipt)message='거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
     else if(BigInt(receipt.status)===1n){clearPending(current);message='거래 완료';}
     else{clearPending(current);message='거래가 실패했습니다. 지갑 거래 내역을 확인한 뒤 다시 시도하세요.';}
   }catch{message='거래 상태 확인이 지연되고 있습니다. 다시 서명하지 말고 잠시 후 확인하세요.';}
@@ -224,7 +234,7 @@ send.onclick=async()=>{
     if(!window.AegoraGasFees.consent())return;
     const tx=await fn(...args,{chainId:network.id});
     if(!ethers.isHexString(tx.hash,32))throw Error('지갑 거래 내역을 확인할 수 없습니다.');
-    submittedHash=tx.hash.toLowerCase();submitted=rememberPending(submittedHash,method,who,network,current.vault.target);
+    submittedHash=tx.hash.toLowerCase();submitted=rememberPending(submittedHash,method,who,network,current.vault.target,tx.nonce);
     window.AegoraGasFees.track(tx.hash,who,network.id);
     if(unchanged()){
       byId('tx').href=network.explorer+'/tx/'+tx.hash;byId('tx').hidden=false;
