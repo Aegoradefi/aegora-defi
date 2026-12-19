@@ -12,7 +12,7 @@ const addr=i=>ethers.getAddress('0x'+i.toString(16).padStart(40,'0'));
 const ready=()=>new Promise(resolve=>setImmediate(resolve));
 
 test('USDR screen binds each operation to its signed chain and configured vault',async()=>{
-  const nodes=new Map(),txs=[],events={},localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
+  const nodes=new Map(),txs=[],events={},receiptQueries=[],localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
   function element(id){
     if(!nodes.has(id))nodes.set(id,{value:'',open:true,selectedOptions:[{textContent:'거래'}],addEventListener(){}});
     return nodes.get(id);
@@ -21,16 +21,18 @@ test('USDR screen binds each operation to its signed chain and configured vault'
     getBlock(){return {number:123,timestamp:1800000000};}
     getNetwork(){return {chainId:677n};}
     getSigner(){return {address:addr(1)};}
-    getTransactionReceipt(){return receipt;}
+    getTransactionReceipt(hash){receiptQueries.push(hash);return receipt;}
     destroy(){}
   }
   const token=addr(2),vault=addr(3),agr=addr(4);
   const txHash=ethers.id('usdr transaction');
-  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,deferredWait=null,replacementError=null;
+  let allowance=0n,feeWallet=revenueVault,rejectMethod='',waitError=false,waitStatus=1,receipt=null,deferredSend=null,deferredWait=null,replacementError=null;
   function method(name){
     const fn=async(...args)=>{
       if(rejectMethod===name)throw Object.assign(Error('provider-specific rejection'),{code:4001});
-      txs.push([name,...args]);return {hash:txHash,wait:async()=>{
+      txs.push([name,...args]);
+      if(deferredSend)await deferredSend.promise;
+      return {hash:txHash,wait:async()=>{
         if(deferredWait)return deferredWait.promise;
         if(replacementError)throw replacementError;
         if(waitError)throw Error('receipt unavailable');
@@ -106,6 +108,34 @@ test('USDR screen binds each operation to its signed chain and configured vault'
   receipt={status:1};await send.onclick();
   assert.equal(localStorage[pendingKeyB],undefined);
   wallet.address=addr(1);events['aegora:account']();await ready();receipt=null;deferredWait=null;
+  let finishSend;
+  deferredSend={promise:new Promise(resolve=>{finishSend=resolve;})};waitError=true;
+  op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();
+  const submittedBeforeHash=send.onclick();await ready();
+  const pendingHashB2=ethers.id('account B pending before A hash');
+  localStorage.setItem(pendingKeyB,JSON.stringify({hash:pendingHashB2,method:'stake',who:walletB,chainId:677,vault}));
+  wallet.address=walletB;events['aegora:account']();await ready();
+  finishSend();await submittedBeforeHash;
+  assert.ok(localStorage[pendingKeyB]);
+  receipt=null;await send.onclick();
+  assert.equal(receiptQueries.at(-1),pendingHashB2,'account B must keep checking its own pending transaction');
+  receipt={status:1};await send.onclick();assert.equal(localStorage[pendingKeyB],undefined);
+  wallet.address=addr(1);events['aegora:account']();await ready();
+  assert.equal(element('usdr-send').textContent,'거래 상태 확인');
+  assert.equal(JSON.parse(localStorage[pendingKey]).hash,txHash);
+  receipt={status:1};await send.onclick();assert.equal(localStorage[pendingKey],undefined);
+  deferredSend=null;waitError=false;receipt=null;
+  let finishRestoredWait;
+  deferredWait={promise:new Promise(resolve=>{finishRestoredWait=resolve;})};
+  op.value='stake';op.onchange();await ready();amount.value='10';amount.oninput();
+  const submittedThenRestored=send.onclick();await ready();
+  wallet.address=walletB;events['aegora:account']();await ready();
+  wallet.address=addr(1);events['aegora:account']();await ready();
+  assert.equal(element('usdr-send').textContent,'거래 상태 확인');
+  finishRestoredWait({status:1});await submittedThenRestored;
+  assert.equal(localStorage[pendingKey],undefined);
+  assert.notEqual(element('usdr-send').textContent,'거래 상태 확인','restored matching transaction must clear from memory');
+  deferredWait=null;
   const replacementHash=ethers.id('replacement transaction');
   replacementError=Object.assign(Error('transaction replaced'),{code:'TRANSACTION_REPLACED',cancelled:false,
     receipt:{status:1,hash:replacementHash},replacement:{hash:replacementHash}});
