@@ -315,13 +315,18 @@ el('join').onclick=()=>run(async()=>{
     joinStatus('가입 거래 결과를 확인하고 있습니다. '+hash);
     if(localMember(await api('status',{}))){if(tag===version)await refresh();return;}
     if(tag!==version)return;
-    const receipt=await account.provider.request({method:'eth_getTransactionReceipt',params:[hash]});
+    let receipt;
+    try{receipt=await account.provider.request({method:'eth_getTransactionReceipt',params:[hash]});}
+    catch{
+      if(tag===version)joinStatus('가입 거래는 이미 제출됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 지갑 거래내역을 확인한 뒤 상태 확인을 다시 눌러 주세요. '+hash);
+      return;
+    }
     if(tag!==version)return;
     if(receipt?.status!=null && BigInt(receipt.status)===0n){
       saveHash(who,id,null);
       throw Error('이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. '+hash);
     }
-    joinStatus('가입 확정을 기다리고 있습니다. '+hash);
+    joinStatus('가입 확정을 기다리고 있습니다. 다시 전송하지 말고 상태 확인을 이용해 주세요. '+hash);
     return;
   }
   if(uncertainSubmit(who,id)){
