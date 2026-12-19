@@ -362,6 +362,7 @@
   "거래 상태 확인": "Vérifier l’état de la transaction",
   "거래 상태를 확인하고 있습니다.": "Vérification de l’état de la transaction.",
   "거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.": "La transaction n’est pas encore confirmée. Ne signez pas de nouveau et vérifiez son état.",
+  "원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.": "La transaction d’origine, ou une transaction de remplacement ou d’annulation, est confirmée. Vérifiez l’historique du portefeuille et le solde actuel.",
   "거래 상태 확인이 지연되고 있습니다. 다시 서명하지 말고 잠시 후 확인하세요.": "La vérification est retardée. Ne signez pas de nouveau et réessayez plus tard.",
   "거래가 실패했습니다. 지갑 거래 내역을 확인한 뒤 다시 시도하세요.": "La transaction a échoué. Vérifiez l’historique du portefeuille avant de réessayer.",
   "지갑 거래 내역을 확인할 수 없습니다.": "Impossible de consulter l’historique du portefeuille.",
