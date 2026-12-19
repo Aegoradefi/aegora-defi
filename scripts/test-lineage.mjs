@@ -191,3 +191,73 @@ test('a shared URL requires both issued signatures and matching ancestry',async(
   assert.equal((await status()).sharedLink,false);
   assert.equal((await status()).canIssue,false);
 });
+
+const quoteInput=(signature)=>({who:user,chainId:137,registry:pol,ref:root,kind:'default',inviteHash:ethers.keccak256(signature)});
+const gateway=code=>Object.assign(Error('private upstream body '+user),{rpcHttpStatus:code});
+test('POL quote repeats one failed read with the exact arguments, not the completed checks',async()=>{
+  const {route,invite,chain,sig,calls}=setup();
+  await invite(137,root);
+  const seen=[];
+  const read=async(method,params)=>{
+    seen.push([method,params]);
+    if(method==='eth_gasPrice' && seen.filter(([m])=>m===method).length===1)throw gateway(503);
+    return chain(137)(method,params);
+  };
+  const response=await route(137,'join-cost',quoteInput(sig[137]),true,chain(677),read);
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).gasPrice,'0x2');
+  const prices=seen.filter(([m])=>m==='eth_gasPrice');
+  assert.equal(prices.length,2);
+  assert.deepEqual(prices[0],prices[1]);
+  assert.equal(seen.filter(([m])=>m==='eth_getBalance').length,1);
+  assert.deepEqual(calls,[137]);
+});
+
+test('one retry is shared across POL and BOT and does not disclose the wallet or invitation',async t=>{
+  const {route,invite,chain,sig,calls}=setup();
+  await invite(137,root);
+  const log=t.mock.method(console,'warn',()=>{});
+  let peerReads=0,priceReads=0;
+  const peer=async(method,params)=>{
+    if(method==='eth_chainId' && ++peerReads===1)throw gateway(502);
+    return chain(677)(method,params);
+  };
+  const primary=async(method,params)=>{
+    if(method==='eth_gasPrice'){priceReads++;throw gateway(504);}
+    return chain(137)(method,params);
+  };
+  const response=await route(137,'join-cost',quoteInput(sig[137]),true,peer,primary);
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{error:'verification_unavailable'});
+  assert.equal(peerReads,2);
+  assert.equal(priceReads,1);
+  assert.deepEqual(calls,[137]);
+  assert.equal(log.mock.calls.length,1);
+  assert.deepEqual(log.mock.calls[0].arguments,['POL join-cost unavailable',
+    {stage:'estimate',chain:137,method:'eth_gasPrice',reason:'http_504',retried:true}]);
+});
+
+test('POL quote stops on a rejected RPC or an unavailable peer, with no enrollment or payout',async t=>{
+  const {route,invite,chain,sig,calls}=setup();
+  await invite(137,root);
+  t.mock.method(console,'warn',()=>{});
+  for(const [error,attempts] of [[Error('contract revert'),1],[gateway(429),1],[gateway(403),1],[gateway(503),2]]){
+    let count=0;
+    const peer=async(method,params)=>{
+      if(method==='eth_chainId'){count++;throw error;}
+      return chain(677)(method,params);
+    };
+    const response=await route(137,'join-cost',quoteInput(sig[137]),true,peer,chain(137));
+    assert.equal(response.status,503);
+    assert.equal(count,attempts);
+    assert.deepEqual(calls,[]);
+  }
+});
+
+test('the RPC client marks HTTP failures only, leaving contract errors non-retryable',async t=>{
+  const {polygonRPC}=await import('../worker/polygon-launch.mjs');
+  const mock=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+  await assert.rejects(polygonRPC('eth_chainId',[]),e=>e.rpcHttpStatus===503);
+  mock.mock.mockImplementation(async()=>Response.json({error:{code:3,message:'execution reverted'}}));
+  await assert.rejects(polygonRPC('eth_estimateGas',[{}]),e=>e.message==='rpc' && e.rpcHttpStatus===undefined);
+});
