@@ -102,7 +102,6 @@ async function review(item,attempt=0){
     row('이체 예상 가스비',units(cost)+unit);
     row('지갑에서 나갈 예상 합계',units(cost+amount)+unit);
     if(uncertain){
-      delete item.paymentUncertain;save(item);
       info.textContent='체인에서 이전 수수료 이체를 찾지 못했습니다. 지갑의 최근 거래에 같은 이체가 없는지 확인한 뒤에만 다시 시도하세요.';
     }else info.textContent='원거래가 확정됐습니다. 수수료와 예상 합계를 확인하세요.';
     draft=bill;pay.hidden=false;
@@ -129,6 +128,7 @@ pay.onclick=async()=>{
     if(!tx || Object.keys(tx).some(k=>!['from','to','value','data','nonce','chainId'].includes(k)) || tx.from!==item.payer || tx.to!==AegoraRevenueWallet || BigInt(tx.chainId)!==BigInt(item.chainId) ||
        tx.data!==quote.id || BigInt(tx.value)!==BigInt(quote.feeWei) || tx.nonce==null)throw Error('수수료 이체 정보가 다릅니다.');
     info.textContent='지갑에서 받는 주소와 금액을 확인하세요.';
+    item.paymentUncertain=true;save(item);
     requested=true;
     const hash=await wallet().provider.request({method:'eth_sendTransaction',params:[tx]});
     if(!ethers.isHexString(hash,32))throw Error('지갑 거래 내역을 먼저 확인하세요.');
@@ -136,11 +136,13 @@ pay.onclick=async()=>{
     item.paymentHash=hash;
     save(item);
   }catch(e){
+    const cancelled=Number(e.code)===4001 || e.code==='ACTION_REJECTED';
+    if(cancelled && requested){delete item.paymentUncertain;save(item);}
+    else if(requested){item.paymentUncertain=true;save(item);}
     if(current(item,tag)){
-      const cancelled=Number(e.code)===4001 || e.code==='ACTION_REJECTED';
       if(cancelled)info.textContent='수수료 이체를 취소했습니다. 원거래는 유지됩니다. 수수료 이체만 다시 시도할 수 있습니다.';
       else if(requested){
-        item.paymentUncertain=true;save(item);draft=null;pay.hidden=true;retry.hidden=false;
+        draft=null;pay.hidden=true;retry.hidden=false;
         info.textContent='지갑 요청 결과를 확인할 수 없습니다. 원거래와 수수료 이체를 다시 제출하지 말고, 지갑의 최근 거래를 확인한 뒤 거래 상태 확인을 누르세요.';
       }else info.textContent=e.shortMessage||e.message;
     }
