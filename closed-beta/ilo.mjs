@@ -234,7 +234,12 @@ action.onclick=async()=>{
     const tx=await method(...args,{chainId:chain.id});
     window.AegoraGasFees.track(tx.hash,who,chain.id);
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
-    const receipt=await tx.wait();
+    let receipt;
+    try { receipt=await tx.wait(); }
+    catch (err) {
+      if (err?.receipt?.status===0 || err?.receipt?.status===0n) throw Error('거래가 완료되지 않았습니다.');
+      throw Error('거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.');
+    }
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
       buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
