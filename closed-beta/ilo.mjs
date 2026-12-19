@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=invite-menu';
+import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=bot-deposit-hold-1';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -153,8 +153,8 @@ function paint() {
   el('referral-terms').hidden = !s.registry;
   el('settlement-terms').textContent = s.settleBy === 0n ? actualReceiptsTerms : '기존 계약의 납입 내역과 청구 가능 금액은 연결한 지갑에서 확인하세요.';
   el('referral-terms').textContent=s.referralRates ? tieredReferralTerms : s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
-  el('phase').textContent=p;
-  amount.disabled=busy;
+  el('phase').textContent=s.depositPaused && (p==='모집 중' || s.regularOpen) ? 'BOT 신규 납입 일시 중단' : p;
+  amount.disabled=busy || s.depositPaused;
   el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
   const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;

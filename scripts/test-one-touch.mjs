@@ -33,7 +33,7 @@ test('ILO issues wallet assets only and approvals have an exact upper bound',()=
   for(const method of ['stake','buyRegular','withdraw'])assert.throws(()=>transaction(plan,method));
 });
 
-function fixture(routeOverride){
+function fixture(routeOverride,legacyBotPurchases=true){
   const active=routeOverride??bot;
   const {transaction,orderId}=orders(e,active);
   const polMode=active.chainId===137;
@@ -119,14 +119,14 @@ function fixture(routeOverride){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,ref,chainId:route.chainId,sale:route.sale,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride,legacyBotPurchases?false:undefined);
     return response.json();
   }
   async function member(action='review',more={},session={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,mode:'member',chainId:route.chainId,sale:route.sale,action,amount:'120',...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,origin,...session}),
-      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride,legacyBotPurchases?false:undefined);
     return response.json();
   }
   return {api,member,state,env,mine,store};
@@ -433,4 +433,12 @@ for(const [registered,reset] of [[false,false],[true,false],[true,true]])test('a
   }
   state.last.receipt.logs=logs;
   assert.equal((await review()).completed,true);
+});
+
+test('production BOT hold preserves registration but does not prepare the next deposit step',async()=>{
+  const {api,member,mine}=fixture(undefined,false);
+  assert.equal((await api('next')).step,'join');
+  mine('join');
+  assert.equal((await api('next')).error,'paused');
+  assert.equal((await member('next')).error,'paused');
 });
