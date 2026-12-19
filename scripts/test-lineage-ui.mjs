@@ -22,7 +22,10 @@ async function mount(id=137,search='',state='link',savedStorage){
   window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
     if(method==='eth_chainId')return ethers.toQuantity(id);
     if(method==='eth_accounts')return [live.active];
-    if(method==='eth_getTransactionReceipt')return null;
+    if(method==='eth_getTransactionReceipt'){
+      if(live.receiptError)throw live.receiptError;
+      return null;
+    }
     assert.equal(method,'eth_sendTransaction');
     sent.push(params[0]);
     if(live.sendError)throw live.sendError;
@@ -135,6 +138,27 @@ test('an explicit wallet rejection keeps direct join immediately retryable',asyn
   assert.equal(storage.size,0);
   assert.match(el('join-status').textContent,/취소/);
   assert.match(el('join').textContent,/POL에 같은 추천인으로 등록/);
+});
+
+test('a receipt lookup timeout keeps the submitted join hash and never resends',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.wait=true;
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,1);
+  live.receiptError=Object.assign(new Error('receipt timeout'),{name:'TimeoutError'});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,1);
+  assert.match(el('join-status').textContent,/이미 제출.*완료 상태를 확인하지 못했습니다.*다시 전송하지 말고/);
+  assert.match(el('join-status').textContent,new RegExp(ethers.id('pending')));
+  assert.match(el('join').textContent,/가입 거래 상태 확인/);
+
+  const restored=await mount(137,'','link',storage);
+  restored.live.local=true;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.equal(storage.size,0);
 });
 
 test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
