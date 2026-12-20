@@ -113,6 +113,11 @@ test('English BOT immediate issuance labels identify contribution, USDR and rese
   assert.match(html,/<dt>Withdrawal reserve allocation at settlement<\/dt><dd><output id="exit-reserve"/);
 });
 
+test('English ILO identifies the investment standards and pending collateral review',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<details class="investment-policy"><summary>Investment pool operating standards · Collateral ratio under review<\/summary>/);
+});
+
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
   const source=await file('introduction/home.js');
   const html=await file('index.html');
