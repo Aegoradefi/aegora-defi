@@ -34,7 +34,9 @@
     const tag=++lookup,owner=address(window.AegoraAccount?.address);
     eligibility=null;lookupFailed=false;
     paint();
-    if(!owner || !document.getElementById('invite-panel'))return;
+    const root=document.getElementById('invite-panel');
+    if(root)status(root,'');
+    if(!owner || !root)return;
     try{
       const state=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:'{}'});
