@@ -118,6 +118,7 @@ test('English ILO identifies the investment standards and pending collateral rev
   assert.match(html,/<details class="investment-policy"><summary>Investment pool operating standards · Collateral ratio under review<\/summary>/);
   assert.match(html,/<p>27% of each new contribution is allocated to the withdrawal reserve\. The operational target is to maintain a reserve of at least 27% at all times\./);
   assert.match(html,/<p>We plan to diversify across Bybit, Binance, and on-chain venues on Polygon and BOT\. As of the same reference date, we reconcile unrecovered principal against withdrawable deposits\. Business collateral includes only the recoverable amount after deducting senior claims and disposal costs\. After excluding duplicate collateral, we disclose the valuation date and measured collateral ratio\.<\/p>/);
+  assert.match(html,/<p>A system is classified as a risk if any one of the methods for investing, recovering funds, or adding capital cannot be verified\.<\/p>/);
 });
 
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
