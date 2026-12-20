@@ -174,6 +174,33 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
              - Math.mulDiv(p.issued,p.redeemed,p.principal);
     }
 
+    /// @dev A one-unit residual can be fully consumed by the next rounded fee.
+    function _stranded(uint256 remaining, uint256 credit) private pure returns (bool) {
+        if (remaining != 1) return false;
+        (uint256 fee,) = PrincipalExitFee.quote(remaining,0,credit);
+        return fee == remaining;
+    }
+
+    /// @notice Maximum gross by order rules only. Check token balances, locks and
+    /// reserve balance/allowance separately. This is not a payout guarantee.
+    function orderGrossLimit(address holder,bytes32 id) external view returns (uint256) {
+        if (!finalized) return 0;
+        Position storage p = positions[holder][id];
+        uint256 remaining = p.principal - p.redeemed;
+        uint256 used = p.day == block.timestamp / 1 days ? p.today : 0;
+        uint256 gross = Math.min(remaining,p.principal / 100 - used);
+        if (gross == 0) return 0;
+        (uint256 fee,uint256 credit) = PrincipalExitFee.quote(gross,0,p.feeCredit);
+        if (gross <= fee) return 0;
+        // Leave two units for the final payment instead of an unpayable one.
+        if (_stranded(remaining - gross,credit)) {
+            --gross;
+            (fee,) = PrincipalExitFee.quote(gross,0,p.feeCredit);
+            if (gross <= fee) return 0;
+        }
+        return gross;
+    }
+
     function withdraw(bytes32 id,uint256 gross,uint256 minNet) external nonReentrant {
         if (!finalized) revert SaleClosed();
         Position storage p = positions[msg.sender][id];
@@ -185,6 +212,8 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         (uint256 fee,uint256 credit) = PrincipalExitFee.quote(gross,0,p.feeCredit);
         uint256 net = gross - fee;
         if (net < minNet || net == 0) revert InvalidExit();
+        // Reject the exact request. Never change the signed amount.
+        if (_stranded(p.principal - p.redeemed - gross,credit)) revert InvalidExit();
         p.feeCredit = credit;
         p.redeemed += gross;
         usdr.settleBurn(msg.sender,gross);
