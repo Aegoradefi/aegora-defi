@@ -118,6 +118,21 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   await check(common);
   wallet.chainId=677n;
   await check(common);
+  wallet.chainId=56n;
+  window.AegoraInvite.sync();await tick();
+  assert.equal(nodes['[data-link-field]'].value,'');
+  assert.equal(nodes['[data-eligibility]'].textContent,'Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.');
+});
+
+test('the unsupported-network invitation guidance is translated in every shipped locale',async()=>{
+  const source=await readFile(new URL('../site/invitation/strings.js',import.meta.url),'utf8');
+  const window={};
+  vm.runInNewContext(source,{window});
+  const key='Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.';
+  for(const locale of ['zh','ja','fr','ru']){
+    assert.equal(typeof window.AegoraInviteStrings[locale][key],'string');
+    assert.notEqual(window.AegoraInviteStrings[locale][key],key);
+  }
 });
 
 const unavailable=()=>Response.json({error:'verification_unavailable'},{status:503});
