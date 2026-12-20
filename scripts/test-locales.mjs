@@ -99,6 +99,12 @@ test('the language switch preserves referral and selected payment asset',async()
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
 
+test('English ILO states the actual-contribution settlement rule and hard cap',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<p id="settlement-terms" class="note">When the offering closes or reaches its hard cap, settlement is based on the actual amount contributed\. There is no minimum raise or separate settlement deadline\.<\/p>/);
+  assert.doesNotMatch(html,/reaching high|set to be real money/);
+});
+
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
   const source=await file('introduction/home.js');
   const html=await file('index.html');
