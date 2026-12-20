@@ -58,7 +58,7 @@
     issue.disabled=issuing;
     let note='sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.';
     if(!owner)note='지갑을 연결해 주세요.';
-    else if(![137n,677n].includes(window.AegoraAccount.chainId))note='BOT 메인넷에서 지갑을 연결해 주세요.';
+    else if(![137n,677n].includes(window.AegoraAccount.chainId))note='Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.';
     else if(lookupFailed)note='발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.';
     else if(!eligibility)note='초대 링크 발급 상태를 확인하고 있습니다.';
     else if(!eligibility.stakeConfigured)note='sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.';
