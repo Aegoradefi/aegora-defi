@@ -116,6 +116,7 @@ test('English BOT immediate issuance labels identify contribution, USDR and rese
 test('English ILO identifies the investment standards and pending collateral review',async()=>{
   const html=await file('en/ilo/index.html');
   assert.match(html,/<details class="investment-policy"><summary>Investment pool operating standards · Collateral ratio under review<\/summary>/);
+  assert.match(html,/<p>27% of each new contribution is allocated to the withdrawal reserve\. The operational target is to maintain a reserve of at least 27% at all times\./);
 });
 
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{

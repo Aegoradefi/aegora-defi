@@ -363,7 +363,7 @@
   "시간 기준 예치의 리베이스 추이": "Time-Based Examples of Riches",
   "시간 이동 시 8시간마다 활성 잔액에 테스트 이율 0.03%를 적용합니다.": "Apply 0.03% of the test rate on active balance every 8 hours when moving time.",
   "신규 BOT ILO는 1,000 USDT당 추천 재원 100 USDT, 운용금 630 USDT, 출금준비금 270 USDT로 정산합니다. 미배정 추천 재원은 모집 계약에 남습니다.": "Each new 1,000 USDT BOT ILO contribution is allocated as 100 USDT for referrals, 630 USDT for operations, and 270 USDT for withdrawal reserves. Unallocated referral funds remain in the offering contract.",
-  "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "27% of the new income will be allocated to the deposit. It is the operational goal to keep at least 27%.",
+  "신규 납입액의 27%를 출금준비금에 배정합니다. 최소 27%를 상시 유지하는 것이 운영 목표입니다.": "27% of each new contribution is allocated to the withdrawal reserve. The operational target is to maintain a reserve of at least 27% at all times.",
   "실제 계약 테스트 열기": "Open a contract test",
   "실제값": "Timeline",
   "실패": "Failure",
