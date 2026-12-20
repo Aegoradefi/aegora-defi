@@ -117,8 +117,6 @@ function quotePolygon() {
   }
   show('source-gross',gross,6);
   show('source-quote',gross - gross/10n,6);
-  show('source-ilo-agr',gross*1000000000n/6000000n,9);
-  show('source-regular-agr',gross*1000000000n/12000000n,9);
 }
 el('source-amount').addEventListener('input',quotePolygon);
 function status(message) { el('status').textContent=message; }
