@@ -149,8 +149,8 @@ function accountLine(label){
 }
 function explorerActivity(){
   const account=window.AegoraAccount.address;
-  if(!account) return '<p class="empty">연결된 거래 내역이 없습니다.</p>';
-  if(true) return '<p class="empty">연결된 거래 내역이 없습니다.</p>';
+  if(!account) return '<p class="empty">지갑을 연결하면 BOT 탐색기에서 거래 내역을 확인할 수 있습니다.</p>';
+  if(window.AegoraAccount.chainId!==AegoraChains.bot.id) return '<p class="empty">거래 내역을 보려면 BOT 메인넷을 선택해 주세요.</p>';
   return '<a class="beta-more" href="'+AegoraChains.bot.explorer+'/address/'+account+'" target="_blank" rel="noopener noreferrer">BOT 탐색기에서 거래 내역 보기</a>';
 }
 function dashboard(){return (beta?'<p class="tp-line" data-polygon-wallet hidden>Polygon PoS · <strong data-polygon-usdc>—</strong> USDC</p>':'')+'<section class="hero'+(beta?' wallet-balances':'')+'"><img class="art" src="/aegora-lavender-symbol.svg" width="192" height="192" alt=""><div><div class="herolabel">'+icon(beta?'wallet':'stake')+(beta?'지갑 잔액':'활성 스테이킹 잔액')+'</div>'+(beta?"<div class=\"wallet-usdr\"><p id=\"wallet-usdr-label\">USDR 예치 원금</p><div class=\"amount\" aria-labelledby=\"wallet-usdr-label\"><b data-wallet-balance=\"usdr-principal\" aria-label=\"원금 미확인\">—</b><em>USDR</em></div></div><dl class=\"wallet-breakdown\" aria-label=\"자산별 잔액\"><div><dt>AGR <small>지갑</small></dt><dd data-wallet-balance=\"agr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>sAGR <small>스테이킹</small></dt><dd data-wallet-balance=\"sagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>gsAGR <small>거버넌스</small></dt><dd data-wallet-balance=\"gsagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>채권 베스팅 <small>락업 중</small></dt><dd data-wallet-balance=\"vesting\" aria-label=\"잔액 미확인\">—</dd></div></dl><p class=\"wallet-balance-note\">잔액과 채권 정보가 연결되면 표시됩니다.</p>":'<div class="amount"><b>'+fmt(summed())+'</b><em>sAGR</em></div><div class="heroactions">'+button(icon('plus')+'스테이킹','deposit','prime')+button('언스테이킹','exit','outline')+'</div>')+'</div></section><section class="metrics" aria-label="자산 지표">'+
