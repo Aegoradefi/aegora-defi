@@ -105,6 +105,14 @@ test('English ILO states the actual-contribution settlement rule and hard cap',a
   assert.doesNotMatch(html,/reaching high|set to be real money/);
 });
 
+test('English BOT immediate issuance labels identify contribution, USDR and reserve amounts',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<section id="immediate-issue" class="vesting">\s*<h3>Issued immediately<\/h3>/);
+  assert.match(html,/<dt>Contribution value<\/dt><dd><output id="bot-gross"/);
+  assert.match(html,/<dt>Estimated amount received<\/dt><dd><output id="issued-usdr"/);
+  assert.match(html,/<dt>Withdrawal reserve allocation at settlement<\/dt><dd><output id="exit-reserve"/);
+});
+
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
   const source=await file('introduction/home.js');
   const html=await file('index.html');
