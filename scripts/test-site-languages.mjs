@@ -73,6 +73,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const signingReview='수취처와 금액을 확인한 후 계정에서 서명하세요.';
   const signWithAccount='계정에서 서명';
   const signingWallet='서명 지갑';
+  const deploymentSignerWallet='배포 서명 지갑';
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -251,6 +252,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'署名ウォレット',
     fr:'Portefeuille signataire',
     ru:'Кошелёк подписанта',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[deploymentSignerWallet]])),{
+    en:'Deployment signer wallet',
+    zh:'部署签名钱包',
+    ja:'デプロイ署名ウォレット',
+    fr:'Portefeuille signataire du déploiement',
+    ru:'Кошелёк подписанта развёртывания',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[connectOperator]])),{
     en:'Connect operator account',
