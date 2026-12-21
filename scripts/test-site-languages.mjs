@@ -66,6 +66,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
   const referralFunding='두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.';
   const participationPrice='참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%';
+  const receiptAllocation='실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -144,6 +145,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'参加価格 · 24 USDT = 4 AGR + 21.6 USDR · 1～10段階の紹介報酬合計は最大10%',
     fr:'Prix de participation · 24 USDT = 4 AGR + 21,6 USDR · Total des récompenses de recommandation des niveaux 1 à 10 : au plus 10 %',
     ru:'Цена участия · 24 USDT = 4 AGR + 21,6 USDR · Суммарное вознаграждение за рекомендации на уровнях 1–10 — до 10%',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[receiptAllocation]])),{
+    en:'Settle actual contributions · Referral budget 10% · Operating funds 63% · Withdrawal reserve 27%',
+    zh:'按实际募集金额结算 · 推荐资金 10% · 运营资金 63% · 提现准备金 27%',
+    ja:'実際の募集額で精算 · 紹介原資 10% · 運用資金 63% · 出金準備金 27%',
+    fr:'Règlement sur le montant effectivement collecté · Budget de parrainage 10 % · Fonds d’exploitation 63 % · Réserve de retrait 27 %',
+    ru:'Расчёт по фактически собранной сумме · Реферальный бюджет 10% · Операционные средства 63% · Резерв для вывода 27%',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
