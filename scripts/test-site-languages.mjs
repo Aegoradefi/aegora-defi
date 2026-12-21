@@ -69,6 +69,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const receiptAllocation='실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%';
   const recipientLabels=['운용금 63%','운용금 63% 수령 주소','출금준비금 27%','출금준비금 27% 수령 주소'];
   const deploymentSummary=['· 운용','· 출금준비금','· 출금준비금 27%','· 배포 후 수령 주소 변경 불가'];
+  const recipientCheck='운용금과 출금준비금의 수령 지갑 주소를 확인해 주세요.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -168,6 +169,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['· 運用資金','· 出金準備金','· 出金準備金 27%','· デプロイ後は受取アドレスを変更できません'],
     fr:['· Fonds d’exploitation','· Réserve de retrait','· Réserve de retrait 27 %','· Les adresses de réception ne peuvent pas être modifiées après le déploiement'],
     ru:['· Операционные средства','· Резерв для вывода','· Резерв для вывода 27%','· Адреса получателей нельзя изменить после развёртывания'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[recipientCheck]])),{
+    en:'Check the operating funds and withdrawal reserve recipient wallet addresses.',
+    zh:'请检查运营资金和提现准备金的收款钱包地址。',
+    ja:'運用資金と出金準備金の受取ウォレットアドレスを確認してください。',
+    fr:'Vérifiez les adresses des portefeuilles destinataires des fonds d’exploitation et de la réserve de retrait.',
+    ru:'Проверьте адреса кошельков-получателей операционных средств и резерва для вывода.',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
