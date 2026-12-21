@@ -9,7 +9,12 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/security/ReentrancyGuard.
 import {DecemberOffering} from "../DecemberOffering.sol";
 import {ILOMembership} from "../ILOMembership.sol";
 import {PrincipalExitFee} from "../usdr/PrincipalExitFee.sol";
-import {ReceiptAllocation} from "../ReceiptAllocation.sol";
+
+/// External governance must attest the complete mandate, not a user-supplied flag.
+/// The adapter, voting rules and their deployment are outside this draft.
+interface IAllocationVotes {
+    function approved(bytes32 proposal) external view returns (bool);
+}
 
 /// @notice Polygon-only assets. No proxy, transferable mint role or bridge.
 contract PrincipalAssetV2 is ERC20 {
@@ -19,11 +24,13 @@ contract PrincipalAssetV2 is ERC20 {
     mapping(address => uint256) public staked;
     event StakeChanged(address indexed holder, uint256 locked);
 
-    // AGR never leaves the holder. Staking only locks units, it cannot mint rewards.
-    function setStake(uint256 amount) external {
-        if (!restricted || amount > balanceOf(msg.sender)) revert Unauthorized();
-        staked[msg.sender] = amount;
-        emit StakeChanged(msg.sender, amount);
+    // Only the order ledger changes AGR locks. There is no minting of rewards.
+    function adjustStake(address holder,uint256 amount,bool increase) external {
+        if (!restricted || msg.sender != issuer) revert Unauthorized();
+        uint256 locked = increase ? staked[holder] + amount : staked[holder] - amount;
+        if (locked > balanceOf(holder)) revert Unauthorized();
+        staked[holder] = locked;
+        emit StakeChanged(holder,locked);
     }
 
     function _beforeTokenTransfer(address from,address to,uint256 amount) internal view override {
@@ -59,12 +66,11 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
     using SafeERC20 for IERC20;
     uint256 public constant receiptVersion = 2;
     address public constant operator = 0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C;
-    address public constant treasury = DecemberOffering.TREASURY;
-    address public constant operatingWallet = 0x1fb7376BE2fCf9c02D4F59f6A8f46D023ba66489;
-    address public constant exitReserveWallet = 0x04BB135F464671d5F61Dc10b3348C13aFa4d80bb;
+    IAllocationVotes public immutable dao;
+    uint256 public constant EXTERNAL_BPS = 7000;
     address public constant revenueVault = 0x524b999661CA6b83d39c03c79Cb279aB634f9598;
     IERC20 public constant paymentToken = IERC20(0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359);
-    ILOMembership public constant referralRegistry = ILOMembership(0xa102E3fdD64c88765A77F3a6B5DF20eef4a1512d);
+    ILOMembership public constant membershipRegistry = ILOMembership(0xa102E3fdD64c88765A77F3a6B5DF20eef4a1512d);
     uint256 public constant MIN_PER_CALL = 100e6;
     uint256 public constant MAX_PER_ADDRESS = 50_000e6;
     uint256 public immutable HARD_CAP;
@@ -86,16 +92,18 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
     event PrincipalIssued(address indexed holder,bytes32 indexed id,uint256 paid,uint256 usdrOut,uint256 agrOut);
     event PrincipalExited(address indexed holder,bytes32 indexed id,uint256 gross,uint256 burned,uint256 fee,uint256 net);
     error InvalidExit();
-    // No fallback to referral balances, the operating wallet or another chain.
-    // The reserve must hold native USDC and approve the exact payout budget.
 
+    struct Allocation {
+        bytes32 proposal;
+        uint256 locked; // staked principal in USDC base units
+        uint256 outstanding;
+    }
+    mapping(address => mapping(bytes32 => Allocation)) public allocations;
+    mapping(bytes32 => uint256) public executed; // lifetime outflow per mandate
+    uint256 public totalOutstanding;
     uint256 public startsAt;
     bool public finalized;
     uint256 public totalRaised;
-    uint256 public referralReserve;
-    uint256 public allocatedBudget;
-    uint256 public allocatedOperating;
-    mapping(address => uint256) public referralCredit;
     mapping(address => uint256) public contributed;
     mapping(address => mapping(bytes32 => bool)) public usedOrder;
 
@@ -104,21 +112,22 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
     error InvalidOrder();
     error MembershipRequired();
     error InexactReceipt();
-    error NothingToClaim();
+    error InvalidAllocation();
     event Opened(uint256 start, uint256 end, uint256 cap);
-    event Subscribed(address indexed buyer, bytes32 indexed orderId, address indexed referrer,
-        uint256 paid, uint256 base, uint256 bonus);
-    event ReferralAccrued(address indexed buyer, address indexed referrer, uint8 tier, uint256 amount);
-    event UnallocatedTransferred(address indexed recipient, uint256 amount);
-    event ReferralClaimed(address indexed referrer, uint256 amount);
-    event ReceiptsAllocated(uint256 budget, uint256 accrued, uint256 operating, uint256 reserve);
+    event Finalized(uint256 held);
+    event OptedIn(address indexed holder,bytes32 indexed id,bytes32 indexed proposal,uint256 principal);
+    event Cancelled(address indexed holder,bytes32 indexed id,bytes32 indexed proposal);
+    event Deployed(address indexed holder,bytes32 indexed id,bytes32 indexed proposal,address target,uint256 amount);
+    event Repaid(address indexed holder,bytes32 indexed id,address indexed payer,uint256 amount);
 
-    constructor(uint256 cap) {
+    constructor(uint256 cap, address votes) {
+        if (votes.code.length == 0) revert InvalidConfiguration();
+        dao = IAllocationVotes(votes);
         if (block.chainid != 137 || msg.sender != operator || cap < MIN_PER_CALL || cap > 200_000e6 ||
             block.timestamp >= endsAt || IERC20Metadata(address(paymentToken)).decimals() != 6 ||
-            referralRegistry.rootReferrer() != 0xfba46849FF30982b7cF1747780f4B13669f122Cb)
+            membershipRegistry.rootReferrer() != 0xfba46849FF30982b7cF1747780f4B13669f122Cb)
             revert InvalidConfiguration();
-        (uint256 level,address parent) = referralRegistry.members(referralRegistry.rootReferrer());
+        (uint256 level,address parent) = membershipRegistry.members(membershipRegistry.rootReferrer());
         if (level != 1 || parent != address(0)) revert InvalidConfiguration();
         HARD_CAP = cap;
         usdr = new PrincipalAssetV2("Aegora USDR","USDR",6,false);
@@ -137,15 +146,26 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
     }
 
     function quote(uint256 paid) public pure returns (uint256 usdrOut,uint256 agrOut) {
-        (uint256 budget,,) = ReceiptAllocation.split(paid);
-        return (paid - budget, paid * 1000); // USDC 6 decimals, AGR 9
+        return (paid,paid * 1000); // 6 decimals USDC/USDR, 9 decimals AGR
     }
 
-    function subscribe(bytes32 id, uint256 paid) external nonReentrant {
+    function subscribe(bytes32 id,uint256 paid) external nonReentrant {
+        _subscribe(id,paid);
+    }
+
+    /// One wallet transaction binds amount, order and chosen mandate.
+    /// An unchecked or missing opt-in cannot fall back to an ordinary deposit.
+    function subscribeAndStake(bytes32 id,uint256 paid,bytes32 proposal,bool consent) external nonReentrant {
+        if (!consent || proposal == bytes32(0)) revert InvalidAllocation();
+        _subscribe(id,paid);
+        _stake(id,paid,proposal);
+    }
+
+    function _subscribe(bytes32 id,uint256 paid) private {
         if (!subscriptionReady()) revert SaleClosed();
         if (id == bytes32(0) || usedOrder[msg.sender][id] || paid < MIN_PER_CALL ||
             paid > MAX_PER_ADDRESS - contributed[msg.sender] || paid > HARD_CAP - totalRaised) revert InvalidOrder();
-        (uint256 level,address parent) = referralRegistry.members(msg.sender);
+        (uint256 level,) = membershipRegistry.members(msg.sender);
         if (level == 0) revert MembershipRequired();
         usedOrder[msg.sender][id] = true;
         contributed[msg.sender] += paid;
@@ -153,16 +173,10 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         uint256 prior = paymentToken.balanceOf(address(this));
         paymentToken.safeTransferFrom(msg.sender,address(this),paid);
         if (paymentToken.balanceOf(address(this)) != prior + paid) revert InexactReceipt();
-        _credit(parent,paid);
-        // Settle exactly the sum of individual quotes, including micro-USDC rounding.
-        (uint256 budget,uint256 operating,) = ReceiptAllocation.split(paid);
-        allocatedBudget += budget;
-        allocatedOperating += operating;
         (uint256 stable,uint256 units) = quote(paid);
         positions[msg.sender][id] = Position(stable,units,0,0,0,0,block.timestamp);
         usdr.mint(msg.sender,stable);
         agr.mint(msg.sender,units);
-        emit Subscribed(msg.sender,id,parent,paid,units,0);
         emit PrincipalIssued(msg.sender,id,paid,stable,units);
     }
 
@@ -181,14 +195,27 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         return fee == remaining;
     }
 
-    /// @notice Maximum gross by order rules only. Check token balances, locks and
-    /// reserve balance/allowance separately. This is not a payout guarantee.
+    /// @notice Includes funds awaiting execution. Excludes other orders and external capital.
+    function vaultBalance(address holder,bytes32 id) public view returns (uint256) {
+        Position storage p = positions[holder][id];
+        return p.principal - p.redeemed - allocations[holder][id].outstanding;
+    }
+
+    function _available(address holder,bytes32 id) private view returns (uint256) {
+        Allocation storage a = allocations[holder][id];
+        uint256 balance = vaultBalance(holder,id);
+        // Cancel a pending stake before withdrawing its principal.
+        return a.outstanding == 0 ? balance - a.locked : balance;
+    }
+
+    /// @notice Gross limit before checking the member's transferable USDR balance.
+
     function orderGrossLimit(address holder,bytes32 id) external view returns (uint256) {
         if (!finalized) return 0;
         Position storage p = positions[holder][id];
         uint256 remaining = p.principal - p.redeemed;
         uint256 used = p.day == block.timestamp / 1 days ? p.today : 0;
-        uint256 gross = Math.min(remaining,p.principal / 100 - used);
+        uint256 gross = Math.min(_available(holder,id),p.principal / 100 - used);
         if (gross == 0) return 0;
         (uint256 fee,uint256 credit) = PrincipalExitFee.quote(gross,0,p.feeCredit);
         if (gross <= fee) return 0;
@@ -205,6 +232,7 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         if (!finalized) revert SaleClosed();
         Position storage p = positions[msg.sender][id];
         uint256 burn = burnQuote(msg.sender,id,gross);
+        if (gross > _available(msg.sender,id)) revert InvalidExit();
         uint256 day = block.timestamp / 1 days;
         if (day != p.day) { p.day = day; p.today = 0; }
         p.today += gross;
@@ -216,55 +244,93 @@ contract PolygonPrincipalV2 is ReentrancyGuard {
         if (_stranded(p.principal - p.redeemed - gross,credit)) revert InvalidExit();
         p.feeCredit = credit;
         p.redeemed += gross;
+        Allocation storage a = allocations[msg.sender][id];
+        uint256 remaining = p.principal - p.redeemed;
+        // Spend uncommitted principal first, then the retained portion. Only
+        // unlock the AGR consumed by this order's withdrawal.
+        if (a.locked > remaining) {
+            agr.adjustStake(msg.sender,(a.locked - remaining) * 1000,false);
+            a.locked = remaining;
+        }
         usdr.settleBurn(msg.sender,gross);
         agr.settleBurn(msg.sender,burn);
-        paymentToken.safeTransferFrom(exitReserveWallet,msg.sender,net);
-        if (fee > 0) paymentToken.safeTransferFrom(exitReserveWallet,revenueVault,fee);
+        paymentToken.safeTransfer(msg.sender,net);
+        if (fee > 0) paymentToken.safeTransfer(revenueVault,fee);
         emit PrincipalExited(msg.sender,id,gross,burn,fee,net);
-    }
-
-    function referralRatesBps() public pure returns (uint16[10] memory) {
-        return [uint16(500),200,100,50,40,35,30,20,15,10];
-    }
-
-    function _credit(address recipient,uint256 paid) private {
-        uint16[10] memory rates = referralRatesBps();
-        for (uint8 i; i < rates.length && recipient != address(0); ++i) {
-            uint256 amount = Math.mulDiv(paid,rates[i],10_000);
-            referralCredit[recipient] += amount;
-            referralReserve += amount;
-            emit ReferralAccrued(msg.sender,recipient,i+1,amount);
-            recipient = referralRegistry.referrerOf(recipient);
-        }
     }
 
     function finalize() external nonReentrant {
         if (startsAt == 0 || finalized || (block.timestamp < endsAt && totalRaised + MIN_PER_CALL <= HARD_CAP))
             revert SaleClosed();
+        if (paymentToken.balanceOf(address(this)) < totalRaised) revert InexactReceipt();
         finalized = true;
-        uint256 budget = allocatedBudget;
-        uint256 operating = allocatedOperating;
-        uint256 reserve = totalRaised - budget - operating;
-        assert(referralReserve <= budget);
-        if (operating != 0) paymentToken.safeTransfer(operatingWallet,operating);
-        if (reserve != 0) paymentToken.safeTransfer(exitReserveWallet,reserve);
-        // Only the unassigned part of this offering's budget is revenue. Unclaimed
-        // referral credits and unrelated token transfers cannot be swept.
-        uint256 unallocated = budget - referralReserve;
-        if (unallocated != 0) {
-            paymentToken.safeTransfer(revenueVault,unallocated);
-            emit UnallocatedTransferred(revenueVault,unallocated);
-        }
-        if (paymentToken.balanceOf(address(this)) < referralReserve) revert InexactReceipt();
-        emit ReceiptsAllocated(budget,referralReserve,operating,reserve);
+        emit Finalized(totalRaised); // no referral or operating transfers
     }
 
-    function claimReferral() external nonReentrant {
-        uint256 amount = referralCredit[msg.sender];
-        if (!finalized || amount == 0) revert NothingToClaim();
-        delete referralCredit[msg.sender];
-        referralReserve -= amount;
-        paymentToken.safeTransfer(msg.sender,amount);
-        emit ReferralClaimed(msg.sender,amount);
+    /// terms must identify the disclosed purpose, recovery schedule and loss rules.
+    /// cap is the cumulative external USDC limit across all orders in this vote.
+    function proposalHash(address target,bytes32 terms,uint256 cap,uint256 deadline) public view returns (bytes32) {
+        return keccak256(abi.encode(block.chainid,address(this),address(paymentToken),
+            EXTERNAL_BPS,target,terms,cap,deadline));
+    }
+
+    function stake(bytes32 id,uint256 amount,bytes32 proposal,bool consent) external nonReentrant {
+        if (!consent) revert InvalidAllocation();
+        _stake(id,amount,proposal);
+    }
+
+    function _stake(bytes32 id,uint256 amount,bytes32 proposal) private {
+        Allocation storage a = allocations[msg.sender][id];
+        if (proposal == bytes32(0) || a.proposal != bytes32(0) ||
+            amount > vaultBalance(msg.sender,id) || _externalAmount(amount) == 0) revert InvalidAllocation();
+        a.proposal = proposal;
+        a.locked = amount;
+        agr.adjustStake(msg.sender,amount * 1000,true);
+        emit OptedIn(msg.sender,id,proposal,amount);
+    }
+
+    function cancelStake(bytes32 id) external nonReentrant {
+        Allocation memory a = allocations[msg.sender][id];
+        if (a.proposal == bytes32(0) || a.outstanding != 0) revert InvalidAllocation();
+        delete allocations[msg.sender][id];
+        agr.adjustStake(msg.sender,a.locked * 1000,false);
+        emit Cancelled(msg.sender,id,a.proposal);
+    }
+
+    function _externalAmount(uint256 amount) private pure returns (uint256) {
+        return Math.mulDiv(amount,EXTERNAL_BPS,10000); // rounding remains in vault
+    }
+
+    function deployStake(address holder,bytes32 id,address target,bytes32 terms,uint256 cap,uint256 deadline)
+        external nonReentrant
+    {
+        if (!finalized || target == address(0) || target == address(this) || terms == bytes32(0)
+            || block.timestamp >= deadline) revert InvalidAllocation();
+        Allocation storage a = allocations[holder][id];
+        bytes32 proposal = proposalHash(target,terms,cap,deadline);
+        uint256 amount = _externalAmount(a.locked);
+        if (a.proposal != proposal || a.outstanding != 0 || amount == 0 ||
+            executed[proposal] + amount > cap || !dao.approved(proposal)) revert InvalidAllocation();
+        a.outstanding = amount;
+        executed[proposal] += amount;
+        totalOutstanding += amount;
+        paymentToken.safeTransfer(target,amount);
+        emit Deployed(holder,id,proposal,target,amount);
+    }
+
+    /// Credit only new USDC actually returned to this order. No automatic recovery.
+    function repay(address holder,bytes32 id,uint256 amount) external nonReentrant {
+        Allocation storage a = allocations[holder][id];
+        if (amount == 0 || amount > a.outstanding) revert InvalidAllocation();
+        uint256 prior = paymentToken.balanceOf(address(this));
+        paymentToken.safeTransferFrom(msg.sender,address(this),amount);
+        if (paymentToken.balanceOf(address(this)) != prior + amount) revert InexactReceipt();
+        a.outstanding -= amount;
+        totalOutstanding -= amount;
+        if (a.outstanding == 0) {
+            agr.adjustStake(holder,a.locked * 1000,false);
+            delete allocations[holder][id];
+        }
+        emit Repaid(holder,id,msg.sender,amount);
     }
 }
