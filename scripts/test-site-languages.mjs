@@ -64,6 +64,9 @@ test('translated prices and deployment checks preserve their operational meaning
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
   assert.equal(launch.en['다음 거래 검토'],'Review next transaction');
+  assert.equal(launch.en['거래를 보냈습니다. 블록 확인을 기다리고 있습니다.'],'Transaction sent. Waiting for block confirmation.');
+  assert.equal(launch.en['거래가 확인됐습니다. 다음 거래 검토로 계속할 수 있습니다.'],'Transaction confirmed. You can continue by reviewing the next transaction.');
+  assert.equal(launch.en['다음 거래 검토로 이동'],'Go to next transaction review');
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
     zh:'连接募集合同',
