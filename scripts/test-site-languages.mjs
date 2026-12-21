@@ -64,6 +64,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
   const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
   const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
+  const referralFunding='두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -128,6 +129,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'精算コントラクトに接続されている募集アドレスが一致しません。',
     fr:'L’adresse de l’offre liée au contrat de règlement ne correspond pas.',
     ru:'Адрес сбора, связанный с расчётным контрактом, не совпадает.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[referralFunding]])),{
+    en:'The two addresses are fixed at the first deployment. The offering contract retains 10% of contributions, and referrers can claim only the referral rewards actually accrued after settlement. There is no function to withdraw unallocated referral funds.',
+    zh:'两个地址在首次部署时固定。募集合约保留缴款额的 10%，结算后只能领取实际累计的推荐奖励。没有提取未分配推荐资金的功能。',
+    ja:'2つのアドレスは初回デプロイ時に固定されます。募集コントラクトには払込額の10%が保管され、精算後に実際に積み立てられた紹介報酬のみ請求できます。未配分の紹介原資を引き出す機能はありません。',
+    fr:'Les deux adresses sont fixées lors du premier déploiement. Le contrat d’offre conserve 10 % des versements et seuls les bonus de parrainage réellement accumulés peuvent être réclamés après le règlement. Aucune fonction ne permet de retirer les fonds de parrainage non attribués.',
+    ru:'Два адреса фиксируются при первом развёртывании. Контракт сбора удерживает 10% взносов, а после расчёта можно получить только фактически начисленные реферальные вознаграждения. Функции вывода нераспределённых реферальных средств нет.',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
