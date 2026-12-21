@@ -106,7 +106,7 @@ async function restore(state) {
     if(await s.settlement()!==settle.target || await s.gsAGR()!==gsAGR)throw Error('두 배포 거래가 같은 모집에 속하지 않습니다.');
   }
   const pairs=[];
-  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['ILO USDR',await settle.usdr()],['AGR 정지 권한 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
+  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['ILO USDR',await settle.usdr()],['AGR 정지·재개 권한 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
   if(launch)pairs.push(['ILO',sale],['gsAGR',gsAGR],['Senator NFT',await launch.nft()]);
   addresses(pairs);return {settle,launch,sale,gsAGR};
 }
