@@ -68,6 +68,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const participationPrice='참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%';
   const receiptAllocation='실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%';
   const recipientLabels=['운용금 63%','운용금 63% 수령 주소','출금준비금 27%','출금준비금 27% 수령 주소'];
+  const deploymentSummary=['· 운용','· 출금준비금','· 출금준비금 27%','· 배포 후 수령 주소 변경 불가'];
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -160,6 +161,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['運用資金 63%','運用資金 63% 受取アドレス','出金準備金 27%','出金準備金 27% 受取アドレス'],
     fr:['Fonds d’exploitation 63 %','Adresse de réception des fonds d’exploitation (63 %)','Réserve de retrait 27 %','Adresse de réception de la réserve de retrait (27 %)'],
     ru:['Операционные средства 63%','Адрес получателя операционных средств (63%)','Резерв для вывода 27%','Адрес получателя резерва для вывода (27%)'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentSummary.map(label=>messages[label])])),{
+    en:['· Operating funds','· Withdrawal reserve','· Withdrawal reserve 27%','· Recipient addresses cannot be changed after deployment'],
+    zh:['· 运营资金','· 提现准备金','· 提现准备金 27%','· 部署后无法更改收款地址'],
+    ja:['· 運用資金','· 出金準備金','· 出金準備金 27%','· デプロイ後は受取アドレスを変更できません'],
+    fr:['· Fonds d’exploitation','· Réserve de retrait','· Réserve de retrait 27 %','· Les adresses de réception ne peuvent pas être modifiées après le déploiement'],
+    ru:['· Операционные средства','· Резерв для вывода','· Резерв для вывода 27%','· Адреса получателей нельзя изменить после развёртывания'],
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
