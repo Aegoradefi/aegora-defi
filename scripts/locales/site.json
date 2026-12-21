@@ -3459,7 +3459,7 @@
       "이전 거래가 블록에 포함되기를 기다리고 있습니다.": "We are waiting for the previous trading to be included in the block.",
       "이전 거래가 실패했습니다. 다음 거래를 다시 검토하세요.": "The previous trading failed. Please review the following trading again.",
       "일반 발행": "Testimonials",
-      "저장된 배포 기록과 다른 거래입니다.": "You can use the following link to check the terms and conditions.",
+      "저장된 배포 기록과 다른 거래입니다.": "This transaction does not match the saved deployment record.",
       "정산 계약": "Calculation contract",
       "정산 계약 배포 거래": "Developing a contract with a company",
       "정산 계약 배포 거래 해시를 입력해 주세요.": "Please enter the trading hash of the settlement contract distribution.",

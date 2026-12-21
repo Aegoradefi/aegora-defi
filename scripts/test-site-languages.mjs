@@ -62,6 +62,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
   const staleRecord='다른 창에서 배포 기록이 변경되었습니다. 다시 연결해 주세요.';
   const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
+  const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -112,6 +113,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'運営アカウントまたはネットワークが変わりました。再接続してください。',
     fr:'Le compte opérateur ou le réseau a changé. Reconnectez-vous.',
     ru:'Аккаунт оператора или сеть изменились. Подключитесь заново.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatchedRecord]])),{
+    en:'This transaction does not match the saved deployment record.',
+    zh:'该交易与已保存的部署记录不符。',
+    ja:'保存されたデプロイ記録と異なる取引です。',
+    fr:'La transaction diffère du déploiement enregistré.',
+    ru:'Транзакция не соответствует сохранённой записи.',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
