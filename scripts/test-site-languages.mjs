@@ -60,7 +60,17 @@ test('translated prices and deployment checks preserve their operational meaning
   const dashboard=await dict('dashboard');
   const launch=await dict('ilo-launch');
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
+  const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
+  assert.equal(launch.en['거래 검토'],'Transaction review');
+  assert.equal(launch.en['다음 거래 검토'],'Review next transaction');
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
+    en:'Link offering contract',
+    zh:'连接募集合同',
+    ja:'募集コントラクトを接続',
+    fr:'Connecter le contrat d’offre',
+    ru:'Подключить контракт сбора',
+  });
   assert.equal(launch.en['모집이 마감되어 신규 담보 예치를 할 수 없습니다.'],'The offering has closed, so no new collateral can be deposited.');
   assert.equal(launch.en['모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.'],'The offering has ended. Check your participation page for any amount available to claim.');
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatch]])),{
