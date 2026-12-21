@@ -63,6 +63,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const staleRecord='다른 창에서 배포 기록이 변경되었습니다. 다시 연결해 주세요.';
   const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
   const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
+  const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -120,6 +121,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'保存されたデプロイ記録と異なる取引です。',
     fr:'La transaction diffère du déploiement enregistré.',
     ru:'Транзакция не соответствует сохранённой записи.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatchedOffering]])),{
+    en:'The offering address linked to the settlement contract does not match.',
+    zh:'结算合约中连接的募集地址不匹配。',
+    ja:'精算コントラクトに接続されている募集アドレスが一致しません。',
+    fr:'L’adresse de l’offre liée au contrat de règlement ne correspond pas.',
+    ru:'Адрес сбора, связанный с расчётным контрактом, не совпадает.',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
