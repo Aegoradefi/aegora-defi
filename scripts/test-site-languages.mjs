@@ -72,6 +72,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const recipientCheck='운용금과 출금준비금의 수령 지갑 주소를 확인해 주세요.';
   const signingReview='수취처와 금액을 확인한 후 계정에서 서명하세요.';
   const connectOperator='운영 계정 연결';
+  const lockOperator='운영 페이지 잠금';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -85,6 +86,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'募集コントラクトを接続',
     fr:'Connecter le contrat d’offre',
     ru:'Подключить контракт сбора',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[lockOperator]])),{
+    en:'Lock operator page',
+    zh:'锁定运营页面',
+    ja:'運営ページをロック',
+    fr:'Verrouiller la page opérateur',
+    ru:'Заблокировать страницу оператора',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages['납입 0건으로 모집 마감']])),{
     en:'Close offering with zero contributions',
