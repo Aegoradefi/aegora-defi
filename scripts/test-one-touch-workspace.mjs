@@ -35,9 +35,9 @@ test('only a local member on a released sale gets a referral-free one-touch link
 
 test('amount shortcuts and localized decimals use payment units without floating point rounding',()=>{
   for(const id of [137,677,56]){
-    assert.deepEqual(estimate('120',id,'ko'),{value:'120',usdr:'108000000',reward:id===137?'120000000000':'20000000000'});
+    assert.deepEqual(estimate('120',id,'ko'),{value:'120',usdr:id===137?'120000000':'108000000',reward:id===137?'120000000000':'20000000000'});
     for(const lang of ['fr','ru'])assert.deepEqual(estimate('100,000001',id,lang),
-      {value:'100.000001',usdr:'90000001',reward:id===137?'100000001000':'16666666833'});
+      {value:'100.000001',usdr:id===137?'100000001':'90000001',reward:id===137?'100000001000':'16666666833'});
     for(const bad of ['', '0','-1','1,003','1.0000001','1e3'])assert.throws(()=>estimate(bad,id,'ko'));
   }
   assert.throws(()=>estimate('120',1,'ko'));

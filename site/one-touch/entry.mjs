@@ -65,7 +65,9 @@ document.querySelector('.tabs').onkeydown=ev=>{
     document.querySelector('.tabs [aria-selected=true]').focus();
   }
 };
+let clearPreview;
 function network(chain){
+  if(selected!==chain)clearPreview?.();
   selected=chain;
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
@@ -128,7 +130,7 @@ $('paste').onclick=async()=>{
 $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
-  bindPlan($('principal-plan'));
+  clearPreview=bindPlan($('principal-plan'));
   if(url.hash==='#principal-plan')$('principal-plan').open=true;
 }
 network(preferredNetwork(url));

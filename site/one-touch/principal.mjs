@@ -3,8 +3,8 @@ import {readAmount} from './flow.mjs?v=2';
 
 export function principal(paid){
   if(typeof paid!=='bigint'||paid<=0n)throw Error('amount');
-  const budget=paid/10n,usdr=paid-budget,operating=usdr*70n/100n;
-  return {budget,usdr,agr:paid*1000n,operating,reserve:usdr-operating};
+  const operating=paid*70n/100n;
+  return {initial:paid,usdr:paid,agr:paid*1000n,operating,reserve:paid-operating};
 }
 export function proportionalBurn({usdr,agr},withdrawn,gross){
   if(withdrawn<0n||gross<0n||withdrawn+gross>usdr)throw Error('amount');
@@ -22,15 +22,30 @@ function format(n,d=6){
 export function bindPlan(box){
   const get=k=>box.querySelector('[data-plan="'+k+'"]');
   const show=(key,v,symbol='USDC',d=6)=>{get(key).textContent=format(v,d)+' '+symbol;};
-  function update(){
+  const checkbox=get('consent'),review=get('review'),receipt=get('receipt');
+  let accepted=null;
+  function clear(){
+    accepted=null;checkbox.checked=false;review.disabled=true;
+    receipt.hidden=true;receipt.textContent='';
+  }
+  function update(ev){
+    if(!ev || ev.target===get('paid'))clear();
+    if(ev?.target===checkbox){
+      const enabled=checkbox.checked;
+      clear();
+      checkbox.checked=enabled;
+    }
     get('figures').hidden=true;get('invalid').hidden=false;
     let paid;
     try{paid=readAmount(get('paid').value);}catch{return;}
     if(paid<100000000n||paid>50000000000n)return;
     const p=principal(paid);
+    if(ev?.target===checkbox && checkbox.checked){
+      accepted=paid;review.disabled=false;
+    }
     get('invalid').hidden=true;get('figures').hidden=false;
     show('principal',p.usdr,'USDR');show('agr',p.agr,'AGR',9);
-    for(const k of ['budget','operating','reserve'])show(k,p[k]);
+    for(const k of ['initial','operating','reserve'])show(k,p[k]);
     const percent=BigInt(get('share').value),gross=p.usdr*percent/100n;
     const burn=proportionalBurn(p,0n,gross);
     get('ratio').textContent=percent+'%';
@@ -48,7 +63,100 @@ export function bindPlan(box){
     get('balance').classList.toggle('negative',balance<0n);
     show('reinvest',(fixed+variable)*BigInt(get('reinvest-rate').value)/100n,'USDR');
   }
+  review.onclick=()=>{
+    if(!checkbox.checked || accepted===null || get('figures').hidden)return clear();
+    try{if(readAmount(get('paid').value)!==accepted)return clear();}catch{return clear();}
+    const q=principal(accepted);
+    receipt.textContent='체험 결과 · '+format(accepted)+' USDC 납입 시 '+format(q.agr,9)+' AGR 자동 스테이킹. 가결 후 집행 시 금고 '+format(q.reserve)+' USDC, 외부 운용 '+format(q.operating)+' USDC. 실제 거래는 발생하지 않았습니다.';
+    receipt.hidden=false;
+  };
+  window.addEventListener('aegora:account',clear);
+  window.addEventListener('pageshow',clear);
   box.addEventListener('input',update);
   box.addEventListener('change',update);
   update();
+  return clear;
+}
+
+// V2 only. The release must independently verify the DAO, contract and signed
+// session before supplying a live snapshot. The calculator never calls this.
+export function bindStakeOrder(e,form,snapshot){
+  const terms=form.querySelector('[data-stake-terms]');
+  const control=form.querySelector('[data-stake-consent]');
+  const summary=form.querySelector('[data-stake-summary]');
+  const button=form.querySelector('[data-stake-prepare]');
+  const abi=new e.Interface(['function subscribeAndStake(bytes32,uint256,bytes32,bool)']);
+  let accepted='';
+  function current(){
+    const q=snapshot();
+    if(!q || q.chainId!==137 || q.version!==2 || typeof q.paid!=='bigint' ||
+        q.paid<100000000n || q.paid>50000000000n ||
+        typeof q.cap!=='bigint' || q.cap<principal(q.paid).operating ||
+        !Number.isSafeInteger(q.deadline) || q.deadline<=Date.now()/1000 ||
+        ![q.sale,q.owner,q.target].every(a=>e.isAddress(a)&&a.toLowerCase()!==e.ZeroAddress) ||
+        q.target.toLowerCase()===q.sale.toLowerCase() ||
+        !e.isHexString(q.id,32) || q.id===e.ZeroHash ||
+        typeof q.terms!=='string'||!q.terms.trim())throw Error('proposal');
+    const digest=e.keccak256(e.AbiCoder.defaultAbiCoder().encode(
+      ['uint256','address','address','uint256','address','bytes32','uint256','uint256'],
+      [137,q.sale,'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',7000,q.target,e.id(q.terms),q.cap,q.deadline]));
+    if(digest!==q.proposal)throw Error('proposal');
+    const data=abi.encodeFunctionData('subscribeAndStake',[q.id,q.paid,digest,true]);
+    const key=[q.owner,q.sale,data].join('/');
+    return {q,key,data};
+  }
+  function clear(){
+    accepted='';control.checked=false;button.disabled=true;
+  }
+  let displayed='';
+  function refresh(){
+    clear();terms.checked=false;displayed='';control.disabled=true;summary.textContent='운용 안건과 지갑을 다시 확인하세요.';
+    try{
+      const {q,key}=current(),p=principal(q.paid);
+      displayed=key;
+      summary.textContent=[
+        '납입 '+format(q.paid)+' USDC · 자동 스테이킹 '+format(p.agr,9)+' AGR',
+        '가결 후 집행 시 금고 '+format(p.reserve)+' USDC · 외부 '+format(p.operating)+' USDC',
+        '운용처 '+q.target, '안건 한도 '+format(q.cap)+' USDC · 집행 기한 '+new Date(q.deadline*1000).toISOString(),q.terms
+      ].join('\n');
+      control.disabled=false;
+    }catch{clear();}
+  }
+  terms.onchange=()=>{button.disabled=!terms.checked || !accepted || !control.checked;};
+  control.onchange=()=>{
+    if(!control.checked || control.disabled)return clear();
+    try{
+      const {key}=current();
+      if(key!==displayed)return refresh();
+      accepted=key;button.disabled=!terms.checked;
+    }catch{refresh();}
+  };
+  function prepare(){
+    try{
+      const {q,key,data}=current();
+      if(!terms.checked || !control.checked || control.disabled || !accepted || accepted!==key)throw Error('consent');
+      return {from:q.owner,to:q.sale,data,value:'0x0'};
+    }finally{refresh();}
+  }
+  refresh();
+  return {refresh,prepare};
+}
+
+// Attach only to the V2 form with a verified snapshot provider. Submission
+// hands the exact call to the release's transaction reviewer, never to V1.
+export function mountStakeOrder(e,form,snapshot,review){
+  const gate=bindStakeOrder(e,form,snapshot);
+  const events=form.ownerDocument.defaultView;
+  for(const name of ['aegora:account','pageshow'])events.addEventListener(name,gate.refresh);
+  form.onsubmit=event=>{
+    event.preventDefault();
+    let tx;
+    try{tx=gate.prepare();}catch{return;}
+    review(tx);
+  };
+  form.hidden=false;
+  return {refresh:gate.refresh,close(){
+    for(const name of ['aegora:account','pageshow'])events.removeEventListener(name,gate.refresh);
+    form.onsubmit=null;form.hidden=true;gate.refresh();
+  }};
 }
