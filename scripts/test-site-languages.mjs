@@ -61,6 +61,8 @@ test('translated prices and deployment checks preserve their operational meaning
   const launch=await dict('ilo-launch');
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
+  assert.equal(launch.en['모집이 마감되어 신규 담보 예치를 할 수 없습니다.'],'The offering has closed, so no new collateral can be deposited.');
+  assert.equal(launch.en['모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.'],'The offering has ended. Check your participation page for any amount available to claim.');
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatch]])),{
     en:'The operating funds or withdrawal reserve recipient address in the deployed contract does not match the confirmed address.',
     zh:'已部署合约的运营资金或提现准备金收款地址与已确认的地址不一致。',

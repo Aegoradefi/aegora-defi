@@ -273,7 +273,7 @@
   "모집액 정산 및 유동성 풀 생성": "Developing a liquidity and liquidity pool",
   "모집액 중 유동성 풀 배분율 (%)": "Liquidity pool dividends (%)",
   "모집이 마감되거나 상한에 도달하면 실제 납입액으로 정산합니다. 최소 모집액과 별도 정산 기한은 없습니다.": "When the offering closes or reaches its hard cap, settlement is based on the actual amount contributed. There is no minimum raise or separate settlement deadline.",
-  "모집이 마감되어 신규 담보 예치를 할 수 없습니다.": "You can not make a new look at the recruitment deadline.",
+  "모집이 마감되어 신규 담보 예치를 할 수 없습니다.": "The offering has closed, so no new collateral can be deposited.",
   "모집이 종료되었습니다. 환불 가능 여부는 참여 화면에서 확인하세요.": "The recruitment has been terminated. Please check in the participating screen for refunds.",
   "미수령 보상": "Testimonials",
   "바이비트·바이낸스와 Polygon·BOT의 온체인 운용처에 분산할 계획입니다. 같은 기준일의 미회수 원금과 인출 가능한 예치금을 대조하고, 사업 담보는 선순위 채권과 처분 비용을 뺀 회수 가능액만 반영합니다. 중복 담보를 제외한 뒤 평가 기준일과 실측 담보 비율을 공개합니다.": "We plan to diversify across Bybit, Binance, and on-chain venues on Polygon and BOT. As of the same reference date, we reconcile unrecovered principal against withdrawable deposits. Business collateral includes only the recoverable amount after deducting senior claims and disposal costs. After excluding duplicate collateral, we disclose the valuation date and measured collateral ratio.",
