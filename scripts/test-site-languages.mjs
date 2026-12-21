@@ -65,6 +65,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
   const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
   const referralFunding='두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.';
+  const participationPrice='참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -136,6 +137,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'2つのアドレスは初回デプロイ時に固定されます。募集コントラクトには払込額の10%が保管され、精算後に実際に積み立てられた紹介報酬のみ請求できます。未配分の紹介原資を引き出す機能はありません。',
     fr:'Les deux adresses sont fixées lors du premier déploiement. Le contrat d’offre conserve 10 % des versements et seuls les bonus de parrainage réellement accumulés peuvent être réclamés après le règlement. Aucune fonction ne permet de retirer les fonds de parrainage non attribués.',
     ru:'Два адреса фиксируются при первом развёртывании. Контракт сбора удерживает 10% взносов, а после расчёта можно получить только фактически начисленные реферальные вознаграждения. Функции вывода нераспределённых реферальных средств нет.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[participationPrice]])),{
+    en:'Participation price · 24 USDT = 4 AGR + 21.6 USDR · Total referral rewards across levels 1–10: up to 10%',
+    zh:'参与价格 · 24 USDT = 4 AGR + 21.6 USDR · 1至10级推荐奖励合计最高10%',
+    ja:'参加価格 · 24 USDT = 4 AGR + 21.6 USDR · 1～10段階の紹介報酬合計は最大10%',
+    fr:'Prix de participation · 24 USDT = 4 AGR + 21,6 USDR · Total des récompenses de recommandation des niveaux 1 à 10 : au plus 10 %',
+    ru:'Цена участия · 24 USDT = 4 AGR + 21,6 USDR · Суммарное вознаграждение за рекомендации на уровнях 1–10 — до 10%',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
