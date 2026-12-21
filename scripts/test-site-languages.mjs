@@ -73,6 +73,8 @@ test('translated prices and deployment checks preserve their operational meaning
   const signingReview='수취처와 금액을 확인한 후 계정에서 서명하세요.';
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
+  const operatorWallet='운영 지갑';
+  const reconfirmOperatorWallet='운영 지갑 재확인';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -93,6 +95,22 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'運営ページをロック',
     fr:'Verrouiller la page opérateur',
     ru:'Заблокировать страницу оператора',
+  });
+  const operatorWalletLabels={
+    en:'Operator wallet',
+    zh:'运营钱包',
+    ja:'運営ウォレット',
+    fr:'Portefeuille opérateur',
+    ru:'Кошелёк оператора',
+  };
+  for(const page of [await dict('settlement'),await dict('rwa-launch'),launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[operatorWallet]])),operatorWalletLabels);
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[reconfirmOperatorWallet]])),{
+    en:'Reconfirm operator wallet',
+    zh:'重新确认运营钱包',
+    ja:'運営ウォレットを再確認',
+    fr:'Revérifier le portefeuille opérateur',
+    ru:'Повторно проверить кошелёк оператора',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages['납입 0건으로 모집 마감']])),{
     en:'Close offering with zero contributions',
