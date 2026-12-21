@@ -75,6 +75,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
   const reconfirmOperatorWallet='운영 지갑 재확인';
+  const deploymentSequence='운영 계정에서 정산 계약 배포, ILO 계약 배포, 두 계약 연결 순서로 세 번 서명합니다. 각 거래가 블록에 포함되면 주소를 확인할 수 있습니다.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -111,6 +112,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'運営ウォレットを再確認',
     fr:'Revérifier le portefeuille opérateur',
     ru:'Повторно проверить кошелёк оператора',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[deploymentSequence]])),{
+    en:'Using the operator account, sign three transactions in order: deploy the settlement contract, deploy the ILO contract, and link the two contracts. You can verify each address after its transaction is included in a block.',
+    zh:'使用运营账户按顺序签署三笔交易：部署结算合约、部署 ILO 合约、连接两个合约。每笔交易被区块确认后即可核对地址。',
+    ja:'運営アカウントで、精算コントラクトのデプロイ、ILOコントラクトのデプロイ、2つのコントラクトの接続の順に3件の取引へ署名します。各取引がブロックに取り込まれると、アドレスを確認できます。',
+    fr:'Avec le compte opérateur, signez trois transactions dans l’ordre : déployer le contrat de règlement, déployer le contrat ILO, puis relier les deux contrats. Vous pourrez vérifier chaque adresse une fois sa transaction incluse dans un bloc.',
+    ru:'С аккаунта оператора подпишите три транзакции по порядку: разверните расчётный контракт, разверните контракт ILO и свяжите два контракта. После включения каждой транзакции в блок можно проверить соответствующий адрес.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages['납입 0건으로 모집 마감']])),{
     en:'Close offering with zero contributions',
