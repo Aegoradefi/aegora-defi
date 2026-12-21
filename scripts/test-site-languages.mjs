@@ -71,6 +71,20 @@ test('translated prices and deployment checks preserve their operational meaning
     fr:'Connecter le contrat d’offre',
     ru:'Подключить контракт сбора',
   });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages['납입 0건으로 모집 마감']])),{
+    en:'Close offering with zero contributions',
+    zh:'零缴款结束募集',
+    ja:'入金0件で募集を終了',
+    fr:'Clôturer l’offre sans aucun versement',
+    ru:'Закрыть сбор без взносов',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages['모집 기간이 끝났습니다.']])),{
+    en:'The offering period has ended.',
+    zh:'募集期已结束。',
+    ja:'募集期間が終了しました。',
+    fr:'La période de souscription est terminée.',
+    ru:'Период сбора завершён.',
+  });
   assert.equal(launch.en['모집이 마감되어 신규 담보 예치를 할 수 없습니다.'],'The offering has closed, so no new collateral can be deposited.');
   assert.equal(launch.en['모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.'],'The offering has ended. Check your participation page for any amount available to claim.');
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatch]])),{
