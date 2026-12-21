@@ -71,6 +71,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const deploymentSummary=['· 운용','· 출금준비금','· 출금준비금 27%','· 배포 후 수령 주소 변경 불가'];
   const recipientCheck='운용금과 출금준비금의 수령 지갑 주소를 확인해 주세요.';
   const signingReview='수취처와 금액을 확인한 후 계정에서 서명하세요.';
+  const connectOperator='운영 계정 연결';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -184,6 +185,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'受取先と金額を確認し、接続中のアカウントで署名してください。',
     fr:'Vérifiez le destinataire et le montant, puis signez avec le compte connecté.',
     ru:'Проверьте получателя и сумму, затем подпишите транзакцию подключённым аккаунтом.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[connectOperator]])),{
+    en:'Connect operator account',
+    zh:'连接运营账户',
+    ja:'運営アカウントを接続',
+    fr:'Connecter le compte opérateur',
+    ru:'Подключить аккаунт оператора',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
