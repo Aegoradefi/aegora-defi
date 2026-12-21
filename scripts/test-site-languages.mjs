@@ -60,6 +60,8 @@ test('translated prices and deployment checks preserve their operational meaning
   const dashboard=await dict('dashboard');
   const launch=await dict('ilo-launch');
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
+  const staleRecord='다른 창에서 배포 기록이 변경되었습니다. 다시 연결해 주세요.';
+  const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
   const linkOffering='모집 계약 연결';
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
@@ -96,6 +98,20 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'デプロイ済みコントラクトの運用資金または出金準備金の受取アドレスが、確定済みのアドレスと一致しません。',
     fr:'L’adresse de réception des fonds d’exploitation ou de la réserve de retrait du contrat déployé ne correspond pas à l’adresse confirmée.',
     ru:'Адрес получателя операционных средств или резерва для вывода в развернутом контракте не совпадает с подтвержденным адресом.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[staleRecord]])),{
+    en:'The deployment record changed in another window. Reconnect the operator account.',
+    zh:'部署记录已在另一个窗口中更改。请重新连接运营账户。',
+    ja:'別のウィンドウでデプロイ記録が変更されました。運営アカウントを再接続してください。',
+    fr:'L’enregistrement du déploiement a été modifié dans une autre fenêtre. Reconnectez le compte opérateur.',
+    ru:'Запись о развёртывании была изменена в другом окне. Повторно подключите аккаунт оператора.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[changedIdentity]])),{
+    en:'The operator account or network changed. Reconnect the operator account.',
+    zh:'运营账户或网络已变化，请重新连接。',
+    ja:'運営アカウントまたはネットワークが変わりました。再接続してください。',
+    fr:'Le compte opérateur ou le réseau a changé. Reconnectez-vous.',
+    ru:'Аккаунт оператора или сеть изменились. Подключитесь заново.',
   });
 });
 test('built service dictionaries contain no known raw template or misspelled BOT tokens',async()=>{
