@@ -75,6 +75,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const signingWallet='서명 지갑';
   const deploymentSignerWallet='배포 서명 지갑';
   const agrPauseTreasury='AGR 정지·재개 권한 금고';
+  const regularIssuance='일반 발행';
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -267,6 +268,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'AGR一時停止・再開権限の金庫',
     fr:'Trésorerie habilitée à suspendre et reprendre AGR',
     ru:'Казначейство с правом приостанавливать и возобновлять AGR',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[regularIssuance]])),{
+    en:'Regular issuance',
+    zh:'常规发行',
+    ja:'通常発行',
+    fr:'Émission standard',
+    ru:'Обычный выпуск',
   });
   assert.match(await get('ilo-launch/index.html'),/AGR 정지·재개 권한 금고/);
   assert.match(await get('ilo-launch/operator.mjs'),/AGR 정지·재개 권한 금고/);
