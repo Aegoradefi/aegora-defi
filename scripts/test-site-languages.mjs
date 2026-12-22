@@ -123,6 +123,8 @@ test('translated prices and deployment checks preserve their operational meaning
   const operatorConnectionFallback='연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.';
   const connectBotOperator='BOT 메인넷의 운영 계정을 연결해 주세요.';
   const tokenPocketOperatorInstruction='TokenPocket에서 BOT 메인넷을 선택한 뒤 운영 계정 연결을 눌러 주세요.';
+  const botUsdtLookup='BOT 메인넷 USDT 조회';
+  const checkingBotUsdt='BOT 메인넷의 USDT 계약을 확인하는 중입니다.';
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -154,6 +156,15 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['接続画面を読み込んでいます。このメッセージが表示されたままの場合は、ページを再読み込みしてください。','BOT メインネットの運営アカウントを接続してください。','TokenPocketでBOTメインネットを選択し、「運営アカウントを接続」を選んでください。'],
     fr:['Chargement de l’écran de connexion. Si ce message reste affiché, actualisez la page.','Connectez le compte opérateur au réseau principal BOT.','Dans TokenPocket, sélectionnez le réseau principal BOT, puis « Connecter le compte opérateur ».'],
     ru:['Загрузка экрана подключения. Если это сообщение не исчезает, обновите страницу.','Подключите аккаунт оператора в основной сети BOT.','В TokenPocket выберите основную сеть BOT, затем «Подключить аккаунт оператора».'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,[
+    messages[botUsdtLookup],messages[checkingBotUsdt],
+  ]])),{
+    en:['BOT mainnet USDT lookup','Checking the USDT contract on BOT mainnet.'],
+    zh:['BOT 主网 USDT 查询','正在检查 BOT 主网的 USDT 合约。'],
+    ja:['BOTメインネットのUSDT照会','BOTメインネットのUSDTコントラクトを確認しています。'],
+    fr:['Consultation de l’USDT sur le réseau principal BOT','Vérification du contrat USDT sur le réseau principal BOT.'],
+    ru:['Проверка USDT в основной сети BOT','Проверка контракта USDT в основной сети BOT.'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
