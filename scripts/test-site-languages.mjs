@@ -118,6 +118,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const deploymentSequence='운영 계정에서 정산 계약 배포, ILO 계약 배포, 두 계약 연결 순서로 세 번 서명합니다. 각 거래가 블록에 포함되면 주소를 확인할 수 있습니다.';
   const operatorConnected='운영 계정이 연결됐습니다. 다음 거래를 검토할 수 있습니다.';
   const reviewConditions='운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.';
+  const operatorConnectionRequired='운영 계정 연결 후 거래를 검토할 수 있습니다.';
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -132,6 +133,15 @@ test('translated prices and deployment checks preserve their operational meaning
   assert.equal(launch.en['거래를 보냈습니다. 블록 확인을 기다리고 있습니다.'],'Transaction sent. Waiting for block confirmation.');
   assert.equal(launch.en['거래가 확인됐습니다. 다음 거래 검토로 계속할 수 있습니다.'],'Transaction confirmed. You can continue by reviewing the next transaction.');
   assert.equal(launch.en['다음 거래 검토로 이동'],'Go to next transaction review');
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,[
+    messages[operatorConnectionRequired],messages[operatorConnected],messages[reviewConditions],
+  ]])),{
+    en:['Connect the operator account before reviewing a transaction.','The operator account is connected. You can review the next transaction.','Check the operating conditions, then select Review next transaction.'],
+    zh:['连接运营账户后即可核对交易。','运营账户已连接。您可以核对下一笔交易。','核对运营条件后，选择“核对下一笔交易”。'],
+    ja:['運営アカウントを接続すると、取引を確認できます。','運営アカウントが接続されました。次の取引を確認できます。','運営条件を確認してから、「次の取引を確認」を選んでください。'],
+    fr:['Connectez le compte opérateur avant de vérifier une transaction.','Le compte opérateur est connecté. Vous pouvez vérifier la transaction suivante.','Vérifiez les conditions d’exploitation, puis sélectionnez « Vérifier la transaction suivante ».'],
+    ru:['Подключите аккаунт оператора, чтобы проверить транзакцию.','Аккаунт оператора подключён. Можно проверить следующую транзакцию.','Проверьте условия работы, затем выберите «Проверить следующую транзакцию».'],
+  });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
     zh:'连接募集合同',
