@@ -96,6 +96,12 @@ test('translated prices and deployment checks preserve their operational meaning
     '이 배포 거래는 실패했습니다.',
     '배포된 계약 코드를 찾을 수 없습니다.',
   ];
+  const deploymentArtifactLoad=[
+    '배포 파일 다운로드',
+    '서명한 계정으로 배포 파일을 불러오는 중입니다.',
+    '배포 파일 다운로드에 실패했습니다. 운영 계정을 다시 연결해 주세요.',
+    '운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.',
+  ];
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -338,6 +344,14 @@ test('translated prices and deployment checks preserve their operational meaning
     fr:['Vérifiez qu’il s’agit d’une transaction de déploiement de la version ILO actuelle signée par le portefeuille opérateur.','La transaction de déploiement a échoué.','Aucun code de contrat déployé n’a été trouvé.'],
     ru:['Убедитесь, что это транзакция развёртывания текущей версии ILO, подписанная кошельком оператора.','Транзакция развёртывания завершилась с ошибкой.','Код развёрнутого контракта не найден.'],
   });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentArtifactLoad.map(label=>messages[label])])),{
+    en:['Download deployment files','Loading deployment files for the verified operator account.','Failed to download deployment files. Reconnect the operator account.','The operator screen and deployment code versions do not match. Refresh the page, then reconnect.'],
+    zh:['下载部署文件','正在为已验证的运营账户加载部署文件。','部署文件下载失败。请重新连接运营账户。','运营页面与部署代码的版本不一致。请刷新页面后重新连接。'],
+    ja:['デプロイファイルをダウンロード','確認済みの運営アカウント用デプロイファイルを読み込んでいます。','デプロイファイルをダウンロードできませんでした。運営アカウントを再接続してください。','運営画面とデプロイコードのバージョンが一致しません。ページを更新してから再接続してください。'],
+    fr:['Télécharger les fichiers de déploiement','Chargement des fichiers de déploiement pour le compte opérateur vérifié.','Échec du téléchargement des fichiers de déploiement. Reconnectez le compte opérateur.','Les versions de l’écran opérateur et du code de déploiement ne correspondent pas. Actualisez la page, puis reconnectez-vous.'],
+    ru:['Скачать файлы развёртывания','Загрузка файлов развёртывания для проверенного аккаунта оператора.','Не удалось скачать файлы развёртывания. Повторно подключите аккаунт оператора.','Версии страницы оператора и кода развёртывания не совпадают. Обновите страницу и подключитесь повторно.'],
+  });
+  assert.match(await get('ilo-launch/operator.mjs'),/Error\('배포 파일 다운로드에 실패했습니다\. 운영 계정을 다시 연결해 주세요\.'\),\{status:raw\.status\}/);
   assert.match(await get('ilo-launch/index.html'),/AGR 정지·재개 권한 금고/);
   assert.match(await get('ilo-launch/operator.mjs'),/AGR 정지·재개 권한 금고/);
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[connectOperator]])),{
