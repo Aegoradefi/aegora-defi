@@ -3411,7 +3411,7 @@
       "다음 거래 검토로 이동": "Go to next transaction review",
       "담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.": "We have completed the plan. You can participate in the recruitment schedule.",
       "대시보드": "Dashboard",
-      "두 배포 거래가 같은 모집에 속하지 않습니다.": "Two distribution transactions are not in the same recruitment.",
+      "두 배포 거래가 같은 모집에 속하지 않습니다.": "The two deployment transactions do not belong to the same offering.",
       "두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.": "The two addresses are fixed at the first deployment. The offering contract retains 10% of contributions, and referrers can claim only the referral rewards actually accrued after settlement. There is no function to withdraw unallocated referral funds.",
       "로 보내 스폰서용 AGR 취득": "AGR for sponsorships sent to",
       "모집 계약 연결": "Link offering contract",

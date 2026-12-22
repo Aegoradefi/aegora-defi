@@ -64,6 +64,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
   const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
   const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
+  const mismatchedDeploymentPair='두 배포 거래가 같은 모집에 속하지 않습니다.';
   const referralFunding='두 주소는 첫 배포 때 고정됩니다. 납입액의 10%를 모집 계약에 보관하며, 정산 후 실제 적립된 추천수당을 청구할 수 있습니다. 미배정 추천 재원을 인출하는 기능은 없습니다.';
   const participationPrice='참여 가격 · 24 USDT = 4 AGR + 21.6 USDR · 1~10대 추천수당 합계 최대 10%';
   const receiptAllocation='실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%';
@@ -236,6 +237,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'精算コントラクトに接続されている募集アドレスが一致しません。',
     fr:'L’adresse de l’offre liée au contrat de règlement ne correspond pas.',
     ru:'Адрес сбора, связанный с расчётным контрактом, не совпадает.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatchedDeploymentPair]])),{
+    en:'The two deployment transactions do not belong to the same offering.',
+    zh:'这两笔部署交易不属于同一轮募集。',
+    ja:'この 2 件は同一募集のデプロイ取引ではありません。',
+    fr:'Les deux déploiements ne correspondent pas à la même collecte.',
+    ru:'Эти транзакции развёртывания относятся к разным сборам.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[referralFunding]])),{
     en:'The two addresses are fixed at the first deployment. The offering contract retains 10% of contributions, and referrers can claim only the referral rewards actually accrued after settlement. There is no function to withdraw unallocated referral funds.',
