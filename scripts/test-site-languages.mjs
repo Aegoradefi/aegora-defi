@@ -72,6 +72,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const deploymentSummary=['· 운용','· 출금준비금','· 출금준비금 27%','· 배포 후 수령 주소 변경 불가'];
   const recipientCheck='운용금과 출금준비금의 수령 지갑 주소를 확인해 주세요.';
   const signingReview='수취처와 금액을 확인한 후 계정에서 서명하세요.';
+  const pendingTransactionStates=['이전 거래가 블록에 포함되기를 기다리고 있습니다.','이전 거래가 실패했습니다. 다음 거래를 다시 검토하세요.'];
   const signWithAccount='계정에서 서명';
   const signingWallet='서명 지갑';
   const deploymentSignerWallet='배포 서명 지갑';
@@ -294,6 +295,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'受取先と金額を確認し、接続中のアカウントで署名してください。',
     fr:'Vérifiez le destinataire et le montant, puis signez avec le compte connecté.',
     ru:'Проверьте получателя и сумму, затем подпишите транзакцию подключённым аккаунтом.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,pendingTransactionStates.map(label=>messages[label])])),{
+    en:['Waiting for the previous transaction to be included in a block.','The previous transaction failed. Review the next transaction again.'],
+    zh:['正在等待上一笔交易被打包。','上一笔交易失败，请重新核对下一笔。'],
+    ja:['前の取引がブロックに収録されるのを待っています。','前の取引は失敗しました。次の取引を再確認してください。'],
+    fr:['En attente de l’inclusion de la transaction précédente dans un bloc.','La transaction précédente a échoué. Vérifiez de nouveau la suivante.'],
+    ru:['Ожидание включения предыдущей транзакции в блок.','Предыдущая транзакция не удалась. Повторите проверку следующей.'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[signWithAccount]])),{
     en:'Sign with connected account',
