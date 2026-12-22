@@ -110,6 +110,13 @@ test('translated prices and deployment checks preserve their operational meaning
   const operatorConnected='운영 계정이 연결됐습니다. 다음 거래를 검토할 수 있습니다.';
   const reviewConditions='운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.';
   const linkOffering='모집 계약 연결';
+  const deploymentCreationPlan=[
+    'Aegora · BOT ILO 계약 배포',
+    'BOT 메인넷 계약 배포',
+    'BOT 정산 계약 배포',
+    'ILO 계약 배포',
+    '새 계약 생성',
+  ];
   assert.equal(dashboard.en['100만 토큰당'],'Per 1 million tokens');
   assert.equal(launch.en['거래 검토'],'Transaction review');
   assert.equal(launch.en['다음 거래 검토'],'Review next transaction');
@@ -152,6 +159,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'運営アカウントで、精算コントラクトのデプロイ、ILOコントラクトのデプロイ、2つのコントラクトの接続の順に3件の取引へ署名します。各取引がブロックに取り込まれると、アドレスを確認できます。',
     fr:'Avec le compte opérateur, signez trois transactions dans l’ordre : déployer le contrat de règlement, déployer le contrat ILO, puis relier les deux contrats. Vous pourrez vérifier chaque adresse une fois sa transaction incluse dans un bloc.',
     ru:'С аккаунта оператора подпишите три транзакции по порядку: разверните расчётный контракт, разверните контракт ILO и свяжите два контракта. После включения каждой транзакции в блок можно проверить соответствующий адрес.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentCreationPlan.map(label=>messages[label])])),{
+    en:['Aegora · Deploy BOT ILO contracts','Deploy BOT mainnet contracts','Deploy BOT settlement contract','Deploy ILO contract','Create a new contract'],
+    zh:['Aegora · 部署 BOT ILO 合约','部署 BOT 主网合约','部署 BOT 结算合约','部署 ILO 合约','创建新合同'],
+    ja:['Aegora・BOT ILOコントラクトのデプロイ','BOTメインネットのコントラクトをデプロイ','BOT精算コントラクトをデプロイ','ILOコントラクトをデプロイ','新規契約の作成'],
+    fr:['Aegora · Déploiement des contrats BOT ILO','Déployer les contrats sur le réseau principal BOT','Déployer le contrat de règlement BOT','Déployer le contrat ILO','Créer un nouveau contrat'],
+    ru:['Aegora · Развёртывание контрактов BOT ILO','Развёртывание контрактов в основной сети BOT','Развернуть расчётный контракт BOT','Развернуть контракт ILO','Создать новый контракт'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[operatorConnected]])),{
     en:'The operator account is connected. You can review the next transaction.',
