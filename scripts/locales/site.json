@@ -3316,6 +3316,7 @@
       "운영 지갑 인증": "Operator wallet authentication",
       "주요 메뉴": "Main navigation",
       "지정된 운영 지갑에서 계정 연결을 눌러 주세요.": "Please click the account connection in the specified operating wallet.",
+      "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "No wallet was found. Open this page in TokenPocket using the link below, then select Connect operator account.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Authentication is valid for 30 minutes. The login signature does not incur a gas fee.",
       "참여 약관": "Participation terms"
     },
@@ -3340,6 +3341,7 @@
       "운영 지갑 인증": "运营钱包认证",
       "주요 메뉴": "主导航",
       "지정된 운영 지갑에서 계정 연결을 눌러 주세요.": "▁请单击指定的操作钱包中的账户连接 。",
+      "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "未检测到钱包。请使用下方链接在 TokenPocket 中打开此页面，然后选择“连接运营账户”。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "身份验证有效期为 30 分钟。登录签名无需支付 Gas 费。",
       "참여 약관": "参与条件"
     },
@@ -3364,6 +3366,7 @@
       "운영 지갑 인증": "運営ウォレット認証",
       "주요 메뉴": "メインナビゲーション",
       "지정된 운영 지갑에서 계정 연결을 눌러 주세요.": "指定された操作ウォレットのアカウント接続をクリックします。",
+      "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "ウォレットが見つかりません。下のリンクからTokenPocketでこのページを開き、「運営アカウントを接続」を選択してください。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "認証は30分間有効です。ログイン署名にガス代はかかりません。",
       "참여 약관": "参加条件"
     },
@@ -3388,6 +3391,7 @@
       "운영 지갑 인증": "Authentification du portefeuille opérateur",
       "주요 메뉴": "Navigation principale",
       "지정된 운영 지갑에서 계정 연결을 눌러 주세요.": "▁Veuillez▁cliquer sur la▁connexion du▁compte dans le▁portefeuille d'exploitation▁spécifié.",
+      "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "Aucun portefeuille n’a été détecté. Ouvrez cette page dans TokenPocket à l’aide du lien ci-dessous, puis sélectionnez « Connecter le compte opérateur ».",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "L’authentification est valable pendant 30 minutes. La signature de connexion n’entraîne pas de frais de gas.",
       "참여 약관": "▁Termes de participation"
     },
@@ -3412,6 +3416,7 @@
       "운영 지갑 인증": "Аутентификация кошелька оператора",
       "주요 메뉴": "Основная навигация",
       "지정된 운영 지갑에서 계정 연결을 눌러 주세요.": "Пожалуйста, нажмите на соединение учетной записи в указанном операционном кошельке.",
+      "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "Кошелёк не найден. Откройте эту страницу в TokenPocket по ссылке ниже, затем выберите «Подключить аккаунт оператора».",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Авторизация действует 30 минут. За подпись для входа комиссия за gas не взимается.",
       "참여 약관": "Условия участия"
     }

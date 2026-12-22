@@ -138,6 +138,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const appOpenAddress='· 앱에서 열 주소';
   const preparingWalletConnection='지갑 연결을 준비하고 있습니다.';
   const operatorAccessTitles=['Aegora · 운영 지갑 인증','운영 지갑 인증'];
+  const missingOperatorWallet='지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.';
   const operatorAccessCopy=[
     '운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.',
     '운영 네트워크','운영 네트워크 선택','BOT 운영','POL 운영',
@@ -217,6 +218,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['Aegora・運営ウォレット認証','運営ウォレット認証'],
     fr:['Aegora · Authentification du portefeuille opérateur','Authentification du portefeuille opérateur'],
     ru:['Aegora · Аутентификация кошелька оператора','Аутентификация кошелька оператора'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,messages[missingOperatorWallet]])),{
+    en:'No wallet was found. Open this page in TokenPocket using the link below, then select Connect operator account.',
+    zh:'未检测到钱包。请使用下方链接在 TokenPocket 中打开此页面，然后选择“连接运营账户”。',
+    ja:'ウォレットが見つかりません。下のリンクからTokenPocketでこのページを開き、「運営アカウントを接続」を選択してください。',
+    fr:'Aucun portefeuille n’a été détecté. Ouvrez cette page dans TokenPocket à l’aide du lien ci-dessous, puis sélectionnez « Connecter le compte opérateur ».',
+    ru:'Кошелёк не найден. Откройте эту страницу в TokenPocket по ссылке ниже, затем выберите «Подключить аккаунт оператора».',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessCopy.map(label=>messages[label])])),{
     en:['Manage BOT and Polygon contracts from the operator-only dashboard.','Operator network','Select operator network','BOT operations','POL operations','In TokenPocket, select BOT mainnet (677), then sign with the designated operator wallet.','In TokenPocket, select Polygon PoS (137), then sign with the designated operator wallet.','Authentication is valid for 30 minutes. The login signature does not incur a gas fee.'],
