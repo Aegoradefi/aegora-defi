@@ -79,6 +79,13 @@ test('translated prices and deployment checks preserve their operational meaning
   const spendingApproval='사용 승인';
   const approvalSpender='· 승인 대상';
   const deployedAddresses='배포한 주소';
+  const deploymentRecovery=[
+    '기존 배포 거래 복구',
+    '배포 거래 해시를 입력하세요. 기존 운영 지갑에서 서명한 이번 버전의 거래를 확인합니다.',
+    '정산 계약 배포 거래',
+    'ILO 배포 거래',
+    '온체인 기록 확인',
+  ];
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -299,6 +306,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'デプロイ済みアドレス',
     fr:'Adresses déployées',
     ru:'Адреса контрактов',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentRecovery.map(label=>messages[label])])),{
+    en:['Recover existing deployment transactions','Enter the deployment transaction hashes. This verifies transactions from this release signed by the existing operator wallet.','Settlement contract deployment transaction','ILO contract deployment transaction','Verify on-chain deployment records'],
+    zh:['恢复已有部署交易','输入部署交易哈希。系统将验证由现有运营钱包签署的本版本交易。','结算合约部署交易','ILO 部署交易','核对链上部署记录'],
+    ja:['既存のデプロイ取引を復元','デプロイ取引のハッシュを入力してください。既存の運営ウォレットが署名したこのバージョンの取引を検証します。','精算コントラクトのデプロイ取引','ILOコントラクトのデプロイ取引','オンチェーンのデプロイ記録を確認'],
+    fr:['Récupérer des transactions de déploiement existantes','Saisissez les hachages des transactions de déploiement. Le système vérifie les transactions de cette version signées par le portefeuille opérateur existant.','Transaction de déploiement du contrat de règlement','Transaction de déploiement du contrat ILO','Vérifier les déploiements sur la chaîne'],
+    ru:['Восстановить существующие транзакции развёртывания','Введите хеши транзакций развёртывания. Система проверит транзакции этой версии, подписанные существующим кошельком оператора.','Транзакция развёртывания расчётного контракта','Транзакция развёртывания контракта ILO','Проверить записи о развёртывании в сети'],
   });
   assert.match(await get('ilo-launch/index.html'),/AGR 정지·재개 권한 금고/);
   assert.match(await get('ilo-launch/operator.mjs'),/AGR 정지·재개 권한 금고/);
