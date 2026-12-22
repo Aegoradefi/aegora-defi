@@ -62,6 +62,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
   const staleRecord='다른 창에서 배포 기록이 변경되었습니다. 다시 연결해 주세요.';
   const changedIdentity='운영 계정 또는 네트워크가 변경됐습니다. 다시 연결해 주세요.';
+  const reconnectOperator='BOT 메인넷의 운영 계정을 다시 연결해 주세요.';
   const mismatchedRecord='저장된 배포 기록과 다른 거래입니다.';
   const mismatchedOffering='정산 계약에 연결된 모집 주소가 다릅니다.';
   const mismatchedDeploymentPair='두 배포 거래가 같은 모집에 속하지 않습니다.';
@@ -236,6 +237,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'運営アカウントまたはネットワークが変わりました。再接続してください。',
     fr:'Le compte opérateur ou le réseau a changé. Reconnectez-vous.',
     ru:'Аккаунт оператора или сеть изменились. Подключитесь заново.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[reconnectOperator]])),{
+    en:'Reconnect the operator account on BOT mainnet.',
+    zh:'请重新连接 BOT 主网运营账户。',
+    ja:'BOTメインネットの運営アカウントを再接続してください。',
+    fr:'Reconnectez le compte opérateur au réseau principal BOT.',
+    ru:'Повторно подключите аккаунт оператора в основной сети BOT.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[mismatchedRecord]])),{
     en:'This transaction does not match the saved deployment record.',
