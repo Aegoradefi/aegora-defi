@@ -33,7 +33,7 @@ test('ILO issues wallet assets only and approvals have an exact upper bound',()=
   for(const method of ['stake','buyRegular','withdraw'])assert.throws(()=>transaction(plan,method));
 });
 
-function fixture(routeOverride){
+function fixture(routeOverride,legacyBotPurchases=true){
   const active=routeOverride??bot;
   const {transaction,orderId}=orders(e,active);
   const polMode=active.chainId===137;
@@ -119,17 +119,17 @@ function fixture(routeOverride){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,ref,chainId:route.chainId,sale:route.sale,action,amount,...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,oneTouchRef:ref,origin}),
-      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride,legacyBotPurchases?false:undefined);
     return response.json();
   }
   async function member(action='review',more={},session={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
       body:JSON.stringify({owner,mode:'member',chainId:route.chainId,sale:route.sale,action,amount:'120',...more})});
     const response=await oneTouchRoute(req,env,async()=>({address:owner,chainId:String(route.chainId),ownerKey:true,origin,...session}),
-      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride);
+      query(false),query(true),async()=>state.paid?'paid':'due',state.offline?null:routeOverride,legacyBotPurchases?false:undefined);
     return response.json();
   }
-  return {api,member,state,env,mine,store};
+  return {api,member,state,env,mine,store,holdDeposits(){legacyBotPurchases=false;}};
 }
 test('members on either chain, mismatched referrals, closed sales, limits and balance fail before signup',async()=>{
   const {api,state,env,store}=fixture();
@@ -433,4 +433,31 @@ for(const [registered,reset] of [[false,false],[true,false],[true,true]])test('a
   }
   state.last.receipt.logs=logs;
   assert.equal((await review()).completed,true);
+});
+
+test('production BOT hold preserves registration but does not prepare the next deposit step',async()=>{
+  const {api,member,mine}=fixture(undefined,false);
+  assert.equal((await api('next')).step,'join');
+  mine('join');
+  assert.equal((await api('next')).error,'paused');
+  assert.equal((await member('next')).error,'paused');
+});
+
+test('BOT pause reconciles a broadcast purchase but never advances a pending approval',async()=>{
+  for(const sent of [false,true]){
+    const {api,mine,state,holdDeposits}=fixture();
+    assert.equal((await api('next')).step,'join');mine('join');
+    assert.equal((await api('next')).step,'approve');mine('approve');
+    if(sent){
+      assert.equal((await api('next')).step,'subscribe');mine('subscribe');
+    }
+    holdDeposits();
+    if(sent){
+      const result=await api();
+      assert.equal(result.completed,true);
+      assert.equal(result.hash,state.last.tx.hash);
+    }else{
+      assert.equal((await api('next')).error,'paused');
+    }
+  }
 });

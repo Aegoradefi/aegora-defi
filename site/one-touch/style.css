@@ -100,3 +100,13 @@ h1{font-size:25px}
 #principal-plan h3,#principal-plan details{border-top:1px solid #ebe8f7;font-size:15px;margin:12px 0 0}
 #principal-plan h3{padding-top:14px}
 #principal-plan :is(.negative,[role=alert]){color:#ab3030}
+
+#principal-plan .risk{color:#8b4211;background:#fff5e6;border-radius:10px;padding:12px}
+#principal-plan .stake-review{display:flex;gap:10px;align-items:flex-start;line-height:1.6;cursor:pointer}
+#principal-plan input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none;padding:0;margin:2px 0}
+#principal-plan button{width:100%;padding:12px;border-radius:10px;background:#53359a;color:white;font-weight:700}
+#principal-plan button:disabled{background:#eeebf8;color:#64577d;cursor:not-allowed}
+#principal-plan [data-plan=receipt]{padding:12px;background:#f4f1ff;border-radius:10px}
+#principal-plan :is(dd,strong){overflow-wrap:anywhere}
+
+#stake-order [data-stake-summary]{white-space:pre-line;overflow-wrap:anywhere;line-height:1.65}
