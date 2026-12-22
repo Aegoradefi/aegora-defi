@@ -102,6 +102,18 @@ test('the language switch preserves referral and selected payment asset',async()
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
 
+test('English ILO keeps new BOT contributions closed while existing member actions stay available',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<p class="note" id="bot-payment-note" hidden>New BOT contributions and the related USDT approvals are temporarily suspended\. Membership registration and access to existing history, claims, and refunds remain available\.<\/p>/);
+  assert.match(html,/<p id="pol-preview" class="note">Polygon V2 preview: 1 USDC is assumed to issue 1 USDR and 1 AGR\. Contributions are not yet open\.<\/p>/);
+  const ilo=await file('l/en/ilo.mjs');
+  const sale=await file('l/en/sale.mjs');
+  assert.match(ilo,/BOT new contributions temporarily suspended/);
+  assert.match(sale,/BOT new contributions temporarily suspended/);
+  assert.doesNotMatch(ilo,/BOT 신규 납입/);
+  assert.doesNotMatch(sale,/BOT 신규 납입/);
+});
+
 test('English ILO states the actual-contribution settlement rule and hard cap',async()=>{
   const html=await file('en/ilo/index.html');
   assert.match(html,/<p id="settlement-terms" class="note">When the offering closes or reaches its hard cap, settlement is based on the actual amount contributed\. There is no minimum raise or separate settlement deadline\.<\/p>/);

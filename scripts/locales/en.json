@@ -1,4 +1,7 @@
 {
+  "BOT 신규 납입 일시 중단": "BOT new contributions temporarily suspended",
+  "BOT 신규 납입과 이를 위한 USDT 승인을 일시 중단했습니다. 회원 가입과 기존 내역 조회·청구·환급은 유지됩니다.": "New BOT contributions and the related USDT approvals are temporarily suspended. Membership registration and access to existing history, claims, and refunds remain available.",
+  "Polygon V2 미리보기입니다. 1 USDC당 1 USDR와 1 AGR를 가정합니다. 실제 납입은 아직 열리지 않았습니다.": "Polygon V2 preview: 1 USDC is assumed to issue 1 USDR and 1 AGR. Contributions are not yet open.",
   " 계약": "Company",
   "% · 마감 후": "% · After finish",
   "+1일": "+1 day",
