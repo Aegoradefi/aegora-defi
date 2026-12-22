@@ -86,6 +86,11 @@ test('translated prices and deployment checks preserve their operational meaning
     'ILO 배포 거래',
     '온체인 기록 확인',
   ];
+  const deploymentRecoveryStates=[
+    '배포 거래 해시를 확인해 주세요.',
+    '배포 거래의 블록 확인을 기다리고 있습니다.',
+    '배포 주소와 계약 연결을 확인했습니다.',
+  ];
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -313,6 +318,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['既存のデプロイ取引を復元','デプロイ取引のハッシュを入力してください。既存の運営ウォレットが署名したこのバージョンの取引を検証します。','精算コントラクトのデプロイ取引','ILOコントラクトのデプロイ取引','オンチェーンのデプロイ記録を確認'],
     fr:['Récupérer des transactions de déploiement existantes','Saisissez les hachages des transactions de déploiement. Le système vérifie les transactions de cette version signées par le portefeuille opérateur existant.','Transaction de déploiement du contrat de règlement','Transaction de déploiement du contrat ILO','Vérifier les déploiements sur la chaîne'],
     ru:['Восстановить существующие транзакции развёртывания','Введите хеши транзакций развёртывания. Система проверит транзакции этой версии, подписанные существующим кошельком оператора.','Транзакция развёртывания расчётного контракта','Транзакция развёртывания контракта ILO','Проверить записи о развёртывании в сети'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentRecoveryStates.map(label=>messages[label])])),{
+    en:['Check the deployment transaction hash.','Waiting for the deployment transaction to be confirmed in a block.','Deployment addresses and the contract link have been verified.'],
+    zh:['检查部署交易哈希。','正在等待部署交易被区块确认。','已核验部署地址和合约连接。'],
+    ja:['デプロイ取引のハッシュを確認してください。','デプロイ取引がブロックで確認されるのを待っています。','デプロイ済みアドレスとコントラクトの接続を確認しました。'],
+    fr:['Vérifiez le hachage de la transaction de déploiement.','En attente de la confirmation de la transaction de déploiement dans un bloc.','Les adresses de déploiement et la liaison entre les contrats ont été vérifiées.'],
+    ru:['Проверьте хеш транзакции развёртывания.','Ожидается подтверждение транзакции развёртывания в блоке.','Адреса развёртывания и связь между контрактами проверены.'],
   });
   assert.match(await get('ilo-launch/index.html'),/AGR 정지·재개 권한 금고/);
   assert.match(await get('ilo-launch/operator.mjs'),/AGR 정지·재개 권한 금고/);
