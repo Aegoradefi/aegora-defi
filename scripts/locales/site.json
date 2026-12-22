@@ -3428,7 +3428,7 @@
       "배포 파일 다운로드에 실패했습니다 (HTTP": "Failed to download distribution files (HTTP)",
       "배포된 계약 코드를 찾을 수 없습니다.": "You cannot find the distributed contract code.",
       "배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.": "The operating funds or withdrawal reserve recipient address in the deployed contract does not match the confirmed address.",
-      "배포한 주소": "Venues",
+      "배포한 주소": "Deployed contract addresses",
       "배포한 지갑에서 모집 계약을 연결하세요.": "Connect your recruitment contract in the distributed wallet.",
       "사용 승인": "Spending approval",
       "새 계약 생성": "Create a new contract",

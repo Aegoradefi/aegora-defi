@@ -78,6 +78,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const regularIssuance='일반 발행';
   const spendingApproval='사용 승인';
   const approvalSpender='· 승인 대상';
+  const deployedAddresses='배포한 주소';
   const connectOperator='운영 계정 연결';
   const lockOperator='운영 페이지 잠금';
   const operatorWallet='운영 지갑';
@@ -291,6 +292,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'· 使用承認先',
     fr:'· Adresse autorisée à dépenser',
     ru:'· Адрес с разрешением на расходование',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[deployedAddresses]])),{
+    en:'Deployed contract addresses',
+    zh:'已部署地址',
+    ja:'デプロイ済みアドレス',
+    fr:'Adresses déployées',
+    ru:'Адреса контрактов',
   });
   assert.match(await get('ilo-launch/index.html'),/AGR 정지·재개 권한 금고/);
   assert.match(await get('ilo-launch/operator.mjs'),/AGR 정지·재개 권한 금고/);
