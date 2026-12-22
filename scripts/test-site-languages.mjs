@@ -75,6 +75,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const signWithAccount='계정에서 서명';
   const signingWallet='서명 지갑';
   const deploymentSignerWallet='배포 서명 지갑';
+  const transactionReviewLabels=['호출 계약','네트워크 BOT (677) · 예상 가스','현재 가스 가격 기준 약'];
   const agrPauseTreasury='AGR 정지·재개 권한 금고';
   const regularIssuance='일반 발행';
   const spendingApproval='사용 승인';
@@ -314,6 +315,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'デプロイ署名ウォレット',
     fr:'Portefeuille signataire du déploiement',
     ru:'Кошелёк подписанта развёртывания',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,transactionReviewLabels.map(label=>messages[label])])),{
+    en:['Contract to call','Network BOT (677) · Expected Gas','Estimated cost at current gas price'],
+    zh:['调用合约','BOT 网络 (677) · 预计 Gas 用量','按当前 Gas 价格约为'],
+    ja:['呼び出し先コントラクト','BOT ネットワーク (677) · 推定ガス量','現在のガス価格で約'],
+    fr:['Contrat appelé','Réseau BOT (677) · gaz estimé','Coût estimé au prix actuel du gaz'],
+    ru:['Вызываемый контракт','Сеть BOT (677) · оценка газа','Стоимость по текущей цене газа, около'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[agrPauseTreasury]])),{
     en:'AGR pause/unpause authority treasury',
