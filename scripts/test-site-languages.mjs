@@ -127,6 +127,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const botUsdtLookup='BOT 메인넷 USDT 조회';
   const checkingBotUsdt='BOT 메인넷의 USDT 계약을 확인하는 중입니다.';
   const openTokenPocket='TokenPocket에서 열기';
+  const appOpenAddress='· 앱에서 열 주소';
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -177,6 +178,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[openTokenPocket]])),openTokenPocketLabels);
+  const appOpenAddressLabels={
+    en:'· Address to open in the app',
+    zh:'· 在应用中打开的地址',
+    ja:'・アプリで開くアドレス',
+    fr:'· Adresse à ouvrir dans l’application',
+    ru:'· Адрес для открытия в приложении',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[appOpenAddress]])),appOpenAddressLabels);
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
     zh:'连接募集合同',
