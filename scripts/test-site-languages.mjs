@@ -120,6 +120,9 @@ test('translated prices and deployment checks preserve their operational meaning
   const operatorConnected='운영 계정이 연결됐습니다. 다음 거래를 검토할 수 있습니다.';
   const reviewConditions='운영 조건을 확인하고 다음 거래 검토를 눌러 주세요.';
   const operatorConnectionRequired='운영 계정 연결 후 거래를 검토할 수 있습니다.';
+  const operatorConnectionFallback='연결 화면을 불러오는 중입니다. 이 문구가 계속 보이면 페이지를 새로고침해 주세요.';
+  const connectBotOperator='BOT 메인넷의 운영 계정을 연결해 주세요.';
+  const tokenPocketOperatorInstruction='TokenPocket에서 BOT 메인넷을 선택한 뒤 운영 계정 연결을 눌러 주세요.';
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -142,6 +145,15 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['運営アカウントを接続すると、取引を確認できます。','運営アカウントが接続されました。次の取引を確認できます。','運営条件を確認してから、「次の取引を確認」を選んでください。'],
     fr:['Connectez le compte opérateur avant de vérifier une transaction.','Le compte opérateur est connecté. Vous pouvez vérifier la transaction suivante.','Vérifiez les conditions d’exploitation, puis sélectionnez « Vérifier la transaction suivante ».'],
     ru:['Подключите аккаунт оператора, чтобы проверить транзакцию.','Аккаунт оператора подключён. Можно проверить следующую транзакцию.','Проверьте условия работы, затем выберите «Проверить следующую транзакцию».'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,[
+    messages[operatorConnectionFallback],messages[connectBotOperator],messages[tokenPocketOperatorInstruction],
+  ]])),{
+    en:['Loading the connection screen. If this message remains visible, refresh the page.','Connect the operator account on BOT mainnet.','In TokenPocket, select BOT mainnet, then select Connect operator account.'],
+    zh:['正在加载连接页面。如果此消息一直显示，请刷新页面。','请连接 BOT 主网运营账户。','在 TokenPocket 中选择 BOT 主网，然后选择“连接运营账户”。'],
+    ja:['接続画面を読み込んでいます。このメッセージが表示されたままの場合は、ページを再読み込みしてください。','BOT メインネットの運営アカウントを接続してください。','TokenPocketでBOTメインネットを選択し、「運営アカウントを接続」を選んでください。'],
+    fr:['Chargement de l’écran de connexion. Si ce message reste affiché, actualisez la page.','Connectez le compte opérateur au réseau principal BOT.','Dans TokenPocket, sélectionnez le réseau principal BOT, puis « Connecter le compte opérateur ».'],
+    ru:['Загрузка экрана подключения. Если это сообщение не исчезает, обновите страницу.','Подключите аккаунт оператора в основной сети BOT.','В TokenPocket выберите основную сеть BOT, затем «Подключить аккаунт оператора».'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
