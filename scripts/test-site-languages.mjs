@@ -91,6 +91,11 @@ test('translated prices and deployment checks preserve their operational meaning
     '배포 거래의 블록 확인을 기다리고 있습니다.',
     '배포 주소와 계약 연결을 확인했습니다.',
   ];
+  const deploymentRecoveryInputs=[
+    '이미 연결된 모집 계약이 있습니다. 기존 ILO 배포 거래 해시를 입력해 주세요.',
+    '정산 계약 배포 거래 해시를 입력해 주세요.',
+    '정산 계약 배포 거래도 입력해 주세요.',
+  ];
   const deploymentRecoveryRejections=[
     '현재 ILO 버전과 운영 지갑의 배포 거래인지 확인해 주세요.',
     '이 배포 거래는 실패했습니다.',
@@ -350,6 +355,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:['デプロイ取引のハッシュを確認してください。','デプロイ取引がブロックで確認されるのを待っています。','デプロイ済みアドレスとコントラクトの接続を確認しました。'],
     fr:['Vérifiez le hachage de la transaction de déploiement.','En attente de la confirmation de la transaction de déploiement dans un bloc.','Les adresses de déploiement et la liaison entre les contrats ont été vérifiées.'],
     ru:['Проверьте хеш транзакции развёртывания.','Ожидается подтверждение транзакции развёртывания в блоке.','Адреса развёртывания и связь между контрактами проверены.'],
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentRecoveryInputs.map(label=>messages[label])])),{
+    en:['An offering contract is already linked. Enter the existing ILO deployment transaction hash.','Enter the settlement contract deployment transaction hash.','Also enter the settlement contract deployment transaction.'],
+    zh:['已连接募集合约。请输入现有 ILO 部署交易哈希。','请输入结算合约部署交易哈希。','还需填写结算合约部署交易。'],
+    ja:['既に募集コントラクトが接続されています。既存のILOデプロイ取引ハッシュを入力してください。','精算コントラクトのデプロイ取引ハッシュを入力してください。','精算コントラクトのデプロイ取引も入力してください。'],
+    fr:['Un contrat d’offre est déjà lié. Saisissez le hachage de la transaction de déploiement ILO existante.','Saisissez le hachage de la transaction de déploiement du contrat de règlement.','Saisissez également la transaction de déploiement du contrat de règlement.'],
+    ru:['Контракт сбора уже подключён. Введите хеш существующей транзакции развёртывания ILO.','Введите хеш транзакции развёртывания расчётного контракта.','Укажите также транзакцию развёртывания расчётного контракта.'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,deploymentRecoveryRejections.map(label=>messages[label])])),{
     en:['Verify that this is a deployment transaction for the current ILO release signed by the operator wallet.','This deployment transaction failed.','No deployed contract code was found.'],
