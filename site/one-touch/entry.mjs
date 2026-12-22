@@ -1,3 +1,4 @@
+import {bindPlan} from './principal.mjs';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
 import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
@@ -17,7 +18,7 @@ const messages={
   unsupported:'지갑의 Polygon 합산 결제 지원을 확인할 수 없습니다. 거래를 중단했습니다.',
   cancel:'결제를 취소했습니다. 이미 완료된 거래는 유지됩니다.',
   local:'이 네트워크에서 회원 등록을 확인하지 못했습니다. 가입한 네트워크를 선택해 주세요.',
-  paused:'BOT 공식 달러 시세 확인 전까지 신규 결제는 보류됩니다.',
+  paused:botHold,
   invalid_ref:'추천인의 지갑 주소 또는 아고라 초대 링크를 확인해 주세요.',
   setup:'이 환경에서는 아직 POL 가입 설정이 완료되지 않았습니다. 운영자에게 설정 확인을 요청하세요.',
   invite:'등록된 추천 코드가 아닙니다. 추천인에게 새 링크를 요청하세요.',
@@ -64,13 +65,26 @@ document.querySelector('.tabs').onkeydown=ev=>{
     document.querySelector('.tabs [aria-selected=true]').focus();
   }
 };
+let clearPreview;
 function network(chain){
+  if(selected!==chain)clearPreview?.();
   selected=chain;
+  $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
   const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  const signupLink=$('bot-signup');
+  signupLink.hidden=chain!==677 || member;
+  if(!signupLink.hidden){
+    const next=new URL('/membership/?chain=677',location.origin);
+    if(receipt?.chainId===677){
+      next.searchParams.set('ref',receipt.ref);
+      if(receipt.signature)next.searchParams.set('sig',receipt.signature);
+    }
+    signupLink.href=next.href;
+  }
   $('availability').hidden=!notice;$('availability').textContent=notice;
   $('ref-fields').hidden=!ask;
   $('ref').disabled=busy || !ask;
@@ -125,6 +139,10 @@ $('paste').onclick=async()=>{
 };
 $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
+if($('principal-plan')?.querySelector){
+  clearPreview=bindPlan($('principal-plan'));
+  if(url.hash==='#principal-plan')$('principal-plan').open=true;
+}
 network(preferredNetwork(url));
 if(member){
   $('signup').hidden=$('join-step').hidden=true;
@@ -183,7 +201,7 @@ async function api(s,action){
   const res=await fetch('/api/one-touch',{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(45000),
     body:JSON.stringify({action,chainId:s.chainId,sale:s.route.sale,owner:s.owner,amount:s.amount,
-      proof:s.chainId===137?savedProof(s.owner):undefined,
+      atomic:s.chainId===137,proof:s.chainId===137?savedProof(s.owner):undefined,
       ...(member?{mode:'member',order:s.order}:{ref:s.ref,signature:s.signature})})});
   const data=await res.json();
   check(s);
@@ -259,17 +277,20 @@ async function run(s,action){
     if(data.amount!==String(readAmount(s.amount)) || data.signature!==s.signature || data.order!==(member?s.order:'0') ||
        !Object.hasOwn(labels,data.step))throw Error('changed');
     if(s.chainId===137){
-      const label=labels[data.step].replace('USDT','USDC');
-      status(label+' · 잔액과 합산 결제 시세를 확인하고 있습니다.');
+      if(!Array.isArray(data.charge?.steps) || !Array.isArray(data.charge.ids))throw Error('changed');
+      s.view.amount=data.amount;
+      status('일괄 결제 전 잔액과 수수료를 확인하고 있습니다.');
       const hash=await sendStep(ethers,wallet.provider,{...s,order:data.order,amount:data.amount},
-        data.step,data.charge,()=>live(s),(view,gas)=>window.confirm([
-          label+' · 이번 수수료 $0.50 ('+ethers.formatEther(view.fee)+' POL)',
-          '이번 거래 포함 남은 '+view.steps.length+'건 예상 수수료 '+ethers.formatEther(view.fees)+' POL',
-          '이번 거래 가스비 참고값 '+ethers.formatEther(gas)+' POL',
-          '시세에 따라 금액이 달라집니다. 최종 가스비와 거래 내용을 지갑에서 확인하세요.'
+        data.step,data.charge,()=>live(s),view=>window.confirm([
+          'Polygon 원터치 · '+fmt(data.amount)+' USDC',
+          view.steps.map(k=>labels[k].replace('USDT','USDC')).join(' → '),
+          '예상 수령 '+fmt(view.expected.usdr)+' USDR + '+fmt(view.expected.gsAgr,9)+' gsAGR',
+          '수수료 $0.50 × '+view.steps.length+'건 = $'+(view.steps.length/2).toFixed(2)+' ('+ethers.formatEther(view.fees)+' POL)',
+          '네트워크 가스비는 별도입니다. 지갑에서 전체 거래와 비용을 확인하세요.'
         ].join('\n')));
-      check(s);s.view.amount=data.amount;showHash(hash);
-      status(label+' 거래의 확정과 수수료를 확인합니다. 다시 결제하지 마세요.');
+      check(s);showHash(hash);
+      status('일괄 결제의 확정과 지급 내역을 확인합니다. 다시 결제하지 마세요.');
+      action='review';
       continue;
     }
     const tx=orders(ethers,s.route).transaction({...s,order:data.order,amount:data.amount},data.step);
@@ -321,7 +342,7 @@ $('signup').onsubmit=async ev=>{
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
     if(state.joined){needsReferral=null;location.replace('/dashboard/#one-touch');return;}
-    if(id===677 && botPaused()){status('지갑 확인을 마쳤습니다. 현재 BOT 결제는 보류 중입니다.');return;}
+    if(id===677 && botPaused()){status('BOT 신규 납입은 중단되어 있습니다. 가입은 BOT 회원 가입하기에서 진행하세요.');return;}
     const confirmed=matchesWallet(needsReferral);
     needsReferral=state;
     if(!confirmed && !(receipt?.chainId===id && id===137 && !polygonRoute)){

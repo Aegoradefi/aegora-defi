@@ -13,7 +13,8 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(html,await file(lang+'/ilo/index.html'));
     assert.doesNotMatch(html,/<input[^>]*type="file"/i);
     assert.match(html,/<p id="bnb-note" hidden>[^<]+<\/p>/);
-    assert.match(html,/<p id="pol-preview" class="note">[^<]+<\/p>/);
+    assert.match(html,/<p id="pol-preview" class="note">[^<]*Polygon[^<]*<\/p>/);
+    assert.doesNotMatch(html,/id="source-(?:ilo|regular)-agr"/);
     assert.match(html,/<time id="ilo-start" datetime="2026-12-06T00:00:00Z">2026-12-06 00:00 UTC<\/time>/);
     assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
@@ -60,9 +61,9 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(unit.textContent,'USDC');assert.equal(element('stable-form').hidden,true);assert.equal(element('action').disabled,true);
     const sourceAmount=element('source-amount');
     sourceAmount.value='120';sourceAmount.input();
-    assert.equal(element('source-quote').textContent,'108');
-    assert.equal(element('source-ilo-agr').textContent,'20');
-    assert.equal(element('source-regular-agr').textContent,'10');
+    assert.equal(element('source-quote').textContent,'120');
+    assert.equal(nodes.has('source-ilo-agr'),false);
+    assert.equal(nodes.has('source-regular-agr'),false);
     element('bot-usdt').onclick();
     const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
     assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
@@ -80,7 +81,9 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('pol-asset-note').hidden,true);
     assert.equal(element('action').disabled,true);
     sourceAmount.value='120';sourceAmount.input();
-    assert.equal(element('source-quote').textContent,'108');assert.equal(element('source-ilo-agr').textContent,'20');
+    assert.equal(element('source-quote').textContent,'108');
+    assert.equal(nodes.has('source-ilo-agr'),false);
+    assert.equal(nodes.has('source-regular-agr'),false);
     assert.equal(element('stable-form').hidden,true);
     await element('action').onclick();
     element('bot-usdt').onclick();

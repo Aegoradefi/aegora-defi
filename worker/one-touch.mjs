@@ -5,7 +5,7 @@ import {registry as botRegistry,finalizedTx,transactionAtNonce} from '../contrac
 import {rpc,finalized} from './operating-settlement.mjs';
 import {polygonRPC,deployment} from './polygon-launch.mjs';
 import {rootReferrer,enrollmentInvite,referralsRoute,verifiedMember} from './referrals.mjs';
-import {collector,feeAbi,hashes,matchesRelease} from '../site/one-touch/preflight.mjs';
+import {collector,feeAbi,hashes,matchesRelease,stepsFor} from '../site/one-touch/preflight.mjs';
 import {gasRoute} from './membership-gas.mjs';
 import {polygon as polygonInfo,polygonRoute} from '../site/one-touch/polygon.mjs';
 import {orders,route as botRoute,outputs,readAmount} from '../site/one-touch/flow.mjs';
@@ -136,18 +136,30 @@ async function bundled(query,block,p,verify,proof){
   const {receipt}=await finalizedTx({send:query},137,hash);
   if(BigInt(receipt.blockNumber)<BigInt(first))return 'evidence';
   const code=await query('eth_getCode',[collector,receipt.blockNumber]);
-  if(ethers.keccak256(code)!==hashes.collector || !verify(p,step,receipt.logs))return 'evidence';
+  if(ethers.keccak256(code)!==hashes.collector)return 'evidence';
   const events=receipt.logs.filter(l=>!l.removed && l.address.toLowerCase()===collector.toLowerCase() &&
     l.topics[0]===topics[0] && l.topics[1]===topics[1]);
-  if(events.length!==1 || events[0].topics[2]!==topics[2])return 'evidence';
-  const event=payments.parseLog(events[0]).args;
-  // Only the pinned checkout can emit this event, after validating the round,
-  // exact fee, deadline, non-reuse and transfer to the revenue address.
-  if(event.principal!==0n || event.fee===0n || !event.round)return 'evidence';
+  const ids=charge.ids??[charge.id];
+  const steps=charge.steps??[step];
+  if(events.length!==ids.length)return 'evidence';
+  if(charge.steps){
+    // A transfer may emit another zero Approval. Match each action only
+    // within its own log range, ending at its corresponding charge.
+    let start=0;
+    for(const [i,event] of events.entries()){
+      const end=receipt.logs.indexOf(event,start);
+      if(end<start || !verify(p,steps[i],receipt.logs.slice(start,end)))return 'evidence';
+      start=end+1;
+    }
+  }else if(!verify(p,step,receipt.logs))return 'evidence';
+  // All per-action fees must be in this receipt at the same price.
+  const paid=events.map(log=>payments.parseLog(log).args);
+  if(paid.some((v,i)=>v.referenceId!==ids[i] || v.principal!==0n || !v.fee || !v.round ||
+      v.round!==paid[0].round || v.fee!==paid[0].fee))return 'evidence';
   return hash;
 }
 
-export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute){
+export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute,botDepositsPaused=true){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
   const raw=await req.text();
@@ -249,7 +261,7 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         // buyer correct the amount on the first unexecuted reservation.
         await save({...p,slot:null,amount:p.last?p.amount:undefined});
       }else if(result){
-        await save({...p,slot:null,joined:p.joined || step==='join',completed:step==='subscribe',last:result});
+        await save({...p,slot:null,joined:p.joined || step==='join',completed:!!p.slot.charge.steps || step==='subscribe',last:result});
         if(p.completed)return response({completed:true,hash:result,amount:p.amount,...outputs(BigInt(p.amount),route)});
       }
     }else if(p?.slot){
@@ -288,11 +300,13 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         (p && p.signature!==signature) || !(await call(registry,'validInvite',ref,signature))[0])return fail('invite');
       p??={owner,ref,signature,version:priorVersion,kind:issued?'issued':'default',sale:route.sale,order:'0',joined:false};
     }
+    // Keep registration and verification of already submitted transactions intact.
+    if(!isPol && botDepositsPaused && p?.joined)return fail('paused');
     const view=await inspect(query,block,p,route,orderId);
     if(!view)return fail('closed');
     const pending=await query('eth_getTransactionCount',[owner,'pending']);
     if(p.slot && !p.slot.charge && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
-    if(!amount)return response({...view,amount:p.joined?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
+    if(!amount)return response({...view,amount:(p.joined || p.slot?.charge?.steps)?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
     if(p.joined && p.amount!=null && p.amount!==String(amount))return fail('changed');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
     const allowed=BigInt(view.allowance);
@@ -309,12 +323,18 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
       const {gas,gasPrice,balance}=await result.json();
       if(BigInt(balance)<BigInt(gas)*BigInt(gasPrice))return fail('gas');
     }
-    // The signup call carries no amount. A user can correct the amount
-    // before signing it, never once registration is finalized.
+    // A combined reservation binds the amount until expiry or settlement.
     if(combined){
       if(p.slot && p.amount!==String(amount))return fail('changed');
+      const steps=stepsFor(amount,allowed,p.joined);
+      if(p.slot && (Boolean(p.slot.charge?.steps)!==(input.atomic===true) ||
+         (input.atomic && p.slot.charge.steps.join()!==steps.join())))return fail('changed');
       if(!p.slot){
         const charge={collector,id:ethers.hexlify(ethers.randomBytes(32)),deadline:String(BigInt(block.timestamp)+900n)};
+        if(input.atomic===true){
+          charge.steps=steps;
+          charge.ids=steps.map((_,i)=>i?ethers.hexlify(ethers.randomBytes(32)):charge.id);
+        }
         await save({...p,amount:String(amount),slot:{nonce:pending,step,first:block.number,
           until:Date.now()+120000,expires:charge.deadline,charge}});
       }
