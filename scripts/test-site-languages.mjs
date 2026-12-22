@@ -137,6 +137,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const openTokenPocket='TokenPocket에서 열기';
   const appOpenAddress='· 앱에서 열 주소';
   const preparingWalletConnection='지갑 연결을 준비하고 있습니다.';
+  const operatorAccessTitles=['Aegora · 운영 지갑 인증','운영 지갑 인증'];
   const operatorAccessCopy=[
     '운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.',
     '운영 네트워크','운영 네트워크 선택','BOT 운영','POL 운영',
@@ -209,6 +210,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'ウォレット接続を準備しています。',
     fr:'Préparation de la connexion au portefeuille.',
     ru:'Подготовка подключения кошелька.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessTitles.map(label=>messages[label])])),{
+    en:['Aegora · Operator wallet authentication','Operator wallet authentication'],
+    zh:['Aegora · 运营钱包认证','运营钱包认证'],
+    ja:['Aegora・運営ウォレット認証','運営ウォレット認証'],
+    fr:['Aegora · Authentification du portefeuille opérateur','Authentification du portefeuille opérateur'],
+    ru:['Aegora · Аутентификация кошелька оператора','Аутентификация кошелька оператора'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessCopy.map(label=>messages[label])])),{
     en:['Manage BOT and Polygon contracts from the operator-only dashboard.','Operator network','Select operator network','BOT operations','POL operations','In TokenPocket, select BOT mainnet (677), then sign with the designated operator wallet.','In TokenPocket, select Polygon PoS (137), then sign with the designated operator wallet.','Authentication is valid for 30 minutes. The login signature does not incur a gas fee.'],
