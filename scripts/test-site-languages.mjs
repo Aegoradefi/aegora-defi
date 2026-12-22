@@ -137,6 +137,13 @@ test('translated prices and deployment checks preserve their operational meaning
   const openTokenPocket='TokenPocket에서 열기';
   const appOpenAddress='· 앱에서 열 주소';
   const preparingWalletConnection='지갑 연결을 준비하고 있습니다.';
+  const operatorAccessCopy=[
+    '운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.',
+    '운영 네트워크','운영 네트워크 선택','BOT 운영','POL 운영',
+    'TokenPocket에서 BOT 메인넷(677)을 선택하고 지정된 운영 지갑으로 서명하세요.',
+    'TokenPocket에서 Polygon PoS(137)을 선택하고 지정된 운영 지갑으로 서명하세요.',
+    '인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.',
+  ];
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -202,6 +209,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'ウォレット接続を準備しています。',
     fr:'Préparation de la connexion au portefeuille.',
     ru:'Подготовка подключения кошелька.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessCopy.map(label=>messages[label])])),{
+    en:['Manage BOT and Polygon contracts from the operator-only dashboard.','Operator network','Select operator network','BOT operations','POL operations','In TokenPocket, select BOT mainnet (677), then sign with the designated operator wallet.','In TokenPocket, select Polygon PoS (137), then sign with the designated operator wallet.','Authentication is valid for 30 minutes. The login signature does not incur a gas fee.'],
+    zh:['在运营专用控制面板中管理 BOT 和 Polygon 合约。','运营网络','选择运营网络','BOT 运营','POL 运营','在 TokenPocket 中选择 BOT 主网（677），然后使用指定的运营钱包签名。','在 TokenPocket 中选择 Polygon PoS（137），然后使用指定的运营钱包签名。','身份验证有效期为 30 分钟。登录签名无需支付 Gas 费。'],
+    ja:['運営者専用ダッシュボードでBOTとPolygonのコントラクトを管理します。','運営ネットワーク','運営ネットワークを選択','BOT 運営','POL 運営','TokenPocketでBOTメインネット（677）を選択し、指定された運営ウォレットで署名してください。','TokenPocketでPolygon PoS（137）を選択し、指定された運営ウォレットで署名してください。','認証は30分間有効です。ログイン署名にガス代はかかりません。'],
+    fr:['Gérez les contrats BOT et Polygon depuis le tableau de bord réservé aux opérateurs.','Réseau opérateur','Sélectionner le réseau opérateur','Opérations BOT','Opérations POL','Dans TokenPocket, sélectionnez le réseau principal BOT (677), puis signez avec le portefeuille opérateur désigné.','Dans TokenPocket, sélectionnez Polygon PoS (137), puis signez avec le portefeuille opérateur désigné.','L’authentification est valable pendant 30 minutes. La signature de connexion n’entraîne pas de frais de gas.'],
+    ru:['Управляйте контрактами BOT и Polygon в панели оператора.','Сеть оператора','Выбрать сеть оператора','Управление BOT','Управление POL','В TokenPocket выберите основную сеть BOT (677), затем подпишите запрос указанным кошельком оператора.','В TokenPocket выберите Polygon PoS (137), затем подпишите запрос указанным кошельком оператора.','Авторизация действует 30 минут. За подпись для входа комиссия за gas не взимается.'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
