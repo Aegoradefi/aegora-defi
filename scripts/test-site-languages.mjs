@@ -58,6 +58,7 @@ test('built signup quotes and principal labels preserve reviewed meanings',async
 test('translated prices and deployment checks preserve their operational meaning',async()=>{
   const dict=async page=>JSON.parse((await get(page+'/index.html')).match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1]);
   const dashboard=await dict('dashboard');
+  const access=await dict('ilo-access');
   const launch=await dict('ilo-launch');
   const mismatch='배포한 계약의 운용금 또는 출금준비금 수령 주소가 확정된 주소와 다릅니다.';
   const staleRecord='다른 창에서 배포 기록이 변경되었습니다. 다시 연결해 주세요.';
@@ -125,6 +126,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const tokenPocketOperatorInstruction='TokenPocket에서 BOT 메인넷을 선택한 뒤 운영 계정 연결을 눌러 주세요.';
   const botUsdtLookup='BOT 메인넷 USDT 조회';
   const checkingBotUsdt='BOT 메인넷의 USDT 계약을 확인하는 중입니다.';
+  const openTokenPocket='TokenPocket에서 열기';
   const linkOffering='모집 계약 연결';
   const deploymentCreationPlan=[
     'Aegora · BOT ILO 계약 배포',
@@ -166,6 +168,15 @@ test('translated prices and deployment checks preserve their operational meaning
     fr:['Consultation de l’USDT sur le réseau principal BOT','Vérification du contrat USDT sur le réseau principal BOT.'],
     ru:['Проверка USDT в основной сети BOT','Проверка контракта USDT в основной сети BOT.'],
   });
+  const openTokenPocketLabels={
+    en:'Open in TokenPocket',
+    zh:'在 TokenPocket 中打开',
+    ja:'TokenPocketで開く',
+    fr:'Ouvrir dans TokenPocket',
+    ru:'Открыть в TokenPocket',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[openTokenPocket]])),openTokenPocketLabels);
   assert.deepEqual(Object.fromEntries(Object.entries(launch).map(([lang,messages])=>[lang,messages[linkOffering]])),{
     en:'Link offering contract',
     zh:'连接募集合同',
