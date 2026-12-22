@@ -5,6 +5,13 @@ import assert from 'node:assert/strict';
 import worker from '../worker/access.mjs';
 const get=path=>readFile(new URL('../dist/'+path, import.meta.url),'utf8');
 const pages=['membership/index.html','dashboard/index.html','whitepapers/terms/index.html','settlement/index.html','rwa-launch/index.html','ilo-access/index.html','ilo-launch/index.html'];
+const mainNavigationLabels={
+  en:'Main navigation',
+  zh:'主导航',
+  ja:'メインナビゲーション',
+  fr:'Navigation principale',
+  ru:'Основная навигация',
+};
 test('every service page includes six-language support without new access routes',async()=>{
   for(const name of pages){
     const text=await get(name);
@@ -13,6 +20,7 @@ test('every service page includes six-language support without new access routes
     const d=JSON.parse(m[1]);
     assert.deepEqual(Object.keys(d),['en','zh','ja','fr','ru']);
     assert.ok(Object.values(d).every(messages=>Object.keys(messages).length>0));
+    assert.deepEqual(Object.fromEntries(Object.entries(d).map(([lang,messages])=>[lang,messages['주요 메뉴']])),mainNavigationLabels,name);
     assert.match(text,/src="\/site-language\.js\?v=1"/);
   }
 });
