@@ -217,6 +217,17 @@ test('a malformed BOT lookup response uses translated stop guidance and never ve
   assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 
+test('a BOT lookup response without a result uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned no result. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:1},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 test('wallet identity, signatures and broadcasts are never retried on the public RPC',async()=>{
   const methods=['eth_accounts','eth_chainId','eth_requestAccounts','personal_sign','eth_sendTransaction'];
   const f=fixture({failWallet:methods});
