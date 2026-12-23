@@ -54,7 +54,7 @@ export function bindPlan(box){
     get('results').hidden=true;get('income-error').hidden=false;
     const raw=get('income').value.trim();
     let available;
-    try{available=raw==='0'?0n:readAmount(raw);}catch{return;}
+    try{available=/^0(?:\.0{1,6})?$/.test(raw)?0n:readAmount(raw);}catch{return;}
     const {fixed,variable,balance}=earnings(p,BigInt(get('epochs').value),BigInt(get('match').value),available);
     get('income-error').hidden=true;get('results').hidden=false;
     show('fixed',fixed,'USDR');show('variable',variable,'USDR');

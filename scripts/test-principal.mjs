@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {principal,proportionalBurn,earnings} from '../site/one-touch/principal.mjs';
+import {bindPlan,principal,proportionalBurn,earnings} from '../site/one-touch/principal.mjs';
 import {polygonRoute} from '../site/one-touch/polygon.mjs';
 test('Polygon principal is recorded separately from AGR and legacy payment release',()=>{
   assert.equal(polygonRoute,null);
@@ -25,6 +25,40 @@ test('first month, full month, maximum matching and shortfalls stay separate',()
   assert.deepEqual(earnings(p,90n,100n,63000000n),{fixed:18900000n,variable:18900000n,balance:25200000n});
   assert.equal(earnings(p,90n,100n,0n).balance,-37800000n);
   assert.throws(()=>earnings(p,90n,101n,0n));
+});
+
+test('the Polygon preview accepts decimal zero as zero available income',()=>{
+  const values={paid:'120',share:'1',income:'0',epochs:'27',match:'0','reinvest-rate':'0'};
+  const fields=new Map();
+  const get=key=>{
+    if(!fields.has(key))fields.set(key,{value:values[key],classList:{toggle(){}}});
+    return fields.get(key);
+  };
+  const events=new Map();
+  const box={
+    querySelector:selector=>get(selector.match(/"([^"]+)"/)[1]),
+    addEventListener:(name,listener)=>events.set(name,listener)
+  };
+  const previousWindow=globalThis.window;
+  globalThis.window=new EventTarget();
+  try{
+    bindPlan(box);
+    assert.equal(get('results').hidden,false);
+    assert.equal(get('coverage').textContent,'부족액');
+    const shortage=get('balance').textContent;
+    for(const value of ['0.0','0.00','0.000000','0.000001','0.0000000','-1','']){
+      const income=get('income');
+      income.value=value;
+      events.get('input')({target:income});
+      const invalid=['0.0000000','-1',''].includes(value);
+      assert.equal(get('income-error').hidden,!invalid,value);
+      assert.equal(get('results').hidden,invalid,value);
+      if(!invalid)assert.equal(get('balance').textContent,value==='0.000001'?'0.680399 USDC':shortage,value);
+    }
+  }finally{
+    if(previousWindow===undefined)delete globalThis.window;
+    else globalThis.window=previousWindow;
+  }
 });
 
 import ethers from '../public/evm/ethers.umd.min.js';
