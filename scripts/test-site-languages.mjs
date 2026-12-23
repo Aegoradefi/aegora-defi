@@ -145,6 +145,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const operatorSessionStorage='이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.';
   const wrongOperatorWallet='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+  const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
     'POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.',
     '현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.',
@@ -281,6 +282,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[operatorNetworkFailure]])),operatorNetworkFailureTranslations);
+  const operatorAuthenticationRefusalTranslations={
+    en:'The Aegora authentication server did not approve the request. Reconnect the operator account.',
+    zh:'Aegora 认证服务器未批准该请求。请重新连接运营账户。',
+    ja:'Aegora認証サーバーがリクエストを承認しませんでした。運営アカウントを再接続してください。',
+    fr:'Le serveur d’authentification Aegora n’a pas approuvé la demande. Reconnectez le compte opérateur.',
+    ru:'Сервер аутентификации Aegora не одобрил запрос. Повторно подключите аккаунт оператора.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[operatorAuthenticationRefusal]])),operatorAuthenticationRefusalTranslations);
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorNetworkMismatch.map(message=>messages[message])])),{
     en:['POL operations require Polygon PoS (137). Switch networks in TokenPocket, then reconnect.','The wallet is connected to Polygon PoS (137). Select POL operations, then reconnect.','The wallet is not connected to BOT mainnet (677). Select BOT mainnet (677) in TokenPocket, then reconnect.'],
     zh:['POL 运营需要 Polygon PoS（137）。请在 TokenPocket 中切换网络，然后重新连接。','钱包当前连接到 Polygon PoS（137）。请选择“POL 运营”，然后重新连接。','钱包未连接到 BOT 主网（677）。请在 TokenPocket 中选择 BOT 主网（677），然后重新连接。'],

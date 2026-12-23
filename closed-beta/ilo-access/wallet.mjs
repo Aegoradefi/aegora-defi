@@ -68,8 +68,10 @@ export function connectionError(error){
     const message=translated('{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
     connection(message.replace('{stage}',connectionStage));
   }
-  else if(error.message==='Authentication unavailable')
-    connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
+  else if(error.message==='Authentication unavailable'){
+    const message=translated('{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
+    connection(message.replace('{stage}',connectionStage));
+  }
   else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
 }
 // POL administration accepts only the designated owner's message signature, as

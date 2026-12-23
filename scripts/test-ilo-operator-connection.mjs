@@ -58,8 +58,8 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
     sessionStorage:{getItem:k=>storage.get(k),setItem(k,v){if(failSessionStorage)throw Error('storage denied');storage.set(k,v);},removeItem:k=>storage.delete(k)},
     AegoraAccess:{
       async logout(){calls.push('logout');},async status(){return {address,chainId:String(BigInt(chain))};},
-      async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
-      async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');}
+      async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');if(failAuth==='challenge-unavailable')throw Error('Authentication unavailable');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
+      async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');if(failAuth==='verify-unavailable')throw Error('Authentication unavailable');}
     },
     async network(provider){
       assert.equal((await provider.getNetwork()).chainId,677n);
@@ -208,6 +208,16 @@ test('translated network recovery omits the untranslated dynamic stage and never
   const source='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const english='The network did not respond. Check your connection and try again.';
   const f=fixture({failAuth:'challenge',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('translated authentication refusal omits the untranslated dynamic stage and does not start signing',async()=>{
+  const source='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
+  const english='The Aegora authentication server did not approve the request. Reconnect the operator account.';
+  const f=fixture({failAuth:'challenge-unavailable',siteTranslate:text=>text===source?english:text});
   await f.connect();
   assert.equal(f.node('connection-status').textContent,english);
   assert.ok(!f.calls.includes('personal_sign'));
