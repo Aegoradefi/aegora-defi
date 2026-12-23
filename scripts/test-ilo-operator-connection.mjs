@@ -240,6 +240,18 @@ test('an invalid BOT lookup JSON response uses translated stop guidance and neve
   assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 
+test('a BOT lookup JSON-RPC error uses translated stop guidance and hides provider details',async()=>{
+  const source='BOT 조회 서버가 JSON-RPC 오류를 반환했습니다 (코드 {code}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned a JSON-RPC error (code {code}). The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:1,error:{code:-32000,message:'private provider details'}},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{code}','-32000'));
+  assert.doesNotMatch(f.node('connection-status').textContent,/private provider details/);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 test('wallet identity, signatures and broadcasts are never retried on the public RPC',async()=>{
   const methods=['eth_accounts','eth_chainId','eth_requestAccounts','personal_sign','eth_sendTransaction'];
   const f=fixture({failWallet:methods});

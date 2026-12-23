@@ -151,6 +151,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const invalidBotLookupResponse='BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const missingBotLookupResult='BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const invalidBotLookupJson='BOT 조회 서버가 올바른 JSON 응답을 반환하지 않았습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const botLookupJsonRpcError='BOT 조회 서버가 JSON-RPC 오류를 반환했습니다 (코드 {code}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
@@ -343,6 +344,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[invalidBotLookupJson]])),invalidBotLookupJsonTranslations);
+  const botLookupJsonRpcErrorTranslations={
+    en:'The BOT lookup server returned a JSON-RPC error (code {code}). The connection was stopped. Try again later.',
+    zh:'BOT 查询服务器返回 JSON-RPC 错误（代码 {code}）。连接已停止，请稍后重试。',
+    ja:'BOT照会サーバーがJSON-RPCエラー（コード {code}）を返しました。接続を中止しました。しばらくしてからもう一度お試しください。',
+    fr:'Le serveur de consultation BOT a renvoyé une erreur JSON-RPC (code {code}). La connexion a été interrompue. Réessayez plus tard.',
+    ru:'Сервер BOT вернул ошибку JSON-RPC (код {code}). Подключение остановлено. Повторите попытку позже.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[botLookupJsonRpcError]])),botLookupJsonRpcErrorTranslations);
   const operatorNetworkFailureTranslations={
     en:'The network did not respond. Check your connection and try again.',
     zh:'网络未响应。请检查连接后重试。',
