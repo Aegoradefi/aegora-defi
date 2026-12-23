@@ -714,6 +714,33 @@ test('dashboard runtime applies English wallet copy when the dialog is added',as
   assert.equal(address.nodeValue,'0x'+'a'.repeat(40));
   assert.equal(network.nodeValue,'Polygon PoS');
 });
+test('membership runtime translates the Polygon existing-member access status',async()=>{
+  const html=await get('membership/index.html');
+  const dictionary=html.match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1];
+  const expected={
+    en:'The Polygon signup contract is being connected. Existing members can still access the service using the address they registered with.',
+    zh:'Polygon 注册合约正在连接中。现有会员仍可使用注册时的地址访问服务。',
+    ja:'Polygonの登録コントラクトを接続準備中です。既存会員は登録時のアドレスで引き続きサービスにアクセスできます。',
+    fr:'La connexion du contrat d’inscription Polygon est en cours. Les membres existants peuvent toujours accéder au service avec l’adresse utilisée lors de leur inscription.',
+    ru:'Подключение контракта регистрации Polygon ещё готовится. Существующие участники могут продолжать пользоваться сервисом с адреса, использованного при регистрации.',
+  };
+  for(const [lang,translation] of Object.entries(expected)){
+    const nodes=[],window={};
+    let change;
+    const document={
+      title:'Membership',documentElement:{},body:{querySelectorAll:()=>[]},
+      querySelector(sel){return sel==='[data-site-language-messages]'?{textContent:dictionary}:null;},
+      createElement(){return {dataset:{},setAttribute(){},append(){},addEventListener(){}};},
+      createTreeWalker(){let i=0;return {nextNode:()=>nodes[i++]};},
+    };
+    vm.runInNewContext(await get('site-language.js'),{URL,location:{href:`https://example.com/membership/?lang=${lang}`},document,window,NodeFilter:{SHOW_TEXT:4},queueMicrotask,MutationObserver:class{constructor(cb){change=cb;}observe(){}}});
+    const status={nodeValue:'Polygon 가입 계약 연결을 준비하고 있습니다. 기존 회원은 가입한 주소로 접속할 수 있습니다.'};
+    nodes.push(status);
+    change();
+    await new Promise(resolve=>queueMicrotask(resolve));
+    assert.equal(status.nodeValue,translation,lang);
+  }
+});
 test('all five signup translations retain both reasons a BOT quote cannot be used',async()=>{
   const html=await get('membership/index.html');
   const d=JSON.parse(html.match(/<script type="application\/json" data-site-language-messages>([\s\S]+?)<\/script>/)[1]);
