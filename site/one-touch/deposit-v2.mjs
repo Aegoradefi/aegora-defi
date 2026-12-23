@@ -11,6 +11,7 @@ const errors={
   pending:'처리 중인 거래가 있습니다. 새로 보내지 말고 기존 거래를 조회하세요.',
   mismatch:'주문과 일치하는 거래를 확인하지 못했습니다. 지갑의 거래 내역을 확인하세요.',
   stale:'거래 조건이 변경되었습니다. 새로고침 후 다시 확인하세요.',
+  fee_review:'수수료 확인이 완료되지 않아 지갑에 요청하지 않았습니다. 수수료 안내를 확인한 뒤 거래를 다시 검토해 주세요.',
   cancel:'지갑에서 요청을 거절했습니다. 이전에 확정된 거래는 유지됩니다.',
   reverted:'거래 실패가 확인됐습니다. 잔액과 한도를 다시 확인하세요.',
   wallet:'연결한 지갑과 Polygon 네트워크를 다시 확인하세요.'
@@ -73,7 +74,7 @@ export function v2Journal({owner,sale,store,locks,provider,chain,fees}){
     return locked(async r=>{
       if(r.pending)throw Error('pending');
       if(rev!==r.rev || !current())throw Error('stale');
-      if(fees && !fees.consent())throw Error('cancel');
+      if(fees && !fees.consent())throw Error('fee_review');
       const plan=await chain.prepare(q);
       if(q.step==='withdraw' && (plan.gross!==q.amount || plan.net!==q.net ||
         plan.fee!==q.fee || plan.burn!==q.burn))throw Error('stale');
