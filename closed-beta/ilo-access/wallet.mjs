@@ -35,7 +35,8 @@ async function readBot(method,params=[]){
     throw Error(message.replace('{status}',response.status));
   }
   const reply=await response.json();
-  if(reply.jsonrpc!=='2.0' || reply.id!==1)throw Error('BOT 조회 응답을 확인할 수 없습니다.');
+  if(reply.jsonrpc!=='2.0' || reply.id!==1)
+    throw Error(translated('BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
   if(reply.error)throw Object.assign(Error(reply.error.message || 'BOT 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
   if(!Object.hasOwn(reply,'result'))throw Error('BOT 조회 결과를 확인할 수 없습니다.');
   return reply.result;

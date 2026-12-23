@@ -16,7 +16,7 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
   failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
-  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus}={}) {
+  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus,botReply}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -74,6 +74,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
       assert.equal(options.redirect,'error');
       const {method,id}=JSON.parse(options.body);
       calls.push('rpc:'+method);
+      if(botReply)return Response.json(botReply);
       const results={eth_chainId:upstreamChain,eth_getCode:'0x',eth_call:ethers.toBeHex(6,32)};
       assert.ok(Object.hasOwn(results,method),'only the expected reads should reach the public RPC');
       if(method===failAfterRead)handlers.get('chainChanged')('0x38');
@@ -200,6 +201,17 @@ test('a BOT lookup HTTP error keeps the status in translated stop guidance',asyn
   const f=fixture({failWallet:['eth_getCode'],botStatus:503,siteTranslate:text=>text===source?english:text});
   await f.connect();
   assert.equal(f.node('connection-status').textContent,english.replace('{status}','503'));
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a malformed BOT lookup response uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server response format could not be verified. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:2,result:'0x2a5'},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
   assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
   assert.ok(!f.calls.includes('verify'));
   assert.ok(!f.calls.includes('eth_sendTransaction'));
