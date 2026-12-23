@@ -147,6 +147,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const invalidOperatorProof='서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.';
   const wrongPolOperatorSignature='지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.';
   const wrongBotLookupChain='BOT 조회 서버의 체인 ID가 677과 다릅니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const botLookupHttpError='BOT 조회 서버가 오류를 반환했습니다 (HTTP {status}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
@@ -303,6 +304,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[wrongBotLookupChain]])),wrongBotLookupChainTranslations);
+  const botLookupHttpErrorTranslations={
+    en:'The BOT lookup server returned an error (HTTP {status}). The connection was stopped. Try again later.',
+    zh:'BOT 查询服务器返回错误（HTTP {status}）。连接已停止，请稍后重试。',
+    ja:'BOT照会サーバーがエラーを返しました（HTTP {status}）。接続を中止しました。しばらくしてからもう一度お試しください。',
+    fr:'Le serveur de consultation BOT a renvoyé une erreur (HTTP {status}). La connexion a été interrompue. Réessayez plus tard.',
+    ru:'Сервер проверки BOT вернул ошибку (HTTP {status}). Подключение остановлено. Повторите попытку позже.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[botLookupHttpError]])),botLookupHttpErrorTranslations);
   const operatorNetworkFailureTranslations={
     en:'The network did not respond. Check your connection and try again.',
     zh:'网络未响应。请检查连接后重试。',

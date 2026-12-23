@@ -16,7 +16,7 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
   failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
-  failSessionStorage=false,siteTranslate,storage=new Map()}={}) {
+  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -69,6 +69,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
       if(failFetch===url)throw TypeError('Failed to fetch');
       if(url==='/ilo-launch/artifacts.json')return new Response(damaged?'{}':artifact);
       assert.equal(url,botRpc);
+      if(botStatus)return new Response('',{status:botStatus});
       assert.equal(options.credentials,'omit');
       assert.equal(options.redirect,'error');
       const {method,id}=JSON.parse(options.body);
@@ -188,6 +189,17 @@ test('an unexpected BOT lookup chain uses translated stop guidance and never ver
   const f=fixture({failWallet:['eth_getCode'],upstreamChain:'0x38',siteTranslate:text=>text===source?english:text});
   await f.connect();
   assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a BOT lookup HTTP error keeps the status in translated stop guidance',async()=>{
+  const source='BOT 조회 서버가 오류를 반환했습니다 (HTTP {status}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned an error (HTTP {status}). The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botStatus:503,siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{status}','503'));
   assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
   assert.ok(!f.calls.includes('verify'));
   assert.ok(!f.calls.includes('eth_sendTransaction'));
