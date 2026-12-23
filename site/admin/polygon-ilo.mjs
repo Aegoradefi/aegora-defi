@@ -25,13 +25,15 @@ const issues={
   invalid_deployment:'체인, 운영 지갑 또는 배포 코드가 일치하지 않습니다.',
   already_registered:'이미 연결된 배포가 있습니다. 화면을 다시 열어 주세요.'
 };
-let draft=null,busy=false,registered=false;
+let draft=null,busy=false,registered=false,candidate='',statusKnown=false;
 function controls(){
   const hash=receipt();
   id('tx').hidden=!valid(hash);
   if(valid(hash))id('tx').href='https://polygonscan.com/tx/'+hash;
   id('actions').hidden=registered;
-  id('prepare').disabled=busy || registered || !!hash || !!read();
+  const verifying=!!candidate || !!hash || !!read();
+  id('prepare').hidden=id('send').hidden=verifying;
+  id('prepare').disabled=busy || !statusKnown || registered || verifying;
   id('send').disabled=id('prepare').disabled || !draft || !id('consent').checked;
   id('receipt').disabled=busy;
   id('confirm').disabled=busy || registered || !valid(hash);
@@ -52,15 +54,16 @@ async function api(action,txHash,retryPlan=false){
       headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,txHash}),signal:AbortSignal.timeout(40000)});
   }catch{ /* Network errors and timeouts have no response. */ }
   if(r?.status===403 || r?.status===401)throw Error('POL 운영 인증을 확인할 수 없습니다. 운영 지갑으로 다시 로그인하세요.');
-  if(!r || [429,502,503,504].includes(r.status)){
+  if(!r || [408,429,500,502,503,504].includes(r.status)){
     if(action==='plan' && retryPlan){
       say('Polygon 응답이 지연되어 배포 조건을 한 번 더 확인하고 있습니다.');
       await new Promise(resolve=>setTimeout(resolve,600));
       return api('plan');
     }
-    throw Error(unavailable[action]);
+    throw Object.assign(Error(unavailable[action]),{uncertain:action==='register'});
   }
   const data=await r.json().catch(()=>null);
+  if(action==='register' && !data)throw Object.assign(Error(unavailable.register),{uncertain:true});
   if(!r.ok || !data)throw Error(issues[data?.error] || unavailable[action]);
   return data;
 }
@@ -72,9 +75,10 @@ function show(record){
     id('checkout').href='https://polygonscan.com/address/'+record.address;
     id('checkout').hidden=false;
     try{localStorage.removeItem(key());}catch{}
-    kind='receipts';reset();display();
+    candidate='';statusKnown=false;kind='receipts';reset();display();
     return;
   }
+  if(record.codeHash!=='0x616ff815d90eceb359149d8a4f4e140c74e9d5d663508b1401579e8a9885473b')throw Error(issues.invalid_deployment);
   const list=id('assets');
   list.replaceChildren();
   for(const [index,[name,address]] of [['ILO',record.address],['USDR',record.usdrToken],
@@ -86,7 +90,9 @@ function show(record){
   }
   registered=true;reset();list.hidden=false;id('receipt').value=record.txHash;
   try{localStorage.removeItem(key());}catch{}
-  say('배포 거래와 토큰 계약을 검증했습니다. 판매 개시는 별도로 확인하세요.');
+  id('stage').textContent='2단계 완료 · ILO와 USDR · AGR · gsAGR 검증 완료';
+  id('notice').textContent='계약 주소로 직접 송금하지 마세요.';
+  say('기존 배포 거래와 토큰 계약을 확인했습니다. 판매 개시 여부는 별도로 확인하세요.');
 }
 async function run(fn){
   if(busy || registered || !active())return;
@@ -99,8 +105,26 @@ async function run(fn){
 }
 async function restore(current){
   if(!current)return;
+  const pending=receipt() || read();
+  if(pending && pending.toLowerCase()!==current.txHash)throw Error('저장된 거래와 등록된 해시가 다릅니다. 다시 배포하지 말고 거래 내역을 확인하세요.');
   show(current);
-  if(!registered && !receipt())await restore((await api('status')).current);
+  if(!registered)await refreshStatus();
+}
+async function refreshStatus(){
+  const state=await api('status');
+  if(!active())throw Error('Polygon 운영 계정으로 다시 연결하세요.');
+  if(state.current)return restore(state.current);
+  if(state.candidate!=null){
+    if(!valid(state.candidate))throw Error(issues.invalid_deployment);
+    candidate=state.candidate;
+    const name=label()+' 계약';
+    id('terms').hidden=true;
+    id('notice').textContent='기존 '+name+'을 확인합니다. 해시 검증에는 서명이나 추가 가스비가 필요하지 않습니다.';
+    if(!receipt())id('receipt').value=candidate;
+    if(receipt().toLowerCase()!==candidate)return say('저장된 해시와 '+name+'의 배포 해시가 다릅니다. PolygonScan에서 확인하세요.');
+    say('기존 '+name+'의 거래 해시를 불러왔습니다. 아래에서 확정된 배포 거래를 검증하세요.');
+  }
+  statusKnown=true;
 }
 async function plan(retry=false){
   const p=await api('plan',undefined,retry);
@@ -148,6 +172,7 @@ async function quote({from,data,value}){
   return {operator,chainId:137,kind,hash:pin(),gas,price,balance};
 }
 id('prepare').onclick=()=>run(async()=>{
+  if(!statusKnown || candidate || receipt() || read())return;
   reset();say('계약과 예상 가스비를 확인하고 있습니다.');
   const tx=await plan(true);
   if(!tx)return;
@@ -171,7 +196,7 @@ id('prepare').onclick=()=>run(async()=>{
 id('consent').onchange=controls;
 id('receipt').oninput=()=>{reset();controls();};
 id('send').onclick=()=>run(async()=>{
-  if(!draft || !id('consent').checked || receipt() || read())return;
+  if(!statusKnown || candidate || !draft || !id('consent').checked || receipt() || read())return;
   const {expires}=draft;reset();
   const tx=await plan();
   if(!tx)return;
@@ -190,9 +215,17 @@ id('confirm').onclick=()=>run(async()=>{
   const hash=receipt();
   if(!valid(hash))return;
   say('확정 블록에서 배포 코드와 토큰, 금고 주소를 대조하고 있습니다.');
-  const result=await api('register',hash);
-  if(result.txHash!==hash.toLowerCase())throw Error(issues.invalid_deployment);
-  show(result);
+  let result;
+  try{result=await api('register',hash);}
+  catch(error){
+    if(!error.uncertain)throw error;
+    // The write may have completed. Recover by reading only, never replay registration.
+    say('등록 응답이 지연되어 같은 거래의 저장 여부를 확인하고 있습니다.');
+    result=(await api('status')).current;
+    if(!result)throw error;
+  }
+  if(!active() || result.txHash!==hash.toLowerCase())throw Error(issues.invalid_deployment);
+  await restore(result);
 });
 function display(){
   const first=kind==='checkout';
@@ -208,8 +241,5 @@ function display(){
 }
 if(active()){
   id('').hidden=false;display();
-  void run(async()=>{
-    if(receipt())return say('기존 거래 해시를 검증하세요. 다시 배포할 필요가 없습니다.');
-    await restore((await api('status')).current);
-  });
+  void run(refreshStatus);
 }
