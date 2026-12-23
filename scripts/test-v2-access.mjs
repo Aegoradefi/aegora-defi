@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ethers from '../public/evm/ethers.umd.min.js';
+import {isV2View,connectV2} from '../site/one-touch/connect-v2.mjs';
+import {polygon} from '../site/one-touch/polygon.mjs';
+import {reviewV2,operator} from '../site/admin/polygon-v2-review.mjs';
+
+const url=s=>new URL('https://example.test/one-touch/?'+s);
+const member='mode=member&chain=137';
+const release={chainId:137,sale:'verified-sale'};
+test('V2 needs an explicit release and a single POL member entry, and never overlaps V1',()=>{
+  assert.ok(isV2View(url(member),release,null));
+  for(const query of ['chain=137',member+'&chain=137',member+'&sig=',member+'&ref=123','mode=member&chain=677',member+'&mode=member'])
+    assert.equal(isV2View(url(query),release,null),false);
+  for(const [record,legacy] of [[null,null],[{chainId:137},null],[release,{}]])
+    assert.equal(isV2View(url(member+'&sale=anything'),record,legacy),false);
+});
+test('V2 rebinds the member and clears stale order details on a chain switch or page exit',()=>{
+  const nodes={},handlers={},mounted=[],cleared=[];
+  const doc={getElementById:k=>nodes[k]??={replaceChildren(){}}};
+  const a={chainId:137n,address:'Alice',provider:{request(){throw Error('no wallet prompts');}}};
+  const win={location:url(member+'&sale=anything'),AegoraAccount:a,addEventListener:(k,fn)=>handlers[k]=fn};
+  connectV2(win,doc,release,({owner,release,box})=>{
+    box.hidden=false;mounted.push([owner,release.sale]);return ()=>cleared.push(owner);
+  });
+  a.address='Bob';handlers['aegora:account']();a.chainId=677n;handlers['aegora:account']();
+  assert.equal(nodes['v2-deposit'].hidden,true);
+  assert.equal(nodes['v2-connect'].hidden,false);
+  a.chainId=137n;handlers.pageshow({persisted:true});handlers.pagehide();
+  assert.deepEqual(mounted,[['Alice',release.sale],['Bob',release.sale],['Bob',release.sale]]);
+  assert.deepEqual(cleared,['Alice','Bob','Bob']);
+});
+
+const e={...ethers,keccak256:c=>c==='0x11'?'0x7dbf0ee7d6d69b563891ceb7056cf0ff0fa09d21a48e5f812d89981c2ef95944':
+  c==='0x22'?'0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7':ethers.keccak256(c)};
+const nonce='0x3',now=1798200000n;
+const sale=e.getCreateAddress({from:operator,nonce}),token=n=>e.getCreateAddress({from:sale,nonce:n});
+const addr=n=>e.getAddress(e.dataSlice(e.id(n),12));
+const dao=addr('dao'),governor=addr('governor'),cap='200000000000';
+const abi=e.AbiCoder.defaultAbiCoder();
+const init=e.concat(['0x00',abi.encode(['uint256','address'],[cap,dao])]);
+const hashes={sale:e.id('s'),agr:e.id('a'),usdr:e.id('u'),dao:e.keccak256('0x33'),governor:e.keccak256('0x44')};
+const plan={mode:'dao',chainId:137,action:'deploy',init,cap,dao,governor,nonce,sale,usdr:token(1),agr:token(2),hashes,hash:e.keccak256(init)};
+function review(changes={},overrides={}){
+  const code={[polygon.stable]:'0x11',[polygon.registry]:'0x22',[dao]:'0x33',[governor]:'0x44',[sale]:'0x'};
+  const provider={async request({method,params}){
+    if(method in overrides)return overrides[method];
+    switch(method){
+    case 'eth_chainId':return '0x89';
+    case 'eth_accounts':return [operator];
+    case 'eth_getTransactionCount':return nonce;
+    case 'eth_getBlockByNumber':return {number:'0x80',hash:e.id('block'),timestamp:e.toQuantity(now)};
+    case 'eth_call':return abi.encode(['address'],[governor]);
+    case 'eth_getCode':return code[params[0]];
+    case 'eth_estimateGas':return '0x64';
+    case 'eth_gasPrice':return '0x5';
+    case 'eth_getBalance':return '0x1000';
+    default:throw Error('unexpected '+method);
+    }
+  }};
+  return reviewV2(e,provider,{...plan,...changes},()=>now);
+}
+test('operator review returns only a bound, zero-value deployment and gas estimate',async()=>{
+  const result=await review();
+  assert.equal(result.gasWei,600n);
+  assert.deepEqual(result.tx,{from:operator,value:'0x0',chainId:'0x89',nonce,data:init,gas:'0x78',gasPrice:'0x5'});
+});
+test('operator review refuses missing DAO, address changes, stale nonce, wrong chain or signer and insufficient gas',async()=>{
+  for(const change of [{governor:null},{dao:operator},{nonce:'0x4'},{sale:token(3)},{agr:token(4)},
+    {hash:e.ZeroHash},{init:'0x00',hash:e.keccak256('0x00')},{hashes:{...hashes,dao:e.id('other')}},{action:'stake'}])
+    await assert.rejects(review(change));
+  for(const rpc of [{eth_chainId:'0x38'},{eth_accounts:[dao]},{eth_getTransactionCount:'0x4'},
+    {eth_call:abi.encode(['address'],[operator])},{eth_getBalance:'0x1'},{eth_getCode:'0x'}])
+    await assert.rejects(review({},rpc));
+});
+
+test('service fees accept only the released Polygon sale and ordinary member actions',async()=>{
+  const {ordinaryPayment}=await import('../worker/gas-fees.mjs');
+  const sale=e.getAddress(plan.sale),stable=polygon.stable;
+  const r={chainId:137,sale},id=e.id('order');
+  const iface=new e.Interface(['function approve(address,uint256)','function subscribe(bytes32,uint256)',
+    'function withdraw(bytes32,uint256,uint256)','function subscribeAndStake(bytes32,uint256,bytes32,bool)',
+    'function activate()']);
+  const tx=(to,name,...args)=>({to,input:iface.encodeFunctionData(name,args),value:'0x0'});
+  for(const t of [tx(stable,'approve',sale,0),tx(stable,'approve',sale,100000000),tx(sale,'subscribe',id,100000000),
+    tx(sale,'withdraw',id,1000000,950000)]){
+    assert.ok(ordinaryPayment(137,t,r));
+    assert.ok(!ordinaryPayment(137,t,null));
+    assert.ok(!ordinaryPayment(677,t,r));
+    assert.ok(!ordinaryPayment(137,{...t,input:t.input+'00'},r));
+    assert.ok(!ordinaryPayment(137,{...t,value:'0x1'},r));
+  }
+  for(const t of [tx(sale,'activate'),tx(stable,'approve',dao,0),tx(sale,'subscribeAndStake',id,100,id,true)])
+    assert.equal(ordinaryPayment(137,t,r),false);
+});

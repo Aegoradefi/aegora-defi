@@ -254,7 +254,7 @@ test('admin HTML, scripts and tools require the signed operator on their own net
       if(allow)assert.match(await r.text(),/운영 대시보드/);
       else assert.equal(await r.text(),'');
     }
-    for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs','polygon-ilo.mjs']){
+    for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs','polygon-ilo.mjs','polygon-v2.mjs','polygon-v2-plan.mjs','polygon-v2-review.mjs']){
       const allowed=allow && !(name.startsWith('polygon-') && chainId!=='137');
       assert.equal((await t.request('/admin/'+name,{headers})).status,allowed?200:403);
     }
@@ -315,7 +315,7 @@ test('member and operator gas controls reference only their own page elements',a
 test('public one-touch page and signup still require an invitation-bound challenge for new registration',async context=>{
   context.mock.method(globalThis,'fetch',async()=>Response.json({result:'0x'}));
   const t=fixture(),w=ethers.Wallet.createRandom(),ref=ethers.Wallet.createRandom().address;
-  for(const path of ['/one-touch/','/one-touch/entry.mjs','/one-touch/flow.mjs','/one-touch/polygon.mjs','/one-touch/style.css','/one-touch/workspace.mjs','/one-touch/workspace.css']){
+  for(const path of ['/one-touch/','/one-touch/entry.mjs','/one-touch/connect-v2.mjs','/one-touch/v2-release.mjs','/one-touch/v2-chain.mjs','/one-touch/deposit-v2.css','/one-touch/deposit-v2.mjs','/one-touch/flow.mjs','/one-touch/polygon.mjs','/one-touch/style.css','/one-touch/workspace.mjs','/one-touch/workspace.css']){
     const r=await t.request(path);
     assert.equal(r.status,200);
     assert.equal(r.headers.get('cache-control'),'no-store');
