@@ -8,8 +8,8 @@ const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link'){
-  const nodes=new Map(),sent=[],storage=new Map(),calls=[];
+async function mount(id=137,search='',state='link',savedStorage,shared=new Map()){
+  const nodes=new Map(),sent=[],storage=savedStorage??new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
     return nodes.get(k);
@@ -17,13 +17,20 @@ async function mount(id=137,search='',state='link'){
   const session={address:owner,chainId:String(id),registry};
   const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
   const window=new EventTarget();
+  window.confirm=()=>live.confirmRetry;
   window.AegoraGasFees={track(){}};
   window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
     if(method==='eth_chainId')return ethers.toQuantity(id);
     if(method==='eth_accounts')return [live.active];
-    if(method==='eth_getTransactionReceipt')return null;
+    if(method==='eth_getTransactionReceipt'){
+      if(live.receiptError)throw live.receiptError;
+      return null;
+    }
     assert.equal(method,'eth_sendTransaction');
-    sent.push(params[0]);if(!live.wait)live.local=true;
+    sent.push(params[0]);
+    if(live.onSend)await live.onSend();
+    if(live.sendError)throw live.sendError;
+    if(!live.wait)live.local=true;
     return ethers.id('pending');
   }}};
   const fetch=async(path,{body})=>{
@@ -45,6 +52,7 @@ async function mount(id=137,search='',state='link'){
   const location=new URL('https://example.test/membership/?chain='+id+search);
   const context=vm.createContext({location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
     refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>{live.onDelay?.();fn();},
+    localStorage:{getItem:k=>shared.get(k),setItem:(k,v)=>shared.set(k,v),removeItem:k=>shared.delete(k)},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   vm.runInContext(source,context);await tick();
   return {el,live,sent,storage,calls,window};
@@ -96,6 +104,63 @@ test('late account switch or a changed parent at quote time stops the wallet tra
   await el('join').onclick();
   assert.match(el('join-status').textContent,/추천 관계가 다릅니다/);
   assert.equal(sent.length,0);
+});
+
+test('a lost direct join response blocks duplicate submission until the wallet history is checked',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.sendError=Object.assign(new Error('provider timeout'),{name:'TimeoutError'});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal([...storage.values()].includes('1'),true);
+  assert.match(el('join-status').textContent,/전송 여부가 미확정.*다시 전송하지 말고/);
+  assert.match(el('join').textContent,/전송 여부 확인/);
+
+  const restored=await mount(137,'','link',storage);
+  assert.match(restored.el('join').textContent,/전송 여부 확인/);
+  restored.live.confirmRetry=false;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.match(restored.el('join-status').textContent,/다시 전송하지 말고/);
+
+  restored.live.confirmRetry=true;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.equal(storage.size,0);
+  assert.match(restored.el('join-status').textContent,/미전송을 확인/);
+  assert.match(restored.el('join').textContent,/POL에 같은 추천인으로 등록/);
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,1);
+});
+
+test('an explicit wallet rejection keeps direct join immediately retryable',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.sendError=Object.assign(new Error('rejected'),{code:4001});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,0);
+  assert.match(el('join-status').textContent,/취소/);
+  assert.match(el('join').textContent,/POL에 같은 추천인으로 등록/);
+});
+
+test('a receipt lookup timeout keeps the submitted join hash and never resends',async()=>{
+  const {el,live,sent,storage}=await mount();
+  live.wait=true;
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,1);
+  live.receiptError=Object.assign(new Error('receipt timeout'),{name:'TimeoutError'});
+  await el('join').onclick();
+  assert.equal(sent.length,1);
+  assert.equal(storage.size,1);
+  assert.match(el('join-status').textContent,/이미 제출.*완료 상태를 확인하지 못했습니다.*다시 전송하지 말고/);
+  assert.match(el('join-status').textContent,new RegExp(ethers.id('pending')));
+  assert.match(el('join').textContent,/가입 거래 상태 확인/);
+
+  const restored=await mount(137,'','link',storage);
+  restored.live.local=true;
+  await restored.el('join').onclick();
+  assert.equal(restored.sent.length,0);
+  assert.equal(storage.size,0);
 });
 
 test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
@@ -201,4 +266,21 @@ test('one-touch gives members a referral-free path and never requests another jo
     assert.match(el('one-touch-link').textContent,/원터치/);
     assert.equal(new URL(el('one-touch-link').href).searchParams.get('chain'),String(id));
   }
+});
+
+test('a new tab sees a direct join still waiting inside the wallet before any reply',async()=>{
+  const shared=new Map(),first=await mount(137,'','link',new Map(),shared);
+  let release;
+  first.live.onSend=()=>new Promise(resolve=>{release=resolve;});
+  first.live.sendError=Object.assign(Error('cancel'),{code:4001});
+  const pending=first.el('join').onclick();
+  await tick();
+  assert.equal(first.sent.length,1);
+  assert.equal([...shared.values()].includes('1'),true);
+  const second=await mount(137,'','link',new Map(),shared);
+  await second.el('join').onclick();
+  assert.equal(second.sent.length,0);
+  assert.match(second.el('join-status').textContent,/다시 전송하지 말고/);
+  release();await pending;
+  assert.equal(shared.size,0);
 });

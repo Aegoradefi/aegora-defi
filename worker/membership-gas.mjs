@@ -199,9 +199,10 @@ export async function gasDesk(storage,env,{action,input,session},network=chain,i
       return saved?result({order:saved,tx:paymentRequest(saved)}):problem('Quote changed or gas reserve unavailable');
     }
     if(action==='payment'){
-      if(o.stage!=='checkout' && !(o.stage==='cancelled' && o.acceptedAt))return o.paymentHash===input.hash?result(o):problem('Order is not awaiting payment');
-      const {late}=await paymentEvidence(src,o,input.hash);
-      const saved=await update(o,o.stage,{stage:o.feeBps===feeBps?'fee_due':late?'late':'paid',late,paymentHash:input.hash.toLowerCase(),reserveWei:o.stage==='cancelled'?'0':o.reserveWei},async tx=>{await tx.put(queueKey(o.key),orderKey(o.key));return true;});
+      const paymentHash=typeof input.hash==='string'?input.hash.toLowerCase():input.hash;
+      if(o.stage!=='checkout' && !(o.stage==='cancelled' && o.acceptedAt))return o.paymentHash===paymentHash?result(o):problem('Order is not awaiting payment');
+      const {late}=await paymentEvidence(src,o,paymentHash);
+      const saved=await update(o,o.stage,{stage:o.feeBps===feeBps?'fee_due':late?'late':'paid',late,paymentHash,reserveWei:o.stage==='cancelled'?'0':o.reserveWei},async tx=>{await tx.put(queueKey(o.key),orderKey(o.key));return true;});
       return saved?result(saved):problem('Order changed');
     }
     if(action==='accept-late'){

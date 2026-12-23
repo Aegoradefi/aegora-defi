@@ -140,8 +140,10 @@ for(const [chainId,targetChainId] of [[56,677],[137,677],[56,137]]){
     source.values.eth_getTransactionReceipt.status='0x0';
     assert.equal((await api('payment',{key,hash:hash(42)}))[0],422);
     source.values.eth_getTransactionReceipt.status='0x1';
-    const pending=(await api('payment',{key,hash:hash(42)}))[1];
+    const mixedCaseHash='0x'+hash(42).slice(2).toUpperCase();
+    const pending=(await api('payment',{key,hash:mixedCaseHash}))[1];
     assert.equal(pending.stage,'fee_due');
+    assert.equal((await api('payment',{key,hash:mixedCaseHash}))[1].stage,'fee_due');
     assert.equal((await api('prepare',{key},admin))[0],409);
     const bill={key,hash:hash(42)};
     const baseTx=source.values.eth_getTransactionByHash,baseReceipt=source.values.eth_getTransactionReceipt;
