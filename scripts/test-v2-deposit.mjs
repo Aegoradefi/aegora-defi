@@ -162,8 +162,9 @@ test('V2 fee review needs fresh consent and one verified receipt, never an extra
   const f=fixture(),bills=[];
   let consent=false;
   const j=f.open({fees:{consent:()=>consent,track:(...args)=>bills.push(args)}});
-  await assert.rejects(j.submit(subscribe,0,ok),/cancel/);
+  await assert.rejects(j.submit(subscribe,0,ok),{message:'fee_review'});
   assert.equal(f.sends,0);
+  assert.equal(j.read().pending,undefined);
   consent=true;
   await j.submit(subscribe,0,ok);
   f.receipt=false;
