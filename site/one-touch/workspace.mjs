@@ -3,6 +3,7 @@
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
 import {capabilities,preflight} from './preflight.mjs';
 import {principal} from './principal.mjs';
+import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
 const names={137:'POL',677:'BOT',56:'BNB'};
@@ -57,6 +58,7 @@ export async function mount(panel){
         <span data-ot="state" role="status">회원 확인 중</span></div>
       <button type="button" class="ot-secondary" data-ot="retry" hidden>다시 확인</button>
       <div data-ot="body" hidden>
+        <div data-ot="legacy-quote">
         <div class="ot-head"><h2>ILO 참여 금액</h2><span data-ot="asset"></span></div>
         <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="decimal" maxlength="22" placeholder="0.00"><b data-ot="unit"></b></label>
         <div class="ot-values">${[100,120,300,500].map(n=>'<button type="button" data-value="'+n+'" aria-pressed="false">'+n+'</button>').join('')}</div>
@@ -64,6 +66,7 @@ export async function mount(panel){
         <div class="ot-estimate" aria-live="polite"><h3>예상 수령량</h3>
           <div><span>USDR</span><strong data-ot="usdr">—</strong></div>
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
+        </div>
         </div>
         <p data-ot="availability"></p>
         <button data-ot="check" type="button" class="ot-secondary" hidden>${text('POL 납입 사전 점검')}</button>
@@ -170,13 +173,16 @@ export async function mount(panel){
     el('unit').textContent=symbol(id);
     el('reward-name').textContent=id===137 && polygonRoute?'gsAGR':'AGR';
     const link=el('ilo');
+    const normal=id===137 && current.local && !polygonRoute && v2Release?.chainId===137 && !!v2Release.sale;
+    el('legacy-quote').hidden=normal;
+    if(normal)current.url='/one-touch/?mode=member&chain=137';
     const note=id===56?'BNB의 USDT 납입은 준비 중입니다.':
       !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
       id===677?botHold:!current.url?'POL 납입 개시 후 기존 추천인으로 바로 참여할 수 있습니다.':
       '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
-    el('availability').textContent=text(note);
+    el('availability').textContent=text(normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
     if(current.url){
-      link.href=current.url;link.textContent=text('원터치 ILO 참여');
+      link.href=current.url;link.textContent=text(normal?'V2 일반 납입 · 주문 조회 · 출금':'원터치 ILO 참여');
     }else if(id===677 && current.local){
       link.href='#activity';link.textContent=text('활동 내역');
     }else{
@@ -187,7 +193,7 @@ export async function mount(panel){
     const amount=el('amount'),buttons=panel.querySelectorAll('[data-value]');
     const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
     check.hidden=id!==137 || !current.local || !polygonRoute;
-    if(id===137 && !polygonRoute){
+    if(id===137 && !polygonRoute && !normal){
       if(current.local)el('availability').textContent=text('신규 기준 미리보기 · 납입 준비 중입니다. AGR는 회원 간 전송할 수 없으며 원금 출금 비율만큼 소각됩니다.');
       const detail=document.createElement('a');
       detail.href='/one-touch/?chain=137#principal-plan';
@@ -259,7 +265,7 @@ export async function mount(panel){
     // network, sale and allowance. Never initiate a signing request here.
     link.onclick=event=>{
       if(!live()){event.preventDefault();return;}
-      if(!current.url)return;
+      if(normal || !current.url)return;
       let value;
       try{value=estimate(amount.value,id,lang).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
