@@ -150,6 +150,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const botLookupHttpError='BOT 조회 서버가 오류를 반환했습니다 (HTTP {status}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const invalidBotLookupResponse='BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const missingBotLookupResult='BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const invalidBotLookupJson='BOT 조회 서버가 올바른 JSON 응답을 반환하지 않았습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
@@ -333,6 +334,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[missingBotLookupResult]])),missingBotLookupResultTranslations);
+  const invalidBotLookupJsonTranslations={
+    en:'The BOT lookup server did not return valid JSON. The connection was stopped. Try again later.',
+    zh:'BOT 查询服务器未返回有效的 JSON。连接已停止，请稍后重试。',
+    ja:'BOT照会サーバーから有効なJSON応答が返されませんでした。接続を中止しました。しばらくしてからもう一度お試しください。',
+    fr:'Le serveur de consultation BOT n’a pas renvoyé de JSON valide. La connexion a été interrompue. Réessayez plus tard.',
+    ru:'Сервер BOT не вернул корректный JSON. Подключение остановлено. Повторите попытку позже.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[invalidBotLookupJson]])),invalidBotLookupJsonTranslations);
   const operatorNetworkFailureTranslations={
     en:'The network did not respond. Check your connection and try again.',
     zh:'网络未响应。请检查连接后重试。',

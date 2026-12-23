@@ -16,7 +16,7 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
   failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
-  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus,botReply}={}) {
+  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus,botReply,botBody}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -74,6 +74,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
       assert.equal(options.redirect,'error');
       const {method,id}=JSON.parse(options.body);
       calls.push('rpc:'+method);
+      if(botBody!==undefined)return new Response(botBody,{headers:{'Content-Type':'application/json'}});
       if(botReply)return Response.json(botReply);
       const results={eth_chainId:upstreamChain,eth_getCode:'0x',eth_call:ethers.toBeHex(6,32)};
       assert.ok(Object.hasOwn(results,method),'only the expected reads should reach the public RPC');
@@ -221,6 +222,17 @@ test('a BOT lookup response without a result uses translated stop guidance and n
   const source='BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
   const english='The BOT lookup server returned no result. The connection was stopped. Try again later.';
   const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:1},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('an invalid BOT lookup JSON response uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버가 올바른 JSON 응답을 반환하지 않았습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server did not return valid JSON. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botBody:'not json',siteTranslate:text=>text===source?english:text});
   await f.connect();
   assert.equal(f.node('connection-status').textContent,english);
   assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
