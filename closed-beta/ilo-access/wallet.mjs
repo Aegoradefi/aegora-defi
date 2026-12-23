@@ -2,6 +2,7 @@ import {chainId,operator} from '../bot.mjs';
 export const handoffKey='aegora.ilo.operator.handoff';
 const el=id=>document.getElementById(id);
 const connection=text=>{el('connection-status').textContent=text;};
+const translated=text=>window.AegoraSiteLanguage?.translate(text) || text;
 let announced;
 window.addEventListener('eip6963:announceProvider',({detail})=>{
   if(detail?.provider?.isTokenPocket || ['pro.tokenpocket','com.tokenpocket'].includes(detail?.info?.rdns))
@@ -131,7 +132,7 @@ export async function authorize(attempt,network=chainId){
     if(BigInt(identity.chainId)!==network)
       throw Error('현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
     if(identity.address!==operator)
-      throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
+      throw Error(translated('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.').replace('{address}',operator));
     connectionStage='서명 메시지 발급';
     connection('계정 확인 메시지를 불러오는 중입니다.');
     const challenge=await AegoraAccess.challenge(identity);

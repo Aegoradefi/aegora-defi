@@ -16,7 +16,7 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
   failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
-  failSessionStorage=false,storage=new Map()}={}) {
+  failSessionStorage=false,siteTranslate,storage=new Map()}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -49,6 +49,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
         listeners.get('eip6963:announceProvider')({detail:{provider:raw,info:{rdns:'pro.tokenpocket'}}});
     }
   };
+  if(siteTranslate)window.AegoraSiteLanguage={translate:siteTranslate};
   if(source==='injected')window.ethereum=raw;
   if(source==='multiple')window.ethereum={providers:[{...raw,isTokenPocket:true}]};
   const context=vm.createContext({window,document:{hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:()=>[],addEventListener(){}},
@@ -139,6 +140,16 @@ for(const [options,feedback,signature] of [
     assert.equal(f.calls.includes('eth_sendTransaction'),false);
   });
 }
+
+test('wrong operator wallet keeps the required address in translated recovery copy without signing',async()=>{
+  const source='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
+  const english='A different wallet is selected. In TokenPocket, select the operator wallet ({address}), then reconnect.';
+  const f=fixture({address:ethers.ZeroAddress,siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{address}',wallet.address));
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
 
 
 test('BOT reads can reach the pinned RPC when TokenPocket reports Failed to fetch after signing',async()=>{

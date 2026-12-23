@@ -3324,6 +3324,7 @@
       "POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.": "POL operations require Polygon PoS (137). Switch networks in TokenPocket, then reconnect.",
       "현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.": "The wallet is connected to Polygon PoS (137). Select POL operations, then reconnect.",
       "현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.": "The wallet is not connected to BOT mainnet (677). Select BOT mainnet (677) in TokenPocket, then reconnect.",
+      "다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.": "A different wallet is selected. In TokenPocket, select the operator wallet ({address}), then reconnect.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Authentication is valid for 30 minutes. The login signature does not incur a gas fee.",
       "참여 약관": "Participation terms"
     },
@@ -3356,6 +3357,7 @@
       "POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.": "POL 运营需要 Polygon PoS（137）。请在 TokenPocket 中切换网络，然后重新连接。",
       "현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.": "钱包当前连接到 Polygon PoS（137）。请选择“POL 运营”，然后重新连接。",
       "현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.": "钱包未连接到 BOT 主网（677）。请在 TokenPocket 中选择 BOT 主网（677），然后重新连接。",
+      "다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.": "当前选择了其他钱包。请在 TokenPocket 中选择运营钱包（{address}），然后重新连接。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "身份验证有效期为 30 分钟。登录签名无需支付 Gas 费。",
       "참여 약관": "参与条件"
     },
@@ -3388,6 +3390,7 @@
       "POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.": "POL運営にはPolygon PoS（137）が必要です。TokenPocketでネットワークを切り替えてから、再接続してください。",
       "현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.": "ウォレットは現在Polygon PoS（137）に接続されています。「POL 運営」を選択してから、再接続してください。",
       "현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.": "ウォレットはBOTメインネット（677）に接続されていません。TokenPocketでBOTメインネット（677）を選択してから、再接続してください。",
+      "다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.": "別のウォレットが選択されています。TokenPocketで運営ウォレット（{address}）を選択してから、再接続してください。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "認証は30分間有効です。ログイン署名にガス代はかかりません。",
       "참여 약관": "参加条件"
     },
@@ -3420,6 +3423,7 @@
       "POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.": "Les opérations POL nécessitent Polygon PoS (137). Changez de réseau dans TokenPocket, puis reconnectez-vous.",
       "현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.": "Le portefeuille est connecté à Polygon PoS (137). Sélectionnez « Opérations POL », puis reconnectez-vous.",
       "현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.": "Le portefeuille n’est pas connecté au réseau principal BOT (677). Sélectionnez le réseau principal BOT (677) dans TokenPocket, puis reconnectez-vous.",
+      "다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.": "Un autre portefeuille est sélectionné. Dans TokenPocket, sélectionnez le portefeuille opérateur ({address}), puis reconnectez-vous.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "L’authentification est valable pendant 30 minutes. La signature de connexion n’entraîne pas de frais de gas.",
       "참여 약관": "▁Termes de participation"
     },
@@ -3452,6 +3456,7 @@
       "POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.": "Для операций POL требуется Polygon PoS (137). Переключите сеть в TokenPocket, затем подключитесь снова.",
       "현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.": "Кошелёк подключён к Polygon PoS (137). Выберите «Управление POL», затем подключитесь снова.",
       "현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.": "Кошелёк не подключён к основной сети BOT (677). Выберите основную сеть BOT (677) в TokenPocket, затем подключитесь снова.",
+      "다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.": "Выбран другой кошелёк. В TokenPocket выберите кошелёк оператора ({address}), затем подключитесь снова.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Авторизация действует 30 минут. За подпись для входа комиссия за gas не взимается.",
       "참여 약관": "Условия участия"
     }

@@ -143,6 +143,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const pendingOperatorWallet='TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.';
   const signatureTimeout='TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.';
   const operatorSessionStorage='이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.';
+  const wrongOperatorWallet='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
     'POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.',
     '현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.',
@@ -262,6 +263,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'このタブでセッションを保存できませんでした。ブラウザのストレージを許可してから、再接続してください。',
     fr:'Cet onglet n’a pas pu enregistrer la session. Autorisez le stockage du navigateur, puis reconnectez-vous.',
     ru:'В этой вкладке не удалось сохранить сеанс. Разрешите браузеру использовать хранилище, затем подключитесь снова.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,messages[wrongOperatorWallet]])),{
+    en:'A different wallet is selected. In TokenPocket, select the operator wallet ({address}), then reconnect.',
+    zh:'当前选择了其他钱包。请在 TokenPocket 中选择运营钱包（{address}），然后重新连接。',
+    ja:'別のウォレットが選択されています。TokenPocketで運営ウォレット（{address}）を選択してから、再接続してください。',
+    fr:'Un autre portefeuille est sélectionné. Dans TokenPocket, sélectionnez le portefeuille opérateur ({address}), puis reconnectez-vous.',
+    ru:'Выбран другой кошелёк. В TokenPocket выберите кошелёк оператора ({address}), затем подключитесь снова.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorNetworkMismatch.map(message=>messages[message])])),{
     en:['POL operations require Polygon PoS (137). Switch networks in TokenPocket, then reconnect.','The wallet is connected to Polygon PoS (137). Select POL operations, then reconnect.','The wallet is not connected to BOT mainnet (677). Select BOT mainnet (677) in TokenPocket, then reconnect.'],
