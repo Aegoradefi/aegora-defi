@@ -142,6 +142,11 @@ test('translated prices and deployment checks preserve their operational meaning
   const cancelledOperatorWallet='지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.';
   const pendingOperatorWallet='TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.';
   const signatureTimeout='TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.';
+  const operatorNetworkMismatch=[
+    'POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.',
+    '현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.',
+    '현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.',
+  ];
   const operatorAccessCopy=[
     '운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.',
     '운영 네트워크','운영 네트워크 선택','BOT 운영','POL 운영',
@@ -249,6 +254,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'TokenPocketから署名結果を受信できませんでした。ウォレットで処理中のリクエストを確認してから、再接続してください。',
     fr:'Le résultat de la signature n’a pas été reçu de TokenPocket. Vérifiez la demande en cours dans votre portefeuille, puis reconnectez-vous.',
     ru:'Результат подписи не получен от TokenPocket. Проверьте обрабатываемый запрос в кошельке, затем подключитесь снова.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorNetworkMismatch.map(message=>messages[message])])),{
+    en:['POL operations require Polygon PoS (137). Switch networks in TokenPocket, then reconnect.','The wallet is connected to Polygon PoS (137). Select POL operations, then reconnect.','The wallet is not connected to BOT mainnet (677). Select BOT mainnet (677) in TokenPocket, then reconnect.'],
+    zh:['POL 运营需要 Polygon PoS（137）。请在 TokenPocket 中切换网络，然后重新连接。','钱包当前连接到 Polygon PoS（137）。请选择“POL 运营”，然后重新连接。','钱包未连接到 BOT 主网（677）。请在 TokenPocket 中选择 BOT 主网（677），然后重新连接。'],
+    ja:['POL運営にはPolygon PoS（137）が必要です。TokenPocketでネットワークを切り替えてから、再接続してください。','ウォレットは現在Polygon PoS（137）に接続されています。「POL 運営」を選択してから、再接続してください。','ウォレットはBOTメインネット（677）に接続されていません。TokenPocketでBOTメインネット（677）を選択してから、再接続してください。'],
+    fr:['Les opérations POL nécessitent Polygon PoS (137). Changez de réseau dans TokenPocket, puis reconnectez-vous.','Le portefeuille est connecté à Polygon PoS (137). Sélectionnez « Opérations POL », puis reconnectez-vous.','Le portefeuille n’est pas connecté au réseau principal BOT (677). Sélectionnez le réseau principal BOT (677) dans TokenPocket, puis reconnectez-vous.'],
+    ru:['Для операций POL требуется Polygon PoS (137). Переключите сеть в TokenPocket, затем подключитесь снова.','Кошелёк подключён к Polygon PoS (137). Выберите «Управление POL», затем подключитесь снова.','Кошелёк не подключён к основной сети BOT (677). Выберите основную сеть BOT (677) в TokenPocket, затем подключитесь снова.'],
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessCopy.map(label=>messages[label])])),{
     en:['Manage BOT and Polygon contracts from the operator-only dashboard.','Operator network','Select operator network','BOT operations','POL operations','In TokenPocket, select BOT mainnet (677), then sign with the designated operator wallet.','In TokenPocket, select Polygon PoS (137), then sign with the designated operator wallet.','Authentication is valid for 30 minutes. The login signature does not incur a gas fee.'],

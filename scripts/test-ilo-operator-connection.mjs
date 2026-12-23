@@ -121,7 +121,7 @@ for(const source of ['injected','announced','multiple']){
 }
 
 for(const [options,feedback,signature] of [
-  [{chain:'0x38'},/현재 체인 ID는 56.*677/,false],
+  [{chain:'0x38'},/BOT 메인넷\(677\)에 연결돼 있지 않습니다/,false],
   [{address:ethers.ZeroAddress},/다른 지갑/,false],
   [{reject:4001},/취소/,true],
   [{reject:-32002},/처리 중/,true],

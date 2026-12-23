@@ -129,7 +129,7 @@ export async function authorize(attempt,network=chainId){
     if(network===chainId && BigInt(identity.chainId)===137n)
       throw Error('현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.');
     if(BigInt(identity.chainId)!==network)
-      throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
+      throw Error('현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
     if(identity.address!==operator)
       throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
     connectionStage='서명 메시지 발급';
