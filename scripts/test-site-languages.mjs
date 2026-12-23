@@ -142,6 +142,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const cancelledOperatorWallet='지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.';
   const pendingOperatorWallet='TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.';
   const signatureTimeout='TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.';
+  const operatorSessionStorage='이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
     'POL 운영에는 Polygon PoS(137)가 필요합니다. TokenPocket에서 전환한 다음 다시 연결하세요.',
     '현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.',
@@ -254,6 +255,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'TokenPocketから署名結果を受信できませんでした。ウォレットで処理中のリクエストを確認してから、再接続してください。',
     fr:'Le résultat de la signature n’a pas été reçu de TokenPocket. Vérifiez la demande en cours dans votre portefeuille, puis reconnectez-vous.',
     ru:'Результат подписи не получен от TokenPocket. Проверьте обрабатываемый запрос в кошельке, затем подключитесь снова.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,messages[operatorSessionStorage]])),{
+    en:'This tab could not save the session. Allow browser storage, then reconnect.',
+    zh:'此标签页无法保存会话。请允许浏览器存储，然后重新连接。',
+    ja:'このタブでセッションを保存できませんでした。ブラウザのストレージを許可してから、再接続してください。',
+    fr:'Cet onglet n’a pas pu enregistrer la session. Autorisez le stockage du navigateur, puis reconnectez-vous.',
+    ru:'В этой вкладке не удалось сохранить сеанс. Разрешите браузеру использовать хранилище, затем подключитесь снова.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorNetworkMismatch.map(message=>messages[message])])),{
     en:['POL operations require Polygon PoS (137). Switch networks in TokenPocket, then reconnect.','The wallet is connected to Polygon PoS (137). Select POL operations, then reconnect.','The wallet is not connected to BOT mainnet (677). Select BOT mainnet (677) in TokenPocket, then reconnect.'],

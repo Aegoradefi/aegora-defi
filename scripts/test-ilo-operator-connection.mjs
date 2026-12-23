@@ -15,7 +15,8 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
-  failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,storage=new Map()}={}) {
+  failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
+  failSessionStorage=false,storage=new Map()}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -53,7 +54,7 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
   const context=vm.createContext({window,document:{hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:()=>[],addEventListener(){}},
     Event,URL,location:{href:location.href,replace:path=>calls.push('navigate:'+path)},TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
     setTimeout:(fn,delay)=>delay<1000?setTimeout(fn,delay):setTimeout(fn,delay).unref(),clearTimeout,
-    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+    sessionStorage:{getItem:k=>storage.get(k),setItem(k,v){if(failSessionStorage)throw Error('storage denied');storage.set(k,v);},removeItem:k=>storage.delete(k)},
     AegoraAccess:{
       async logout(){calls.push('logout');},async status(){return {address,chainId:String(BigInt(chain))};},
       async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
@@ -210,6 +211,16 @@ test('login transfers one signature to the protected panel and a wallet change l
   await new Promise(r=>setImmediate(r));
   assert.ok(panel.calls.includes('logout'));
   assert.ok(panel.calls.includes('navigate:/ilo-access/'));
+});
+
+test('login stops after one signature when the browser cannot save its operator session',async()=>{
+  const gate=fixture({login:true,failSessionStorage:true});
+  await gate.connect();
+  assert.match(gate.node('connection-status').textContent,/브라우저 저장소를 허용한 뒤 다시 연결/);
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.equal(gate.calls.filter(x=>x==='logout').length,1);
+  assert.ok(!gate.calls.some(x=>x.startsWith('navigate:') || x==='eth_sendTransaction'));
+  assert.equal(gate.node('connect').disabled,false);
 });
 
 test('a different wallet stays at the login screen',async()=>{

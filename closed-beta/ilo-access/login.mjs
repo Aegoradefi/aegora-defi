@@ -21,7 +21,7 @@ connect.onclick=async()=>{
     attempt=walletSession(()=>{},chosen);
     const proof=await authorize(attempt,chosen);
     try{sessionStorage.setItem('aegora.admin.session',JSON.stringify(proof));}
-    catch{await AegoraAccess.logout().catch(()=>{});throw Error('이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용해 주세요.');}
+    catch{await AegoraAccess.logout().catch(()=>{});throw Error('이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.');}
     location.replace('/admin/?chain='+chosen);
   }catch(error){
     connectionError(error);
