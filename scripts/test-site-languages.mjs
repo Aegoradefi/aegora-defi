@@ -144,6 +144,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const signatureTimeout='TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.';
   const operatorSessionStorage='이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.';
   const wrongOperatorWallet='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
+  const invalidOperatorProof='서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
@@ -273,6 +274,15 @@ test('translated prices and deployment checks preserve their operational meaning
     fr:'Un autre portefeuille est sélectionné. Dans TokenPocket, sélectionnez le portefeuille opérateur ({address}), puis reconnectez-vous.',
     ru:'Выбран другой кошелёк. В TokenPocket выберите кошелёк оператора ({address}), затем подключитесь снова.',
   });
+  const invalidOperatorProofTranslations={
+    en:'The signature has expired or the account changed. Reconnect.',
+    zh:'签名已过期或账户已更改。请重新连接。',
+    ja:'署名の有効期限が切れているか、アカウントが変更されています。再接続してください。',
+    fr:'La signature a expiré ou le compte a changé. Reconnectez-vous.',
+    ru:'Срок действия подписи истёк или аккаунт был изменён. Подключитесь снова.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[invalidOperatorProof]])),invalidOperatorProofTranslations);
   const operatorNetworkFailureTranslations={
     en:'The network did not respond. Check your connection and try again.',
     zh:'网络未响应。请检查连接后重试。',

@@ -151,6 +151,16 @@ test('wrong operator wallet keeps the required address in translated recovery co
   assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 
+test('an invalid operator proof uses translated reconnect guidance and never sends a transaction',async()=>{
+  const source='서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.';
+  const english='The signature has expired or the account changed. Reconnect.';
+  const f=fixture({signer:ethers.Wallet.createRandom(),siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 
 test('BOT reads can reach the pinned RPC when TokenPocket reports Failed to fetch after signing',async()=>{
   assert.match(html,/connect-src 'self' https:\/\/rpc\.botchain\.ai;/);

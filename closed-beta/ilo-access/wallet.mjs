@@ -64,6 +64,8 @@ export function connectionError(error){
   else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
   else if(connectionStage==='TokenPocket 서명 결과 수신' && (transportFailure(error) || error?.code==='WALLET_TIMEOUT'))
     connection('TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.');
+  else if(error.code==='INVALID_WALLET_PROOF')
+    connection(translated('서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.'));
   else if(transportFailure(error) || error?.name==='TimeoutError' || error?.code==='WALLET_TIMEOUT'){
     const message=translated('{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
     connection(message.replace('{stage}',connectionStage));
