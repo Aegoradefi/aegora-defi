@@ -204,6 +204,16 @@ for(const [options,stage] of [
   });
 }
 
+test('translated network recovery omits the untranslated dynamic stage and never retries signing',async()=>{
+  const source='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+  const english='The network did not respond. Check your connection and try again.';
+  const f=fixture({failAuth:'challenge',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 test('login transfers one signature to the protected panel and a wallet change locks it',async()=>{
   const storage=new Map();
   const gate=fixture({login:true,storage});
