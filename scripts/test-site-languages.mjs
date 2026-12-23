@@ -141,6 +141,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const missingOperatorWallet='지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.';
   const cancelledOperatorWallet='지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.';
   const pendingOperatorWallet='TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.';
+  const signatureTimeout='TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.';
   const operatorAccessCopy=[
     '운영 전용 대시보드에서 BOT와 Polygon 계약을 관리합니다.',
     '운영 네트워크','운영 네트워크 선택','BOT 운영','POL 운영',
@@ -241,6 +242,13 @@ test('translated prices and deployment checks preserve their operational meaning
     ja:'TokenPocketで処理中のリクエストがあります。ウォレットで既存のリクエストを確認してください。',
     fr:'Une demande est déjà en cours dans TokenPocket. Vérifiez la demande existante dans votre portefeuille.',
     ru:'В TokenPocket уже обрабатывается запрос. Проверьте существующий запрос в кошельке.',
+  });
+  assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,messages[signatureTimeout]])),{
+    en:'TokenPocket did not return the signature result. Check the pending request in your wallet, then reconnect.',
+    zh:'未收到 TokenPocket 返回的签名结果。请先在钱包中查看待处理请求，然后重新连接。',
+    ja:'TokenPocketから署名結果を受信できませんでした。ウォレットで処理中のリクエストを確認してから、再接続してください。',
+    fr:'Le résultat de la signature n’a pas été reçu de TokenPocket. Vérifiez la demande en cours dans votre portefeuille, puis reconnectez-vous.',
+    ru:'Результат подписи не получен от TokenPocket. Проверьте обрабатываемый запрос в кошельке, затем подключитесь снова.',
   });
   assert.deepEqual(Object.fromEntries(Object.entries(access).map(([lang,messages])=>[lang,operatorAccessCopy.map(label=>messages[label])])),{
     en:['Manage BOT and Polygon contracts from the operator-only dashboard.','Operator network','Select operator network','BOT operations','POL operations','In TokenPocket, select BOT mainnet (677), then sign with the designated operator wallet.','In TokenPocket, select Polygon PoS (137), then sign with the designated operator wallet.','Authentication is valid for 30 minutes. The login signature does not incur a gas fee.'],

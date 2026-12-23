@@ -3319,6 +3319,7 @@
       "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "No wallet was found. Open this page in TokenPocket using the link below, then select Connect operator account.",
       "지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.": "The wallet request was cancelled. Select Connect operator account to try again.",
       "TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.": "TokenPocket already has a request in progress. Check the existing request in your wallet.",
+      "TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.": "TokenPocket did not return the signature result. Check the pending request in your wallet, then reconnect.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Authentication is valid for 30 minutes. The login signature does not incur a gas fee.",
       "참여 약관": "Participation terms"
     },
@@ -3346,6 +3347,7 @@
       "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "未检测到钱包。请使用下方链接在 TokenPocket 中打开此页面，然后选择“连接运营账户”。",
       "지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.": "钱包请求已取消。请再次选择“连接运营账户”。",
       "TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.": "TokenPocket 中已有待处理请求。请在钱包中查看现有请求。",
+      "TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.": "未收到 TokenPocket 返回的签名结果。请先在钱包中查看待处理请求，然后重新连接。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "身份验证有效期为 30 分钟。登录签名无需支付 Gas 费。",
       "참여 약관": "参与条件"
     },
@@ -3373,6 +3375,7 @@
       "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "ウォレットが見つかりません。下のリンクからTokenPocketでこのページを開き、「運営アカウントを接続」を選択してください。",
       "지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.": "ウォレットのリクエストがキャンセルされました。もう一度「運営アカウントを接続」を選択してください。",
       "TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.": "TokenPocketで処理中のリクエストがあります。ウォレットで既存のリクエストを確認してください。",
+      "TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.": "TokenPocketから署名結果を受信できませんでした。ウォレットで処理中のリクエストを確認してから、再接続してください。",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "認証は30分間有効です。ログイン署名にガス代はかかりません。",
       "참여 약관": "参加条件"
     },
@@ -3400,6 +3403,7 @@
       "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "Aucun portefeuille n’a été détecté. Ouvrez cette page dans TokenPocket à l’aide du lien ci-dessous, puis sélectionnez « Connecter le compte opérateur ».",
       "지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.": "La demande du portefeuille a été annulée. Sélectionnez à nouveau « Connecter le compte opérateur ».",
       "TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.": "Une demande est déjà en cours dans TokenPocket. Vérifiez la demande existante dans votre portefeuille.",
+      "TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.": "Le résultat de la signature n’a pas été reçu de TokenPocket. Vérifiez la demande en cours dans votre portefeuille, puis reconnectez-vous.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "L’authentification est valable pendant 30 minutes. La signature de connexion n’entraîne pas de frais de gas.",
       "참여 약관": "▁Termes de participation"
     },
@@ -3427,6 +3431,7 @@
       "지갑을 찾지 못했습니다. 아래 링크로 TokenPocket에서 이 페이지를 연 뒤 운영 계정 연결을 눌러 주세요.": "Кошелёк не найден. Откройте эту страницу в TokenPocket по ссылке ниже, затем выберите «Подключить аккаунт оператора».",
       "지갑 요청을 취소했습니다. 운영 계정 연결을 다시 눌러 주세요.": "Запрос в кошельке отменён. Снова выберите «Подключить аккаунт оператора».",
       "TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.": "В TokenPocket уже обрабатывается запрос. Проверьте существующий запрос в кошельке.",
+      "TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.": "Результат подписи не получен от TokenPocket. Проверьте обрабатываемый запрос в кошельке, затем подключитесь снова.",
       "인증은 30분 동안 유효합니다. 로그인 서명에는 가스비가 들지 않습니다.": "Авторизация действует 30 минут. За подпись для входа комиссия за gas не взимается.",
       "참여 약관": "Условия участия"
     }
