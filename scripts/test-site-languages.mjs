@@ -145,6 +145,7 @@ test('translated prices and deployment checks preserve their operational meaning
   const operatorSessionStorage='이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용한 뒤 다시 연결해 주세요.';
   const wrongOperatorWallet='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
   const invalidOperatorProof='서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.';
+  const wrongPolOperatorSignature='지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.';
   const operatorNetworkFailure='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
   const operatorAuthenticationRefusal='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
   const operatorNetworkMismatch=[
@@ -283,6 +284,15 @@ test('translated prices and deployment checks preserve their operational meaning
   };
   for(const page of [access,launch])
     assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[invalidOperatorProof]])),invalidOperatorProofTranslations);
+  const wrongPolOperatorSignatureTranslations={
+    en:'The account signature does not match the designated POL operator wallet.',
+    zh:'账户签名与指定的 POL 运营钱包不匹配。',
+    ja:'アカウント署名が指定されたPOL運営ウォレットと一致しません。',
+    fr:'La signature du compte ne correspond pas au portefeuille opérateur POL désigné.',
+    ru:'Подпись аккаунта не соответствует назначенному кошельку оператора POL.',
+  };
+  for(const page of [access,launch])
+    assert.deepEqual(Object.fromEntries(Object.entries(page).map(([lang,messages])=>[lang,messages[wrongPolOperatorSignature]])),wrongPolOperatorSignatureTranslations);
   const operatorNetworkFailureTranslations={
     en:'The network did not respond. Check your connection and try again.',
     zh:'网络未响应。请检查连接后重试。',

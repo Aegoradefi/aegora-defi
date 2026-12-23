@@ -336,6 +336,16 @@ test('POL rejects wrong signer, wrong wallet, changed chain and missing signatur
     assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
   }
 });
+test('POL wrong-signer recovery uses the selected language and remains fail closed',async()=>{
+  const source='지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.';
+  const english='The account signature does not match the designated POL operator wallet.';
+  const gate=await polLogin({signer:ethers.Wallet.createRandom(),siteTranslate:text=>text===source?english:text});
+  assert.equal(gate.node('connection-status').textContent,english);
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.ok(!gate.calls.includes('verify'));
+  assert.ok(!gate.calls.includes('eth_sendTransaction'));
+  assert.ok(!gate.calls.some(x=>x.startsWith('navigate:')));
+});
 test('POL distinguishes failure to receive a signature from identity failure after approval',async()=>{
   const sign=await polLogin({failWallet:['personal_sign']});
   assert.match(sign.node('connection-status').textContent,/서명 결과를 받지 못했습니다/);

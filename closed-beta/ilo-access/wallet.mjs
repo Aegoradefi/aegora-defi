@@ -84,7 +84,7 @@ class PolygonOperatorSession extends AegoraWalletSession {
     if(proof.address!==operator || proof.chainId!=='137')throw this.invalid();
     let recovered;
     try{recovered=ethers.verifyMessage(text,proof.signature);}catch{}
-    if(recovered!==operator)throw Error('지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.');
+    if(recovered!==operator)throw Error(translated('지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.'));
   }
   async identity(){
     // TokenPocket may briefly return no selected account while its signing
