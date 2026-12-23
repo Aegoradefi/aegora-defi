@@ -73,3 +73,23 @@ test('operator review refuses missing DAO, address changes, stale nonce, wrong c
     {eth_call:abi.encode(['address'],[operator])},{eth_getBalance:'0x1'},{eth_getCode:'0x'}])
     await assert.rejects(review({},rpc));
 });
+
+test('service fees accept only the released Polygon sale and ordinary member actions',async()=>{
+  const {ordinaryPayment}=await import('../worker/gas-fees.mjs');
+  const sale=e.getAddress(plan.sale),stable=polygon.stable;
+  const r={chainId:137,sale},id=e.id('order');
+  const iface=new e.Interface(['function approve(address,uint256)','function subscribe(bytes32,uint256)',
+    'function withdraw(bytes32,uint256,uint256)','function subscribeAndStake(bytes32,uint256,bytes32,bool)',
+    'function activate()']);
+  const tx=(to,name,...args)=>({to,input:iface.encodeFunctionData(name,args),value:'0x0'});
+  for(const t of [tx(stable,'approve',sale,0),tx(stable,'approve',sale,100000000),tx(sale,'subscribe',id,100000000),
+    tx(sale,'withdraw',id,1000000,950000)]){
+    assert.ok(ordinaryPayment(137,t,r));
+    assert.ok(!ordinaryPayment(137,t,null));
+    assert.ok(!ordinaryPayment(677,t,r));
+    assert.ok(!ordinaryPayment(137,{...t,input:t.input+'00'},r));
+    assert.ok(!ordinaryPayment(137,{...t,value:'0x1'},r));
+  }
+  for(const t of [tx(sale,'activate'),tx(stable,'approve',dao,0),tx(sale,'subscribeAndStake',id,100,id,true)])
+    assert.equal(ordinaryPayment(137,t,r),false);
+});

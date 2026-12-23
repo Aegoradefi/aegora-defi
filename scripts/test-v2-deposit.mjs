@@ -157,3 +157,21 @@ test('withdrawal recovery binds the original minimum net with no replay of the w
   await assert.rejects(f.journal.verify(hash),/mismatch/);
   assert.equal(f.sends,1);
 });
+
+test('V2 fee review needs fresh consent and one verified receipt, never an extra wallet send',async()=>{
+  const f=fixture(),bills=[];
+  let consent=false;
+  const j=f.open({fees:{consent:()=>consent,track:(...args)=>bills.push(args)}});
+  await assert.rejects(j.submit(subscribe,0,ok),/cancel/);
+  assert.equal(f.sends,0);
+  consent=true;
+  await j.submit(subscribe,0,ok);
+  f.receipt=false;
+  await assert.rejects(j.verify(hash),/pending/);
+  assert.equal(bills.length,0);
+  f.receipt=true;
+  await j.verify(hash);
+  await assert.rejects(j.verify(hash));
+  assert.deepEqual(bills,[[hash,owner,137]]);
+  assert.equal(f.sends,1);
+});

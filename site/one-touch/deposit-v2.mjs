@@ -39,7 +39,7 @@ export function v2Quote(s,id,raw,exit=false){
 
 // One durable intent per Polygon wallet and pinned sale. Never expire an
 // uncertain broadcast. A separate tab must refresh even after confirmation.
-export function v2Journal({owner,sale,store,locks,provider,chain}){
+export function v2Journal({owner,sale,store,locks,provider,chain,fees}){
   const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
   function read(){
     try{
@@ -73,6 +73,7 @@ export function v2Journal({owner,sale,store,locks,provider,chain}){
     return locked(async r=>{
       if(r.pending)throw Error('pending');
       if(rev!==r.rev || !current())throw Error('stale');
+      if(fees && !fees.consent())throw Error('cancel');
       const plan=await chain.prepare(q);
       if(q.step==='withdraw' && (plan.gross!==q.amount || plan.net!==q.net ||
         plan.fee!==q.fee || plan.burn!==q.burn))throw Error('stale');
@@ -108,6 +109,9 @@ export function v2Journal({owner,sale,store,locks,provider,chain}){
         if(err?.message==='reverted' && err?.code==='reverted'){delete r.pending;save(r);}
         throw err;
       }
+      // The original on-chain action is final. Track its existing fee by hash
+      // before clearing the durable intent. Never send the fee from here.
+      fees?.track(hash,owner,137);
       if(p.step==='subscribe')delete r.draft;
       if(p.step==='subscribe'||p.step==='withdraw')r.orders=[p.id,...r.orders.filter(id=>id!==p.id)];
       r.last={id:p.id,step:p.step,hash};
@@ -158,7 +162,7 @@ const markup=`
     <p>모집 정산 후 매일 주문 원금의 최대 1%까지 출금할 수 있습니다. 한도는 한국 시간 오전 9시에 갱신됩니다. 출금액의 5%를 수수료로 내고 해당 USDR와 비례하는 AGR가 소각됩니다.</p>
     <p>USDR를 다른 지갑으로 보내도 주문 출금 권리는 이전되지 않습니다. AGR는 전송하거나 따로 상환할 수 없습니다.</p>
     <div data-v="confirmation" hidden>
-      <p>각 단계마다 지갑 확인과 POL 가스비가 필요합니다. 승인은 납입과 별개이며 중단해도 승인 내역은 유지됩니다.</p>
+      <p>승인 초기화, 금액 승인, 납입, 출금은 각각 지갑 확인과 POL 가스비가 필요합니다. 성공한 거래마다 실제 가스비의 50%를 POL로 별도 정산합니다. 수수료 이체에는 네트워크 가스비만 들며 USDC 납입 원금은 차감하지 않습니다. 승인은 납입을 중단해도 남습니다.</p>
       <p data-v="identifier"></p>
       <label class="accept"><input type="checkbox" data-v="accept" autocomplete="off">
         <span><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관</a>, 수량과 수수료를 확인했고 이번 단계에 동의합니다.</span></label>
@@ -174,7 +178,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
   let chain,store;
   try{chain=createV2Chain(e,provider,release,owner);}catch{return ()=>{};}
   try{store=window.localStorage;}catch{} // Allow read-only lookups.
-  const journal=v2Journal({owner,sale:release.sale,store,locks:navigator.locks,provider,chain});
+  const fees=window.AegoraGasFees;
+  const billing=typeof fees?.track==='function' && typeof fees?.consent==='function';
+  const journal=v2Journal({owner,sale:release.sale,store,locks:billing?navigator.locks:null,provider,chain,fees});
   const fmt=(n,d=6)=>e.formatUnits(n,d).replace(/\.0$/,'');
   const abort=new AbortController(),{signal}=abort;
   box.innerHTML=markup;
@@ -255,7 +261,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     if(!s.member){inform('Polygon 회원으로 가입한 지갑을 연결하세요.');return;}
     state=s;box.hidden=false;
     if(exit&&id&&!s.position)inform(errors.order);
-    if(!canWrite)inform(errors.storage);
+    if(!canWrite)inform(billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   }
   async function run(action){
     if(busy||signal.aborted)return;
