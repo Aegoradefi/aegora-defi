@@ -182,6 +182,17 @@ test('connection fails closed on a changed wallet chain or an unexpected RPC cha
   }
 });
 
+test('an unexpected BOT lookup chain uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 체인 ID가 677과 다릅니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server chain ID is not 677. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],upstreamChain:'0x38',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 test('wallet identity, signatures and broadcasts are never retried on the public RPC',async()=>{
   const methods=['eth_accounts','eth_chainId','eth_requestAccounts','personal_sign','eth_sendTransaction'];
   const f=fixture({failWallet:methods});

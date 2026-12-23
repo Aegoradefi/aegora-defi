@@ -49,7 +49,8 @@ function operatorWallet(wallet,onSigned){
       }
       catch(error){
         if(!botReads.has(request.method) || !transportFailure(error))throw error;
-        if(BigInt(await readBot('eth_chainId'))!==chainId)throw Error('BOT 조회 서버의 체인 ID가 677과 다릅니다.');
+        if(BigInt(await readBot('eth_chainId'))!==chainId)
+          throw Error(translated('BOT 조회 서버의 체인 ID가 677과 다릅니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
         return readBot(request.method,request.params);
       }
     }
