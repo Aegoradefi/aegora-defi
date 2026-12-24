@@ -127,6 +127,7 @@ const markup=`
   <div class="between"><div><span class="tag">Polygon PoS · V2</span><h2>일반 납입과 출금</h2></div>
     <button type="button" data-v="refresh">새로고침</button></div>
   <details><summary>내 지갑과 계약 주소</summary><p data-v="addresses"></p></details>
+  <p class="hint" data-v="read-only" hidden></p>
   <p role="status" data-v="status" hidden></p>
   <div class="hint" data-v="pending" hidden>
     <h3 data-v="pending-title"></h3><p data-v="pending-id"></p>
@@ -189,6 +190,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const show=(key,on)=>{$(key).hidden=!on;};
   const text=(key,value)=>{$(key).textContent=value;};
   const inform=value=>{text('status',value);show('status',value);};
+  text('read-only',billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   let state,rec,id,quote,accepted,busy=false,exit=false,canWrite=false;
   function clear(){
     accepted=null;$('accept').checked=false;$('send').disabled=true;
@@ -219,6 +221,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   function render(){
     const p=rec.pending,s=state;
     show('pending',p);show('normal',!p && s);show('receipt',rec.last);
+    show('read-only',!p && s && !canWrite);
     if(rec.last)text('proof',labels[rec.last.step]+' · 주문 ID '+rec.last.id+' · 거래 해시 '+rec.last.hash);
     if(p){
       text('pending-title',labels[p.step]+' 확인 중 · '+fmt(BigInt(p.amount))+(p.step==='withdraw'?' USDR':' USDC'));
@@ -261,7 +264,6 @@ export function mountDepositV2({box,e,provider,owner,release}){
     if(!s.member){inform('Polygon 회원으로 가입한 지갑을 연결하세요.');return;}
     state=s;box.hidden=false;
     if(exit&&id&&!s.position)inform(errors.order);
-    if(!canWrite)inform(billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   }
   async function run(action){
     if(busy||signal.aborted)return;
