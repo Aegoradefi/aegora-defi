@@ -170,7 +170,10 @@ test('current public terms are reachable and superseded documents stay unpublish
     assert.equal(response.status,200,path);
     const html=await response.text();
     assert.match(html,/class="[^"]*\binvestment-notice\b[^"]*"/,path);
-    assert.doesNotMatch(html,/환불|모집 실패|退款|返金|Aegora_Whitepaper_KO_v0\./iu,path);
+    // Allow the explicit V2 restriction while still excluding obsolete refund copy.
+    const copy=path==='/whitepapers/terms/'?
+      html.replace('모집 정산이 완료되기 전에는 중도 출금이나 납입금 환불이 불가능합니다.',''):html;
+    assert.doesNotMatch(copy,/환불|모집 실패|退款|返金|Aegora_Whitepaper_KO_v0\./iu,path);
   }
   for (const v of ['0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10']) {
     const name='Aegora_Whitepaper';
