@@ -190,6 +190,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const text=(key,value)=>{$(key).textContent=value;};
   const inform=value=>{text('status',value);show('status',value);};
   let state,rec,id,quote,accepted,busy=false,exit=false,canWrite=false;
+  let pendingRevision;
   function clear(){
     accepted=null;$('accept').checked=false;$('send').disabled=true;
   }
@@ -223,9 +224,13 @@ export function mountDepositV2({box,e,provider,owner,release}){
     if(p){
       text('pending-title',labels[p.step]+' 확인 중 · '+fmt(BigInt(p.amount))+(p.step==='withdraw'?' USDR':' USDC'));
       text('pending-id','주문 ID '+p.id);
-      $('hash').value=p.hash||'';$('hash').readOnly=Boolean(p.hash);
+      // Keep a manually entered hash only while this same intent is pending.
+      if(p.hash || pendingRevision!==rec.rev)$('hash').value=p.hash||'';
+      pendingRevision=rec.rev;
+      $('hash').readOnly=Boolean(p.hash);
       return;
     }
+    pendingRevision=undefined;$('hash').value='';
     if(!s)return;
     text('addresses','내 지갑 '+owner+'\n납입 계약 '+s.sale+'\nUSDC '+s.stable+'\nUSDR '+s.usdr+'\nAGR '+s.agr);
     $('deposit').setAttribute('aria-pressed',String(!exit));$('exit').setAttribute('aria-pressed',String(exit));
