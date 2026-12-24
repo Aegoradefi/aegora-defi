@@ -39,6 +39,18 @@ test('the V2 participation examples reconcile with the read-only calculator', ()
   assert.ok(deck.includes('17.80 USDC'));
 });
 
+test('published V2 terms disclose the planned cap and settlement before principal can be returned', async () => {
+  const section = id => paper.split('<section id="' + id + '">')[1].split('</section>')[0];
+  const policy = JSON.parse(await read('contracts/operator/v2-policy.json'));
+  const cap = (BigInt(policy.cap) / 1000000n).toLocaleString('en-US');
+  assert.ok(section('polygon-v2').includes('모집 총한도 ' + cap + ' USDC'));
+  assert.ok(section('polygon-v2').includes('2027-02-05 00:00 UTC'));
+  assert.ok(section('polygon-v2').includes('잔여 모집 한도가 100 USDC 미만'));
+  assert.ok(section('principal-exit').includes('모집 정산이 완료되기 전에는 중도 출금이나 납입금 환불이 불가능합니다.'));
+  assert.ok(section('principal-exit').includes('1.14 USDC'));
+  assert.ok(section('participation-model').includes('원클릭 자동 스테이킹은 향후 검토안'));
+});
+
 test('all whitepaper sections are navigable and home deep links stay valid', () => {
   const sections = Array.from(paper.matchAll(/<section id="([^"]+)"/g), m => m[1]);
   const nav = paper.split('aria-label="기술 백서 목차">')[1].split('</nav>')[0];
