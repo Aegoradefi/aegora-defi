@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {polygon} from '../site/one-touch/polygon.mjs';
 import {createV2Chain,v2Abi,exitQuote} from '../site/one-touch/v2-chain.mjs';
-import {v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
+import {mountDepositV2,v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
 
 const {stable,registry,root}=polygon;
 const {ZeroAddress:zero,ZeroHash:empty,toQuantity:hex}=ethers;
@@ -93,7 +93,7 @@ function fixture(){
     f.receipt={...common,transactionHash:f.hash,status:'0x1',logs};
     f.tx={...common,hash:f.hash,value:'0x0',chainId:'0x89',input:tx.data};
   };
-  return f;
+  return Object.assign(f,{provider});
 }
 
 const code=code=>({code});
@@ -166,6 +166,33 @@ test('V2 rejects nonmembers, pauses, limits, insufficient funds and simulation f
   f.approved=false;
   await assert.rejects(f.api.prepare(approve),code('contract'));
   await assert.rejects(f.api.prepare({...subscribe,step:'subscribeAndStake'}),code('order'));
+});
+test('V2 checkout shows the campaign limit and settlement threshold as the last order becomes unavailable',async t=>{
+  const f=fixture(),elements=new Map();
+  f.ledger.totalRaised=cap-paid;
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const globals={window:new EventTarget(),Option:class {}};
+  for(const [key,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release});
+  t.after(cleanup);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements.get('entry').hidden,false);
+  assert.match(elements.get('campaign')?.textContent??'',/200,000 USDC.*잔여 100 USDC/);
+  assert.match(elements.get('settlement-rule').textContent,/2027-02-05 00:00 UTC.*잔여 100 USDC 미만.*정산 완료/);
+  Object.assign(f.ledger,{totalRaised:cap-paid+1n,subscriptionReady:false});
+  await elements.get('refresh').onclick();
+  assert.equal(elements.get('entry').hidden,true);
+  assert.match(elements.get('campaign').textContent,/잔여 99\.999999 USDC/);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 test('V2 reset and exact approval require the native USDC event, owner, spender and amount',async ()=>{
   for(const intent of [reset,approve]){
