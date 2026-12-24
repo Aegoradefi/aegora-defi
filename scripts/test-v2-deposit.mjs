@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {mountDepositV2,v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
 
 const owner='0x'+'1'.repeat(40),sale='0x'+'2'.repeat(40);
@@ -48,6 +49,13 @@ test('withdrawal uses the order limit, fee credit, minimum net and proportional 
   for(const delta of [{usdrBalance:999999n},{agrBalance:999999999n},{finalized:false},{position:null}]){
     assert.throws(()=>v2Quote({...closed,...delta},id,'1',true));
   }
+});
+
+test('withdrawal copy distinguishes the fee rate from the rounded charge on this withdrawal',async()=>{
+  const screen=await readFile(new URL('../site/one-touch/deposit-v2.mjs',import.meta.url),'utf8');
+  assert.match(screen,/이번 출금 수수료/);
+  assert.match(screen,/수수료율은 5%이며, 누적 수수료는 USDC 최소 단위로 올림합니다/);
+  assert.doesNotMatch(screen,/'수수료 5%'/);
 });
 
 function fixture(){
