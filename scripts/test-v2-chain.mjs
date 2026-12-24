@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {polygon} from '../site/one-touch/polygon.mjs';
 import {createV2Chain,v2Abi,exitQuote} from '../site/one-touch/v2-chain.mjs';
-import {v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
+import {mountDepositV2,v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
 
 const {stable,registry,root}=polygon;
 const {ZeroAddress:zero,ZeroHash:empty,toQuantity:hex}=ethers;
@@ -82,6 +82,7 @@ function fixture(){
     default:throw Error('unexpected RPC '+method);
     }
   }};
+  f.provider=provider;
   f.make=(record=release)=>createV2Chain(e,provider,record,owner,()=>f.now);
   f.api=f.make();
   f.settle=()=>{
@@ -97,6 +98,58 @@ function fixture(){
 }
 
 const code=code=>({code});
+test('V2 manual recovery keeps the typed hash until the pending order changes or confirms',async t=>{
+  const f=fixture();
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const tx=(await f.api.prepare(subscribe)).tx;
+  const pending={id,step:'subscribe',amount:String(paid),net:'0',after:String(after),hash:null};
+  const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
+  const records=new Map([[key,JSON.stringify({rev:1,orders:[],pending})]]);
+  const fees=[];
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)},
+    AegoraGasFees:{consent:assert.fail,track:(...args)=>fees.push(args)}
+  });
+  const navigator={locks:{request:async (_key,_opts,fn)=>fn({})}};
+  const nodes=new Map();
+  const get=k=>{
+    if(!nodes.has(k))nodes.set(k,{value:'',setAttribute(){},replaceChildren(){}});
+    return nodes.get(k);
+  };
+  const box={querySelector:s=>get(s.split('"')[1]),querySelectorAll:()=>[],replaceChildren(){}};
+  for(const [name,value] of Object.entries({window,navigator,Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
+  }
+  t.after(mountDepositV2({box,e,provider:f.provider,owner,release}));
+  await new Promise(resolve=>setImmediate(resolve));
+  const input=get('hash');
+  assert.equal(input.readOnly,false);
+  input.value=hash;
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,false);
+  assert.equal(input.value,hash);
+  assert.deepEqual(fees,[]);
+
+  records.set(key,JSON.stringify({rev:2,orders:[],pending:{...pending,id:ethers.id('different order')}}));
+  await get('refresh').onclick();
+  assert.equal(input.value,'');
+  records.set(key,JSON.stringify({rev:3,orders:[],pending}));
+  await get('refresh').onclick();
+  input.value=hash;
+  f.include(tx,[event(stable,'Transfer',owner,sale,paid),event(usdr,'Transfer',zero,owner,paid),
+    event(agr,'Transfer',zero,owner,paid*1000n),event(sale,'PrincipalIssued',owner,id,paid,paid,paid*1000n)]);
+  Object.assign(f.ledger,{usedOrder:true,contributed:paid,totalRaised:paid});
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,true);
+  assert.equal(input.value,'');
+  assert.match(get('status').textContent,/일반 납입 완료 · 100 USDC/);
+  assert.equal(get('order').value,id);
+  assert.deepEqual(fees,[[hash,owner,137]]);
+  assert.equal(f.calls.includes('eth_sendTransaction'),false);
+});
+
 test('V2 stays closed without distinct reviewed contracts, cap and governance',()=>{
   const f=fixture();
   for(const record of [null,{...release,chainId:677},{...release,cap:'1'},{...release,dao:zero},
