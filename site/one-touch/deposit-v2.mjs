@@ -159,7 +159,7 @@ const markup=`
         <p data-v="cost"></p>
       </div>
     </div>
-    <p>모집 정산 후 매일 주문 원금의 최대 1%까지 출금할 수 있습니다. 한도는 한국 시간 오전 9시에 갱신됩니다. 출금액의 5%를 수수료로 내고 해당 USDR와 비례하는 AGR가 소각됩니다.</p>
+    <p>모집 정산 후 매일 주문 원금의 최대 1%까지 출금할 수 있습니다. 한도는 한국 시간 오전 9시에 갱신됩니다. 출금 수수료율은 5%이며, 누적 수수료는 USDC 최소 단위로 올림합니다. 이번 출금 수수료에는 앞선 출금에서 올림한 금액이 반영됩니다. 출금 시 해당 USDR와 비례하는 AGR가 소각됩니다.</p>
     <p>USDR를 다른 지갑으로 보내도 주문 출금 권리는 이전되지 않습니다. AGR는 전송하거나 따로 상환할 수 없습니다.</p>
     <div data-v="confirmation" hidden>
       <p>승인 초기화, 금액 승인, 납입, 출금은 각각 지갑 확인과 POL 가스비가 필요합니다. 성공한 거래마다 실제 가스비의 50%를 POL로 별도 정산합니다. 수수료 이체에는 네트워크 가스비만 들며 USDC 납입 원금은 차감하지 않습니다. 승인은 납입을 중단해도 남습니다.</p>
@@ -207,7 +207,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     catch(err){show('problem',true);text('problem',message(err));return;}
     const q=quote,paid=fmt(q.paid);
     text('step',exit?'출금 예상 내역':'납입 완료 후 받을 수량');
-    text('a',exit?'수수료 5%':'USDR');text('x',exit?fmt(q.fee)+' USDC':paid);
+    text('a',exit?'이번 출금 수수료':'USDR');text('x',exit?fmt(q.fee)+' USDC':paid);
     text('b',exit?'최소 실수령':'AGR');text('y',exit?fmt(q.net)+' USDC':paid);
     text('cost',exit?paid+' USDR와 '+fmt(q.burn,9)+' AGR를 소각합니다.':
       '현재 승인액 '+fmt(state.allowance)+' USDC · '+(q.step==='reset'?'이전 승인을 0으로 만든 후 새 금액을 승인합니다.':
