@@ -141,6 +141,8 @@ const markup=`
     </div>
     <div data-v="sale">
       <p data-v="limits"></p>
+      <p data-v="campaign"></p>
+      <p data-v="settlement-rule"></p>
       <p>납입액 전액을 금고에 보관합니다. 자동 스테이킹은 신청되지 않으며 외부 운용은 DAO 가결과 별도 참여 동의가 필요합니다.</p>
     </div>
     <div data-v="lookup" hidden>
@@ -182,6 +184,8 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const billing=typeof fees?.track==='function' && typeof fees?.consent==='function';
   const journal=v2Journal({owner,sale:release.sale,store,locks:billing?navigator.locks:null,provider,chain,fees});
   const fmt=(n,d=6)=>e.formatUnits(n,d).replace(/\.0$/,'');
+  const usdcFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6});
+  const usdc=n=>usdcFormat.format(fmt(n))+' USDC';
   const abort=new AbortController(),{signal}=abort;
   box.innerHTML=markup;
   box.hidden=false;
@@ -230,7 +234,12 @@ export function mountDepositV2({box,e,provider,owner,release}){
     text('addresses','내 지갑 '+owner+'\n납입 계약 '+s.sale+'\nUSDC '+s.stable+'\nUSDR '+s.usdr+'\nAGR '+s.agr);
     $('deposit').setAttribute('aria-pressed',String(!exit));$('exit').setAttribute('aria-pressed',String(exit));
     show('sale',!exit);show('lookup',exit);
-    const headroom=s.max-s.contributed<s.cap-s.raised?s.max-s.contributed:s.cap-s.raised;
+    const remaining=s.cap-s.raised,walletRoom=s.max-s.contributed;
+    const headroom=walletRoom<remaining?walletRoom:remaining;
+    const deadline=new Date(Number(s.endsAt)*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
+    text('campaign','모집 총한도 '+usdc(s.cap)+' · 잔여 '+usdc(remaining));
+    text('settlement-rule','모집 시작 후 '+deadline+'에 도달하거나 모집 잔여 '+usdc(s.min)+
+      ' 미만이면 정산할 수 있습니다. 정산 완료 후 출금할 수 있습니다.');
     text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?'신규 납입 중단':
       headroom<s.min?'남은 한도가 최소 납입액보다 적습니다.':
       '이번 주문 '+fmt(s.min)+'~'+fmt(headroom)+' USDC · 누적 '+fmt(s.contributed)+' USDC'));
