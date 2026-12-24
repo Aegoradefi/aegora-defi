@@ -133,13 +133,12 @@ test('failed lookups and changes to wallet or network cannot trigger signup',asy
   }
 });
 
-test('an invitation cannot route a signed member to enrollment or open signup during an outage',async t=>{
+async function entryFixture(t,wallet){
   const html=await file('one-touch/index.html');
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
     children:[],setAttribute(){},removeAttribute(){},classList:{toggle(){}}
   }]));
   elements.steps.children=[1,2,3].map(()=>({...elements.steps}));
-  const wallet={address:owner,chainId:137n,async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
   const jumps=[];
   const globals={
     ethers,window:{AegoraAccount:wallet,addEventListener(){}},
@@ -152,6 +151,12 @@ test('an invitation cannot route a signed member to enrollment or open signup du
     t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
     globalThis[key]=value;
   }
+  return {elements,jumps};
+}
+
+test('an invitation cannot route a signed member to enrollment or open signup during an outage',async t=>{
+  const wallet={address:owner,chainId:137n,async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
+  const {elements,jumps}=await entryFixture(t,wallet);
   await import('../site/one-touch/entry.mjs');
   const submit=()=>elements.signup.onsubmit({preventDefault(){}});
   await submit();
@@ -164,4 +169,22 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   assert.deepEqual(lookups,['/api/referrals/status']);
   assert.deepEqual(jumps,['/dashboard/#one-touch']);
   assert.equal(elements['ref-fields'].hidden,true);
+});
+
+test('returning from the staking panel restores focus to the ILO tab without a wallet request',async t=>{
+  const wallet={switchNetwork(){assert.fail('Unexpected wallet connection');}};
+  const {elements}=await entryFixture(t,wallet);
+  const iloTab=elements['tab-ilo'];
+  let focused;
+  iloTab.focus=()=>{focused=iloTab;};
+  await import('../site/one-touch/entry.mjs?staking-return');
+
+  elements['tab-staking'].onclick();
+  assert.equal(elements.staking.hidden,false);
+  focused=elements.return;
+  elements.return.onclick();
+  assert.equal(elements.staking.hidden,true);
+  assert.equal(elements.ilo.hidden,false);
+  assert.equal(iloTab.tabIndex,0);
+  assert.equal(focused,iloTab);
 });
