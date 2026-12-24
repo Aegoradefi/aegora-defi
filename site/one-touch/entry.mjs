@@ -50,19 +50,21 @@ function progress(n){
     if(i===n-1)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');
   });
 }
-function tabs(staking){
+function tabs(staking,moveFocus=false){
   if(busy)return;
+  const activePanel=staking?'staking':'ilo';
   for(const panel of ['ilo','staking']){
-    const active=(panel==='staking')===staking,tab=$('tab-'+panel);
+    const active=panel===activePanel,tab=$('tab-'+panel);
     tab.tabIndex=active?0:-1;tab.setAttribute('aria-selected',String(active));$(panel).hidden=!active;
   }
+  if(moveFocus)$('tab-'+activePanel).focus();
 }
-$('tab-ilo').onclick=$('return').onclick=()=>tabs(false);
+$('tab-ilo').onclick=()=>tabs(false);
+$('return').onclick=()=>tabs(false,true);
 $('tab-staking').onclick=()=>tabs(true);
 document.querySelector('.tabs').onkeydown=ev=>{
   if(!busy && ['ArrowLeft','ArrowRight'].includes(ev.key)){
-    ev.preventDefault();tabs($('staking').hidden);
-    document.querySelector('.tabs [aria-selected=true]').focus();
+    ev.preventDefault();tabs($('staking').hidden,true);
   }
 };
 let clearPreview;
