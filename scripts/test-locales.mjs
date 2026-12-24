@@ -37,20 +37,31 @@ for(const [lang,tag] of Object.entries(languages)){
       await assert.rejects(file(lang+'/'+path),{code:'ENOENT'});
     }
   });
-  test(lang+' quotes stablecoins at par and keeps undeployed routes closed',async()=>{
+  test(lang+' checks asset tabs, quotes and switching languages after selecting a tab',async()=>{
     const nodes=new Map();
     function element(id){
       if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;},focus(){}});
       return nodes.get(id);
     }
     const tabs=ids.map(element),unit=element('unit');
-    const document={documentElement:{lang:tag},getElementById:element,querySelectorAll:s=>s.startsWith('.asset-tabs')?tabs:[unit]};
-    const location={href:'https://example.com/'+lang+'/?asset=pol-usdc&ref=abc'};
+    let change,nextUrl;
+    const document={documentElement:{lang:tag},getElementById:element,querySelectorAll:s=>s.startsWith('.asset-tabs')?tabs:[unit],
+      addEventListener(event,fn){if(event==='change')change=fn;}};
+    const ref='0x0000000000000000000000000000000000000001';
+    const location={
+      href:'https://example.com/'+lang+'/ilo/?asset=pol-usdc&ref='+ref+'&sig=0x1234#ilo',
+      get pathname(){return new URL(this.href).pathname;},
+      get search(){return new URL(this.href).search;},
+      get hash(){return new URL(this.href).hash;},
+      assign(url){nextUrl=url;}
+    };
     let fetched=0;
-    const context=vm.createContext({document,URL,location,history:{replaceState:(_,__,url)=>{location.href=url.href;}},setInterval(){},
+    const context=vm.createContext({document,URL,location,localStorage:{getItem(){},setItem(){}},
+      history:{replaceState:(_,__,url)=>{location.href=url.href;}},setInterval(){},
       window:{AegoraAccount:{address:null,paint(){}},addEventListener(){}},ethers,
       AegoraChains:{bot:{name:'BOT Chain',id:677n},polygon:{name:'Polygon PoS',id:137n}},
       fetch:async path=>{assert.equal(path,'/ilo-config.json');fetched++;return {ok:true,json:async()=>({'bot-usdt':{sale:null,gsAGR:null},'pol-usdc':{sale:null,gsAGR:null}})};}});
+    vm.runInContext(await file('language.js'),context);
     vm.runInContext((await file('l/'+lang+'/sale.mjs')).replaceAll('export ',''),context);
     vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
     await new Promise(r=>setImmediate(r));
@@ -76,6 +87,9 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('vesting').hidden,true);
     assert.equal(element('source-note').hidden,true);
     tabs[2].onclick();assert.equal(element('bnb-note').hidden,false);
+    const nextLanguage=lang==='fr'?'ko':'fr';
+    change({target:{value:nextLanguage,matches:selector=>selector==='select[data-language]'}});
+    assert.equal(nextUrl,'/'+nextLanguage+'/ilo/?asset=bnb-usdt&ref='+ref+'&sig=0x1234&refAsset=pol-usdc#ilo');
     assert.equal(element('phase').textContent,phase);
     assert.equal(element('pol-asset-note').hidden,true);
     assert.equal(element('action').disabled,true);
@@ -89,7 +103,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(unit.textContent,'USDT');
     assert.equal(element('stable-form').hidden,false);
     assert.equal(input.value,'');
-    assert.equal(new URL(location.href).searchParams.get('ref'),'abc');
+    assert.equal(new URL(location.href).searchParams.get('ref'),ref);
     assert.equal(fetched,1);
   });
 }

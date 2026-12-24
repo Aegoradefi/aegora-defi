@@ -1,10 +1,13 @@
 (() => {
   const languages = ['ko', 'zh', 'ja', 'fr', 'ru'];
   const prefix = /^\/(ko|zh|ja|fr|ru)(?=\/|$)/;
-  const {pathname, search, hash} = location;
+  const {pathname} = location;
   const current = pathname.match(prefix)?.[1];
   // Keep bookmarks and shared links authoritative, including explicit Korean links.
-  const target = code => '/' + code + (pathname.replace(prefix, '') || '/') + search + hash;
+  const target = code => {
+    const {pathname, search, hash} = location;
+    return '/' + code + (pathname.replace(prefix, '') || '/') + search + hash;
+  };
   const key = 'aegora.language';
   let preferred = current || 'ko';
   try {
