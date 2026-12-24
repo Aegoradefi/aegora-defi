@@ -7,7 +7,7 @@ const script=await readFile(new URL('../dist/access.js',import.meta.url),'utf8')
 const location=new URL('https://example.test/dashboard/?lang=ko#reward');
 const proof={address:'0x'+'1'.repeat(40),chainId:'677'};
 
-function fixture(){
+function fixture(AbortSignal){
   const window=new EventTarget(), document=new EventTarget(), calls=[], timers=new Map();
   const content={hidden:true,inert:true}, link={}, prompt={querySelector:()=>link};
   const root={dataset:{account:proof.address,chain:'677',expires:Date.now()+180000},hasAttribute:k=>['data-access','data-member'].includes(k)};
@@ -21,11 +21,14 @@ function fixture(){
       assert.equal(options.method,'HEAD');
       assert.equal(options.redirect,'manual');
       assert.equal(options.cache,'no-store');
+      if(state.gate==='stalled')return new Promise((_,reject)=>{
+        options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true});
+      });
       return new Response(null,{status:state.gate});
     }
     return path==='/auth/status'?Response.json(proof,{status:state.status}):Response.json(true);
   };
-  vm.runInNewContext(script,{window,document,fetch,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
+  vm.runInNewContext(script,{window,document,fetch,AbortSignal,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms;},clearTimeout:id=>timers.delete(id)});
   const access=window.AegoraAccess;
   window.AegoraAccount={resumeAccess:async()=>access.ready(proof)};
@@ -98,6 +101,30 @@ test('in-place reconnect rejects a different address or chain before replacing t
     assert.equal(t.content.inert,true);
     assert.deepEqual(t.calls,['/auth/logout']);
   }
+});
+
+test('in-place reconnect times out a stalled member route and allows a fresh attempt',async()=>{
+  const timeouts=[];
+  const t=fixture({timeout(ms){
+    const controller=new AbortController();
+    timeouts.push({ms,controller});
+    return controller.signal;
+  }});
+  t.state.gate='stalled';
+  const result=t.access.verify(proof).catch(error=>error);
+  await settle();
+  assert.deepEqual(timeouts.map(({ms})=>ms),[15000,15000]);
+  timeouts[1].controller.abort(new DOMException('Timed out','TimeoutError'));
+  assert.equal((await result).name,'TimeoutError');
+  assert.equal(t.content.inert,true);
+  assert.equal(t.state.redirect,null);
+  assert.equal(t.link.href,'/membership/?next='+encodeURIComponent('/dashboard/?lang=ko#reward'));
+
+  t.state.gate=200;
+  await t.access.verify(proof);
+  t.access.ready(proof);
+  assert.equal(t.content.inert,false);
+  assert.deepEqual(t.calls,Array(2).fill(['/auth/verify','/dashboard/?lang=ko']).flat());
 });
 
 test('only an admitted reconnect replaces the old page expiry and logout timer',async()=>{

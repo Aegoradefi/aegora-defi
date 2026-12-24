@@ -33,7 +33,8 @@ window.AegoraAccess = (() => {
       // A manual in-place reconnect creates a new cookie. Re-run the same
       // membership gate and never treat a redirect to signup as admission.
       const response=await fetch(location.pathname+location.search,{
-        method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'manual'
+        method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'manual',
+        signal:globalThis.AbortSignal?.timeout?.(15000)
       });
       if(response.type==='opaqueredirect')void lock();
       if(leaving || !response.ok || session?.address!==proof.address || session.chainId!==proof.chainId ||
