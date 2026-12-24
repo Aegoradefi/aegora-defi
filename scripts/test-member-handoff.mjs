@@ -4,10 +4,10 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const script=await readFile(new URL('../dist/access.js',import.meta.url),'utf8');
-const location=new URL('https://example.test/dashboard/?lang=ko#reward');
+const defaultLocation=new URL('https://example.test/dashboard/?lang=ko#reward');
 const proof={address:'0x'+'1'.repeat(40),chainId:'677'};
 
-function fixture(){
+function fixture(location=defaultLocation){
   const window=new EventTarget(), document=new EventTarget(), calls=[], timers=new Map();
   const content={hidden:true,inert:true}, link={}, prompt={querySelector:()=>link};
   const root={dataset:{account:proof.address,chain:'677',expires:Date.now()+180000},hasAttribute:k=>['data-access','data-member'].includes(k)};
@@ -25,7 +25,7 @@ function fixture(){
     }
     return path==='/auth/status'?Response.json(proof,{status:state.status}):Response.json(true);
   };
-  vm.runInNewContext(script,{window,document,fetch,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
+  vm.runInNewContext(script,{window,document,fetch,URLSearchParams,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms;},clearTimeout:id=>timers.delete(id)});
   const access=window.AegoraAccess;
   window.AegoraAccount={resumeAccess:async()=>access.ready(proof)};
@@ -52,6 +52,30 @@ test('an expired server session returns to signup with the complete destination'
   assert.equal(t.content.hidden,true);
   assert.equal(t.state.redirect,t.link.href);
   assert.deepEqual(t.calls,['/auth/status','/auth/logout']);
+});
+
+test('member reconnect links keep invitation fields alongside the full destination',async()=>{
+  const address='0x'+'2'.repeat(40);
+  for(const key of ['ref','recommId']){
+    const destination=new URL('/fr/ilo/?lang=fr&asset=bot-usdt#terms',defaultLocation);
+    destination.searchParams.set(key,address);
+    destination.searchParams.set('sig','0x1234');
+    const t=fixture(destination);
+    const expected=destination.pathname+destination.search+destination.hash;
+    const assertGate=href=>{
+      const gate=new URL(href,destination);
+      assert.equal(gate.pathname,'/membership/');
+      assert.equal(gate.searchParams.get('next'),expected);
+      assert.deepEqual(gate.searchParams.getAll(key),[address]);
+      assert.deepEqual(gate.searchParams.getAll('sig'),['0x1234']);
+      assert.equal(gate.searchParams.has('asset'),false);
+    };
+    assertGate(t.link.href);
+    t.access.ready(proof);
+    await t.access.lock();
+    assert.equal(t.content.inert,true);
+    assertGate(t.state.redirect);
+  }
 });
 
 test('a visible member page stays locked throughout a passive server and wallet recheck',async()=>{

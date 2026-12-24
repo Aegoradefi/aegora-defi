@@ -4,11 +4,19 @@ window.AegoraAccess = (() => {
   const protectedPage=root.hasAttribute('data-access');
   const memberPage=root.hasAttribute('data-member');
   const protectedContent=()=>document.getElementById('member-content') || document.body;
+  function memberGate(){
+    const query=['next='+encodeURIComponent(location.pathname+location.search+location.hash)];
+    const params=new URLSearchParams(location.search);
+    for(const name of ['ref','recommId','sig']){
+      for(const value of params.getAll(name))query.push(name+'='+encodeURIComponent(value));
+    }
+    return '/membership/?'+query.join('&');
+  }
   function connectionPrompt(visible){
     const prompt=document.getElementById('member-connection');
     if(!prompt)return;
     prompt.hidden=!visible;
-    prompt.querySelector('a').href='/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+    prompt.querySelector('a').href=memberGate();
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
   let expiryTimer;
@@ -55,7 +63,7 @@ window.AegoraAccess = (() => {
     leaving=true;hide();
     try{await api('logout');}catch{}
     // Always show the login page, including when a connection to the edge fails.
-    if(root.hasAttribute('data-member')){location.replace('/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
+    if(memberPage){location.replace(memberGate());return;}
     location.replace('/'+(root.lang.split('-')[0]||'ko')+'/signin/?return='+encodeURIComponent(location.pathname+location.search+location.hash));
   }
   function destination(){
