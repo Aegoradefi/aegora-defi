@@ -133,6 +133,35 @@ test('confirmed matching revert or explicit wallet rejection permits a reviewed 
   await assert.rejects(j.verify(hash),/reverted/);assert.equal(j.read().pending,undefined);
 });
 
+test('wrapped wallet rejection preserves the order amount and allows a fresh review without a reload lock',async()=>{
+  for(const error of [
+    {code:'UNKNOWN_ERROR',error:{code:4001}},
+    {info:{error:{code:'4001'}}},
+    {data:{originalError:{code:'ACTION_REJECTED'}}}
+  ]){
+    const f=fixture(),j=f.journal;
+    f.send=()=>{throw error;};
+    await assert.rejects(j.submit(approve,0,ok),{message:'cancel'});
+    assert.equal(f.sends,1);
+    const restored=f.open(),record=restored.read();
+    assert.equal(record.pending,undefined);
+    assert.deepEqual(record.draft,{id,paid:'100000000'});
+    f.send=()=>hash;
+    assert.equal(await restored.submit(approve,record.rev,ok),hash);
+    assert.equal(f.sends,2);
+  }
+});
+
+test('explicit timeout remains pending even if an inner error resembles a rejection',async()=>{
+  const f=fixture(),j=f.journal;
+  f.send=()=>{throw {code:'TIMEOUT',error:{code:4001}};};
+  await assert.rejects(j.submit(approve,0,ok),{message:'pending'});
+  const restored=f.open(),record=restored.read();
+  assert.equal(record.pending.hash,null);
+  await assert.rejects(restored.submit(approve,record.rev,ok),{message:'pending'});
+  assert.equal(f.sends,1);
+});
+
 test('no send after wallet, chain, consent or quoted minimum changes or without durable storage and tab locking',async()=>{
   const f=fixture(),j=f.journal;
   let checks=0;

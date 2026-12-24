@@ -16,6 +16,15 @@ const errors={
   wallet:'연결한 지갑과 Polygon 네트워크를 다시 확인하세요.'
 };
 const message=err=>errors[err?.message]||'상태를 확인할 수 없습니다. 지갑 내역을 확인한 후 새로고침하세요.';
+const isRejectionCode=code=>code===4001 || code==='4001' || code==='ACTION_REJECTED';
+
+function walletRejected(err){
+  const code=err?.code;
+  if(isRejectionCode(code))return true;
+  // A timeout or other specific outer error is still an uncertain submission.
+  if(code!=null && code!=='UNKNOWN_ERROR')return false;
+  return isRejectionCode(err?.info?.error?.code ?? err?.error?.code ?? err?.data?.originalError?.code);
+}
 
 // The wallet can only perform one explicitly reviewed step at a time.
 export function v2Quote(s,id,raw,exit=false){
@@ -87,7 +96,7 @@ export function v2Journal({owner,sale,store,locks,provider,chain,fees}){
       let hash;
       try{hash=await provider.request({method:'eth_sendTransaction',params:[plan.tx]});}
       catch(err){
-        if(Number(err?.code)===4001 || err?.code==='ACTION_REJECTED'){
+        if(walletRejected(err)){
           delete r.pending;save(r);throw Error('cancel');
         }
         throw Error('pending');
