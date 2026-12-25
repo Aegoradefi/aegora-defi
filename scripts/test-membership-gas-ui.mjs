@@ -60,6 +60,21 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   return {el,window,account,sent,calls,storage,context};
 }
 
+test('a new gas quote labels its subtotal before receipt-based fees and network costs',async()=>{
+  const result=await mount();
+  const terms=result.el('gas-terms').children.map(node=>node.textContent);
+  const quoteLabel='견적 소계 (결제 거래 수수료와 네트워크 가스비 별도)';
+  for(const [label,amount] of [
+    ['환산 가입 가스비','100 BNB'],['대행 수수료 50%','50 BNB'],[quoteLabel,'150 BNB']
+  ]){
+    const row=terms.indexOf(label);
+    assert.notEqual(row,-1);
+    assert.equal(terms[row+1],amount);
+  }
+  await result.el('gas-pay').onclick();
+  assert.equal(BigInt(result.sent[0].value),100n);
+});
+
 test('lost membership gas payment response stays locked across reload until wallet history is checked',async()=>{
   const first=await mount();
   await first.el('gas-pay').onclick();
