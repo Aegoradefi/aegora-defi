@@ -20,6 +20,16 @@ test('one-touch opens inside the member dashboard next to the dashboard link',as
   assert.doesNotMatch(await file('one-touch/workspace.mjs'),/eth_sendTransaction|personal_sign|\/api\/one-touch/);
 });
 
+test('opening the terms from the one-touch header leaves the form in its original tab',async()=>{
+  const html=await file('one-touch/index.html');
+  const header=html.match(/<header>[\s\S]*?<\/header>/)[0];
+  const terms=header.match(/<a\b[^>]*\bhref="\/whitepapers\/terms\/"[^>]*>[^<]*<\/a>/)?.[0];
+  assert.ok(terms,'missing participation terms link');
+  assert.match(terms,/\btarget="_blank"/);
+  assert.match(terms,/\brel="noopener"/);
+  assert.match(terms,/새 탭/);
+});
+
 test('only a local member on a released sale gets a referral-free one-touch link',()=>{
   const local={...status,localMember:true,registry:polygon.registry};
   const release={...polygon,sale:owner};
