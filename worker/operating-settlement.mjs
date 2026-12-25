@@ -10,7 +10,7 @@ const response=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Con
 const min=(a,b)=>a<b?a:b;
 export async function rpc(method,params,endpoint='https://rpc.botchain.ai') {
   const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-  if(!res.ok) throw Error('rpc');
+  if(!res.ok)throw Object.assign(Error('rpc'),{rpcHttpStatus:res.status});
   const data=await res.json();
   if(data.error || !Object.hasOwn(data,'result'))throw Error('rpc');
   return data.result;
