@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><title>아고라 프로젝트 소개 · 2026.12.12</title>
+<html lang="ko"><head><meta charset="utf-8"><title>아고라 프로젝트 소개 · 2026.12.22</title>
 <style>
 @page { size:12in 6.75in; margin:0 }
 * { box-sizing:border-box }
@@ -16,95 +16,155 @@ header {font-size:17px;font-weight:650;color:var(--accent);letter-spacing:.025em
 footer {position:absolute;left:64px;right:64px;bottom:21px;border-top:1px solid var(--fine);padding-top:9px;font-size:12px;color:#56637a}
 footer::after {content:counter(slide) " / 11";font-variant-numeric:tabular-nums}
 h1,h2,h3 {letter-spacing:-.045em}
-h1 {font-size:66px;line-height:1.22} h2 {font-size:41px;line-height:1.27;margin:36px 0 12px} h3 {font-size:24px;line-height:1.4}
+h1 {font-size:66px;line-height:1.22} h2 {font-size:41px;line-height:1.27;margin:36px 0 16px} h3 {font-size:24px;line-height:1.4}
 .lead {font-size:20px;line-height:1.57;color:var(--muted);max-width:990px}
-p {font-size:18px;line-height:1.65}
+p {font-size:19px;line-height:1.63}
 .sub {color:var(--muted);font-size:16px}
 .cover {background:linear-gradient(90deg,rgba(4,10,27,.90),rgba(4,10,27,.16)),url('../site/introduction/orbital-dawn.webp') center / cover;color:white;display:flex;flex-direction:column}
 .cover header,.cover footer {color:#e3ddfb}.cover .logo,.dark .logo {filter:invert(1);mix-blend-mode:screen}
-.cover h1 {margin-top:111px}.cover .lead {color:#eee9ff;font-size:25px;max-width:730px;margin:23px 0}
+.cover h1 {margin-top:98px}.cover .lead {color:#eee9ff;font-size:25px;max-width:730px;margin:23px 0}
 .cover footer,.dark footer {border-color:#515b78}
 .rows {margin-top:24px}.row {display:grid;grid-template-columns:215px 1fr;gap:26px;align-items:baseline;border-top:1px solid var(--fine);padding:14px 0}
-.row dt {font-size:21px;font-weight:700}.row dd {font-size:18px;line-height:1.65}
+.row dt {font-size:21px;font-weight:700}.row dd {font-size:19px;line-height:1.63}
 .two {display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:29px}
 .block {border-top:4px solid var(--accent);padding:20px 18px 0 0}
 .block + .block {border-color:#7b8c97}
 .block p {margin-top:12px}
-.note {padding:13px 18px;background:var(--light);border-left:3px solid #8d78b2;margin-top:19px;font-size:16px;line-height:1.6}
-.bar {display:grid;grid-template-columns:27fr 63fr 10fr;height:32px;margin:31px 0 21px;border-radius:5px;overflow:hidden}.bar i:nth-child(1){background:#594589}.bar i:nth-child(2){background:#a596c8}.bar i:nth-child(3){background:#c8b397}
-.amounts {display:grid;grid-template-columns:1fr 1fr 1fr;gap:25px}.amounts article{border-top:1px solid var(--fine);padding-top:11px}.big{font-size:49px;font-weight:750;color:var(--accent);letter-spacing:-.055em;line-height:1.25}.amounts h3{font-size:22px}.amounts p {font-size:16px;color:var(--muted);margin-top:5px}
-.dark {background:#151e36;color:#fcfbff}.dark h2,.dark h3{color:#fff}.dark header{color:#d2c5f2}.dark footer,.dark .lead{color:#cfd5e6}.sequence {display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:39px}.sequence article{border-top:2px solid #8f83b8;padding-top:15px}.sequence small{color:#cdc0ef;font-weight:650;font-size:15px}.sequence h3{margin:8px 0 13px}.sequence p{color:#e3e6ef}
-.flow {display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:25px}.flow article {padding:18px 23px;background:#eae6f5}.flow article:nth-child(2){background:#e7ecf0}.flow h3{font-size:19px}.flow b{font-size:33px;color:#362855;letter-spacing:-.04em}.flow p{font-size:16px;margin-top:4px}
-.links {display:flex;gap:26px;margin-top:24px}.links a{color:var(--accent);text-decoration:underline;text-underline-offset:4px;font-weight:700;font-size:19px}
+.note {padding:13px 18px;background:var(--light);border-left:3px solid #8d78b2;margin-top:19px;font-size:17px;line-height:1.6}
+
+.amounts {display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:38px}
+.amounts article{border-top:2px solid var(--accent);padding-top:14px}
+.big {font-size:41px;font-weight:700;color:var(--accent);letter-spacing:-.035em;line-height:1.4;margin:5px 0 9px}
+.amounts h3{font-size:21px}.amounts p{font-size:18px;color:var(--muted)}
+.dark {background:#151e36;color:#fcfbff}.dark h2,.dark h3{color:#fff}.dark header{color:#d2c5f2}.dark footer,.dark .lead{color:#cfd5e6}
+.dark article {border-color:#8f83b8}.dark h3{margin:7px 0 13px;font-size:25px}.dark small{color:#cdc0ef;font-weight:bold;font-size:16px}.dark article p{color:#e3e6ef}
+table {width:100%;margin:20px 0 0;border-collapse:collapse;font-size:20px;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid var(--fine);padding:14px 10px;text-align:right}thead th{font-size:17px;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}td:nth-child(3){color:var(--accent);font-weight:bold}
+a{color:var(--accent);text-decoration:underline;text-underline-offset:5px;font-weight:bold}
 @media screen { .slide {margin-bottom:12px} }
-.policy table{width:100%;border-collapse:collapse;font-size:12pt}.policy td,.policy th{border-bottom:1px solid #d8d4e3;padding:3pt 6pt;text-align:right}.policy th:first-child{text-align:left}</style></head><body>
-<section class="slide cover"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>프로젝트 소개</span></header>
-<h1>함께 모은 자금,<br>참여자가 정하는 쓰임</h1>
-<p class="lead">아고라는 여러 체인에서 가입하고, 기본 금리와 개별 사업 참여 중 자신의 자금에 맞는 경로를 고르는 금융을 지향합니다.</p>
-<footer>AEGORA DEFI · 2026년 12월 12일</footer></section>
+</style></head><body>
+<section class="slide cover">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>프로젝트 소개</span></header>
+<h1>함께 모여, 함께 만들고,<br>함께 성장하다</h1>
+<p class="lead">아고라는 회원들이 자금의 쓰임을 함께 논의하고<br>참여 금액은 각자 정하는 방식을 준비하고 있습니다.</p>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>회원 가입</span></header>
-<h2>Polygon과 BOT에서 가입하는 방법</h2>
-<p class="lead">추천인을 확인한 뒤 가입 거래에 서명합니다. 직접 가입 수수료는 실제 가스비의 50%이며 이체 가스비는 별도입니다.</p>
-<dl class="rows"><div class="row"><dt>Polygon 직접 가입</dt><dd>지갑에서 Polygon을 선택하고 POL로 가입 가스비를 냅니다. BOT 서명은 필요하지 않습니다.</dd></div>
-<div class="row"><dt>BOT 직접 가입</dt><dd>BOT로 가스비를 내고 가입 거래에 서명합니다. 기존 회원은 가입한 개인 지갑으로 두 네트워크에서 다시 가입할 필요 없이 접속할 수 있습니다.</dd></div>
-<div class="row"><dt>BNB로 가스비 대행</dt><dd>신규 견적은 15분간 유효합니다. 환산 가스비의 50%를 대행 수수료로, 결제 가스비의 50%를 거래 수수료로 납부합니다. 이체 가스비는 별도입니다.</dd></div></dl>
-<p class="note">Polygon의 USDC 납입은 별도 계약이 필요하며 현재 준비 중입니다. 기존 BOT 예치금은 그대로 유지합니다.</p>
-<footer>회원 가입 · aegora-defi.com/membership/</footer></section>
+<footer>AEGORA DEFI · 2026년 12월 22일</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>신규 BOT ILO 정산</span></header>
-<h2>1,000 USDT를 납입하면 어디에 쓰일까요?</h2>
-<p class="lead">신규 납입액 전체를 기준으로 세 용도를 나눕니다. 출금에 대응할 준비금을 최소 27%로 상시 유지하는 것이 운영 목표입니다.</p>
-<div class="bar" aria-hidden="true"><i></i><i></i><i></i></div>
-<div class="amounts"><article><div class="big">27%</div><h3>출금준비금</h3><p>270 USDT를 출금 대응용으로 배정합니다.</p></article><article><div class="big">63%</div><h3>운용자금</h3><p>630 USDT를 운용에 배정합니다. 집행 전에는 자금 규모와 회수 조건을 확인합니다.</p></article><article><div class="big">10%</div><h3>마케팅·추천 재원</h3><p>100 USDT는 현행 계약의 추천 재원입니다. 미배정분은 모집 계약에 남습니다.</p></article></div>
-<p class="note">실제로 인출 가능한 준비금과 담보 비율은 기준일의 잔액·지급 의무·회수 가능액을 대조한 뒤 공개합니다.</p>
-<footer>배분 기준 · 신규 BOT ILO는 모집 종료 정산 때 배분</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>이용 안내</span></header>
+<h2>지금은 회원 가입과 기존 납입 내역 확인이 가능합니다</h2>
+<p class="lead">Polygon과 BOT에서 회원으로 가입할 수 있습니다. 가입만으로는 자금이 예치되지 않습니다.</p>
+<dl class="rows">
+<div class="row"><dt>Polygon</dt><dd>회원 가입과 USDC 납입 예시를 확인할 수 있습니다. V2 납입·자동 스테이킹·출금은 아직 열리지 않았습니다.</dd></div>
+<div class="row"><dt>BOT</dt><dd>웹에서 신규 납입과 이를 위한 USDT 승인을 중지했습니다. 기존 회원은 납입 내역을 확인하고 계약 조건을 충족하면 청구나 환급을 신청할 수 있습니다.</dd></div>
+<div class="row"><dt>BNB</dt><dd>BNB로 가입 가스비를 대신 내는 기능이 있습니다. BNB 체인의 USDT 납입은 열리지 않았습니다.</dd></div>
+</dl>
+<p class="note">직접 가입 수수료는 실제 가스비의 50%입니다. BNB 대행 수수료는 환산 가스비의 50%이며, 결제 가스비의 50%도 거래 수수료로 부과됩니다. 이체 가스비까지 지갑에서 확인하세요.</p>
+<footer>이용 현황 · 2026년 12월 22일 기준</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>참여 모델 · 설계안</span></header>
-<h2>사업 위험을 감수할지는 각자가 선택합니다</h2>
-<p class="lead">아고라는 두 참여 방식의 재원과 손익을 구분하는 모델을 준비하고 있습니다.</p>
-<div class="two"><article class="block"><h3>개별 사업을 선택하지 않으면</h3><p>기본 금리 기준을 적용하는 구상입니다. 바이비트와 BOT에서 실현한 순수익을 이자 재원 후보로 검토합니다.</p><p>기본 이자 지급 여부와 금액은 확인된 재원과 지급 조건에 따라 달라집니다.</p></article>
-<article class="block"><h3>개별 사업을 선택하면</h3><p>필요 자금, 회수 일정, 손실 부담을 보고 참여합니다. 운용자금에서 벌어들인 수입은 비용과 손실을 반영해 정산합니다.</p><p>배분할 수 있는 실현 영업이익을 참여자에게 돌려주는 것이 목표이며, 몫과 지급 시기는 사업별 약정에 따릅니다.</p></article></div>
-<footer>재원 확인 · 실현 순수익과 토큰 발행량은 별도 집계</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>기존 BOT 계약</span></header>
+<h2>기존 BOT 납입 내역은 어떻게 읽을까요?</h2>
+<p class="lead">초기 유동성 모집(ILO)에 120 USDT를 납입한 경우를 예로 들면, 108 USDR와 20 AGR가 배정됩니다.</p>
+<div class="amounts">
+<article><h3>출금준비금 27%</h3><div class="big">32.4 USDT</div><p>출금에 대비해 배정한 금액입니다. 실제 잔액은 따로 확인해야 합니다.</p></article>
+<article><h3>운용자금 63%</h3><div class="big">75.6 USDT</div><p>사업 등에 운용할 수 있도록 배정한 금액입니다.</p></article>
+<article><h3>추천 재원 10%</h3><div class="big">12 USDT</div><p>기존 BOT 계약에서 추천 보상에 배정한 금액입니다.</p></article>
+</div>
+<p class="note">이 계약의 USDR는 USDT로 자동 상환되지 않습니다. 기존 주문의 청구·환급 조건은 가입한 지갑으로 해당 계약에서 확인하세요.</p>
+<footer>기존 BOT ILO · 신규 웹 납입 중지</footer></section>
 
-<section class="slide dark"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>DAO · 계획</span></header>
-<h2>공동 투표 뒤에도 내 자금은 내가 결정합니다</h2>
-<p class="lead">여럿이 자금을 모으면 한 사람이 협상하기 어려운 사업 조건도 제안할 수 있습니다. 공동의 의사결정과 개인의 참여 동의는 두 번에 걸쳐 이뤄지는 구조입니다.</p>
-<div class="sequence"><article><small>제안</small><h3>집행 조건을 공개</h3><p>예탁자산과 출금준비금을 확인한 뒤, 사업에 필요한 금액과 용도, 회수 방법 및 손실 조건을 제시합니다.</p></article>
-<article><small>의결</small><h3>운용 경로에 투표</h3><p>참여자들이 사업 조건과 예상 손익을 검토합니다. 의결 방식·정족수·집행 권한은 안건을 열기 전에 공개할 계획입니다.</p></article>
-<article><small>개별 참여</small><h3>내가 선택한 사업에 배정</h3><p>가결 후에도 개인별 참여 의사를 별도로 받습니다. 이후 집행 내역과 실제 회수액을 안건과 대조하는 것이 목표입니다.</p></article></div>
-<footer>사업 배분 투표 · 운영 전 설계 단계</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>Polygon V2 검토안</span></header>
+<h2>120 USDC를 넣는다고 가정해 볼까요?</h2>
+<p class="lead">Polygon 네이티브 USDC를 기준으로 계산하며, V2 납입금에서 추천 재원을 공제하지 않습니다.</p>
+<div class="amounts">
+<article><h3>처음 금고에 보관할 금액</h3><div class="big">120 USDC</div><p>납입액의 100%를 주문별로 기록합니다. 외부 운용은 별도 조건을 충족해야 시작합니다.</p></article>
+<article><h3>원금 기록</h3><div class="big">120 USDR</div><p>원금 출금에는 해당 주문을 만든 지갑과 출금액에 해당하는 USDR가 필요합니다.</p></article>
+<article><h3>참여 수량</h3><div class="big">120 AGR</div><p>외부로 보낼 수 없고, 별도로 상환받을 수도 없습니다. 원금 출금 비율만큼 소각합니다.</p></article>
+</div>
+<p class="note">USDR와 AGR는 같은 주문에 연결됩니다. 두 수량을 더해 출금 가능액을 계산하면 원금을 두 번 세게 됩니다.</p>
+<footer>Polygon V2 · 발행 예시 · 실제 납입과 발행은 개시 전</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>실물 사업 · 구상 예시</span></header>
-<h2>호텔 건설안이라면, 어떤 권리를 받을까요?</h2>
-<p class="lead">참여금액에 따라 숙박 서비스나 회원권을 제공하는 방안입니다. 실제로 개설할 때는 두 종류의 권리를 따로 명시해야 합니다.</p>
-<div class="two"><article class="block"><h3>호텔을 이용할 권리</h3><p>어느 호텔과 객실을 언제 이용할 수 있는지, 연간 이용 횟수와 예약 제한은 무엇인지 확인합니다.</p><p>회원권의 유효기간과 공사가 지연될 때 적용할 조건도 제안에 담습니다.</p></article>
-<article class="block"><h3>사업이익을 배분받을 권리</h3><p>배분 조건이 있는 안건이라면 운영비를 차감한 실현이익, 참여자별 몫과 정산 주기를 명시합니다.</p><p>공사 중단이나 적자가 발생할 때의 손실 부담과 회수 순서도 함께 공개합니다.</p></article></div>
-<p class="note">현재 모집 중인 호텔 상품은 없습니다. 사업을 구체화하면 제휴사와 이행 조건을 먼저 공개할 계획입니다.</p>
-<footer>RWA · 숙박 혜택과 금전적 권리의 조건</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>Polygon V2 검토안</span></header>
+<h2>얼마를 스테이킹할지 직접 정합니다</h2>
+<p class="lead">120 USDC를 납입할 때 일반 납입과 원클릭 중 어떤 방식을 고르느냐에 따라 참여 금액이 달라집니다.</p>
+<div class="two">
+<article class="block"><h3>일반 납입</h3><p>처음에는 스테이킹한 수량이 없습니다. 나중에 안건을 고르고 120 AGR 중 원하는 수량을 선택할 수 있습니다.</p><p>예를 들어 60 AGR를 선택하면 60 USDC만 운용 대상이 됩니다. 나머지 60 USDC는 금고에 남습니다.</p></article>
+<article class="block"><h3>원클릭 참여</h3><p>자동 스테이킹에 따로 동의하면 납입과 동시에 이번 주문의 120 AGR 전량을 잠급니다.</p><p>운용처와 금액, 집행 기한, 손실 위험을 확인합니다. 집행 전에는 신청을 취소할 수 있습니다.</p></article>
+</div>
+<p class="note">현재 체크박스는 체험용입니다. 확인을 눌러도 지갑에 서명을 요청하거나 자금을 보내지 않습니다.</p>
+<footer>Polygon V2 · 자동 스테이킹 동의와 실제 운용은 별도 절차</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>BOT ILO · 현재 조건</span></header>
-<h2>BOT ILO에서 120 USDT를 납입하는 경우</h2>
-<p class="lead">사전 납입 2026년 12월 6일 00:00 UTC · 정식 오픈 12월 14일 · 1회 최소 100 USDT</p>
-<div class="flow"><article><h3>ILO · 지갑에 즉시 지급</h3><b>108 USDR + 20 AGR</b><p>120 USDT 기준. 이 납입에 배정되는 출금준비금은 32.4 USDT입니다.</p></article><article><h3>일반 참여 · 비교 기준</h3><b>108 USDR + 10 AGR</b><p>같은 납입액을 일반 참여 조건으로 계산한 수량입니다.</p></article></div>
-<dl class="rows"><div class="row"><dt>납입 경로</dt><dd>BOT USDT 계약은 연결됐습니다. BNB USDT와 Polygon USDC는 ILO 납입 계약 연결을 준비하고 있습니다.</dd></div><div class="row"><dt>참여 전 확인</dt><dd>이 ILO가 지급하는 USDR에는 USDT 자동 상환 기능이 없습니다.</dd></div></dl>
-<footer>모집 화면 · aegora-defi.com/ko/ilo/</footer></section>
+<section class="slide dark">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>Polygon V2 검토안</span></header>
+<h2>공동 투표만으로는 내 자금이 이동하지 않습니다</h2>
+<p class="lead">외부 운용을 시작하려면 세 조건을 모두 충족해야 합니다. 그때까지 납입액 전액을 금고에 보관합니다.</p>
+<div class="amounts">
+<article><small>개인 동의</small><h3>참여할 금액을 선택</h3><p>내 주문에서 얼마를 맡길지 결정합니다. 동의한 운용처와 조건이 실제 안건과 일치해야 합니다.</p></article>
+<article><small>모집 정산</small><h3>회차별 모집을 마감</h3><p>납입 내역을 확정합니다. 모집 정산이 끝나기 전에는 외부로 보내거나 원금을 출금할 수 없습니다.</p></article>
+<article><small>공동 의사결정</small><h3>DAO 안건 실행을 확인</h3><p>참여자가 투표한 안건이 실제로 실행됐는지 확인합니다. 정한 한도와 기한 안에서만 자금을 보냅니다.</p></article>
+</div>
+<footer>Polygon V2 · 운영 DAO 주소와 투표 기준은 미확정</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>보상과 정산</span></header>
-<h2>이자 재원, 토큰 수량, 출금액을 따로 봅니다</h2>
-<dl class="rows"><div class="row"><dt>정적·동적 수당</dt><dd>운용 정산에서는 해당 회차의 실현 수입, 비용, 확정된 정적수당과 추천 매칭 의무를 대조합니다. 조건부 청구권의 지급에는 재원이 필요합니다.</dd></div>
-<div class="row"><dt>AGR 리베이스</dt><dd>AGR 스테이킹의 초기 설계 기준은 8시간당 0.03%입니다. 이는 sAGR의 토큰 수량 계산에 쓰이며, 기본 금리의 현금 지급액은 별도로 산정합니다.</dd></div>
-<div class="row"><dt>금고와 담보</dt><dd>사업 담보는 예상 처분액에서 선순위 채권과 처분 비용을 뺀 회수 가능액으로 평가합니다. 금고별 잔액과 관리자·비상 정지 권한도 함께 확인해야 합니다.</dd></div></dl>
-<p class="note">투자 원금의 일부 또는 전부를 잃을 수 있습니다. 준비금을 배정해도 사업 손실이나 출금 지연이 생길 수 있습니다.</p>
-<footer>상세 기준 · 웹 백서의 운용 자금, 월 정산 및 담보 평가</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>Polygon V2 검토안</span></header>
+<h2>외부 운용 비율 70%는 참여한 금액에만 적용합니다</h2>
+<p class="lead">120 USDC 중 얼마를 맡기느냐에 따라 집행 직후 금고에 남는 금액이 달라집니다.</p>
+<table><thead><tr><th>참여 방식</th><th>참여 원금</th><th>금고 잔액</th><th>외부 운용액</th></tr></thead>
+<tbody><tr><th scope="row">미참여</th><td>0 USDC</td><td>120 USDC</td><td>0 USDC</td></tr>
+<tr><th scope="row">절반 참여</th><td>60 USDC</td><td>78 USDC</td><td>42 USDC</td></tr>
+<tr><th scope="row">전액 참여</th><td>120 USDC</td><td>36 USDC</td><td>84 USDC</td></tr></tbody></table>
+<p class="note">절반만 참여하면 미참여분 60 USDC와 참여분의 30%인 18 USDC를 합해 78 USDC가 금고에 남습니다. 외부에 맡긴 원금은 회수하기 전까지 출금에 쓸 수 없습니다.</p>
+<footer>Polygon V2 · 집행 직후 기준 · 금고에 일부를 보관해도 원금은 보장되지 않습니다.</footer></section>
 
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>360일 정산</span></header><h2>1년·2년 AGR 락업의 추가 환원 목표</h2><p class="lead">회차 마감 때 도달한 가장 높은 단계의 목표율을 한 번 적용합니다.</p><div class="policy"><table><thead><tr><th>회차 모금액</th><th>목표 환원율</th><th>기본 30%에 더하는 누적 보너스</th></tr></thead><tbody><tr><th scope="row">100만 달러 미만</th><td>30%</td><td>0%p</td></tr><tr><th scope="row">100만 달러</th><td>32%</td><td>2%p</td></tr><tr><th scope="row">300만 달러</th><td>39%</td><td>9%p</td></tr><tr><th scope="row">500만 달러</th><td>46%</td><td>16%p</td></tr><tr><th scope="row">700만 달러</th><td>53%</td><td>23%p</td></tr><tr><th scope="row">1,000만 달러</th><td>60%</td><td>30%p</td></tr></tbody></table></div><p class="note">원금·준비금·확정 의무를 확보한 뒤 가용 잔액까지 지급합니다. 360일 정산 시 적격자가 여러 번 참여해도 1인 1몫이며 6개월 락업은 제외합니다.</p><footer>아고라 기술 백서 · 360일 정산</footer></section>
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>회차별 시나리오</span></header><h2>1,000만 달러 회차에 필요한 준비금 수익</h2><p class="lead">운용금 630만 달러의 월 순수익률이 10%이면 월 63만 달러가 들어옵니다.</p><dl class="rows"><div class="row"><dt>월 $815,098.81</dt><dd>기존 정적·동적수당과 60% 환원 목표 600만 달러를 12개월에 걸쳐 충당하는 데 필요한 월평균 순수익입니다.</dd></div><div class="row"><dt>월 $185,098.81</dt><dd>운용수익을 차감한 추가 필요액입니다. 준비금 270만 달러 기준 월 약 6.86%입니다.</dd></div><div class="row"><dt>준비금의 기준</dt><dd>총모금액의 27%는 추천 재원 10%를 뺀 순납입액의 30%입니다. 원금과 출금 유동성을 먼저 확보합니다.</dd></div></dl><p class="note">1인당 100달러 동시 납입, 360일 단리, 기존 동적수당 전액 매칭 가정입니다. 실제 지급은 실현 잔액 한도입니다.</p><footer>아고라 기술 백서 · 준비금에 필요한 월 수익</footer></section>
-<section class="slide"><header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>참여 전 확인</span></header>
-<h2>운영 중인 기능과 사업 제안을 확인하는 곳</h2>
-<dl class="rows"><div class="row"><dt>가입과 ILO</dt><dd>회원가입 화면에서 추천인과 네트워크를 확인합니다. ILO 화면에서는 실제로 연결된 납입 계약, 배정 수량과 지갑에 표시되는 거래를 확인합니다.</dd></div>
-<div class="row"><dt>운용과 정산 기준</dt><dd>웹 백서에서 자금 배분, 출금준비금의 평가 기준, 수당의 재원과 금고 권한을 읽을 수 있습니다.</dd></div>
-<div class="row"><dt>사업 제안</dt><dd>DAO 사업 투표와 호텔 회원권은 기획 단계입니다. 안건별 모집·집행 주체와 조건을 공개한 뒤에 참여 여부를 결정할 수 있습니다.</dd></div></dl>
-<div class="links"><a href="https://aegora-defi.com/">프로젝트 소개</a><a href="https://aegora-defi.com/membership/">회원 가입</a><a href="https://aegora-defi.com/whitepapers/terms/">현재 웹 백서</a><a href="https://aegora-defi.com/ko/ilo/">ILO 참여 조건</a></div>
-<footer>AEGORA DEFI · aegora-defi.com</footer></section>
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>Polygon V2 검토안</span></header>
+<h2>외부 원금 회수가 늦어지면 출금도 멈출 수 있습니다</h2>
+<p class="lead">전액 참여한 120 USDC 주문에 하루 1% 한도와 수수료 5%를 가정했습니다. 두 조건 모두 검토 중입니다.</p>
+<dl class="rows">
+<div class="row"><dt>첫날 출금</dt><dd>최초 원금의 1%인 1.20 USDR를 사용하고 1.20 AGR를 소각합니다. 수수료 0.06 USDC를 빼면 지갑에 1.14 USDC가 들어옵니다.</dd></div>
+<div class="row"><dt>30일간 매일 출금</dt><dd>수수료를 포함해 하루 1.20 USDC씩 30일 동안 출금하면 금고에 있던 36 USDC를 모두 사용합니다.</dd></div>
+<div class="row"><dt>31일째까지 회수 지연</dt><dd>해당 주문에서 출금할 수 있는 금액은 0 USDC입니다. 다른 사람의 주문으로 부족액을 메우지 않습니다.</dd></div>
+</dl>
+<p class="note">외부 운용처가 실제로 돌려준 금액만 해당 주문의 잔액에 더합니다. 원금을 일부 또는 전부 잃을 수 있습니다.</p>
+<footer>Polygon V2 · 모집 정산 후 주문별 한도 · 날짜 변경 기준은 UTC 자정</footer></section>
+
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>재무 계산 예시</span></header>
+<h2>보상을 지급하려면 얼마의 수입이 필요할까요?</h2>
+<p class="lead">1,000 USDC 전액을 맡기면 외부 운용액은 700 USDC입니다. 30일 내내 8시간마다 0.03%씩 단리로 계산하고, 동적수당이 정적수당과 같다고 가정합니다.</p>
+<div class="amounts">
+<article><h3>정적수당</h3><div class="big">18.90 USDR</div><p>외부 운용액 700에 회당 0.03%를 곱해 90회 합산합니다.</p></article>
+<article><h3>동적수당</h3><div class="big">18.90 USDR</div><p>정적수당의 100%를 추가로 지급하는 경우입니다.</p></article>
+<article><h3>필요 재원</h3><div class="big">37.80 USDC</div><p>1 USDR당 1 USDC로 계산합니다. 가용 순수입이 20 USDC라면 17.80 USDC가 부족합니다.</p></article>
+</div>
+<p class="note">첫 30일에 21일을 기다리는 조건을 선택하면 적립 횟수는 27회로 줄어듭니다. 실제 지급액은 확인된 재원과 지급 조건에 따라 달라집니다.</p>
+<footer>Polygon V2 · 계산기 가정 · 실제 보상 지급 개시 전</footer></section>
+
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>사업 제안 예시</span></header>
+<h2>호텔 사업을 검토한다면 어떤 조건을 볼까요?</h2>
+<p class="lead">숙박 혜택과 사업 수익을 받을 권리는 각각 조건이 다릅니다. 현재 모집 중인 호텔 상품은 없습니다.</p>
+<div class="two">
+<article class="block"><h3>숙박 혜택</h3><p>어떤 객실을 언제 쓸 수 있는지 확인합니다. 성수기 예약 제한과 연간 이용 횟수에 따라 혜택의 가치가 달라집니다.</p><p>공사가 지연되거나 사업이 취소되면 회원권과 이미 낸 금액을 어떻게 처리할지도 살펴봅니다.</p></article>
+<article class="block"><h3>사업 손익</h3><p>비용을 뺀 실제 이익 중 내 몫과 정산 시기를 확인합니다. 적자가 나면 누가 얼마를 부담하는지도 중요합니다.</p><p>담보를 팔아 받을 수 있는 금액에서 선순위 채권과 처분 비용을 빼야 실제 회수 가능액을 추정할 수 있습니다.</p></article>
+</div>
+<p class="note">사업별 검토 항목에는 자금의 용도, 집행 권한, 회수 일정과 손실 부담이 포함됩니다.</p>
+<footer>실물 자산 사업 · 기획 단계</footer></section>
+
+<section class="slide">
+<header><span class="logo"><img src="../site/introduction/aegora-wordmark.webp" alt="aegora"></span><span>공식 안내</span></header>
+<h2>지금 확인할 수 있는 네 가지</h2>
+<p class="lead">아래 링크에서 가입할 네트워크와 기존 주문을 확인하거나, V2의 금고 잔액을 직접 계산해 보세요.</p>
+<dl class="rows">
+<div class="row"><dt><a href="https://aegora-defi.com/membership/">회원 가입</a></dt><dd>Polygon 또는 BOT를 선택하고 추천인과 지갑 주소, 예상 수수료를 확인하세요.</dd></div>
+<div class="row"><dt><a href="https://aegora-defi.com/ko/ilo/">기존 BOT 내역</a></dt><dd>납입에 사용한 지갑으로 기존 거래를 조회하고 청구·환급 조건을 확인하세요.</dd></div>
+<div class="row"><dt><a href="https://aegora-defi.com/one-touch/?chain=137#principal-plan">V2 미리보기</a></dt><dd>지갑 연결 없이 금액을 바꿔 가며 금고에 남는 금액과 외부 운용액을 비교해 보세요.</dd></div>
+<div class="row"><dt><a href="https://aegora-defi.com/whitepapers/terms/">기술 백서</a></dt><dd>기존 BOT 계약과 Polygon V2 검토안의 차이, 출금 조건과 손실 위험을 읽어 보세요.</dd></div>
+</dl>
+<footer>AEGORA DEFI · aegora-defi.com · 2026년 12월 22일</footer></section>
+
 </body></html>

@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=invite-menu';
+import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=bot-deposit-hold-1';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -116,9 +116,7 @@ function quotePolygon() {
     el(id).textContent = comma ? result.replace('.',',') : result;
   }
   show('source-gross',gross,6);
-  show('source-quote',gross - gross/10n,6);
-  show('source-ilo-agr',gross*1000000000n/6000000n,9);
-  show('source-regular-agr',gross*1000000000n/12000000n,9);
+  show('source-quote',selected==='pol-usdc' ? gross : gross - gross/10n,6);
 }
 el('source-amount').addEventListener('input',quotePolygon);
 function status(message) { el('status').textContent=message; }
@@ -153,10 +151,10 @@ function paint() {
   el('referral-terms').hidden = !s.registry;
   el('settlement-terms').textContent = s.settleBy === 0n ? actualReceiptsTerms : '기존 계약의 납입 내역과 청구 가능 금액은 연결한 지갑에서 확인하세요.';
   el('referral-terms').textContent=s.referralRates ? tieredReferralTerms : s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
-  el('phase').textContent=p;
-  amount.disabled=busy;
+  el('phase').textContent=s.depositPaused && (p==='모집 중' || s.regularOpen) ? 'BOT 신규 납입 일시 중단' : p;
+  amount.disabled=busy || s.depositPaused;
   el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
-  const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
+  const [op,label]=account?decision(s,n):[null,s.depositPaused?'지갑 연결':'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);

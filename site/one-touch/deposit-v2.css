@@ -1,0 +1,15 @@
+#v2-deposit{margin:18px 0}
+#v2-deposit .card{padding:clamp(16px,4vw,26px)}
+#v2-deposit .networks{margin:14px 0}
+#v2-deposit .networks button{min-height:46px;padding:6px}
+#v2-deposit [data-v="refresh"],#v2-deposit [data-v="find"],#v2-deposit summary{color:#583896}
+#v2-deposit details{margin:12px 0;font-size:14px;cursor:pointer}
+#v2-deposit p{margin:10px 0;white-space:pre-line}
+#v2-deposit [data-v="status"],#v2-deposit [data-v="problem"]{border-left:3px solid #7252ba;background:#f6f5fc;padding:10px 12px;color:#43247e}
+#v2-deposit [data-v="problem"]{border-color:#bb3557;color:#96334a}
+#v2-deposit [data-v="identifier"],#v2-deposit [data-v="pending-id"],#v2-deposit details p{font-size:13px;user-select:all}
+#v2-deposit label:not(.accept,.field){margin-top:12px}
+#v2-deposit label:not(.accept,.field) input,#v2-deposit select{display:block;width:100%;font:inherit;font-size:16px;color:#141b33;background:white;border:1px solid #cecfde;border-radius:12px;padding:10px;margin-top:5px}
+#v2-deposit [data-v="verify"]{margin-top:14px}
+#v2-deposit dl{grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+#v2-deposit dd{font-size:18px}

@@ -159,7 +159,7 @@ async function bundled(query,block,p,verify,proof){
   return hash;
 }
 
-export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute){
+export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonRPC,fee=feeStage,polRelease=polygonRoute,botDepositsPaused=true){
   if(req.method!=='POST'||req.headers.get('Origin')!==new URL(req.url).origin ||
       req.headers.get('Content-Type')?.split(';')[0]!=='application/json')return fail('origin',403);
   const raw=await req.text();
@@ -300,6 +300,8 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
         (p && p.signature!==signature) || !(await call(registry,'validInvite',ref,signature))[0])return fail('invite');
       p??={owner,ref,signature,version:priorVersion,kind:issued?'issued':'default',sale:route.sale,order:'0',joined:false};
     }
+    // Keep registration and verification of already submitted transactions intact.
+    if(!isPol && botDepositsPaused && p?.joined)return fail('paused');
     const view=await inspect(query,block,p,route,orderId);
     if(!view)return fail('closed');
     const pending=await query('eth_getTransactionCount',[owner,'pending']);

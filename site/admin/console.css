@@ -104,3 +104,8 @@ nav button{flex:1;min-width:0}
 #ilo137-consent{width:18px;height:18px;vertical-align:middle;display:inline-block;margin:0 5px 0 0}
 #ilo137-confirm,#ilo137-tx{margin-top:12px}
 @media(max-width:540px){#ilo137 dl{display:block}#ilo137 dd{font-size:14px}}
+
+#v2-operator { margin: 18px 0; padding: 18px; border: 1px solid #ded9ed; border-radius: 18px; overflow-wrap: anywhere }
+#v2-operator input[type=checkbox] { display: inline; width: auto; margin-right: 6px }
+#v2-operator dd { margin: 0 0 .6rem; font-variant-numeric: tabular-nums }
+#v2-operator dt { font-weight: 650 }

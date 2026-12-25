@@ -18,7 +18,7 @@ const messages={
   unsupported:'지갑의 Polygon 합산 결제 지원을 확인할 수 없습니다. 거래를 중단했습니다.',
   cancel:'결제를 취소했습니다. 이미 완료된 거래는 유지됩니다.',
   local:'이 네트워크에서 회원 등록을 확인하지 못했습니다. 가입한 네트워크를 선택해 주세요.',
-  paused:'BOT 공식 달러 시세 확인 전까지 신규 결제는 보류됩니다.',
+  paused:botHold,
   invalid_ref:'추천인의 지갑 주소 또는 아고라 초대 링크를 확인해 주세요.',
   setup:'이 환경에서는 아직 POL 가입 설정이 완료되지 않았습니다. 운영자에게 설정 확인을 요청하세요.',
   invite:'등록된 추천 코드가 아닙니다. 추천인에게 새 링크를 요청하세요.',
@@ -65,7 +65,9 @@ document.querySelector('.tabs').onkeydown=ev=>{
     document.querySelector('.tabs [aria-selected=true]').focus();
   }
 };
+let clearPreview;
 function network(chain){
+  if(selected!==chain)clearPreview?.();
   selected=chain;
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
@@ -73,6 +75,16 @@ function network(chain){
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
   const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  const signupLink=$('bot-signup');
+  signupLink.hidden=chain!==677 || member;
+  if(!signupLink.hidden){
+    const next=new URL('/membership/?chain=677',location.origin);
+    if(receipt?.chainId===677){
+      next.searchParams.set('ref',receipt.ref);
+      if(receipt.signature)next.searchParams.set('sig',receipt.signature);
+    }
+    signupLink.href=next.href;
+  }
   $('availability').hidden=!notice;$('availability').textContent=notice;
   $('ref-fields').hidden=!ask;
   $('ref').disabled=busy || !ask;
@@ -128,7 +140,7 @@ $('paste').onclick=async()=>{
 $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
-  bindPlan($('principal-plan'));
+  clearPreview=bindPlan($('principal-plan'));
   if(url.hash==='#principal-plan')$('principal-plan').open=true;
 }
 network(preferredNetwork(url));
@@ -330,7 +342,7 @@ $('signup').onsubmit=async ev=>{
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
     if(state.joined){needsReferral=null;location.replace('/dashboard/#one-touch');return;}
-    if(id===677 && botPaused()){status('지갑 확인을 마쳤습니다. 현재 BOT 결제는 보류 중입니다.');return;}
+    if(id===677 && botPaused()){status('BOT 신규 납입은 중단되어 있습니다. 가입은 BOT 회원 가입하기에서 진행하세요.');return;}
     const confirmed=matchesWallet(needsReferral);
     needsReferral=state;
     if(!confirmed && !(receipt?.chainId===id && id===137 && !polygonRoute)){

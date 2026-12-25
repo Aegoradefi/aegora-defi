@@ -37,10 +37,9 @@ test('membership payment screen retains the checkout after the wallet chain chan
   };
   const order={key:'retryable',id:hash(7),stage:'quoted',chainId:56,targetChainId:677,payer,referrer,collector,
     feeBps:5000,baseWei:'10',amountWei:'15',validUntil:String(Math.floor(Date.now()/1000)+300)};
-  let walletAttempts=0,walletMode='blocked',onWalletResponse=async()=>{},currentOrder=order,context;
+  let walletAttempts=0,walletMode='pre-send-switch',onWalletResponse=async()=>{},currentOrder=order,context;
   const account={address:payer,chainId:56n,provider:{request:async()=>{
     walletAttempts++;
-    if(walletMode==='blocked')throw Object.assign(Error('Wallet changed'),{code:'WALLET_NOT_READY'});
     if(walletMode==='submitted')account.chainId=137n;
     else await onWalletResponse();
     return walletMode==='submitted'?hash(9):hash(10);
@@ -50,6 +49,7 @@ test('membership payment screen retains the checkout after the wallet chain chan
     if(action==='order')return currentOrder;
     assert.equal(action,'checkout');
     const selected=currentOrder;
+    if(walletMode==='pre-send-switch')account.chainId=137n;
     return {tx:{chainId:'0x38',from:payer,to:collector,data:selected.id,value:'0xa'},order:{...selected,stage:'checkout'}};
   };
   const window=new EventTarget();
@@ -57,22 +57,22 @@ test('membership payment screen retains the checkout after the wallet chain chan
   const saved=new Map(),localStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)};
   context=vm.createContext({window,document:{getElementById:node,createElement:()=>({})},localStorage,
     location:{origin:'https://example.test',href:'https://example.test/membership/'},URL,BigInt,Date,setTimeout,
-    send,symbol,units,stageText,paymentWalletMessage});
+    send,symbol,units,stageText,paymentWalletMessage,ethers});
   vm.runInContext(source+'\nglobalThis.bridge={refreshGas,setGasInvite};',context);
   await context.bridge.refreshGas(677);
   context.bridge.setGasInvite({ref:referrer,kind:'issued'});
   assert.equal(node('gas-pay').hidden,false);
   await node('gas-pay').onclick();
   assert.deepEqual(calls,['order','checkout']);
-  assert.equal(walletAttempts,1);
+  assert.equal(walletAttempts,0);
   assert.equal(node('gas-hash').value,'');
   assert.match(node('gas-status').textContent,/BNB.*거래는 전송되지 않았습니다/);
-  assert.equal(node('gas-pay').hidden,false);
-  assert.equal(node('gas-pay').textContent,'같은 결제 다시 열기');
   walletMode='submitted';account.chainId=56n;
+  context.bridge.setGasInvite({ref:referrer,kind:'issued'});
+  assert.equal(node('gas-pay').hidden,false);
   await node('gas-pay').onclick();
   assert.deepEqual(calls,['order','checkout','checkout']);
-  assert.equal(walletAttempts,2);
+  assert.equal(walletAttempts,1);
   assert.equal(node('gas-hash').value,hash(9));
   assert.equal(node('gas-pay').hidden,true);
   assert.match(node('gas-status').textContent,/제출됐지만.*이 거래 해시로 상태를 확인/);
@@ -87,6 +87,28 @@ test('membership payment screen retains the checkout after the wallet chain chan
   assert.equal(node('gas-hash').value,'');
   assert.doesNotMatch(node('gas-status').textContent,new RegExp(hash(10)));
   assert.deepEqual(calls,['order','checkout','checkout','order','checkout','order']);
+
+  currentOrder={...order,key:'restored-order',id:hash(12)};
+  await context.bridge.refreshGas(677);
+  context.bridge.setGasInvite({ref:referrer,kind:'issued'});
+  onWalletResponse=async()=>{
+    account.address=referrer;
+    const original=currentOrder;
+    currentOrder={...active,payer:referrer};
+    await context.bridge.refreshGas(677);
+    assert.equal(node('gas-hash').value,'');
+    account.address=payer;
+    currentOrder={...original,stage:'checkout'};
+    await context.bridge.refreshGas(677);
+    context.bridge.setGasInvite({ref:referrer,kind:'issued'});
+  };
+  await node('gas-pay').onclick();
+  assert.equal(saved.get('aegora.gas.payment.restored-order'),hash(10));
+  assert.equal(node('gas-hash').value,hash(10));
+  assert.equal(node('gas-pay').hidden,true);
+  assert.match(node('gas-status').textContent,/다시 결제하지 말고.*결제 확인/);
+  assert.equal(walletAttempts,3);
+  assert.ok(!calls.includes('payment'));
 });
 function ledger(chainId,req,extra={}){
   const block={number:'0x9',hash:hash(9),timestamp:'0x64'};
@@ -220,8 +242,10 @@ for(const [chainId,targetChainId] of [[56,677],[137,677],[56,137]]){
     source.values.eth_getTransactionReceipt.status='0x0';
     assert.equal((await api('payment',{key,hash:hash(42)}))[0],422);
     source.values.eth_getTransactionReceipt.status='0x1';
-    const pending=(await api('payment',{key,hash:hash(42)}))[1];
+    const mixedCaseHash='0x'+hash(42).slice(2).toUpperCase();
+    const pending=(await api('payment',{key,hash:mixedCaseHash}))[1];
     assert.equal(pending.stage,'fee_due');
+    assert.equal((await api('payment',{key,hash:mixedCaseHash}))[1].stage,'fee_due');
     assert.equal((await api('prepare',{key},admin))[0],409);
     const bill={key,hash:hash(42)};
     const baseTx=source.values.eth_getTransactionByHash,baseReceipt=source.values.eth_getTransactionReceipt;

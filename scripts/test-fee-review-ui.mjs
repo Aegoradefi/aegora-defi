@@ -6,13 +6,14 @@ import ethers from '../public/evm/ethers.umd.min.js';
 
 const code=(await readFile(new URL('../dist/membership/fee-review.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
 const payer=ethers.getAddress(ethers.toBeHex(1,20));
+const revenueVault=ethers.getAddress(ethers.toBeHex(2,20));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const record=(chainId,target=chainId)=>({chainId,target,payer,hash:ethers.id(chainId+'-'+target)});
-async function mount({local=[],remote=[]}={}){
+async function mount({local=[],remote=[],reply,provider}={}){
   const calls=[],window=new EventTarget(),body=new Set(),walletLinks=new Set();
-  const wallet={address:payer,chainId:137n};
+  const wallet={address:payer,chainId:137n,provider};
   window.AegoraAccount=wallet;
-  const localStorage={getItem(key){return this[key];}};
+  const localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
   for(const entry of local)localStorage['aegora.fee.v1.'+entry.chainId+'.'+payer+'.'+entry.hash]=JSON.stringify(entry);
   const details={after:el=>walletLinks.add(el),close(){}};
   const element=tag=>{
@@ -31,11 +32,13 @@ async function mount({local=[],remote=[]}={}){
   const api=async(action,data)=>{
     if(action==='fee-pending')return remote.filter(x=>x.target===data.targetChainId);
     calls.push([action,data.hash]);
+    if(reply)return reply(action,data);
     throw Error('pending');
   };
-  vm.runInNewContext(code,{document,window,localStorage,ethers,api,symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id]});
+  vm.runInNewContext(code,{document,window,localStorage,ethers,api,AegoraRevenueWallet:revenueVault,
+    symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id],units:String});
   await tick();
-  return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,
+  return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,storage:localStorage,
     floating:()=>[...body].find(el=>el.id==='fee-open'),
     change:async(id,address=payer)=>{wallet.chainId=BigInt(id);wallet.address=address;window.dispatchEvent(new Event('aegora:account'));await tick();}};
 }
@@ -71,4 +74,150 @@ test('only BOT and BNB keep their existing floating control when switching chain
     assert.equal(ui.walletLinks.size,1);
   }
   assert.deepEqual(ui.calls,[]);
+});
+
+test('rejecting only the fee transfer preserves the original transaction and offers a fee retry',async()=>{
+  for(const rejection of [4001,'ACTION_REJECTED']){
+    const item=record(137),id=ethers.id('fee'),methods=[];
+    const provider={request:async({method})=>{
+      methods.push(method);
+      if(method==='eth_estimateGas')return '0x5208';
+      if(method==='eth_gasPrice')return '0x1';
+      if(method==='eth_sendTransaction')throw Object.assign(Error('User rejected the request'),{code:rejection});
+      throw Error('unexpected '+method);
+    }};
+    const reply=async action=>{
+      if(action==='fee-review')return {stage:'fee_due',original:item.hash,chainId:137,target:137,payer,
+        revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+      if(action==='fee-prepare')return {stage:'fee_due',tx:{from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:'0x89'}};
+      throw Error('unexpected '+action);
+    };
+    const ui=await mount({local:[item],provider,reply});
+    const [link]=ui.walletLinks;
+    await link.onclick({preventDefault(){}});await tick();
+    const pay=ui.dialog.querySelector('[data-pay]'),info=ui.dialog.querySelector('[data-info]');
+    assert.equal(pay.hidden,false);
+    await pay.onclick();
+    assert.match(info.textContent,/수수료 이체를 취소/);
+    assert.match(info.textContent,/원거래는 유지/);
+    assert.match(info.textContent,/수수료 이체만 다시 시도/);
+    assert.equal(pay.disabled,false);
+    assert.equal(JSON.parse(ui.storage['aegora.fee.v1.137.'+payer+'.'+item.hash]).paymentUncertain,undefined);
+    assert.deepEqual(methods,['eth_estimateGas','eth_gasPrice','eth_sendTransaction']);
+    assert.deepEqual(ui.calls,[['fee-review',item.hash],['fee-prepare',item.hash]]);
+  }
+});
+
+test('a valid fee transfer hash replaces the uncertain marker before confirmation',async()=>{
+  const item=record(137),id=ethers.id('fee-valid-hash'),paymentHash=ethers.id('payment');
+  const provider={request:async({method})=>{
+    if(method==='eth_estimateGas')return '0x5208';
+    if(method==='eth_gasPrice')return '0x1';
+    if(method==='eth_sendTransaction')return paymentHash;
+    throw Error('unexpected '+method);
+  }};
+  const bill={stage:'fee_due',original:item.hash,chainId:137,target:137,payer,
+    revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+  const reply=async action=>{
+    if(action==='fee-review')return bill;
+    if(action==='fee-prepare')return {...bill,tx:{from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:'0x89'}};
+    if(action==='fee-confirm')return new Promise(()=>{});
+    throw Error('unexpected '+action);
+  };
+  const ui=await mount({local:[item],provider,reply});
+  const [link]=ui.walletLinks;
+  await link.onclick({preventDefault(){}});await tick();
+  await ui.dialog.querySelector('[data-pay]').onclick();await tick();
+  const saved=JSON.parse(ui.storage['aegora.fee.v1.137.'+payer+'.'+item.hash]);
+  assert.equal(saved.paymentUncertain,undefined);
+  assert.equal(saved.paymentHash,paymentHash);
+});
+
+test('an uncertain fee transfer response pauses payment until the reserved transaction is checked',async()=>{
+  const item=record(137),id=ethers.id('fee-uncertain'),methods=[];
+  let prepared=0;
+  const provider={request:async({method})=>{
+    methods.push(method);
+    if(method==='eth_estimateGas')return '0x5208';
+    if(method==='eth_gasPrice')return '0x1';
+    if(method==='eth_sendTransaction')throw Error('network connection lost');
+    throw Error('unexpected '+method);
+  }};
+  const bill={stage:'fee_due',original:item.hash,chainId:137,target:137,payer,
+    revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+  const tx={from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:'0x89'};
+  const reply=async action=>{
+    if(action==='fee-review')return bill;
+    if(action==='fee-prepare'){prepared++;return {...bill,tx};}
+    throw Error('unexpected '+action);
+  };
+  const ui=await mount({local:[item],provider,reply});
+  const [link]=ui.walletLinks;
+  await link.onclick({preventDefault(){}});await tick();
+  const pay=ui.dialog.querySelector('[data-pay]'),retry=ui.dialog.querySelector('[data-check]');
+  const info=ui.dialog.querySelector('[data-info]');
+  await pay.onclick();
+  assert.match(info.textContent,/결과를 확인할 수 없습니다/);
+  assert.match(info.textContent,/다시 제출하지 말고/);
+  assert.match(info.textContent,/거래 상태 확인/);
+  assert.equal(pay.hidden,true);
+  assert.equal(retry.hidden,false);
+  assert.equal(prepared,1);
+  assert.deepEqual(methods,['eth_estimateGas','eth_gasPrice','eth_sendTransaction']);
+  const storageKey='aegora.fee.v1.137.'+payer+'.'+item.hash;
+  const saved=JSON.parse(ui.storage[storageKey]);
+  assert.equal(saved.paymentUncertain,true);
+  await retry.onclick();await tick();
+  assert.equal(prepared,2);
+  assert.match(info.textContent,/지갑의 최근 거래/);
+  assert.match(info.textContent,/확인한 뒤에만 다시 시도/);
+  assert.equal(pay.hidden,false);
+  assert.equal(JSON.parse(ui.storage[storageKey]).paymentUncertain,true);
+  ui.dialog.close();
+  const [reopen]=ui.walletLinks;
+  await reopen.onclick({preventDefault(){}});await tick();
+  assert.equal(prepared,3);
+  assert.equal(JSON.parse(ui.storage[storageKey]).paymentUncertain,true);
+  const resumed=await mount({local:[saved],provider,reply});
+  const [resumedLink]=resumed.walletLinks;
+  await resumedLink.onclick({preventDefault(){}});await tick();
+  assert.equal(prepared,4);
+  assert.deepEqual(resumed.calls,[['fee-prepare',item.hash]]);
+  assert.match(resumed.dialog.querySelector('[data-info]').textContent,/지갑의 최근 거래/);
+  assert.equal(resumed.dialog.querySelector('[data-pay]').hidden,false);
+});
+
+test('the uncertain marker is saved before the wallet responds and survives closing the dialog',async()=>{
+  const item=record(137),id=ethers.id('fee-interrupted');
+  let rejectSend;
+  const provider={request:async({method})=>{
+    if(method==='eth_estimateGas')return '0x5208';
+    if(method==='eth_gasPrice')return '0x1';
+    if(method==='eth_sendTransaction')return new Promise((resolve,reject)=>{rejectSend=reject;});
+    throw Error('unexpected '+method);
+  }};
+  const bill={stage:'fee_due',original:item.hash,chainId:137,target:137,payer,
+    revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+  const tx={from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:'0x89'};
+  const reply=async action=>{
+    if(action==='fee-review')return bill;
+    if(action==='fee-prepare')return {...bill,tx};
+    throw Error('unexpected '+action);
+  };
+  const ui=await mount({local:[item],provider,reply});
+  const [link]=ui.walletLinks;
+  await link.onclick({preventDefault(){}});await tick();
+  const pending=ui.dialog.querySelector('[data-pay]').onclick();
+  await tick();
+  const storageKey='aegora.fee.v1.137.'+payer+'.'+item.hash;
+  assert.equal(JSON.parse(ui.storage[storageKey]).paymentUncertain,true);
+  ui.dialog.close();
+  rejectSend(Error('network connection lost'));
+  await pending;
+  assert.equal(JSON.parse(ui.storage[storageKey]).paymentUncertain,true);
+  const resumed=await mount({local:[JSON.parse(ui.storage[storageKey])],provider,reply});
+  const [resumedLink]=resumed.walletLinks;
+  await resumedLink.onclick({preventDefault(){}});await tick();
+  assert.deepEqual(resumed.calls,[['fee-prepare',item.hash]]);
+  assert.match(resumed.dialog.querySelector('[data-info]').textContent,/지갑의 최근 거래/);
 });
