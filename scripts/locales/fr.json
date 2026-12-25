@@ -358,6 +358,7 @@
   "모집 상태 또는 승인 한도가 변경됐습니다. 다시 확인해 주세요.": "L’état de la collecte ou le montant autorisé a changé. Vérifiez à nouveau.",
   "계정 연결을 다시 확인해 주세요.": "Vérifiez la connexion de votre compte.",
   "거래 확인을 기다리고 있습니다.": "En attente de confirmation de la transaction.",
+  "거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.": "La transaction a été envoyée, mais son état final n’a pas pu être confirmé. Ne la renvoyez pas et vérifiez l’historique des transactions.",
   "거래가 완료되지 않았습니다.": "La transaction n’a pas abouti.",
   "승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.": "Autorisation confirmée. Sélectionnez « Souscrire à l’ILO » pour confirmer votre participation.",
   "승인을 초기화했습니다.": "L’autorisation a été remise à zéro.",
