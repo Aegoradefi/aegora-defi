@@ -91,8 +91,11 @@ function page(){
 }
 function go(key,mode){if(key==='stake'&&mode)stakeMode=mode;if(key==='reward'&&mode)rewardMode=mode;setMenu(false);if(page()===key)render();else location.hash=key}
 function setMenu(open){
+  const restoreFocus=!open && document.body.classList.contains('menu') && $('#rail').contains(document.activeElement);
   document.body.classList.toggle('menu',open);
-  document.querySelector('.hamb')?.setAttribute('aria-expanded',String(open));
+  const toggle=$('.hamb');
+  toggle?.setAttribute('aria-expanded',String(open));
+  if(restoreFocus)toggle?.focus({preventScroll:true});
 }
 function iloPath(){return '/'+document.documentElement.lang.split('-')[0]+'/ilo/';}
 function apkMenuLabel(){
