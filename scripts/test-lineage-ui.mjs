@@ -183,6 +183,56 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   await check(common);
   wallet.chainId=677n;
   await check(common);
+  wallet.chainId=56n;
+  window.AegoraInvite.sync();await tick();
+  assert.equal(nodes['[data-link-field]'].value,'');
+  assert.equal(nodes['[data-eligibility]'].textContent,'Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.');
+});
+
+test('the unsupported-network invitation guidance is translated in every shipped locale',async()=>{
+  const source=await readFile(new URL('../site/invitation/strings.js',import.meta.url),'utf8');
+  const window={};
+  vm.runInNewContext(source,{window});
+  const key='Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.';
+  for(const locale of ['zh','ja','fr','ru']){
+    assert.equal(typeof window.AegoraInviteStrings[locale][key],'string');
+    assert.notEqual(window.AegoraInviteStrings[locale][key],key);
+  }
+});
+
+test('changing wallets while invitation signing is open clears the stale signing prompt',async()=>{
+  const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
+  const nodes={},listeners={},location=new URL('https://example.test/invitation/');
+  const panel={dataset:{},isConnected:true,querySelector:k=>nodes[k]??={}};
+  const issue=panel.querySelector('[data-invite-action="issue"]');
+  issue.dataset={inviteAction:'issue'};
+  issue.closest=selector=>selector==='#invite-panel'?panel:null;
+  const document={
+    getElementById:id=>id==='invite-panel'?panel:null,
+    querySelectorAll:()=>[],
+    addEventListener:(type,handler)=>{listeners[type]=handler;}
+  };
+  const window=new EventTarget();
+  let resolveSignature;
+  window.AegoraAccount={address:owner,chainId:137n,signReferral:()=>new Promise(resolve=>{resolveSignature=resolve;})};
+  window.AegoraInviteQR={draw(){}};
+  const fetch=async path=>{
+    assert.equal(path,'/api/referrals/status');
+    return Response.json({address:window.AegoraAccount.address,registry,canIssue:true,joined:true,issued:false,stakeConfigured:true});
+  };
+  vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch});
+  window.AegoraInvite.sync();await tick();
+  const pending=listeners.click({target:{closest:selector=>selector==='[data-invite-action]'?issue:null}});
+  await tick();
+  assert.equal(nodes['[data-message]'].textContent,'TokenPocket에서 초대 서명을 확인해 주세요.');
+  window.AegoraAccount.address=parent;
+  window.dispatchEvent(new Event('aegora:account'));
+  await tick();
+  assert.equal(nodes['[data-message]'].textContent,'');
+  assert.equal(nodes['[data-eligibility]'].textContent,'sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.');
+  resolveSignature('0x1234');
+  await pending;
+  assert.equal(nodes['[data-message]'].textContent,'');
 });
 
 const unavailable=()=>Response.json({error:'verification_unavailable'},{status:503});
