@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
-const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
+const languages={ko:'ko',en:'en',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
 const ids=['pol-usdc','bot-usdt','bnb-usdt'];
 for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
@@ -19,6 +19,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.match(html,/<time id="ilo-official" datetime="2026-12-14">2026-12-14<\/time>/);
     assert.match(html,/<span id="unit-price">24<\/span>/);
     assert.match(html,/<span id="lot-output">4 AGR \+ 21\.6 USDR<\/span>/);
+    if(lang==='en')assert.match(html,/USDR issued in this ILO cannot be automatically redeemed for USDT\./);
     assert.match(html,/<p id="regular-price-info">[^<]*12/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'&amp;menu=open"'));
     assert.ok(!html.includes('view=invite'));
@@ -29,7 +30,7 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.doesNotMatch(html,/Polygon ATH|operator|\/core|<aside/);
     assert.ok(html.includes('href="/dashboard/?lang='+lang+'#dashboard"'));
     assert.deepEqual([...html.matchAll(/role="tab" id="([^"]+)"/g)].map(match=>match[1]),ids);
-    assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,5);
+    assert.equal([...html.match(/<select[^>]*data-language[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option /g)].length,6);
     for(const [,path] of html.matchAll(/(?:href|src)="(\/[^"?#]*)(?:[?#][^"]*)?"/g)){
       await access(new URL('../dist'+path+(path.endsWith('/')?'index.html':''),import.meta.url));
     }
@@ -96,9 +97,43 @@ for(const [lang,tag] of Object.entries(languages)){
 test('the language switch preserves referral and selected payment asset',async()=>{
   const source=await file('language.js');let change,result;
   const location={pathname:'/ko/ilo/',search:'?asset=pol-usdc&ref=x',hash:'',assign:url=>result=url};
-  vm.runInNewContext(source,{location,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
+  vm.runInNewContext(source,{location,URLSearchParams,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
+});
+
+test('English ILO keeps new BOT contributions closed while existing member actions stay available',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<p class="note" id="bot-payment-note" hidden>New BOT contributions and the related USDT approvals are temporarily suspended\. Membership registration and access to existing history, claims, and refunds remain available\.<\/p>/);
+  assert.match(html,/<p id="pol-preview" class="note">Polygon V2 preview: 1 USDC is assumed to issue 1 USDR and 1 AGR\. Contributions are not yet open\.<\/p>/);
+  const ilo=await file('l/en/ilo.mjs');
+  const sale=await file('l/en/sale.mjs');
+  assert.match(ilo,/BOT new contributions temporarily suspended/);
+  assert.match(sale,/BOT new contributions temporarily suspended/);
+  assert.doesNotMatch(ilo,/BOT 신규 납입/);
+  assert.doesNotMatch(sale,/BOT 신규 납입/);
+});
+
+test('English ILO states the actual-contribution settlement rule and hard cap',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<p id="settlement-terms" class="note">When the offering closes or reaches its hard cap, settlement is based on the actual amount contributed\. There is no minimum raise or separate settlement deadline\.<\/p>/);
+  assert.doesNotMatch(html,/reaching high|set to be real money/);
+});
+
+test('English BOT immediate issuance labels identify contribution, USDR and reserve amounts',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<section id="immediate-issue" class="vesting">\s*<h3>Issued immediately<\/h3>/);
+  assert.match(html,/<dt>Contribution value<\/dt><dd><output id="bot-gross"/);
+  assert.match(html,/<dt>Estimated amount received<\/dt><dd><output id="issued-usdr"/);
+  assert.match(html,/<dt>Withdrawal reserve allocation at settlement<\/dt><dd><output id="exit-reserve"/);
+});
+
+test('English ILO identifies the investment standards and pending collateral review',async()=>{
+  const html=await file('en/ilo/index.html');
+  assert.match(html,/<details class="investment-policy"><summary>Investment pool operating standards · Collateral ratio under review<\/summary>/);
+  assert.match(html,/<p>27% of each new contribution is allocated to the withdrawal reserve\. The operational target is to maintain a reserve of at least 27% at all times\./);
+  assert.match(html,/<p>We plan to diversify across Bybit, Binance, and on-chain venues on Polygon and BOT\. As of the same reference date, we reconcile unrecovered principal against withdrawable deposits\. Business collateral includes only the recoverable amount after deducting senior claims and disposal costs\. After excluding duplicate collateral, we disclose the valuation date and measured collateral ratio\.<\/p>/);
+  assert.match(html,/<p>A system is classified as a risk if any one of the methods for investing, recovering funds, or adding capital cannot be verified\.<\/p>/);
 });
 
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{

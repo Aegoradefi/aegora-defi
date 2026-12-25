@@ -2,6 +2,7 @@ import {chainId,operator} from '../bot.mjs';
 export const handoffKey='aegora.ilo.operator.handoff';
 const el=id=>document.getElementById(id);
 const connection=text=>{el('connection-status').textContent=text;};
+const translated=text=>window.AegoraSiteLanguage?.translate(text) || text;
 let announced;
 window.addEventListener('eip6963:announceProvider',({detail})=>{
   if(detail?.provider?.isTokenPocket || ['pro.tokenpocket','com.tokenpocket'].includes(detail?.info?.rdns))
@@ -29,11 +30,23 @@ async function readBot(method,params=[]){
   const response=await fetch(AegoraChains.bot.rpc,{method:'POST',credentials:'omit',redirect:'error',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),
     body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-  if(!response.ok)throw Error('BOT 조회 서버가 응답하지 않았습니다 (HTTP '+response.status+').');
-  const reply=await response.json();
-  if(reply.jsonrpc!=='2.0' || reply.id!==1)throw Error('BOT 조회 응답을 확인할 수 없습니다.');
-  if(reply.error)throw Object.assign(Error(reply.error.message || 'BOT 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
-  if(!Object.hasOwn(reply,'result'))throw Error('BOT 조회 결과를 확인할 수 없습니다.');
+  if(!response.ok){
+    const message=translated('BOT 조회 서버가 오류를 반환했습니다 (HTTP {status}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.');
+    throw Error(message.replace('{status}',response.status));
+  }
+  let reply;
+  try{reply=await response.json();}
+  catch{
+    throw Error(translated('BOT 조회 서버가 올바른 JSON 응답을 반환하지 않았습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
+  }
+  if(reply.jsonrpc!=='2.0' || reply.id!==1)
+    throw Error(translated('BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
+  if(reply.error){
+    const message=translated('BOT 조회 서버가 JSON-RPC 오류를 반환했습니다 (코드 {code}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.');
+    throw Object.assign(Error(message.replace('{code}',reply.error.code ?? 'unknown')),{code:reply.error.code,data:reply.error.data});
+  }
+  if(!Object.hasOwn(reply,'result'))
+    throw Error(translated('BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
   return reply.result;
 }
 function operatorWallet(wallet,onSigned){
@@ -48,7 +61,8 @@ function operatorWallet(wallet,onSigned){
       }
       catch(error){
         if(!botReads.has(request.method) || !transportFailure(error))throw error;
-        if(BigInt(await readBot('eth_chainId'))!==chainId)throw Error('BOT 조회 서버의 체인 ID가 677과 다릅니다.');
+        if(BigInt(await readBot('eth_chainId'))!==chainId)
+          throw Error(translated('BOT 조회 서버의 체인 ID가 677과 다릅니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.'));
         return readBot(request.method,request.params);
       }
     }
@@ -63,10 +77,16 @@ export function connectionError(error){
   else if(code===-32002) connection('TokenPocket에 처리 중인 요청이 있습니다. 지갑에서 기존 요청을 확인해 주세요.');
   else if(connectionStage==='TokenPocket 서명 결과 수신' && (transportFailure(error) || error?.code==='WALLET_TIMEOUT'))
     connection('TokenPocket에서 서명 결과를 받지 못했습니다. 지갑에서 처리 중인 요청을 확인한 뒤 다시 연결하세요.');
-  else if(transportFailure(error) || error?.name==='TimeoutError' || error?.code==='WALLET_TIMEOUT')
-    connection(connectionStage+' 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
-  else if(error.message==='Authentication unavailable')
-    connection(connectionStage+' 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
+  else if(error.code==='INVALID_WALLET_PROOF')
+    connection(translated('서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.'));
+  else if(transportFailure(error) || error?.name==='TimeoutError' || error?.code==='WALLET_TIMEOUT'){
+    const message=translated('{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.');
+    connection(message.replace('{stage}',connectionStage));
+  }
+  else if(error.message==='Authentication unavailable'){
+    const message=translated('{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.');
+    connection(message.replace('{stage}',connectionStage));
+  }
   else connection(error.shortMessage || error.message || '연결하지 못했습니다. 다시 시도해 주세요.');
 }
 // POL administration accepts only the designated owner's message signature, as
@@ -77,7 +97,7 @@ class PolygonOperatorSession extends AegoraWalletSession {
     if(proof.address!==operator || proof.chainId!=='137')throw this.invalid();
     let recovered;
     try{recovered=ethers.verifyMessage(text,proof.signature);}catch{}
-    if(recovered!==operator)throw Error('지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.');
+    if(recovered!==operator)throw Error(translated('지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.'));
   }
   async identity(){
     // TokenPocket may briefly return no selected account while its signing
@@ -129,9 +149,9 @@ export async function authorize(attempt,network=chainId){
     if(network===chainId && BigInt(identity.chainId)===137n)
       throw Error('현재 Polygon PoS(137)에 연결돼 있습니다. POL 운영을 선택하고 다시 연결하세요.');
     if(BigInt(identity.chainId)!==network)
-      throw Error('현재 체인 ID는 '+identity.chainId+'입니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
+      throw Error('현재 지갑이 BOT 메인넷(677)에 연결돼 있지 않습니다. TokenPocket에서 BOT 메인넷(677)을 선택한 뒤 다시 연결해 주세요.');
     if(identity.address!==operator)
-      throw Error('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑 '+operator+'을 선택한 뒤 다시 연결해 주세요.');
+      throw Error(translated('다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.').replace('{address}',operator));
     connectionStage='서명 메시지 발급';
     connection('계정 확인 메시지를 불러오는 중입니다.');
     const challenge=await AegoraAccess.challenge(identity);

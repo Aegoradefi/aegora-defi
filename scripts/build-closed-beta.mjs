@@ -5,6 +5,7 @@ import {dirname, join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {buildLocales} from './build-locales.mjs';
+import {buildSiteLanguages} from './build-site-languages.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = await mkdtemp(join(root, '.beta-build-'));
@@ -59,6 +60,7 @@ try {
       await writeFile(dest,html.replace(/(\/l\/ko\/tokenpocket\.js)\?v=[\w-]+/g,'$1?v='+walletVersion));
     }else await cp(source,dest);
   }
+  await buildSiteLanguages(stage);
   await rm(join(root,'dist'),{recursive:true,force:true});
   await rename(stage,join(root,'dist'));
 } finally { await rm(stage,{recursive:true,force:true}); }

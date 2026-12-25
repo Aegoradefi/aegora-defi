@@ -15,7 +15,8 @@ const location = new URL('https://aegora-defi.com/ilo-launch/');
 
 const botRpc='https://rpc.botchain.ai';
 function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,damaged=false,
-  failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,storage=new Map()}={}) {
+  failWallet=[],walletError,failFetch,afterSign,signer=wallet,upstreamChain='0x2a5',failAuth,failAfterRead,login=false,
+  failSessionStorage=false,siteTranslate,storage=new Map(),botStatus,botReply,botBody}={}) {
   const calls=[], nodes=new Map(), listeners=new Map(), handlers=new Map();
   const raw={
     on(name,fn){handlers.set(name,fn);},
@@ -48,16 +49,17 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
         listeners.get('eip6963:announceProvider')({detail:{provider:raw,info:{rdns:'pro.tokenpocket'}}});
     }
   };
+  if(siteTranslate)window.AegoraSiteLanguage={translate:siteTranslate};
   if(source==='injected')window.ethereum=raw;
   if(source==='multiple')window.ethereum={providers:[{...raw,isTokenPocket:true}]};
   const context=vm.createContext({window,document:{hidden:false,getElementById:id=>nodes.get(id),querySelectorAll:()=>[],addEventListener(){}},
     Event,URL,location:{href:location.href,replace:path=>calls.push('navigate:'+path)},TextDecoder,Uint8Array,ethers,AbortSignal,AegoraChains:{bot:{rpc:botRpc}},operator:wallet.address,chainId:677n,
     setTimeout:(fn,delay)=>delay<1000?setTimeout(fn,delay):setTimeout(fn,delay).unref(),clearTimeout,
-    sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},
+    sessionStorage:{getItem:k=>storage.get(k),setItem(k,v){if(failSessionStorage)throw Error('storage denied');storage.set(k,v);},removeItem:k=>storage.delete(k)},
     AegoraAccess:{
       async logout(){calls.push('logout');},async status(){return {address,chainId:String(BigInt(chain))};},
-      async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
-      async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');}
+      async challenge(identity){calls.push('challenge');if(failAuth==='challenge')throw TypeError('Failed to fetch');if(failAuth==='challenge-unavailable')throw Error('Authentication unavailable');return {...identity,origin:location.origin,issued:Date.now(),nonce:'ab'.repeat(16)};},
+      async verify(){calls.push('verify');if(failAuth==='verify')throw TypeError('Failed to fetch');if(failAuth==='verify-unavailable')throw Error('Authentication unavailable');}
     },
     async network(provider){
       assert.equal((await provider.getNetwork()).chainId,677n);
@@ -67,10 +69,13 @@ function fixture({source='injected',chain='0x2a5',address=wallet.address,reject,
       if(failFetch===url)throw TypeError('Failed to fetch');
       if(url==='/ilo-launch/artifacts.json')return new Response(damaged?'{}':artifact);
       assert.equal(url,botRpc);
+      if(botStatus)return new Response('',{status:botStatus});
       assert.equal(options.credentials,'omit');
       assert.equal(options.redirect,'error');
       const {method,id}=JSON.parse(options.body);
       calls.push('rpc:'+method);
+      if(botBody!==undefined)return new Response(botBody,{headers:{'Content-Type':'application/json'}});
+      if(botReply)return Response.json(botReply);
       const results={eth_chainId:upstreamChain,eth_getCode:'0x',eth_call:ethers.toBeHex(6,32)};
       assert.ok(Object.hasOwn(results,method),'only the expected reads should reach the public RPC');
       if(method===failAfterRead)handlers.get('chainChanged')('0x38');
@@ -121,7 +126,7 @@ for(const source of ['injected','announced','multiple']){
 }
 
 for(const [options,feedback,signature] of [
-  [{chain:'0x38'},/현재 체인 ID는 56.*677/,false],
+  [{chain:'0x38'},/BOT 메인넷\(677\)에 연결돼 있지 않습니다/,false],
   [{address:ethers.ZeroAddress},/다른 지갑/,false],
   [{reject:4001},/취소/,true],
   [{reject:-32002},/처리 중/,true],
@@ -138,6 +143,26 @@ for(const [options,feedback,signature] of [
     assert.equal(f.calls.includes('eth_sendTransaction'),false);
   });
 }
+
+test('wrong operator wallet keeps the required address in translated recovery copy without signing',async()=>{
+  const source='다른 지갑이 선택됐습니다. TokenPocket에서 운영 지갑({address})을 선택한 뒤 다시 연결해 주세요.';
+  const english='A different wallet is selected. In TokenPocket, select the operator wallet ({address}), then reconnect.';
+  const f=fixture({address:ethers.ZeroAddress,siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{address}',wallet.address));
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('an invalid operator proof uses translated reconnect guidance and never sends a transaction',async()=>{
+  const source='서명이 만료되었거나 계정이 변경됐습니다. 다시 연결해 주세요.';
+  const english='The signature has expired or the account changed. Reconnect.';
+  const f=fixture({signer:ethers.Wallet.createRandom(),siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
 
 
 test('BOT reads can reach the pinned RPC when TokenPocket reports Failed to fetch after signing',async()=>{
@@ -158,6 +183,73 @@ test('connection fails closed on a changed wallet chain or an unexpected RPC cha
     assert.equal(f.node('review').disabled,true);
     assert.equal(f.calls.includes('verify'),false);
   }
+});
+
+test('an unexpected BOT lookup chain uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 체인 ID가 677과 다릅니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server chain ID is not 677. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],upstreamChain:'0x38',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a BOT lookup HTTP error keeps the status in translated stop guidance',async()=>{
+  const source='BOT 조회 서버가 오류를 반환했습니다 (HTTP {status}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned an error (HTTP {status}). The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botStatus:503,siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{status}','503'));
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a malformed BOT lookup response uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 응답 형식을 확인할 수 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server response format could not be verified. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:2,result:'0x2a5'},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a BOT lookup response without a result uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버의 결과가 없습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned no result. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:1},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('an invalid BOT lookup JSON response uses translated stop guidance and never verifies',async()=>{
+  const source='BOT 조회 서버가 올바른 JSON 응답을 반환하지 않았습니다. 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server did not return valid JSON. The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botBody:'not json',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('a BOT lookup JSON-RPC error uses translated stop guidance and hides provider details',async()=>{
+  const source='BOT 조회 서버가 JSON-RPC 오류를 반환했습니다 (코드 {code}). 연결을 중단했습니다. 잠시 후 다시 시도해 주세요.';
+  const english='The BOT lookup server returned a JSON-RPC error (code {code}). The connection was stopped. Try again later.';
+  const f=fixture({failWallet:['eth_getCode'],botReply:{jsonrpc:'2.0',id:1,error:{code:-32000,message:'private provider details'}},siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english.replace('{code}','-32000'));
+  assert.doesNotMatch(f.node('connection-status').textContent,/private provider details/);
+  assert.equal(f.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!f.calls.includes('verify'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 
 test('wallet identity, signatures and broadcasts are never retried on the public RPC',async()=>{
@@ -192,6 +284,26 @@ for(const [options,stage] of [
   });
 }
 
+test('translated network recovery omits the untranslated dynamic stage and never retries signing',async()=>{
+  const source='{stage} 단계에서 네트워크 응답을 받지 못했습니다. 연결 상태를 확인하고 다시 시도해 주세요.';
+  const english='The network did not respond. Check your connection and try again.';
+  const f=fixture({failAuth:'challenge',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('translated authentication refusal omits the untranslated dynamic stage and does not start signing',async()=>{
+  const source='{stage} 단계에서 아고라 인증 서버가 요청을 승인하지 않았습니다. 운영 계정을 다시 연결해 주세요.';
+  const english='The Aegora authentication server did not approve the request. Reconnect the operator account.';
+  const f=fixture({failAuth:'challenge-unavailable',siteTranslate:text=>text===source?english:text});
+  await f.connect();
+  assert.equal(f.node('connection-status').textContent,english);
+  assert.ok(!f.calls.includes('personal_sign'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
 test('login transfers one signature to the protected panel and a wallet change locks it',async()=>{
   const storage=new Map();
   const gate=fixture({login:true,storage});
@@ -210,6 +322,16 @@ test('login transfers one signature to the protected panel and a wallet change l
   await new Promise(r=>setImmediate(r));
   assert.ok(panel.calls.includes('logout'));
   assert.ok(panel.calls.includes('navigate:/ilo-access/'));
+});
+
+test('login stops after one signature when the browser cannot save its operator session',async()=>{
+  const gate=fixture({login:true,failSessionStorage:true});
+  await gate.connect();
+  assert.match(gate.node('connection-status').textContent,/브라우저 저장소를 허용한 뒤 다시 연결/);
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.equal(gate.calls.filter(x=>x==='logout').length,1);
+  assert.ok(!gate.calls.some(x=>x.startsWith('navigate:') || x==='eth_sendTransaction'));
+  assert.equal(gate.node('connect').disabled,false);
 });
 
 test('a different wallet stays at the login screen',async()=>{
@@ -283,6 +405,16 @@ test('POL rejects wrong signer, wrong wallet, changed chain and missing signatur
     assert.ok(!gate.calls.some(s=>s.startsWith('navigate:')));
     assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
   }
+});
+test('POL wrong-signer recovery uses the selected language and remains fail closed',async()=>{
+  const source='지정된 POL 운영 지갑의 계정 서명이 일치하지 않습니다.';
+  const english='The account signature does not match the designated POL operator wallet.';
+  const gate=await polLogin({signer:ethers.Wallet.createRandom(),siteTranslate:text=>text===source?english:text});
+  assert.equal(gate.node('connection-status').textContent,english);
+  assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
+  assert.ok(!gate.calls.includes('verify'));
+  assert.ok(!gate.calls.includes('eth_sendTransaction'));
+  assert.ok(!gate.calls.some(x=>x.startsWith('navigate:')));
 });
 test('POL distinguishes failure to receive a signature from identity failure after approval',async()=>{
   const sign=await polLogin({failWallet:['personal_sign']});

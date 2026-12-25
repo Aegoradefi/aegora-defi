@@ -66,7 +66,7 @@ async function connect(candidate){
   stage('배포 파일 다운로드');
   connection('서명한 계정으로 배포 파일을 불러오는 중입니다.');
   const raw=await fetch('/ilo-launch/artifacts.json',{cache:'no-store'});
-  if(!raw.ok)throw Error('배포 파일 다운로드에 실패했습니다 (HTTP '+raw.status+'). 운영 계정을 다시 연결해 주세요.');
+  if(!raw.ok)throw Object.assign(Error('배포 파일 다운로드에 실패했습니다. 운영 계정을 다시 연결해 주세요.'),{status:raw.status});
   const bytecodeBundle=await raw.arrayBuffer();
   if(ethers.sha256(new Uint8Array(bytecodeBundle))!=='0x6e6f5e47ad32f53cabcd84e20357d5ab8ec2794d4c441987cb4504299b8b3477')
     throw Error('운영 화면과 배포 코드의 버전이 다릅니다. 새로고침 후 다시 연결해 주세요.');
@@ -106,7 +106,7 @@ async function restore(state) {
     if(await s.settlement()!==settle.target || await s.gsAGR()!==gsAGR)throw Error('두 배포 거래가 같은 모집에 속하지 않습니다.');
   }
   const pairs=[];
-  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['ILO USDR',await settle.usdr()],['AGR 정지 권한 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
+  if(settle)pairs.push(['정산 계약',settle.target],['AGR',await settle.agr()],['ILO USDR',await settle.usdr()],['AGR 정지·재개 권한 금고',await settle.treasury()],['운용금 63%',await settle.operatingWallet()],['출금준비금 27%',await settle.exitReserveWallet()]);
   if(launch)pairs.push(['ILO',sale],['gsAGR',gsAGR],['Senator NFT',await launch.nft()]);
   addresses(pairs);return {settle,launch,sale,gsAGR};
 }
