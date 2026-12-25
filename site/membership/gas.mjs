@@ -27,17 +27,19 @@ function paint(){
   get('gas-continue').textContent='같은 추천인으로 '+unitName+' 가입';
   const onSource=account?.chainId!==BigInt(target), stage=order?.stage, sameChain=order?.chainId===Number(account?.chainId);
   const refMatches=!!invitation && (!order || order.referrer===invitation.ref);
+  const now=Date.now(), validUntil=Number(order?.validUntil)*1000;
+  const expired=now>=validUntil;
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
   button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
   if(stage==='checkout' && !get('gas-hash').value){
     try{get('gas-hash').value=localStorage.getItem(paymentKey('hash',order.key))||'';}catch{}
   }
   const retry=stage==='checkout' && !get('gas-hash').value;
-  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && Date.now()<Number(order.validUntil)*1000);
+  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && now<validUntil);
   get('gas-pay').textContent=retry && uncertainPayment(order?.key)?'결제 전송 여부 확인':retry?'같은 결제 다시 열기':order?.feeBps===5000?'환산 가스비 결제':'견적 금액 결제';
   get('gas-refresh').disabled=busy;
   button('gas-fee',sameChain && stage==='fee_due');
-  button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&Date.now()>Number(order.validUntil)*1000));
+  button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&expired));
   get('gas-evidence').hidden=stage!=='checkout';
   button('gas-confirm',stage==='checkout');
   button('gas-next',stage==='funded' && onSource);
@@ -70,7 +72,13 @@ function paint(){
     const term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;return [term,detail];
   }));
-  report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
+  if(expired && stage==='quoted'){
+    report('결제 견적이 만료됐습니다. 이 견적을 취소한 뒤 BNB 네트워크에서 새 견적을 요청하세요.');
+  }else if(expired && stage==='checkout'){
+    report('결제 견적이 만료됐습니다. 이미 전송했다면 거래 해시로 확인하세요. 전송하지 않았다면 기존 견적을 취소할 수 있습니다.');
+  }else{
+    report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
+  }
 }
 export async function refreshGas(destination){
   const tag=++serial; invitation=null;order=null;target=destination;
