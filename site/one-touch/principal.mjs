@@ -160,3 +160,47 @@ export function mountStakeOrder(e,form,snapshot,review){
     form.onsubmit=null;form.hidden=true;gate.refresh();
   }};
 }
+
+// Read-only model for one confirmed Polygon V2 snapshot. This is not an exit quote.
+export function v2PositionView(snapshot){
+  if(snapshot==null)return {status:'unavailable'};
+  const {finalized,order,referralCredit}=snapshot;
+  const isAmount=n=>typeof n==='bigint'&&n>=0n;
+  if(typeof finalized!=='boolean'||!isAmount(referralCredit)||
+      (order!==null&&(!order||![order.principal,order.redeemed,order.issued].every(isAmount)||
+      order.principal===0n||order.issued===0n||order.redeemed>order.principal)))return {status:'unavailable'};
+  const referral={pending:finalized?0n:referralCredit,claimable:finalized?referralCredit:0n};
+  if(order===null)return {status:'no-position',referral};
+  const {principal,redeemed,issued}=order;
+  const remainingPrincipal=principal-redeemed;
+  return {
+    status:remainingPrincipal===0n?'settled':finalized?'finalized':'pending-finalization',
+    principal,redeemed,remainingPrincipal,issued,remainingAgr:issued-issued*redeemed/principal,referral
+  };
+}
+
+// Roll up one wallet at one confirmed block, only when order discovery is complete.
+// The caller verifies chain/contract and completeness; this model issues no RPCs.
+export function v2WalletPositionView(snapshot){
+  const unavailable=()=>({status:'unavailable'});
+  if(snapshot?.coverage!=='complete'||!Array.isArray(snapshot.orders))return unavailable();
+  const {finalized,referralCredit,orders}=snapshot;
+  const overall=v2PositionView({finalized,referralCredit,order:null});
+  if(overall.status==='unavailable')return unavailable();
+  const seen=new Set(),positions=[];
+  let remainingPrincipal=0n,remainingAgr=0n;
+  for(const row of orders){
+    const id=row?.id;
+    if(typeof id!=='string'||!/^0x[0-9a-f]{64}$/i.test(id)||/^0x0{64}$/i.test(id))return unavailable();
+    const key=id.toLowerCase();
+    if(seen.has(key))return unavailable();
+    seen.add(key);
+    const {referral,...position}=v2PositionView({finalized,order:row,referralCredit:0n});
+    if(position.status==='unavailable')return unavailable();
+    remainingPrincipal+=position.remainingPrincipal;
+    remainingAgr+=position.remainingAgr;
+    positions.push({id:key,...position});
+  }
+  return {status:positions.length?'available':'no-position',positions,remainingPrincipal,remainingAgr,
+    referral:overall.referral,withdrawal:{status:'not-quoted'}};
+}
