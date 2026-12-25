@@ -43,11 +43,15 @@ function paint(){
   button('gas-next',stage==='funded' && onSource);
   get('gas-continue').hidden=stage!=='funded' || account.chainId!==BigInt(target);
   if(stage==='funded'){
+    const current=new URL(location.href);
     const url=new URL('/membership/',location.origin);
     url.searchParams.set('chain',String(target));
     if(order.invitation==='issued')url.searchParams.set('ref',order.referrer);
-    const next=new URL(location.href).searchParams.get('next');
+    const next=current.searchParams.get('next');
+    const lang=current.searchParams.get('lang');
     if(next)url.searchParams.set('next',next);
+    if(['ko','zh','ja','fr','ru'].includes(lang))url.searchParams.set('lang',lang);
+    url.hash=current.hash;
     get('gas-continue').href=url.href;
   }
   const rows=[];

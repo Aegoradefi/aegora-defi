@@ -13,7 +13,9 @@ const referrer=ethers.getAddress(ethers.toBeHex(43,20));
 const hash=ethers.id('membership gas payment');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function mount(storage=new Map(),failure=Object.assign(Error('provider timeout'),{name:'TimeoutError'})){
+async function mount(storage=new Map(),failure=Object.assign(Error('provider timeout'),{name:'TimeoutError'}),{
+  stage,chainId=56n,page='https://example.test/membership/'
+}={}){
   const nodes=new Map(),sent=[],calls=[];
   const el=id=>{
     if(!nodes.has(id))nodes.set(id,{
@@ -27,7 +29,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   const validUntil=Math.floor(Date.now()/1000)+900;
   const quoted={key:'order-1',id:'0x'+'11'.repeat(32),payer:owner,referrer,invitation:'issued',targetChainId:677,
     chainId:56,stage:'quoted',validUntil,collector,feeBps:5000,baseWei:'100',feeWei:'50',amountWei:'150',botWei:'1',rate:'1'};
-  let order=storage.get('aegora.gas.payment.uncertain.order-1')==='1'?{...quoted,stage:'checkout'}:quoted;
+  let order={...quoted,stage:stage ?? (storage.get('aegora.gas.payment.uncertain.order-1')==='1'?'checkout':'quoted')};
   const tx={from:owner,to:collector,data:quoted.id,value:'0x64',chainId:'0x38'};
   const send=async(action,data)=>{
     calls.push({action,data});
@@ -39,7 +41,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
     if(action==='payment')return {...order,stage:'paid',paymentHash:data.hash};
     throw Error(action);
   };
-  const account={address:owner,chainId:56n,provider:{request:async request=>{
+  const account={address:owner,chainId,provider:{request:async request=>{
     assert.equal(request.method,'eth_sendTransaction');
     sent.push(request.params[0]);
     if(failure)throw failure;
@@ -49,7 +51,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   Object.assign(window,{AegoraAccount:account,AegoraGasFees:{track(){}},confirm:()=>false});
   const context=vm.createContext({
     dependencies:{send,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
-    window,document:{getElementById:el,createElement:()=>({textContent:''})},location:new URL('https://example.test/membership/'),URL,Date,BigInt,ethers,
+    window,document:{getElementById:el,createElement:()=>({textContent:''})},location:new URL(page),URL,Date,BigInt,ethers,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
     setTimeout:()=>{},console
   });
@@ -102,4 +104,23 @@ test('a returned payment hash is saved before a late wallet identity change stop
   assert.equal(result.storage.get('aegora.gas.payment.order-1'),hash);
   assert.equal(result.storage.has('aegora.gas.payment.uncertain.order-1'),false);
   assert.match(result.el('gas-status').textContent,/지갑 또는 네트워크가 바뀌었습니다/);
+});
+
+test('funded membership continuation preserves the selected language and original return route',async()=>{
+  const next='/fr/ilo/?asset=bot-usdt#ilo';
+  for(const [lang,destination] of [['fr',null],['ja',next],['unsupported',null]]){
+    const page=new URL('https://example.test/membership/?chain=56#dashboard');
+    page.searchParams.set('lang',lang);
+    if(destination)page.searchParams.set('next',destination);
+    const result=await mount(new Map(),null,{stage:'funded',chainId:677n,page:page.href});
+    const link=result.el('gas-continue'),url=new URL(link.href);
+    assert.equal(link.hidden,false);
+    assert.equal(url.pathname,'/membership/');
+    assert.equal(url.searchParams.get('chain'),'677');
+    assert.equal(url.searchParams.get('ref'),referrer);
+    assert.equal(url.searchParams.get('lang'),lang==='unsupported'?null:lang);
+    assert.equal(url.searchParams.get('next'),destination);
+    assert.equal(url.hash,'#dashboard');
+    assert.deepEqual(result.sent,[]);
+  }
 });
