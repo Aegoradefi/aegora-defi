@@ -55,9 +55,11 @@ function paint(){
     rows.push('결제 네트워크 · '+symbol(order.chainId),'가입 지갑 · '+order.payer,'추천인 · '+order.referrer);
     if(order.rate){
       const unit=symbol(order.chainId);
+      const pairedFee=order.feeBps===5000;
+      const subtotal=pairedFee?'견적 소계 (결제 거래 수수료와 네트워크 가스비 별도)':'견적 합계 (전송 비용 별도)';
       rows.push('적용 환율 · 1 '+unitName+' = '+order.rate+' '+unit,'예상 가스비 지급량 · '+units(order.botWei)+' '+unitName,
-        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(order.feeBps===5000?'대행 수수료 50%':'기존 수수료 5%')+' · '+units(order.feeWei)+' '+unit,
-        '견적 합계 (전송 비용 별도) · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
+        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(pairedFee?'대행 수수료 50%':'기존 수수료 5%')+' · '+units(order.feeWei)+' '+unit,
+        subtotal+' · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
