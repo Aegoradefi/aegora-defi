@@ -13,6 +13,19 @@ export function clearProof(owner,hash){
   if(savedProof(owner)?.hash===hash)localStorage.removeItem(key(owner));
 }
 
+export function walletFailure(error,discard=()=>{}){
+  const nested=error?.info?.error ?? error?.error ?? error?.data?.originalError;
+  const code=nested?.code ?? error?.code;
+  if(code==='INVALID_WALLET_PROOF'){
+    discard();throw Error('signin');
+  }
+  const rejected=code==='ACTION_REJECTED' || Number(code)===4001;
+  if(rejected || [4100,4200,5700,5710,5750,5760,-32601].includes(Number(code))){
+    discard();throw Error(rejected?'cancel':'unsupported');
+  }
+  throw Error('interrupted');
+}
+
 // Called by the session immediately before transport. No active release,
 // arbitrary targets, delegation, principal or unbounded token approvals.
 export function checkedBatch(e,batch,account,release=polygonRoute){
@@ -127,16 +140,7 @@ export async function sendStep(e,provider,plan,step,charge,current,confirm,relea
     localStorage.setItem(key(owner),JSON.stringify(record));
     let response;
     try{response=await send('wallet_sendCalls',[batch]);}
-    catch(err){
-      if(err.code==='INVALID_WALLET_PROOF'){
-        localStorage.removeItem(key(owner));throw Error('signin');
-      }
-      if([4001,4100,4200,5700,5710,5750,5760,-32601].includes(Number(err.code))){
-        localStorage.removeItem(key(owner));
-        throw Error(Number(err.code)===4001?'cancel':'unsupported');
-      }
-      throw Error('interrupted');
-    }
+    catch(err){walletFailure(err,()=>localStorage.removeItem(key(owner)));}
     if(response?.id!==id)throw Error('interrupted');
     return await recover(e,send,record);
   }finally{pending.delete(owner);}

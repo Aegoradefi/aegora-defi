@@ -4,7 +4,7 @@ import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
 import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
 import {candidate,collector,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
-import {checkedBatch} from '../site/one-touch/bundle.mjs';
+import {checkedBatch,walletFailure} from '../site/one-touch/bundle.mjs';
 import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
@@ -355,6 +355,18 @@ test('POL transport remains off, rejects changed network, account, amount and ch
     {calls:[orders(e,candidate).transaction({...plan,amount:e.MaxUint256},'approve'),fee]},
     {calls:[orders(e,example).transaction(plan,'approve'),fee]}])
     assert.throws(()=>checkedBatch(e,{...batch,...patch},owner,candidate));
+});
+test('nested wallet rejection discards the unsent batch while an unknown interruption keeps recovery proof',()=>{
+  let discarded=0;
+  for(const error of [{code:'UNKNOWN_ERROR',error:{code:4001}},{info:{error:{code:4001}}},{data:{originalError:{code:'ACTION_REJECTED'}}}]){
+    assert.throws(()=>walletFailure(error,()=>discarded++),/cancel/);
+  }
+  assert.equal(discarded,3);
+  assert.throws(()=>walletFailure({error:{code:4200}},()=>discarded++),/unsupported/);
+  assert.throws(()=>walletFailure({error:{code:'INVALID_WALLET_PROOF'}},()=>discarded++),/signin/);
+  assert.equal(discarded,5);
+  assert.throws(()=>walletFailure(Error('transport lost'),()=>discarded++),/interrupted/);
+  assert.equal(discarded,5);
 });
 for(const registered of [true,false])test('POL verifies same-receipt charge and exact delivery, member='+registered,async()=>{
   assert.equal(e.keccak256(checkoutRuntime),hashes.collector);
