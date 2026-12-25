@@ -34,6 +34,11 @@ const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|i
 if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
+el('enter').onclick=event=>{
+  if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  location.replace(el('enter').href);
+};
 const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
 if(polHandoff && !params.has('next')){
   el('enter').href='/dashboard/#one-touch';
