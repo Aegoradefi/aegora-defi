@@ -143,6 +143,9 @@ async function watchTransfer(action,key,hash,onSuccess,show){
     }
     await new Promise(resolve=>setTimeout(resolve,6000));
   }
+  if(tag===serial && order?.key===key && order.stage==='checkout'){
+    show('자동 확인을 마쳤지만 결제 확정 여부를 확인하지 못했습니다. 다시 결제하지 말고 기존 거래 해시로 결제 확인을 눌러 주세요.');
+  }
 }
 get('gas-pay').onclick=()=>run(async()=>{
   const key=order.key,who=order.payer,id=order.chainId,expected=order,tag=serial;
