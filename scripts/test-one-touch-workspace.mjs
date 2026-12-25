@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import ethers from '../public/evm/ethers.umd.min.js';
-import {memberRoute,estimate,verifyInvite} from '../site/one-touch/workspace.mjs';
+import {memberRoute,estimate,feeSummary,verifyInvite} from '../site/one-touch/workspace.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
 import {route as bot,participationStatus,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
 
@@ -41,6 +41,14 @@ test('amount shortcuts and localized decimals use payment units without floating
     for(const bad of ['', '0','-1','1,003','1.0000001','1e3'])assert.throws(()=>estimate(bad,id,'ko'));
   }
   assert.throws(()=>estimate('120',1,'ko'));
+});
+
+test('preflight shows the same per-step and total fee as the payment confirmation',()=>{
+  assert.equal(feeSummary(1,'4 POL'),'$0.50 × 1 = $0.50 · 4 POL');
+  assert.equal(feeSummary(2,'8 POL'),'$0.50 × 2 = $1.00 · 8 POL');
+  assert.equal(feeSummary(3,'12 POL'),'$0.50 × 3 = $1.50 · 12 POL');
+  assert.equal(feeSummary(4,'16 POL'),'$0.50 × 4 = $2.00 · 16 POL');
+  for(const count of [0,-1,1.5,Number.MAX_SAFE_INTEGER+1])assert.throws(()=>feeSummary(count,'4 POL'));
 });
 
 test('new wallets receive only verified POL or BOT referrals, never an arbitrary redirect',async()=>{

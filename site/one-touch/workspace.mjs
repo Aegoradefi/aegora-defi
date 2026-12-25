@@ -26,6 +26,11 @@ export function estimate(raw,id,language){
   return {value:value.trim(),usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
 }
 
+export function feeSummary(steps,pol){
+  if(!Number.isSafeInteger(steps) || steps<1 || typeof pol!=='string' || !pol)throw Error('fees');
+  return '$0.50 × '+steps+' = $'+(steps/2).toFixed(2)+' · '+pol;
+}
+
 export async function verifyInvite(e,raw,id,origin,lookup=fetch){
   let invite;
   try{invite=referral(e,raw,origin,id);}catch{throw Error('invite');}
@@ -236,7 +241,7 @@ export async function mount(panel){
         show('balance',display(q.balance,6));
         show('allowance',display(q.allowance,6)+' USDC');
         show('pol-balance',pol(q.native));
-        show('fees',pol(q.fees,true));
+        show('fees',feeSummary(q.steps.length,pol(q.fees,true)));
         show('check-state',q.steps.map(k=>text({reset:'승인 초기화',approve:'USDC 승인',subscribe:'ILO 납입'}[k])).join(' → '));
         show('deficit',q.shortage?text('가스비 제외 부족액')+' ≈ '+pol(q.shortage,true):text('실제 네트워크 가스비가 추가로 필요합니다.'));
         show('capability',text(caps==='supported'?'지갑이 합산 결제 지원을 표시했습니다.':
