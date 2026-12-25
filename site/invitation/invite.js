@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const zero = '0x' + '0'.repeat(40);
+  const iloRoute = /^\/(?:(?:ko|en|zh|ja|fr|ru)\/)?ilo\/$/;
 
   function address(value) {
     if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) return '';
@@ -150,8 +151,9 @@
   function carryRef() {
     const { inviter } = invitation();
     if (!inviter || inviter === address(window.AegoraAccount?.address)) return;
-    document.querySelectorAll('a[href="/ilo/"]').forEach(anchor => {
-      const target = new URL('/ilo/', location.origin);
+    document.querySelectorAll('a[href]').forEach(anchor => {
+      const target = new URL(anchor.href,location.origin);
+      if(target.origin!==location.origin || !iloRoute.test(target.pathname))return;
       target.searchParams.set('ref',inviter);
       anchor.href = target.href;
       anchor.dataset.inviteIlo = '';
@@ -160,7 +162,9 @@
 
   function sync() {
     document.querySelectorAll('a[data-invite-ilo]').forEach(anchor=>{
-      anchor.setAttribute('href','/ilo/');
+      const target=new URL(anchor.href,location.origin);
+      target.searchParams.delete('ref');
+      anchor.setAttribute('href',target.pathname+target.search+target.hash);
       anchor.removeAttribute('data-invite-ilo');
     });
     carryRef();

@@ -101,6 +101,12 @@ test('the language switch preserves referral and selected payment asset',async()
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
 });
 
+test('dashboard guide uses the same localized ILO route as its navigation',async()=>{
+  const source=await file('app.js');
+  assert.match(source,/모집 조건과 참여 상태는 <a href="'\+iloPath\(\)\+'">1차 ILO 모집<\/a>/);
+  assert.doesNotMatch(source,/<a href="\/ilo\/">1차 ILO 모집<\/a>/);
+});
+
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
   const source=await file('introduction/home.js');
   const html=await file('index.html');

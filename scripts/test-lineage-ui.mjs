@@ -185,6 +185,49 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   await check(common);
 });
 
+test('localized ILO navigation keeps one invitation and restores its original route',async()=>{
+  const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
+  const anchors=[];
+  const link=href=>{
+    const anchor={href:new URL(href,'https://example.test').href,dataset:{},
+      setAttribute(name,value){
+        if(name==='href')this.href=new URL(value,'https://example.test').href;
+      },
+      removeAttribute(name){if(name==='data-invite-ilo')delete this.dataset.inviteIlo;}};
+    anchors.push(anchor);return anchor;
+  };
+  const routes=['/ilo/','/ko/ilo/','/zh/ilo/','/ja/ilo/','/fr/ilo/','/ru/ilo/'];
+  for(const route of routes)link(route+'?asset=pol-usdc');
+  const unrelated=link('/whitepapers/terms/');
+  const external=link('https://outside.example/ilo/');
+  const location=new URL('https://example.test/dashboard/?lang=fr&ref='+parent);
+  const document={getElementById:()=>null,querySelector:()=>null,addEventListener(){},querySelectorAll(selector){
+    if(selector==='a[href]')return anchors;
+    if(selector==='a[data-invite-ilo]')return anchors.filter(anchor=>Object.hasOwn(anchor.dataset,'inviteIlo'));
+    return [];
+  }};
+  const window={AegoraAccount:{address:owner,chainId:677n},addEventListener(){}};
+  vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch:async()=>Response.json({})});
+  window.AegoraInvite.sync();
+  for(const [index,route] of routes.entries()){
+    const url=new URL(anchors[index].href);
+    assert.equal(url.pathname,route);
+    assert.equal(url.searchParams.get('asset'),'pol-usdc');
+    assert.deepEqual(url.searchParams.getAll('ref'),[parent]);
+  }
+  assert.equal(new URL(unrelated.href).searchParams.has('ref'),false);
+  assert.equal(new URL(external.href).searchParams.has('ref'),false);
+
+  location.search='?lang=fr';
+  window.AegoraInvite.sync();
+  for(const [index,route] of routes.entries()){
+    const url=new URL(anchors[index].href);
+    assert.equal(url.pathname,route);
+    assert.equal(url.searchParams.get('asset'),'pol-usdc');
+    assert.equal(url.searchParams.has('ref'),false);
+  }
+});
+
 const unavailable=()=>Response.json({error:'verification_unavailable'},{status:503});
 const quotes=calls=>calls.filter(path=>path==='/api/referrals/join-cost').length;
 for(const state of ['new','link']){
