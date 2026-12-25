@@ -15,6 +15,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
 async function mount(storage=new Map(),failure=Object.assign(Error('provider timeout'),{name:'TimeoutError'})){
   const nodes=new Map(),sent=[],calls=[];
+  let paymentWaiting=false;
   const el=id=>{
     if(!nodes.has(id))nodes.set(id,{
       hidden:false,disabled:false,value:'',textContent:'',href:'',
@@ -36,6 +37,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
       order={...quoted,stage:'checkout'};
       return {order,tx};
     }
+    if(action==='payment' && paymentWaiting)throw Object.assign(Error('receipt pending'),{awaiting:true});
     if(action==='payment')return {...order,stage:'paid',paymentHash:data.hash};
     throw Error(action);
   };
@@ -51,13 +53,13 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
     dependencies:{send,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
     window,document:{getElementById:el,createElement:()=>({textContent:''})},location:new URL('https://example.test/membership/'),URL,Date,BigInt,ethers,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
-    setTimeout:()=>{},console
+    setTimeout:queueMicrotask,console
   });
   vm.runInContext(source,context);
   await context.refreshGas(677);
   context.setGasInvite({ref:referrer,kind:'issued'});
   await tick();
-  return {el,window,account,sent,calls,storage,context};
+  return {el,window,account,sent,calls,storage,context,waitForPayment(value){paymentWaiting=value;}};
 }
 
 test('lost membership gas payment response stays locked across reload until wallet history is checked',async()=>{
@@ -88,6 +90,24 @@ test('explicit payment rejection remains retryable without an uncertain transact
   assert.equal(rejected.storage.has('aegora.gas.payment.uncertain.order-1'),false);
   assert.match(rejected.el('gas-status').textContent,/취소.*전송되지 않았습니다/);
   assert.equal(rejected.el('gas-pay').textContent,'같은 결제 다시 열기');
+});
+
+test('receipt lookup exhaustion preserves the payment hash and offers manual verification',async()=>{
+  const result=await mount(new Map(),null);
+  result.waitForPayment(true);
+  await result.el('gas-pay').onclick();
+  await tick();
+  assert.equal(result.calls.filter(call=>call.action==='payment').length,20);
+  assert.equal(result.storage.get('aegora.gas.payment.order-1'),hash);
+  assert.equal(result.el('gas-hash').value,hash);
+  assert.equal(result.el('gas-pay').hidden,true);
+  assert.equal(result.el('gas-confirm').disabled,false);
+  assert.match(result.el('gas-status').textContent,/자동 확인을 마쳤지만.*다시 결제하지 말고.*결제 확인/);
+
+  result.waitForPayment(false);
+  await result.el('gas-confirm').onclick();
+  assert.equal(result.calls.at(-1).data.hash,hash);
+  assert.equal(result.sent.length,1);
 });
 
 test('a returned payment hash is saved before a late wallet identity change stops the flow',async()=>{
