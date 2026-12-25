@@ -1,4 +1,4 @@
-import {api as send,symbol,units,stageText} from './gas-api.mjs?v=paired-1';
+import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
@@ -96,7 +96,7 @@ export async function refreshGas(destination){
 }
 async function run(fn){
   if(busy)return;busy=true;const tag=serial;paint();
-  try{await fn();}catch(e){if(tag===serial)report(e.shortMessage||e.message);}
+  try{await fn();}catch(e){if(tag===serial)report(paymentWalletMessage(e,order?.chainId ?? account?.chainId));}
   finally{busy=false;for(const b of get('gas-panel').querySelectorAll('button'))b.disabled=b.hidden;}
 }
 function sameWallet(who,id){
@@ -163,7 +163,8 @@ get('gas-pay').onclick=()=>run(async()=>{
   if(order.feeBps===5000 && !window.AegoraGasFees)throw Error('수수료 화면을 불러오지 못했습니다. 새로고침해 주세요.');
   const data=await api('checkout',{key,id:order.id});
   if(tag!==serial)return;
-  sameWallet(who,id);
+  try{sameWallet(who,id);}
+  catch{throw Object.assign(Error('Wallet changed'),{code:'WALLET_NOT_READY'});}
   if(BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
       data.tx.data!==expected.id || BigInt(data.tx.value)!==BigInt(expected.feeBps===5000?expected.baseWei:expected.amountWei))throw Error('결제 거래와 견적이 다릅니다.');
   order=data.order;paint();
@@ -185,7 +186,21 @@ get('gas-pay').onclick=()=>run(async()=>{
   }
   try{localStorage.setItem(paymentKey('hash',key),hash);}catch{}
   saveUncertainPayment(key,false);
-  sameWallet(who,id);get('gas-hash').value=hash;paint();
+  if(order?.key!==key)return;
+  if(account.address!==who){
+    if(tag===serial)sameWallet(who,id);
+    return;
+  }
+  if(tag!==serial){
+    if(account.chainId===BigInt(id) && order.stage==='checkout' && !get('gas-hash').value){
+      get('gas-hash').value=hash;paint();
+      report('거래가 제출됐습니다. 다시 결제하지 말고 이 거래 해시로 결제 확인을 눌러 주세요.');
+    }
+    return;
+  }
+  get('gas-hash').value=hash;paint();
+  try{sameWallet(who,id);}
+  catch{throw Error('결제 거래가 제출됐지만 지갑 또는 네트워크가 바뀌었습니다. 다시 연결한 뒤 이 거래 해시로 상태를 확인해 주세요. '+hash);}
   report('거래를 제출했습니다. 결제 확정을 확인하고 있습니다. 화면을 다시 열면 거래 해시로 확인할 수 있습니다.');
   void watchTransfer('payment',key,hash,next=>{if(order?.key===key){order=next;paint();if(order.stage==='fee_due')get('gas-fee').click();}},report);
 });

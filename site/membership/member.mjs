@@ -1,4 +1,4 @@
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=payment-20261224';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=gas-hash-return-1';
 const el=id=>document.getElementById(id);
 const lineageErrors={
   gas_parent_conflict:'가입비 대행 주문의 추천인이 다릅니다. 기존 주문을 먼저 확인해 주세요.',

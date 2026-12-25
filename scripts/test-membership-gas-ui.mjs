@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
+import {paymentWalletMessage} from '../site/membership/gas-api.mjs';
 
 const raw=await readFile(new URL('../dist/membership/gas.mjs',import.meta.url),'utf8');
 const source=raw.replace(/^import [^;]+;/,
-  'const {send,symbol,units,stageText}=globalThis.dependencies;').replace(/export /g,'');
+  'const {send,symbol,units,stageText,paymentWalletMessage}=globalThis.dependencies;').replace(/export /g,'');
 const owner=ethers.getAddress(ethers.toBeHex(41,20));
 const collector=ethers.getAddress(ethers.toBeHex(42,20));
 const referrer=ethers.getAddress(ethers.toBeHex(43,20));
@@ -48,7 +49,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   const window=new EventTarget();
   Object.assign(window,{AegoraAccount:account,AegoraGasFees:{track(){}},confirm:()=>false});
   const context=vm.createContext({
-    dependencies:{send,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
+    dependencies:{send,paymentWalletMessage,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
     window,document:{getElementById:el,createElement:()=>({textContent:''})},location:new URL('https://example.test/membership/'),URL,Date,BigInt,ethers,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
     setTimeout:()=>{},console
