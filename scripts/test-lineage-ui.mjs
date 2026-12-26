@@ -24,7 +24,7 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
     if(method==='eth_accounts')return [live.active];
     if(method==='eth_getTransactionReceipt'){
       if(live.receiptError)throw live.receiptError;
-      return null;
+      return live.receipt ?? null;
     }
     assert.equal(method,'eth_sendTransaction');
     sent.push(params[0]);
@@ -162,6 +162,37 @@ test('a receipt lookup timeout keeps the submitted join hash and never resends',
   assert.equal(restored.sent.length,0);
   assert.equal(storage.size,0);
 });
+
+for(const [id,state,dest] of [[677,'new','/ko/ilo/?lang=ko#terms'],[137,'link','/dashboard/#one-touch']]){
+  test('a confirmed join receipt on '+id+' keeps the original return path while membership verification catches up',async()=>{
+    const hash=ethers.id('pending');
+    const key='aegora.membership.'+id+'.'+owner;
+    const next='&next='+encodeURIComponent(dest);
+    const {el,live,sent,storage,calls,window}=await mount(id,'&ref='+parent+'&sig=0x1234'+next,state,new Map([[key,hash]]));
+    window.AegoraGasFees.track=()=>assert.fail('Checking a known join must not track another fee');
+    assert.equal(el('enter').hidden,state==='new');
+    await el('join').onclick();
+    assert.match(el('join-status').textContent,/가입 확정을 기다리고 있습니다/);
+
+    live.receipt={status:'0x1',transactionHash:hash};
+    await el('join').onclick();
+    assert.match(el('join-status').textContent,/가입 거래가 성공했습니다.*회원 등록을 확인.*다시 전송하지 말고/);
+    assert.ok(el('join-status').textContent.includes(hash));
+    assert.equal(storage.get(key),hash);
+    assert.equal(el('enter').hidden,state==='new');
+    assert.match(el('join').textContent,/가입 거래 상태 확인/);
+    assert.equal(sent.length,0);
+    assert.equal(calls.includes('/api/referrals/join-cost'),false);
+
+    live.local=true;
+    await el('join').onclick();
+    assert.equal(storage.has(key),false);
+    assert.equal(el('enrollment').hidden,true);
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('enter').href,'https://example.test'+dest);
+    assert.equal(sent.length,0);
+  });
+}
 
 test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
   const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
