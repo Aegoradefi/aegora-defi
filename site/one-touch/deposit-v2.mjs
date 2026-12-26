@@ -5,6 +5,7 @@ const isId=v=>typeof v==='string' && /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v)!==
 const labels={reset:'기존 USDC 승인 취소',approve:'USDC 금액 승인',subscribe:'일반 납입',withdraw:'출금'};
 const errors={
   amount:'표시된 한도 안에서 소수점 여섯 자리까지 입력해 주세요.',
+  whole:'신규 납입 금액은 소수점 없이 0보다 큰 정수로 입력해 주세요.',
   balance:'지갑 잔액이 부족합니다.',order:'이 지갑의 납입 주문 ID를 확인해 주세요.',
   closed:'신규 납입을 받을 수 없습니다.',limit:'오늘 이 주문에서 출금 가능한 수량을 확인해 주세요.',
   storage:'거래 기록을 안전하게 저장할 수 없습니다. 이 브라우저에서는 조회만 가능합니다.',
@@ -17,10 +18,20 @@ const errors={
 };
 const message=err=>errors[err?.message]||'상태를 확인할 수 없습니다. 지갑 내역을 확인한 후 새로고침하세요.';
 
+// New manual deposits use whole USDC. Do not change an existing fractional
+// draft, withdrawal quantity, or receipt amount into a rounded transaction.
+function readV2Amount(raw,id,exit,draft){
+  if(exit || /^\d+$/.test(String(raw).trim()))return readAmount(raw);
+  let paid;
+  try{paid=readAmount(raw);}catch{throw Error('whole');}
+  if(draft?.id===id && draft.paid===String(paid) && paid%1000000n!==0n)return paid;
+  throw Error('whole');
+}
+
 // The wallet can only perform one explicitly reviewed step at a time.
-export function v2Quote(s,id,raw,exit=false){
+export function v2Quote(s,id,raw,exit=false,draft){
   if(!s?.member || !isId(id))throw Error('order');
-  const paid=readAmount(raw);
+  const paid=readV2Amount(raw,id,exit,draft);
   if(exit){
     const p=s.position;
     if(!s.finalized || p?.id!==id || paid>p.limit || paid>s.usdrBalance || paid>p.remaining)throw Error('limit');
@@ -150,8 +161,9 @@ const markup=`
       <div class="summary" data-v="position" hidden><p data-v="holdings"></p></div>
     </div>
     <div data-v="entry" hidden>
-      <label class="field"><input data-v="amount" inputmode="decimal" maxlength="22" autocomplete="off">
+      <label class="field"><input data-v="amount" inputmode="numeric" maxlength="22" autocomplete="off">
         <b data-v="unit"></b></label>
+      <p data-v="prior-draft" hidden>이 브라우저에 저장된 이전 납입 요청 금액은 그대로 확인할 수 있습니다. 변경할 때는 정수 금액을 입력하세요.</p>
       <p data-v="problem" role="alert" hidden></p>
       <div class="summary" data-v="quote" hidden>
         <h3 data-v="step"></h3>
@@ -203,8 +215,8 @@ export function mountDepositV2({box,e,provider,owner,release}){
     clear();quote=null;
     show('problem',false);show('quote',false);show('confirmation',false);
     if($('entry').hidden || !$('amount').value || rec?.pending || !state)return;
-    try{quote=v2Quote(state,id,$('amount').value,exit);}
-    catch(err){show('problem',true);text('problem',message(err));return;}
+    try{quote=v2Quote(state,id,$('amount').value,exit,rec?.draft);}
+    catch(err){show('problem',true);text('problem',!exit && err?.message==='amount'?'표시된 납입 한도 안에서 금액을 입력해 주세요.':message(err));return;}
     const q=quote,paid=fmt(q.paid);
     text('step',exit?'출금 예상 내역':'납입 완료 후 받을 수량');
     text('a',exit?'수수료 5%':'USDR');text('x',exit?fmt(q.fee)+' USDC':paid);
@@ -243,7 +255,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
       ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' · '+
       (s.finalized?'오늘 출금 가능 '+fmt(pos.limit)+' USDR':'모집 정산 전에는 출금할 수 없습니다.'));
     show('entry',exit?pos&&s.finalized&&pos.limit>0n:s.ready&&headroom>=s.min);
-    $('amount').placeholder=exit?'소각할 수량':'납입할 금액';
+    $('amount').placeholder=exit?'소각할 수량':'납입할 정수 금액';
+    $('amount').setAttribute('inputmode',exit?'decimal':'numeric');
+    show('prior-draft',!exit && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
     $('amount').setAttribute('aria-label',exit?'출금 수량 USDR':'납입 금액 USDC');
     text('unit',exit?'USDR':'USDC');preview();
   }
@@ -308,7 +322,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     const q=accepted;
     const current=()=>{
       try{return !signal.aborted && q && q===accepted && q===quote && $('accept').checked &&
-        q.id===id && (!exit||$('order').value.trim().toLowerCase()===id) && readAmount($('amount').value)===q.paid;}
+        q.id===id && (!exit||$('order').value.trim().toLowerCase()===id) && readV2Amount($('amount').value,id,exit,rec?.draft)===q.paid;}
       catch{return false;}
     };
     if(!current())return clear();
