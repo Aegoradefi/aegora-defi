@@ -23,7 +23,11 @@ function fixture(){
       assert.equal(options.cache,'no-store');
       return new Response(null,{status:state.gate});
     }
-    return path==='/auth/status'?Response.json(proof,{status:state.status}):Response.json(true);
+    if(path==='/auth/status'){
+      if(state.statusReply){const reply=state.statusReply;state.statusReply=null;return reply;}
+      return Response.json(proof,{status:state.status});
+    }
+    return Response.json(true);
   };
   vm.runInNewContext(script,{window,document,fetch,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms;},clearTimeout:id=>timers.delete(id)});
@@ -123,4 +127,96 @@ test('only an admitted reconnect replaces the old page expiry and logout timer',
   assert.equal(t.content.inert,true);
   assert.equal(t.state.redirect,t.link.href);
   assert.equal(t.calls.filter(path=>path==='/auth/logout').length,1);
+});
+
+function deferred(){
+  let resolve;
+  const promise=new Promise(r=>{resolve=r;});
+  return {promise,resolve};
+}
+function visibility(t,hidden){
+  t.document.hidden=hidden;
+  t.document.dispatchEvent(new Event('visibilitychange'));
+}
+function restoredPage(t){
+  t.window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));
+}
+
+test('a second mobile return cannot reopen a member page with the first server response',async()=>{
+  const t=fixture();t.access.ready(proof);
+  let resumes=0;
+  t.window.AegoraAccount.resumeAccess=async()=>{resumes++;t.access.ready(proof);};
+  const first=deferred();t.state.statusReply=first.promise;
+  visibility(t,false);
+  assert.deepEqual(t.calls,['/auth/status']);
+  assert.equal(t.content.hidden,true);
+  visibility(t,true);
+  visibility(t,false);
+  t.state.status=401; // The cookie is no longer admitted on the latest return.
+  first.resolve(Response.json(proof));
+  await settle();
+  assert.equal(resumes,0,'discard the server result from before the second return');
+  assert.equal(t.content.hidden,true);
+  assert.equal(t.content.inert,true);
+  assert.equal(t.state.redirect,t.link.href);
+  assert.deepEqual(t.calls,['/auth/status','/auth/status','/auth/logout']);
+});
+
+test('an outstanding wallet check stays locked through pagehide and restores the latest return',async()=>{
+  const t=fixture();t.access.ready(proof);
+  const first=deferred();
+  let resumes=0,staleUnlocked=false;
+  t.window.AegoraAccount.resumeAccess=async()=>{
+    if(++resumes===1)await first.promise;
+    t.access.ready(proof);
+    if(resumes===1)staleUnlocked=!t.content.hidden;
+  };
+  visibility(t,false);await settle();
+  assert.equal(resumes,1);
+  t.window.dispatchEvent(new Event('pagehide'));
+  restoredPage(t);
+  visibility(t,false); // duplicate browser event for the same return
+  first.resolve();await settle();
+  assert.equal(staleUnlocked,false,'a pre-pagehide wallet result must not unlock');
+  assert.equal(resumes,2);
+  assert.deepEqual(t.calls,['/auth/status','/auth/status']);
+  assert.equal(t.state.redirect,null);
+  assert.equal(t.content.hidden,false);
+  assert.equal(t.content.inert,false);
+  assert.equal(t.access.waitingForServer,false);
+});
+
+test('a delayed wallet response does not unlock a background member page before foreground recheck',async()=>{
+  const t=fixture();t.access.ready(proof);
+  const first=deferred();
+  let resumes=0;
+  t.window.AegoraAccount.resumeAccess=async()=>{
+    if(++resumes===1)await first.promise;
+    t.access.ready(proof);
+  };
+  visibility(t,false);await settle();
+  visibility(t,true);
+  first.resolve();await settle();
+  assert.equal(t.content.hidden,true);
+  assert.equal(t.content.inert,true);
+  assert.equal(t.access.waitingForServer,true);
+  assert.deepEqual(t.calls,['/auth/status']);
+  visibility(t,false);await settle();
+  assert.equal(t.content.hidden,false);
+  assert.equal(t.content.inert,false);
+  assert.equal(resumes,2);
+});
+
+test('an old refusal cannot redirect a later valid mobile return',async()=>{
+  const t=fixture();t.access.ready(proof);
+  const first=deferred();t.state.statusReply=first.promise;
+  visibility(t,false);
+  visibility(t,true);
+  visibility(t,false);
+  first.resolve(Response.json({}, {status:401}));
+  await settle();
+  assert.deepEqual(t.calls,['/auth/status','/auth/status']);
+  assert.equal(t.state.redirect,null);
+  assert.equal(t.content.hidden,false);
+  assert.equal(t.content.inert,false);
 });
