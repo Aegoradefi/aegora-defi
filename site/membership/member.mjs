@@ -339,9 +339,14 @@ el('join').onclick=()=>run(async()=>{
       return;
     }
     if(tag!==version)return;
-    if(receipt?.status!=null && BigInt(receipt.status)===0n){
+    const receiptStatus=receipt?.status==null?null:BigInt(receipt.status);
+    if(receiptStatus===0n){
       saveHash(who,id,null);saveUncertain(who,id,false);
       throw Error('이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. '+hash);
+    }
+    if(receiptStatus===1n){
+      joinStatus('가입 거래가 성공했습니다. 회원 등록을 확인 중입니다. 다시 전송하지 말고 잠시 후 상태 확인을 눌러 주세요. '+hash);
+      return;
     }
     joinStatus('가입 확정을 기다리고 있습니다. 다시 전송하지 말고 상태 확인을 이용해 주세요. '+hash);
     return;
