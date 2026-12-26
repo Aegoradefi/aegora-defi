@@ -19,6 +19,15 @@ function format(n,d=6){
   const unit=10n**BigInt(d),part=String(n%unit).padStart(d,'0').replace(/0+$/,'');
   return (n/unit).toLocaleString('en-US')+(part?'.'+part:'');
 }
+// Manual preview deposits use whole USDC; accounting and verified snapshots
+// retain their original precision.
+function readPlanPaid(value){
+  const raw=String(value).trim();
+  if(!/^[1-9]\d*$/.test(raw))throw Error('amount');
+  const paid=readAmount(raw);
+  if(paid<100000000n||paid>50000000000n)throw Error('amount');
+  return paid;
+}
 export function bindPlan(box){
   const get=k=>box.querySelector('[data-plan="'+k+'"]');
   const show=(key,v,symbol='USDC',d=6)=>{get(key).textContent=format(v,d)+' '+symbol;};
@@ -37,8 +46,12 @@ export function bindPlan(box){
     }
     get('figures').hidden=true;get('invalid').hidden=false;
     let paid;
-    try{paid=readAmount(get('paid').value);}catch{return;}
-    if(paid<100000000n||paid>50000000000n)return;
+    try{paid=readPlanPaid(get('paid').value);}catch{
+      get('paid').setAttribute('aria-invalid','true');
+      clear();return;
+    }
+    get('paid').setAttribute('aria-invalid','false');
+    if(accepted!==null && accepted!==paid)clear();
     const p=principal(paid);
     if(ev?.target===checkbox && checkbox.checked){
       accepted=paid;review.disabled=false;
@@ -65,7 +78,7 @@ export function bindPlan(box){
   }
   review.onclick=()=>{
     if(!checkbox.checked || accepted===null || get('figures').hidden)return clear();
-    try{if(readAmount(get('paid').value)!==accepted)return clear();}catch{return clear();}
+    try{if(readPlanPaid(get('paid').value)!==accepted)return update();}catch{return update();}
     const q=principal(accepted);
     receipt.textContent='체험 결과 · '+format(accepted)+' USDC 납입 시 '+format(q.agr,9)+' AGR 자동 스테이킹. 모집 정산·DAO 안건 실행 후 금고 '+format(q.reserve)+' USDC, 외부 운용 '+format(q.operating)+' USDC. 실제 거래는 발생하지 않았습니다.';
     receipt.hidden=false;
