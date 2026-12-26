@@ -10,6 +10,8 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
+    '사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':['请输入大于零且不超过可用余额的整数。','利用可能残高内で、0より大きい整数を入力してください。','Saisissez un entier positif dans la limite du solde disponible.','Введите положительное целое число в пределах доступного остатка.'],
     "POL 납입 사전 점검":["POL 支付预检", "POL 払込の事前確認", "Vérifier avant le versement sur POL", "Проверить платёж в сети POL"],
     "보유 USDC":["USDC 余额", "USDC 残高", "Solde USDC", "Баланс USDC"],
     "보유 POL":["POL 余额", "POL 残高", "Solde POL", "Баланс POL"],
