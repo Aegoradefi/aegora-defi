@@ -28,10 +28,11 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   const quoted={key:'order-1',id:'0x'+'11'.repeat(32),payer:owner,referrer,invitation:'issued',targetChainId:677,
     chainId:56,stage:'quoted',validUntil,collector,feeBps:5000,baseWei:'100',feeWei:'50',amountWei:'150',botWei:'1',rate:'1'};
   let order=storage.get('aegora.gas.payment.uncertain.order-1')==='1'?{...quoted,stage:'checkout'}:quoted;
+  let readOrder=()=>order;
   const tx={from:owner,to:collector,data:quoted.id,value:'0x64',chainId:'0x38'};
   const send=async(action,data)=>{
     calls.push({action,data});
-    if(action==='order')return order;
+    if(action==='order')return readOrder();
     if(action==='checkout'){
       order={...quoted,stage:'checkout'};
       return {order,tx};
@@ -57,7 +58,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   await context.refreshGas(677);
   context.setGasInvite({ref:referrer,kind:'issued'});
   await tick();
-  return {el,window,account,sent,calls,storage,context};
+  return {el,window,account,sent,calls,storage,context,setOrderLookup:lookup=>{readOrder=lookup;}};
 }
 
 test('lost membership gas payment response stays locked across reload until wallet history is checked',async()=>{
@@ -102,4 +103,36 @@ test('a returned payment hash is saved before a late wallet identity change stop
   assert.equal(result.storage.get('aegora.gas.payment.order-1'),hash);
   assert.equal(result.storage.has('aegora.gas.payment.uncertain.order-1'),false);
   assert.match(result.el('gas-status').textContent,/지갑 또는 네트워크가 바뀌었습니다/);
+});
+
+test('a failed lookup after switching BNB accounts cannot reopen the previous wallet quote',async()=>{
+  const {el,account,context,sent,calls,setOrderLookup}=await mount();
+  assert.equal(el('gas-panel').hidden,false);
+  assert.equal(el('gas-pay').hidden,false);
+  assert.equal(el('gas-cancel').hidden,false);
+  assert.ok(el('gas-terms').children.some(node=>node.textContent===owner));
+
+  account.address=ethers.getAddress(ethers.toBeHex(44,20));
+  let failLookup;
+  setOrderLookup(()=>new Promise((_,reject)=>{failLookup=reject;}));
+  const refresh=context.refreshGas(677);
+  assert.equal(el('gas-panel').hidden,true);
+  failLookup(Error('가입비 상태를 확인하지 못했습니다.'));
+  await refresh;
+
+  assert.equal(el('gas-panel').hidden,false);
+  assert.equal(el('gas-status').textContent,'가입비 상태를 확인하지 못했습니다.');
+  assert.deepEqual(el('gas-terms').children,[]);
+  for(const id of ['gas-pay','gas-cancel','gas-fee','gas-next','gas-confirm','gas-evidence'])
+    assert.equal(el(id).hidden,true,id);
+  assert.equal(el('gas-refresh').disabled,false);
+  assert.equal(sent.length,0);
+  assert.deepEqual(calls.map(call=>call.action),['order','order']);
+
+  setOrderLookup(()=>({payer:account.address,chainId:56,stage:'requested',referrer,targetChainId:677}));
+  await el('gas-refresh').onclick();
+  const terms=el('gas-terms').children.map(node=>node.textContent);
+  assert.ok(terms.includes(account.address));
+  assert.ok(!terms.includes(owner));
+  assert.equal(sent.length,0);
 });
