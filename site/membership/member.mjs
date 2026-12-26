@@ -199,6 +199,8 @@ async function refresh(){
   const tag=++version;
   state=invite=inviteKind=null;
   el('enrollment').hidden=el('enter').hidden=el('regular-entry').hidden=true;
+  el('parent-row').hidden=true;
+  el('parent').textContent='';
   el('bootstrap').hidden=true;
   el('lineage').hidden=el('lineage-ref').hidden=true;
   el('lineage-ref').textContent='';
@@ -248,7 +250,6 @@ async function refresh(){
     const defaultRef=polHandoff && ref===data.root;
     const kind=funded?gasOrder.invitation:link?link.kind:refs.length && !defaultRef?'issued':'default';
     if(link && ref!==link.ref)throw Error(lineageErrors.gas_parent_conflict);
-    el('parent').textContent=ref;
     el('enrollment').hidden=false;
     const unit=networkNames.get(BigInt(target));
     el('join-terms').textContent=direct(id) ?
@@ -261,6 +262,8 @@ async function refresh(){
     if((link || !funded) && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
     invite=resolved;
     inviteKind=kind;
+    el('parent').textContent=resolved.ref;
+    el('parent-row').hidden=false;
     setGasInvite({ref:resolved.ref,kind});
     const name=networkNames.get(account.chainId);
     const notice=el('notice');
