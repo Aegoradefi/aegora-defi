@@ -169,7 +169,18 @@ function quote(){
   if(!current?.view || current.complete)return;
   const v=current.view;
   let amount,warning='';
-  try{amount=readAmount($('amount').value);}catch{if($('amount').value)warning='소수점 여섯 자리 이내로 금액을 입력하세요.';}
+  const raw=$('amount').value.trim();
+  try{
+    // New manual amounts are whole units. A server-bound order may already
+    // contain a fractional amount; resume it exactly, never round or replace it.
+    if(!v.amount && !/^\d+$/.test(raw))throw Error('amount');
+    const value=readAmount(raw);
+    if(v.amount && value!==BigInt(v.amount))throw Error('changed');
+    amount=value;
+  }catch{
+    if(v.amount)warning='기존 주문 금액이 변경되었습니다. 참여 내역을 다시 확인하세요.';
+    else if(raw)warning='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
+  }
   if(amount && (amount<BigInt(v.min)||amount>BigInt(v.max)))warning='참여 가능한 범위 안에서 선택하세요.';
   else if(amount && amount>BigInt(v.balance))warning='지갑의 '+token()+' 잔액이 부족합니다.';
   showOutputs(amount);
@@ -180,6 +191,7 @@ function quote(){
     btn.disabled=busy || !!v.amount || readAmount(btn.textContent)>BigInt(v.max);
   }
   $('amount').readOnly=busy || !!v.amount;
+  $('amount').setAttribute('aria-invalid',String(!!warning));
   $('choices').hidden=!!v.amount;
   if(!busy)status(warning,!!warning);
 }
@@ -371,7 +383,9 @@ $('signup').onsubmit=async ev=>{
 };
 $('participate').onsubmit=async ev=>{
   ev.preventDefault();
-  if(busy || $('go').disabled || !$('agree').checked || !current?.view || current.complete)return;
+  if(busy || !$('agree').checked || !current?.view || current.complete)return;
+  quote(); // The input may have changed without an input event.
+  if($('go').disabled)return;
   current.amount=$('amount').value;lock(true);
   let failure;
   try{await run(current,'next');}
