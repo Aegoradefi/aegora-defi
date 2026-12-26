@@ -188,8 +188,16 @@ action.onclick=async()=>{
   if (busy || !loaded || !chain) return;
   if (!connection.address) { await connection.connect(); return; }
   if (!account) {
-    try { await connection.switchNetwork(chain.id); }
-    catch { status(chain.name+' · '+'참여 네트워크를 확인해 주세요.'); }
+    const target=chain, version=sessionVersion;
+    try { await connection.switchNetwork(target.id); }
+    catch (err) {
+      // The wallet may return after another asset or session has been selected.
+      if (chain===target && version===sessionVersion) {
+        status(Number(err?.code)===4001 || err?.code==='ACTION_REJECTED'
+          ? '지갑에서 네트워크 전환을 취소했습니다. 다시 시도해 주세요.'
+          : target.name+' · '+'참여 네트워크를 확인해 주세요.');
+      }
+    }
     return;
   }
   const who=account, tag=sessionVersion, n=quantity();
