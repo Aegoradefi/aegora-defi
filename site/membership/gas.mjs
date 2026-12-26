@@ -92,7 +92,13 @@ export async function refreshGas(destination){
     }
     paint();
     return target===destination?current:null;
-  }catch(e){if(tag===serial){get('gas-panel').hidden=account.chainId!==56n;report(e.message);}}
+  }catch(e){
+    if(tag!==serial)return;
+    order=null;invitation=null;
+    paint();
+    get('gas-panel').hidden=account.chainId!==56n;
+    report(e.message);
+  }
 }
 async function run(fn){
   if(busy)return;busy=true;const tag=serial;paint();
