@@ -10,6 +10,7 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    '수량을 확인하세요. 소수점은 최대 9자리까지 입력할 수 있습니다.':['请检查数量，最多可输入 9 位小数。','数量を確認してください。小数点以下は最大9桁です。','Vérifiez la quantité. Vous pouvez saisir jusqu’à 9 décimales.','Проверьте количество. Допускается до 9 знаков после запятой.'],
     "POL 납입 사전 점검":["POL 支付预检", "POL 払込の事前確認", "Vérifier avant le versement sur POL", "Проверить платёж в сети POL"],
     "보유 USDC":["USDC 余额", "USDC 残高", "Solde USDC", "Баланс USDC"],
     "보유 POL":["POL 余额", "POL 残高", "Solde POL", "Баланс POL"],
