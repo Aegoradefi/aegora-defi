@@ -1,5 +1,5 @@
 import {v2Release} from './v2-release.mjs';
-import {mountDepositV2} from './deposit-v2.mjs';
+import {mountDepositV2} from './deposit-v2.mjs?v=whole-deposit';
 import {polygonRoute} from './polygon.mjs';
 
 // A member link may select the view, never a recipient, contract or amount.
