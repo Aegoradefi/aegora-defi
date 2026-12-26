@@ -308,6 +308,12 @@ export async function oneTouchRoute(req,env,readSession,bot=rpc,polygon=polygonR
     if(p.slot && !p.slot.charge && BigInt(p.slot.nonce)!==BigInt(pending))return fail('pending');
     if(!amount)return response({...view,amount:(p.joined || p.slot?.charge?.steps)?p.amount:undefined,joined:p.joined,signature:member?undefined:p.signature});
     if(p.joined && p.amount!=null && p.amount!==String(amount))return fail('changed');
+    // Only new manually selected amounts must be whole units. Preserve the
+    // precise amount of an existing, still-bound order after receipt recovery
+    // and expiry checks; never let an expired or unrelated intent exempt a
+    // fresh fractional reservation. Review/receipt paths return above.
+    if(!/^\d+$/.test(String(input.amount).trim()) &&
+       !(p.amount===String(amount) && (p.joined || p.slot)))return fail('amount');
     if(amount<BigInt(view.min) || amount>BigInt(view.max) || amount>BigInt(view.balance))return fail('amount');
     const allowed=BigInt(view.allowance);
     const step=!p.joined?'join':allowed>=amount?'subscribe':allowed?'reset':'approve';
