@@ -96,6 +96,14 @@ test('localized entries open the introduction, keep invitation parameters and pr
       assert.equal(gate.searchParams.get('ref'),'abc');
     }
   }
+  const ilo='/ilo/?lang=fr&asset=pol-usdc&ref=abc&sig=123';
+  const iloGate=await t.request(ilo);
+  assert.equal(iloGate.status,303);
+  const iloDest=new URL(iloGate.headers.get('Location'),origin);
+  assert.equal(iloDest.pathname,'/membership/');
+  assert.equal(iloDest.searchParams.get('next'),ilo);
+  assert.equal(iloDest.searchParams.get('ref'),'abc');
+  assert.equal(iloDest.searchParams.get('sig'),'123');
   const dashboard='/dashboard/?lang=ko&view=invite';
   const gate=await t.request(dashboard);
   assert.equal(gate.status,303);

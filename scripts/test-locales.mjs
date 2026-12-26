@@ -96,9 +96,37 @@ for(const [lang,tag] of Object.entries(languages)){
 test('the language switch preserves referral and selected payment asset',async()=>{
   const source=await file('language.js');let change,result;
   const location={pathname:'/ko/ilo/',search:'?asset=pol-usdc&ref=x',hash:'',assign:url=>result=url};
-  vm.runInNewContext(source,{location,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
+  vm.runInNewContext(source,{location,URLSearchParams,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
+});
+
+test('explicit ILO return language wins over saved preferences and works without storage',async()=>{
+  const source=await file('language.js');
+  const cases=[
+    {path:'/ilo/',query:'lang=fr',saved:null,want:'/fr/ilo/'},
+    {path:'/ilo/',query:'lang=ja',saved:'ru',want:'/ja/ilo/'},
+    {path:'/ilo/',query:'lang=zh',blocked:true,want:'/zh/ilo/'},
+    {path:'/ilo/',query:'lang=ko',saved:'fr',want:null},
+    {path:'/ilo/',query:'lang=unknown',saved:'ru',want:'/ru/ilo/'},
+    {path:'/ilo/',query:'',blocked:true,want:null},
+    {path:'/ilo/',query:'',saved:'fr',want:'/fr/ilo/'},
+    {path:'/fr/ilo/',query:'lang=ko',saved:'ru',want:null}
+  ];
+  for(const {path,query,saved,blocked,want} of cases){
+    const search='?'+[query,'asset=pol-usdc','ref=example','sig=proof'].filter(Boolean).join('&');
+    const hash='#ilo';
+    let result=null;
+    const localStorage={
+      getItem(){if(blocked)throw Error('Storage unavailable');return saved;},
+      setItem(){if(blocked)throw Error('Storage unavailable');}
+    };
+    vm.runInNewContext(source,{
+      URLSearchParams,localStorage,location:{pathname:path,search,hash,replace:url=>result=url},
+      document:{addEventListener(){}}
+    });
+    assert.equal(result,want===null?null:want+search+hash,path+search+' (saved='+saved+', blocked='+blocked+')');
+  }
 });
 
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{
