@@ -35,11 +35,15 @@ const connection=window.AegoraAccount;
 const tokenScale = 1000000000n;
 const dayMs = 86400000;
 
-function parseAmount(input) {
-  if (['fr','ru'].includes(document.documentElement.lang)) input=input.replace(',','.');
-  const parts = /^([0-9]{1,15})(?:\.([0-9]{0,9}))?$/.exec(input.trim());
-  if (!parts) return null;
-  return BigInt(parts[1])*tokenScale + BigInt((parts[2] || '').padEnd(9,'0'));
+// Manual participation amounts use whole tokens; derived allocations retain smallest units.
+function wholeAmount(input,maxDigits) {
+  const value=input.trim();
+  return /^\d+$/.test(value) && value.length<=maxDigits ? BigInt(value)*1000000n : 0n;
+}
+function showAmountError(input,errorId,units) {
+  const invalid=input.value.trim()!=='' && units===0n;
+  input.setAttribute('aria-invalid',String(invalid));
+  el(errorId).hidden=!invalid;
 }
 
 function formatAmount(value) {
@@ -79,10 +83,10 @@ el('vesting-days').max = String(termDays);
 el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다. 2년 잠금 해제일(오늘 구매 기준) · '+new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(purchaseDate.getTime()+termDays*dayMs));
 
 function updateIloQuote() {
-  const amount = parseAmount(el('amount').value);
+  const amount = quantity();
   const price = loaded?.regularOpen ? loaded.regularPrice : (loaded?.usdtPerLot ?? 24000000n);
   const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 4000000000n);
-  const total = amount !== null && amount > 0n ? amount*lot/(1000n*price) : null;
+  const total = amount > 0n ? amount*lot/price : null;
   el('quote').textContent = formatAmount(total);
   const elapsed = el('vesting-days').value;
   const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
@@ -95,22 +99,13 @@ function updateIloQuote() {
 el('vesting-days').addEventListener('input',()=>{if(chain)updateIloQuote();});
 
 function quantity() {
-  const raw=amount.value.trim();
-  const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
-  return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
+  return wholeAmount(amount.value,18);
 }
 function quotePolygon() {
   const input = el('source-amount');
-  const raw = input.value.trim();
   const comma = ['fr','ru'].includes(document.documentElement.lang);
-  const normalized = comma ? raw.replace(',','.') : raw;
-  const value = normalized.includes('.') ? normalized.replace(/0+$/,'').replace(/\.$/,'') : normalized;
-  const parts = value.split('.');
-  const valid = /^\d{1,24}(?:\.\d*)?$/.test(normalized) && (parts[1]?.length || 0) <= 6;
-  const gross = valid ? ethers.parseUnits(value,6) : 0n;
-  const invalid = raw !== '' && gross === 0n;
-  input.setAttribute('aria-invalid',String(invalid));
-  el('source-error').hidden = !invalid;
+  const gross = wholeAmount(input.value,24);
+  showAmountError(input,'source-error',gross);
   function show(id,units,decimals) {
     let result = gross ? ethers.formatUnits(units,decimals).replace(/\.0$/,'') : '—';
     el(id).textContent = comma ? result.replace('.',',') : result;
@@ -127,6 +122,7 @@ function showTx(hash) {
 function paint() {
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
+  showAmountError(amount,'amount-error',n);
   const unit=s && !s.directAgr?'gsAGR':'AGR';
   const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
   const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 4000000000n : 1000000000n));
