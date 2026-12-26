@@ -12,7 +12,7 @@
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
 <script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
-<script type="module" src="/one-touch/entry.mjs?v=3"></script>
+<script type="module" src="/one-touch/entry.mjs?v=4"></script>
 <link rel="stylesheet" href="/one-touch/deposit-v2.css">
 <script type="module" src="/one-touch/connect-v2.mjs"></script>
 </head>
@@ -71,7 +71,7 @@
 <form id="participate" hidden>
 <div class="between"><h2>ILO 참여 금액</h2><span id="wallet"></span></div>
 <p id="limits"></p>
-<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="decimal" placeholder="직접 입력" maxlength="22" autocomplete="off" required><b id="stable-symbol">USDT</b></div>
+<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="numeric" placeholder="정수 금액 입력" maxlength="22" autocomplete="off" required><b id="stable-symbol">USDT</b></div>
 <div id="choices"><button type="button">100</button><button type="button">120</button><button type="button">300</button><button type="button">500</button></div>
 <div class="summary">
 <h3 id="delivery">지갑으로 받을 예상 수량</h3>
