@@ -195,7 +195,7 @@ if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
   if(k==='one-touch'){
     const panel=$('#one-touch-panel');
-    import('/one-touch/workspace.mjs?v=2').then(module=>module.mount(panel)).catch(()=>{
+    import('/one-touch/workspace.mjs?v=3').then(module=>module.mount(panel)).catch(()=>{
       if(panel.isConnected)panel.textContent=window.AegoraPreviewLocale.translate('조회가 지연되고 있습니다. 다시 시도하세요.');
     });
   }

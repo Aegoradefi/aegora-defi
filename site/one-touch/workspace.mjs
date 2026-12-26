@@ -10,6 +10,7 @@ const names={137:'POL',677:'BOT',56:'BNB'};
 const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
+const wholeAmount='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
 export function memberRoute(status,owner,id,release=polygonRoute){
   if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
@@ -18,12 +19,14 @@ export function memberRoute(status,owner,id,release=polygonRoute){
   return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137':null};
 }
 
-export function estimate(raw,id,language){
+export function estimate(raw,id){
   if(!Object.hasOwn(names,id))throw Error('network');
-  const value=['fr','ru'].includes(language)?raw.replace(',','.'):raw;
+  // This field starts a new preview, not a previously reviewed or locked order.
+  const value=String(raw).trim();
+  if(!/^\d+$/.test(value))throw Error('amount');
   const amount=readAmount(value);
   const result=id===137 && !polygonRoute?principal(amount):outputs(amount,{chainId:id});
-  return {value:value.trim(),usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
+  return {value,usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
 }
 
 export async function verifyInvite(e,raw,id,origin,lookup=fetch){
@@ -60,9 +63,9 @@ export async function mount(panel){
       <div data-ot="body" hidden>
         <div data-ot="legacy-quote">
         <div class="ot-head"><h2>ILO 참여 금액</h2><span data-ot="asset"></span></div>
-        <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="decimal" maxlength="22" placeholder="0.00"><b data-ot="unit"></b></label>
+        <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="numeric" maxlength="22" placeholder="0"><b data-ot="unit"></b></label>
         <div class="ot-values">${[100,120,300,500].map(n=>'<button type="button" data-value="'+n+'" aria-pressed="false">'+n+'</button>').join('')}</div>
-        <p data-ot="error" class="ot-error" role="alert" hidden>0보다 큰 금액을 소수점 여섯 자리까지 입력하세요.</p>
+        <p data-ot="error" class="ot-error" role="alert" hidden>${text(wholeAmount)}</p>
         <div class="ot-estimate" aria-live="polite"><h3>예상 수령량</h3>
           <div><span>USDR</span><strong data-ot="usdr">—</strong></div>
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
@@ -215,8 +218,9 @@ export async function mount(panel){
       const valid=()=>live() && seq===revision;
       const notice=k=>{diagnostic.hidden=false;diagnostic.textContent=text(k);};
       let n;
-      try{n=readAmount(estimate(amount.value,id,lang).value);}catch{}
-      if(!n || n<100000000n || n>50000000000n){
+      try{n=readAmount(estimate(amount.value,id).value);}catch{}
+      if(!n){notice(wholeAmount);amount.focus();return;}
+      if(n<100000000n || n>50000000000n){
         notice('100~50,000 USDC 사이의 금액을 선택하세요.');amount.focus();return;
       }
       check.disabled=true;
@@ -255,7 +259,7 @@ export async function mount(panel){
       clearCheck();
       const raw=amount.value.trim();
       let q;
-      try{q=estimate(raw,id,lang);}catch{}
+      try{q=estimate(raw,id);}catch{}
       for(const button of buttons)button.setAttribute('aria-pressed',String(raw===button.dataset.value));
       el('usdr').textContent=q?display(q.usdr,6):'—';
       el('reward').textContent=q?display(q.reward,9):'—';
@@ -267,7 +271,7 @@ export async function mount(panel){
       if(!live()){event.preventDefault();return;}
       if(normal || !current.url)return;
       let value;
-      try{value=estimate(amount.value,id,lang).value;}catch{
+      try{value=estimate(amount.value,id).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
       }
       saveQuote(owner,polygonRoute,value);
