@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {runInNewContext} from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
-import {memberRoute,estimate,verifyInvite} from '../site/one-touch/workspace.mjs';
+import {memberRoute,estimate,verifyInvite,mount} from '../site/one-touch/workspace.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
 import {route as bot,participationStatus,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
 
@@ -33,14 +34,84 @@ test('only a local member on a released sale gets a referral-free one-touch link
   assert.throws(()=>memberRoute({...status,chainId:'1'},owner,1),/session/);
 });
 
-test('amount shortcuts and localized decimals use payment units without floating point rounding',()=>{
+test('new preview amounts must be whole payments in every locale, without rounding calculated outputs',()=>{
   for(const id of [137,677,56]){
-    assert.deepEqual(estimate('120',id,'ko'),{value:'120',usdr:id===137?'120000000':'108000000',reward:id===137?'120000000000':'20000000000'});
-    for(const lang of ['fr','ru'])assert.deepEqual(estimate('100,000001',id,lang),
-      {value:'100.000001',usdr:id===137?'100000001':'90000001',reward:id===137?'100000001000':'16666666833'});
-    for(const bad of ['', '0','-1','1,003','1.0000001','1e3'])assert.throws(()=>estimate(bad,id,'ko'));
+    assert.deepEqual(estimate('120',id),{value:'120',usdr:id===137?'120000000':'108000000',reward:id===137?'120000000000':'20000000000'});
+    assert.deepEqual(estimate(' 121 ',id),{value:'121',usdr:id===137?'121000000':'108900000',reward:id===137?'121000000000':'20166666666'});
+    for(const bad of ['', '0','-1','1.5','120.0','100.000001','1,003','120,0','1e3','010','１２１'])
+      assert.throws(()=>estimate(bad,id),/amount/);
   }
-  assert.throws(()=>estimate('120',1,'ko'));
+  assert.throws(()=>estimate('120',1),/network/);
+});
+
+test('dashboard mock renders localized whole-number input and clears stale estimates on decimal paste',async t=>{
+  const script=await file('aegora-preview-language.js');
+  const message='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
+  const calls=[];
+  const element=()=>({value:'',hidden:false,textContent:'',
+    attrs:{},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];},after(){},focus(){}});
+  const wallet={address:owner,chainId:137n,provider:{request(){assert.fail('preview must not request wallet actions');}}};
+  const globals={
+    ethers,window:{AegoraAccount:wallet},
+    document:{documentElement:{lang:'ko'},createElement:element},
+    fetch:async(path,options)=>{
+      calls.push(path);assert.equal(options.body,'{}');
+      return Response.json({...status,chainId:String(wallet.chainId),localMember:true,
+        registry:wallet.chainId===137n?polygon.registry:bot.registry});
+    }
+  };
+  for(const [key,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+    globalThis[key]=value;
+  }
+  for(const locale of ['ko','zh','ja','fr','ru']){
+    const sandbox={URL,location:{href:origin+'/dashboard/?lang='+locale},window:{},
+      document:{documentElement:{},addEventListener(){},querySelectorAll:()=>[],title:''},
+      MutationObserver:class{observe(){}}};
+    runInNewContext(script,sandbox);
+    const translated=sandbox.window.AegoraPreviewLocale.translate(message);
+    if(locale!=='ko')assert.notEqual(translated,message);
+    window.AegoraPreviewLocale=sandbox.window.AegoraPreviewLocale;
+    document.documentElement.lang=sandbox.document.documentElement.lang;
+    for(const id of [137,677,56]){
+      wallet.chainId=BigInt(id);
+      const elements=new Map();
+      const buttons=[100,120,300,500].map(n=>({...element(),dataset:{value:String(n)}}));
+      const panel={isConnected:true,
+        set innerHTML(html){
+          this.html=html;
+          for(const match of html.matchAll(/<[^>]*data-ot="([^"]+)"[^>]*>/g))
+            elements.set(match[1],{...element(),hidden:/\bhidden\b/.test(match[0])});
+        },
+        querySelector:selector=>elements.get(selector.match(/"([^"]+)"/)[1]),
+        querySelectorAll:()=>buttons
+      };
+      await mount(panel);
+      assert.match(panel.html,/data-ot="amount"[^>]+inputmode="numeric"[^>]+placeholder="0"/);
+      assert.ok(panel.html.includes(translated));
+      assert.equal(elements.get('state').textContent,window.AegoraPreviewLocale.translate('지갑 확인 완료'));
+      const amount=elements.get('amount'),error=elements.get('error');
+      buttons[1].onclick();
+      assert.equal(amount.value,'120');
+      assert.equal(error.hidden,true);
+      assert.equal(elements.get('usdr').textContent,id===137?'120':'108');
+      for(const invalid of ['120.5','120,5','120.0','1e2']){
+        amount.value=invalid;amount.oninput();
+        assert.equal(amount.value,invalid); // no silent truncation
+        assert.equal(amount.attrs['aria-invalid'],'true');
+        assert.equal(error.hidden,false);
+        assert.equal(elements.get('usdr').textContent,'—');
+        assert.equal(elements.get('reward').textContent,'—');
+      }
+      amount.value='121';amount.oninput();
+      assert.equal(error.hidden,true);
+      assert.equal(amount.attrs['aria-invalid'],'false');
+      assert.equal(elements.get('usdr').textContent,id===137?'121':['fr','ru'].includes(locale)?'108,9':'108.9');
+      assert.equal(elements.get('check').hidden,true); // no released sale
+    }
+  }
+  assert.deepEqual(calls,Array(15).fill('/api/referrals/status'));
 });
 
 test('new wallets receive only verified POL or BOT referrals, never an arbitrary redirect',async()=>{
