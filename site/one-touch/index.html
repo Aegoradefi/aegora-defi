@@ -12,7 +12,7 @@
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
 <script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
-<script type="module" src="/one-touch/entry.mjs?v=3"></script>
+<script type="module" src="/one-touch/entry.mjs?v=4"></script>
 <link rel="stylesheet" href="/one-touch/deposit-v2.css">
 <script type="module" src="/one-touch/connect-v2.mjs"></script>
 </head>
@@ -96,8 +96,8 @@
 <summary>납입·소각 미리보기 <small>Polygon · 납입 전</small></summary>
 <div class="plan-body">
 <p>새 계약의 계산 예시입니다. 지갑 연결이나 자금 이동 없이 확인할 수 있습니다.</p>
-<label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="decimal" maxlength="12" autocomplete="off"></label>
-<p data-plan="invalid" role="alert" hidden>100~50,000 USDC를 소수점 여섯 자리까지 입력하세요.</p>
+<label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+<p data-plan="invalid" role="alert" hidden>100~50,000 USDC 사이의 정수 금액을 입력하세요 (소수점 제외).</p>
 <div data-plan="figures" aria-live="polite">
 <div class="plan-pair"><div>발행 예상량<strong data-plan="principal"></strong></div><div>AGR 수량<strong data-plan="agr"></strong></div></div>
 <p>Polygon V2 검토안 · 납입액 전액을 금고에 보관합니다. 추천 재원 공제 없이 1 USDC당 1 USDR와 1 AGR를 가정합니다. AGR는 외부로 전송할 수 없고 별도 상환권이 없습니다.</p>
