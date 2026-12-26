@@ -75,7 +75,15 @@ const summed=()=>state.principal+state.reward;
 function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function datetime(ms){return new Intl.DateTimeFormat(document.documentElement.lang,{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(ms)}
 function fmt(v,dp=2){return (v/PREC).toLocaleString(document.documentElement.lang,{minimumFractionDigits:dp,maximumFractionDigits:dp})}
-function qty(v){return (v/PREC).toLocaleString(document.documentElement.lang,{maximumFractionDigits:9})}
+function qty(v){
+  const lang=document.documentElement.lang, units=BigInt(v), scale=BigInt(PREC);
+  const whole=(units<0n && units>-scale?-0:units/scale).toLocaleString(lang);
+  const remainder=(units<0n?-units:units)%scale;
+  if(!remainder)return whole;
+  const decimal=new Intl.NumberFormat(lang).formatToParts(1.1).find(part=>part.type==='decimal').value;
+  const fraction=remainder.toString().padStart(9,'0').replace(/0+$/,'');
+  return whole+decimal+fraction;
+}
 function readAmount(s){if(['fr','ru'].includes(document.documentElement.lang))s=s.replace(',','.');if(!/^\d{1,7}(?:\.\d{1,9})?$/.test(s))return 0;const [integer,dec='']=s.split('.');const val=Number(BigInt(integer)*BigInt(PREC)+BigInt(dec.padEnd(9,'0')));return Number.isSafeInteger(val)?val:0}
 function percent(v,pc){return Number(BigInt(v)*BigInt(pc)/100n)}
 function save(){if(beta)return;try{localStorage.setItem(storeKey,JSON.stringify(ledger))}catch{}}
