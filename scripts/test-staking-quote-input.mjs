@@ -35,6 +35,8 @@ function dashboard(lang){
       events.get('input')({target:input});
       return {html:element('#quote').innerHTML,error:element('#error').textContent,invalid:input['aria-invalid']};
     },
+    form(){return element('#main').innerHTML;},
+    reward(){location.hash='#reward';vm.runInContext('render()',context);},
     unstake(){
       events.get('click')({target:{closest:()=>({matches:()=>false,dataset:{tab:'stake',value:'exit'}})}});
     }
@@ -42,23 +44,50 @@ function dashboard(lang){
 }
 
 
-for(const [lang,valid,invalid] of [['ko','12.6','0.0000000001'],['fr','12,6','0,0000000001']]){
-  test(lang+' staking quote reports excess fractional digits and recovers after correction',()=>{
+const error='수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.';
+for(const lang of ['ko','zh','ja','fr','ru']){
+  test(lang+' staking and unstaking quotes accept integer inputs only',()=>{
     const t=dashboard(lang);
-    const amount=valid+' sAGR';
-    assert.ok(t.quote(valid).html.includes(amount));
-    const excessive=t.quote(invalid);
-    assert.equal(excessive.error,'수량을 확인하세요. 소수점은 최대 9자리까지 입력할 수 있습니다.');
-    assert.equal(excessive.html,'');
-    assert.equal(excessive.invalid,'true');
+    assert.match(t.form(),/id="amount" type="text" inputmode="numeric" autocomplete="off" placeholder="0"/);
+    assert.ok(t.quote('12').html.includes('12 sAGR'));
+    for(const invalid of ['12.6','12,6','12.0','12,0','0.0000000001','0,0000000001','-12','1e2','12345678']){
+      const result=t.quote(invalid);
+      assert.equal(result.error,error,invalid);
+      assert.equal(result.html,'',invalid);
+      assert.equal(result.invalid,'true',invalid);
+    }
     assert.equal(t.quote('').error,'');
-    assert.ok(t.quote(valid).html.includes(amount));
-    assert.equal(t.quote(valid).error,'');
-    assert.equal(t.quote(valid).invalid,'false');
+    assert.ok(t.quote('12').html.includes('12 sAGR'));
+    assert.equal(t.quote('12').error,'');
+    assert.equal(t.quote('12').invalid,'false');
     assert.equal(t.quote('0').invalid,'false');
     t.unstake();
-    assert.equal(t.quote(invalid).html,'');
-    assert.equal(t.quote(valid).error,'');
-    assert.ok(t.quote(valid).html.includes((lang==='fr'?'11,97':'11.97')+' AGR'));
+    assert.equal(t.quote('12.6').html,'');
+    assert.equal(t.quote('12,6').html,'');
+    const result=t.quote('12');
+    assert.equal(result.error,'');
+    // A whole-number input still incurs the exact fractional 5% fee.
+    assert.ok(result.html.includes((['fr','ru'].includes(lang)?'11,4':'11.4')+' AGR'));
   });
 }
+
+test('the reward quote retains existing fractional computation',()=>{
+  const t=dashboard('fr');
+  t.reward();
+  assert.match(t.form(),/inputmode="decimal"/);
+  assert.equal(t.quote('12,6').error,'');
+  assert.ok(t.quote('12,6').html);
+});
+
+test('integer-only staking input error is translated for all supported dashboard languages',async()=>{
+  const src=await readFile(new URL('../dist/aegora-preview-language.js',import.meta.url),'utf8');
+  for(const lang of ['ko','zh','ja','fr','ru']){
+    const root={querySelectorAll:()=>[]};
+    const document={documentElement:{},body:root,head:root,title:'Aegora',querySelectorAll:()=>[],addEventListener(){},createTreeWalker:()=>({nextNode:()=>null})};
+    const context=vm.createContext({document,window:{},location:new URL('https://example.test/dashboard/?lang='+lang),URL,localStorage:{getItem:()=>null},NodeFilter:{SHOW_TEXT:4},MutationObserver:class{observe(){}}});
+    vm.runInContext(src,context);
+    const localized=context.window.AegoraPreviewLocale.translate(error);
+    assert.equal(localized===error,lang==='ko');
+    assert.ok(localized);
+  }
+});
