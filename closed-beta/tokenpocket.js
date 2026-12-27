@@ -362,7 +362,16 @@ window.AegoraAccount = (() => {
       if(state.address!==proof.address || state.chainId!=='137' || state.registry!==registry ||
           !(state.needsDefault || state.canIssue) || checked.proof!==proof)throw checked.invalid();
     }
-    const signer=await new ethers.BrowserProvider(selected).getSigner(proof.address);
+    // Keep this operation tied to the original session. ethers may await account
+    // discovery and network reads before it actually asks the wallet to sign.
+    const provider=new ethers.BrowserProvider({request:async request=>{
+      if(['eth_accounts','eth_chainId'].includes(request.method))return checked.transport.request(request);
+      if(request.method!=='eth_signTypedData_v4')throw checked.invalid();
+      if(session!==checked || await checked.check()!==proof || session!==checked ||
+          checked.proof!==proof || !checked.validTime(proof))throw checked.invalid();
+      return checked.raw.request(request);
+    }});
+    const signer=await provider.getSigner(proof.address);
     const signature=await signer.signTypedData({name:'Aegora ILO',version:'1',chainId:Number(proof.chainId),verifyingContract:registry},
       {ReferralInvite:[{name:'referrer',type:'address'}]},{referrer:proof.address});
     if(session!==checked || await checked.check()!==proof)throw checked.invalid();

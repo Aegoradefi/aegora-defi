@@ -28,7 +28,11 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
       case 'eth_requestAccounts':
         if (state.reject) throw state.reject===true?Object.assign(new Error('cancelled'),{code:4001}):state.reject;
         return [state.address];
-      case 'eth_accounts': return state.address?[state.address]:[];
+      case 'eth_accounts': {
+        const accounts=state.address?[state.address]:[];
+        state.onAccounts?.();
+        return accounts;
+      }
       case 'eth_chainId': return state.chain;
       case 'wallet_switchEthereumChain':
         if(state.cancelSwitch)throw Object.assign(Error('declined'),{code:4001});
@@ -47,6 +51,11 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
         const signer=state.wrongSigner?signers[1]:signers.find(s=>s.address===address);
         return state.pendingSignature || (signer?signer.signMessage(ethers.getBytes(data)):'0x1234');
       }
+      case 'eth_signTypedData_v4':
+        state.referralPayload=JSON.parse(params[1]);
+        assert.equal(params[0],first.toLowerCase());
+        if(state.rejectReferral)throw Object.assign(Error('declined'),{code:4001});
+        return state.pendingReferral || '0x1234'; // Mock response, never an actual referral signature.
       case 'eth_sendTransaction':
         state.sent=params[0];
         if(state.rejectTransaction)throw Object.assign(Error('declined'),{code:4001});
@@ -665,3 +674,91 @@ test('one-touch mobile handoff keeps exactly the current referral and its own si
     assert.deepEqual(referral(ethers,target.href,origin,677),{ref,chainId:677,signature:signature??null});
   }
 });
+
+
+const botRegistry='0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2';
+const polygonRegistry=ethers.getAddress('0x'+'5'.repeat(40));
+
+for(const id of [677,137]){
+  async function referralFixture(){
+    const t=fixture({mobile:true});
+    t.state.chain=ethers.toQuantity(id);
+    const registry=id===677?botRegistry:polygonRegistry;
+    t.context.fetch=async()=>({ok:true,json:async()=>({address:first,chainId:String(id),registry,canIssue:true})});
+    await t.click();
+    assert.equal(t.account.address,first);
+    assert.equal(t.account.chainId,BigInt(id));
+    return {t,registry};
+  }
+
+  test('referral '+id+' preserves the typed-data domain and allows retry after rejection',async()=>{
+    const {t,registry}=await referralFixture();
+    for(const invalid of [registry+'\u200b',registry.replace('x','х'),ethers.ZeroAddress]){
+      await assert.rejects(t.account.signReferral(invalid));
+    }
+    assert.ok(!t.calls.includes('eth_signTypedData_v4'));
+    const initial=t.calls.filter(m=>m==='eth_requestAccounts').length;
+    t.state.rejectReferral=true;
+    await assert.rejects(t.account.signReferral(registry),{code:'ACTION_REJECTED'});
+    assert.equal(t.account.address,first);
+    t.state.rejectReferral=false;
+    assert.equal(await t.account.signReferral(registry),'0x1234');
+    const {domain,message,primaryType}=t.state.referralPayload;
+    assert.equal(domain.name,'Aegora ILO');
+    assert.equal(domain.version,'1');
+    assert.equal(Number(domain.chainId),id);
+    assert.equal(ethers.getAddress(domain.verifyingContract),registry);
+    assert.equal(primaryType,'ReferralInvite');
+    assert.equal(ethers.getAddress(message.referrer),first);
+    assert.equal(t.calls.filter(m=>m==='eth_requestAccounts').length,initial);
+    assert.ok(!t.calls.includes('eth_sendTransaction'));
+  });
+
+  for(const change of ['chain','silent chain','account','expiry','disconnect']){
+    test('referral '+id+' stops before the wallet prompt if '+change+' changes during signer acquisition',async()=>{
+      const {t,registry}=await referralFixture();
+      let reads=0;
+      t.state.onAccounts=()=>{
+        // Two account reads verify the existing proof; the next is ethers getSigner.
+        if(++reads!==3)return;
+        if(change==='chain' || change==='silent chain'){
+          t.state.chain=id===137?'0x2a5':'0x89';
+          if(change==='chain')t.rpc.emit('chainChanged',t.state.chain);
+        }else if(change==='account'){
+          t.state.address=second;t.rpc.emit('accountsChanged',[second]);
+        }else if(change==='expiry'){
+          t.clock.now+=30*60*1000;
+        }else t.rpc.emit('disconnect');
+      };
+      const before=t.calls.filter(m=>m==='eth_requestAccounts').length;
+      await assert.rejects(t.account.signReferral(registry));
+      assert.ok(reads>=3);
+      assert.ok(!t.calls.includes('eth_signTypedData_v4'),'stale referral prompt was sent to the mock wallet');
+      assert.equal(t.calls.filter(m=>m==='eth_requestAccounts').length,before);
+      assert.equal(t.account.address,null);
+      assert.ok(!t.calls.includes('eth_sendTransaction'));
+      // Re-authentication of the original wallet restores the same referral flow.
+      t.state.onAccounts=null;t.state.address=first;t.state.chain=ethers.toQuantity(id);
+      await t.click();
+      assert.equal(t.account.address,first);
+      assert.equal(await t.account.signReferral(registry),'0x1234');
+      assert.equal(t.calls.filter(m=>m==='eth_signTypedData_v4').length,1);
+    });
+  }
+
+  test('referral '+id+' discards a signature result if the already-open wallet changes',async()=>{
+    const {t,registry}=await referralFixture();
+    let finish;
+    t.state.pendingReferral=new Promise(resolve=>{finish=resolve;});
+    const action=t.account.signReferral(registry);
+    const rejection=assert.rejects(action);
+    for(let i=0;i<100 && !t.state.referralPayload;i++)await new Promise(resolve=>setTimeout(resolve,5));
+    assert.ok(t.state.referralPayload);
+    t.state.address=second;t.rpc.emit('accountsChanged',[second]);
+    finish('0x1234');
+    await rejection;
+    assert.equal(t.account.address,null);
+    assert.equal(t.calls.filter(m=>m==='eth_signTypedData_v4').length,1);
+    assert.ok(!t.calls.includes('eth_sendTransaction'));
+  });
+}
