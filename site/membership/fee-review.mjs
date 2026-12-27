@@ -19,7 +19,8 @@ let active,version=0,draft,sending=false;
 const wallet=()=>window.AegoraAccount;
 const live=item=>item && wallet()?.address===item.payer && wallet().chainId===BigInt(item.chainId);
 const key=item=>prefix+item.chainId+'.'+item.payer+'.'+item.hash;
-const current=(item,tag)=>active===item && live(item) && tag===version;
+// close() clears open immediately; its close event may run after an API response.
+const current=(item,tag)=>dialog.open && active===item && live(item) && tag===version;
 const stage=(item,action)=>api(action,{targetChainId:item.target,hash:item.hash,key:item.orderKey,paymentHash:item.paymentHash});
 function save(item){
   items.set(key(item),item);
@@ -116,7 +117,7 @@ async function review(item,attempt=0){
   if(current(item,tag))retry.hidden=false;
 }
 pay.onclick=async()=>{
-  if(sending || !draft || !live(active))return;
+  if(!dialog.open || sending || !draft || !live(active))return;
   const item=active,tag=version,quote=draft;
   let requested=false;
   sending=pay.disabled=retry.disabled=true;
