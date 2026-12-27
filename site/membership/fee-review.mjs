@@ -15,6 +15,7 @@ const pay=dialog.querySelector('[data-pay]'),retry=dialog.querySelector('[data-c
 const details=dialog.querySelector('dl');
 const prefix='aegora.fee.v1.';
 const items=new Map();
+const pendingReads=new Set();
 let active,version=0,draft,sending=false;
 const wallet=()=>window.AegoraAccount;
 const live=item=>item && wallet()?.address===item.payer && wallet().chainId===BigInt(item.chainId);
@@ -48,8 +49,11 @@ function restore(){
   return next;
 }
 function finish(item,message){
-  items.delete(key(item));
-  try{localStorage.removeItem(key(item));}catch{}
+  const id=key(item);
+  // An in-flight fee-pending snapshot may still contain this completed entry.
+  for(const completed of pendingReads)completed.add(id);
+  items.delete(id);
+  try{localStorage.removeItem(id);}catch{}
   info.textContent=message;
   pay.hidden=retry.hidden=true;
   draft=null;version++;
@@ -166,12 +170,17 @@ async function pending(){
   const payer=wallet()?.address,chainId=Number(wallet()?.chainId);
   if(!payer || ![677,137,56].includes(chainId))return;
   const targets=chainId===56?[677,137]:chainId===137?[137,677]:[677];
-  await Promise.allSettled(targets.map(async targetChainId=>{
-    const records=await api('fee-pending',{targetChainId});
-    for(const item of records){
-      if(item.payer===payer && item.chainId===chainId && item.target===targetChainId && !items.has(key(item)))save(item);
-    }
-  }));
+  const completed=new Set();
+  pendingReads.add(completed);
+  try{
+    await Promise.allSettled(targets.map(async targetChainId=>{
+      const records=await api('fee-pending',{targetChainId});
+      for(const item of records){
+        const id=key(item);
+        if(item.payer===payer && item.chainId===chainId && item.target===targetChainId && !items.has(id) && !completed.has(id))save(item);
+      }
+    }));
+  }finally{pendingReads.delete(completed);}
   restore();
 }
 window.addEventListener('aegora:account',pending);
