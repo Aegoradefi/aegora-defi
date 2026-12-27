@@ -5,22 +5,43 @@ const isId=v=>typeof v==='string' && /^0x[0-9a-f]{64}$/i.test(v) && BigInt(v)!==
 const labels={reset:'기존 USDC 승인 취소',approve:'USDC 금액 승인',subscribe:'일반 납입',withdraw:'출금'};
 const errors={
   amount:'표시된 한도 안에서 소수점 여섯 자리까지 입력해 주세요.',
+  whole:'신규 납입 금액은 소수점 없이 0보다 큰 정수로 입력해 주세요.',
   balance:'지갑 잔액이 부족합니다.',order:'이 지갑의 납입 주문 ID를 확인해 주세요.',
   closed:'신규 납입을 받을 수 없습니다.',limit:'오늘 이 주문에서 출금 가능한 수량을 확인해 주세요.',
   storage:'거래 기록을 안전하게 저장할 수 없습니다. 이 브라우저에서는 조회만 가능합니다.',
   pending:'처리 중인 거래가 있습니다. 새로 보내지 말고 기존 거래를 조회하세요.',
   mismatch:'주문과 일치하는 거래를 확인하지 못했습니다. 지갑의 거래 내역을 확인하세요.',
   stale:'거래 조건이 변경되었습니다. 새로고침 후 다시 확인하세요.',
+  fee_review:'수수료 확인이 완료되지 않아 지갑에 요청하지 않았습니다. 수수료 안내를 확인한 뒤 거래를 다시 검토해 주세요.',
   cancel:'지갑에서 요청을 거절했습니다. 이전에 확정된 거래는 유지됩니다.',
   reverted:'거래 실패가 확인됐습니다. 잔액과 한도를 다시 확인하세요.',
   wallet:'연결한 지갑과 Polygon 네트워크를 다시 확인하세요.'
 };
 const message=err=>errors[err?.message]||'상태를 확인할 수 없습니다. 지갑 내역을 확인한 후 새로고침하세요.';
+const isRejectionCode=code=>code===4001 || code==='4001' || code==='ACTION_REJECTED';
+
+function walletRejected(err){
+  const code=err?.code;
+  if(isRejectionCode(code))return true;
+  // A timeout or other specific outer error is still an uncertain submission.
+  if(code!=null && code!=='UNKNOWN_ERROR')return false;
+  return isRejectionCode(err?.info?.error?.code ?? err?.error?.code ?? err?.data?.originalError?.code);
+}
+
+// New manual deposits use whole USDC. Do not change an existing fractional
+// draft, withdrawal quantity, or receipt amount into a rounded transaction.
+function readV2Amount(raw,id,exit,draft){
+  if(exit || /^\d+$/.test(String(raw).trim()))return readAmount(raw);
+  let paid;
+  try{paid=readAmount(raw);}catch{throw Error('whole');}
+  if(draft?.id===id && draft.paid===String(paid) && paid%1000000n!==0n)return paid;
+  throw Error('whole');
+}
 
 // The wallet can only perform one explicitly reviewed step at a time.
-export function v2Quote(s,id,raw,exit=false){
+export function v2Quote(s,id,raw,exit=false,draft){
   if(!s?.member || !isId(id))throw Error('order');
-  const paid=readAmount(raw);
+  const paid=readV2Amount(raw,id,exit,draft);
   if(exit){
     const p=s.position;
     if(!s.finalized || p?.id!==id || paid>p.limit || paid>s.usdrBalance || paid>p.remaining)throw Error('limit');
@@ -73,7 +94,7 @@ export function v2Journal({owner,sale,store,locks,provider,chain,fees}){
     return locked(async r=>{
       if(r.pending)throw Error('pending');
       if(rev!==r.rev || !current())throw Error('stale');
-      if(fees && !fees.consent())throw Error('cancel');
+      if(fees && !fees.consent())throw Error('fee_review');
       const plan=await chain.prepare(q);
       if(q.step==='withdraw' && (plan.gross!==q.amount || plan.net!==q.net ||
         plan.fee!==q.fee || plan.burn!==q.burn))throw Error('stale');
@@ -87,7 +108,7 @@ export function v2Journal({owner,sale,store,locks,provider,chain,fees}){
       let hash;
       try{hash=await provider.request({method:'eth_sendTransaction',params:[plan.tx]});}
       catch(err){
-        if(Number(err?.code)===4001 || err?.code==='ACTION_REJECTED'){
+        if(walletRejected(err)){
           delete r.pending;save(r);throw Error('cancel');
         }
         throw Error('pending');
@@ -127,6 +148,7 @@ const markup=`
   <div class="between"><div><span class="tag">Polygon PoS · V2</span><h2>일반 납입과 출금</h2></div>
     <button type="button" data-v="refresh">새로고침</button></div>
   <details><summary>내 지갑과 계약 주소</summary><p data-v="addresses"></p></details>
+  <p class="hint" data-v="read-only" hidden></p>
   <p role="status" data-v="status" hidden></p>
   <div class="hint" data-v="pending" hidden>
     <h3 data-v="pending-title"></h3><p data-v="pending-id"></p>
@@ -141,6 +163,8 @@ const markup=`
     </div>
     <div data-v="sale">
       <p data-v="limits"></p>
+      <p data-v="campaign"></p>
+      <p data-v="settlement-rule"></p>
       <p>납입액 전액을 금고에 보관합니다. 자동 스테이킹은 신청되지 않으며 외부 운용은 DAO 가결과 별도 참여 동의가 필요합니다.</p>
     </div>
     <div data-v="lookup" hidden>
@@ -150,8 +174,9 @@ const markup=`
       <div class="summary" data-v="position" hidden><p data-v="holdings"></p></div>
     </div>
     <div data-v="entry" hidden>
-      <label class="field"><input data-v="amount" inputmode="decimal" maxlength="22" autocomplete="off">
+      <label class="field"><input data-v="amount" inputmode="numeric" maxlength="22" autocomplete="off">
         <b data-v="unit"></b></label>
+      <p data-v="prior-draft" hidden>이 브라우저에 저장된 이전 납입 요청 금액은 그대로 확인할 수 있습니다. 변경할 때는 정수 금액을 입력하세요.</p>
       <p data-v="problem" role="alert" hidden></p>
       <div class="summary" data-v="quote" hidden>
         <h3 data-v="step"></h3>
@@ -159,7 +184,7 @@ const markup=`
         <p data-v="cost"></p>
       </div>
     </div>
-    <p>모집 정산 후 매일 주문 원금의 최대 1%까지 출금할 수 있습니다. 한도는 한국 시간 오전 9시에 갱신됩니다. 출금액의 5%를 수수료로 내고 해당 USDR와 비례하는 AGR가 소각됩니다.</p>
+    <p>모집 정산 후 매일 주문 원금의 최대 1%까지 출금할 수 있습니다. 한도는 한국 시간 오전 9시에 갱신됩니다. 출금 수수료율은 5%이며, 누적 수수료는 USDC 최소 단위로 올림합니다. 이번 출금 수수료에는 앞선 출금에서 올림한 금액이 반영됩니다. 출금 시 해당 USDR와 비례하는 AGR가 소각됩니다.</p>
     <p>USDR를 다른 지갑으로 보내도 주문 출금 권리는 이전되지 않습니다. AGR는 전송하거나 따로 상환할 수 없습니다.</p>
     <div data-v="confirmation" hidden>
       <p>승인 초기화, 금액 승인, 납입, 출금은 각각 지갑 확인과 POL 가스비가 필요합니다. 성공한 거래마다 실제 가스비의 50%를 POL로 별도 정산합니다. 수수료 이체에는 네트워크 가스비만 들며 USDC 납입 원금은 차감하지 않습니다. 승인은 납입을 중단해도 남습니다.</p>
@@ -182,6 +207,8 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const billing=typeof fees?.track==='function' && typeof fees?.consent==='function';
   const journal=v2Journal({owner,sale:release.sale,store,locks:billing?navigator.locks:null,provider,chain,fees});
   const fmt=(n,d=6)=>e.formatUnits(n,d).replace(/\.0$/,'');
+  const usdcFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6});
+  const usdc=n=>usdcFormat.format(fmt(n))+' USDC';
   const abort=new AbortController(),{signal}=abort;
   box.innerHTML=markup;
   box.hidden=false;
@@ -189,7 +216,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const show=(key,on)=>{$(key).hidden=!on;};
   const text=(key,value)=>{$(key).textContent=value;};
   const inform=value=>{text('status',value);show('status',value);};
+  text('read-only',billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   let state,rec,id,quote,accepted,busy=false,exit=false,canWrite=false;
+  let pendingRevision;
   function clear(){
     accepted=null;$('accept').checked=false;$('send').disabled=true;
   }
@@ -203,11 +232,11 @@ export function mountDepositV2({box,e,provider,owner,release}){
     clear();quote=null;
     show('problem',false);show('quote',false);show('confirmation',false);
     if($('entry').hidden || !$('amount').value || rec?.pending || !state)return;
-    try{quote=v2Quote(state,id,$('amount').value,exit);}
-    catch(err){show('problem',true);text('problem',message(err));return;}
+    try{quote=v2Quote(state,id,$('amount').value,exit,rec?.draft);}
+    catch(err){show('problem',true);text('problem',!exit && err?.message==='amount'?'표시된 납입 한도 안에서 금액을 입력해 주세요.':message(err));return;}
     const q=quote,paid=fmt(q.paid);
     text('step',exit?'출금 예상 내역':'납입 완료 후 받을 수량');
-    text('a',exit?'수수료 5%':'USDR');text('x',exit?fmt(q.fee)+' USDC':paid);
+    text('a',exit?'이번 출금 수수료':'USDR');text('x',exit?fmt(q.fee)+' USDC':paid);
     text('b',exit?'최소 실수령':'AGR');text('y',exit?fmt(q.net)+' USDC':paid);
     text('cost',exit?paid+' USDR와 '+fmt(q.burn,9)+' AGR를 소각합니다.':
       '현재 승인액 '+fmt(state.allowance)+' USDC · '+(q.step==='reset'?'이전 승인을 0으로 만든 후 새 금액을 승인합니다.':
@@ -219,18 +248,28 @@ export function mountDepositV2({box,e,provider,owner,release}){
   function render(){
     const p=rec.pending,s=state;
     show('pending',p);show('normal',!p && s);show('receipt',rec.last);
+    show('read-only',!p && s && !canWrite);
     if(rec.last)text('proof',labels[rec.last.step]+' · 주문 ID '+rec.last.id+' · 거래 해시 '+rec.last.hash);
     if(p){
       text('pending-title',labels[p.step]+' 확인 중 · '+fmt(BigInt(p.amount))+(p.step==='withdraw'?' USDR':' USDC'));
       text('pending-id','주문 ID '+p.id);
-      $('hash').value=p.hash||'';$('hash').readOnly=Boolean(p.hash);
+      // Keep a manually entered hash only while this same intent is pending.
+      if(p.hash || pendingRevision!==rec.rev)$('hash').value=p.hash||'';
+      pendingRevision=rec.rev;
+      $('hash').readOnly=Boolean(p.hash);
       return;
     }
+    pendingRevision=undefined;$('hash').value='';
     if(!s)return;
     text('addresses','내 지갑 '+owner+'\n납입 계약 '+s.sale+'\nUSDC '+s.stable+'\nUSDR '+s.usdr+'\nAGR '+s.agr);
     $('deposit').setAttribute('aria-pressed',String(!exit));$('exit').setAttribute('aria-pressed',String(exit));
     show('sale',!exit);show('lookup',exit);
-    const headroom=s.max-s.contributed<s.cap-s.raised?s.max-s.contributed:s.cap-s.raised;
+    const remaining=s.cap-s.raised,walletRoom=s.max-s.contributed;
+    const headroom=walletRoom<remaining?walletRoom:remaining;
+    const deadline=new Date(Number(s.endsAt)*1000).toISOString().slice(0,16).replace('T',' ')+' UTC';
+    text('campaign','모집 총한도 '+usdc(s.cap)+' · 잔여 '+usdc(remaining));
+    text('settlement-rule','모집 시작 후 '+deadline+'에 도달하거나 모집 잔여 '+usdc(s.min)+
+      ' 미만이면 정산할 수 있습니다. 정산 완료 후 출금할 수 있습니다.');
     text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?'신규 납입 중단':
       headroom<s.min?'남은 한도가 최소 납입액보다 적습니다.':
       '이번 주문 '+fmt(s.min)+'~'+fmt(headroom)+' USDC · 누적 '+fmt(s.contributed)+' USDC'));
@@ -243,7 +282,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
       ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' · '+
       (s.finalized?'오늘 출금 가능 '+fmt(pos.limit)+' USDR':'모집 정산 전에는 출금할 수 없습니다.'));
     show('entry',exit?pos&&s.finalized&&pos.limit>0n:s.ready&&headroom>=s.min);
-    $('amount').placeholder=exit?'소각할 수량':'납입할 금액';
+    $('amount').placeholder=exit?'소각할 수량':'납입할 정수 금액';
+    $('amount').setAttribute('inputmode',exit?'decimal':'numeric');
+    show('prior-draft',!exit && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
     $('amount').setAttribute('aria-label',exit?'출금 수량 USDR':'납입 금액 USDC');
     text('unit',exit?'USDR':'USDC');preview();
   }
@@ -261,7 +302,6 @@ export function mountDepositV2({box,e,provider,owner,release}){
     if(!s.member){inform('Polygon 회원으로 가입한 지갑을 연결하세요.');return;}
     state=s;box.hidden=false;
     if(exit&&id&&!s.position)inform(errors.order);
-    if(!canWrite)inform(billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   }
   async function run(action){
     if(busy||signal.aborted)return;
@@ -308,7 +348,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     const q=accepted;
     const current=()=>{
       try{return !signal.aborted && q && q===accepted && q===quote && $('accept').checked &&
-        q.id===id && (!exit||$('order').value.trim().toLowerCase()===id) && readAmount($('amount').value)===q.paid;}
+        q.id===id && (!exit||$('order').value.trim().toLowerCase()===id) && readV2Amount($('amount').value,id,exit,rec?.draft)===q.paid;}
       catch{return false;}
     };
     if(!current())return clear();

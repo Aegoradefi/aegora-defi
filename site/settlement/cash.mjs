@@ -30,9 +30,17 @@ function menu(){
   $('actions').hidden=list.length===0;select();
 }
 async function refresh(){
-  const res=await fetch('/api/operating-settlement/status',{cache:'no-store'});
-  if(!res.ok)throw Error('확정 블록을 조회할 수 없습니다. 실제 부족액은 미확인입니다.');
-  status=await res.json();set('state',statusLabels[status.status]||'상태 확인 필요');$('figures').replaceChildren();
+  status=null;menu();
+  set('state','조회 중');$('figures').replaceChildren();
+  try{
+    const res=await fetch('/api/operating-settlement/status',{cache:'no-store'});
+    if(!res.ok)throw Error('status');
+    status=await res.json();
+  }catch{
+    set('state','정산 상태를 조회할 수 없습니다. 상태 갱신을 눌러 다시 확인해 주세요.');
+    return;
+  }
+  set('state',statusLabels[status.status]||'상태 확인 필요');
   const row=(key,value)=>{const a=document.createElement('dt'),b=document.createElement('dd');a.textContent=key;b.textContent=value;b.style.overflowWrap='anywhere';$('figures').append(a,b)};
   if(status.contract){row('정산 계약',status.contract);row('지급계좌',status.payout);row('다음 마감 회차',status.nextPeriod);
     for(const [field,title] of [['interest','실제 이자 입금'],['due','확정 지급 재원'],['surplusSent','수익계좌로 보낸 잔여액'],['revenueUsed','수익계좌에서 충당'],['treasuryUsed','ILO 금고에서 충당'],['outstanding','미충당액'],['shortfall','두 계좌의 잔액으로도 부족한 금액']]){
@@ -91,7 +99,7 @@ async function send(){
   await refresh();
   if(plan.mode==='deploy' && $('action').querySelector('option[value="register"]')){$('action').value='register';select();$('hash').value=tx.hash;}
 }
-$('connect').onclick=()=>run(connect);$('refresh').onclick=()=>run(async()=>{status=null;menu();await refresh()});
+$('connect').onclick=()=>run(connect);$('refresh').onclick=()=>run(refresh);
 $('action').onchange=select;$('actions').oninput=clear;$('actions').onsubmit=e=>e.preventDefault();
 $('prepare').onclick=()=>run(prepare);$('send').onclick=()=>run(send);
 run(refresh);

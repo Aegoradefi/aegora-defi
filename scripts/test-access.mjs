@@ -96,6 +96,14 @@ test('localized entries open the introduction, keep invitation parameters and pr
       assert.equal(gate.searchParams.get('ref'),'abc');
     }
   }
+  const ilo='/ilo/?lang=fr&asset=pol-usdc&ref=abc&sig=123';
+  const iloGate=await t.request(ilo);
+  assert.equal(iloGate.status,303);
+  const iloDest=new URL(iloGate.headers.get('Location'),origin);
+  assert.equal(iloDest.pathname,'/membership/');
+  assert.equal(iloDest.searchParams.get('next'),ilo);
+  assert.equal(iloDest.searchParams.get('ref'),'abc');
+  assert.equal(iloDest.searchParams.get('sig'),'123');
   const dashboard='/dashboard/?lang=ko&view=invite';
   const gate=await t.request(dashboard);
   assert.equal(gate.status,303);
@@ -170,7 +178,10 @@ test('current public terms are reachable and superseded documents stay unpublish
     assert.equal(response.status,200,path);
     const html=await response.text();
     assert.match(html,/class="[^"]*\binvestment-notice\b[^"]*"/,path);
-    assert.doesNotMatch(html,/환불|모집 실패|退款|返金|Aegora_Whitepaper_KO_v0\./iu,path);
+    // Allow the explicit V2 restriction while still excluding obsolete refund copy.
+    const copy=path==='/whitepapers/terms/'?
+      html.replace('모집 정산이 완료되기 전에는 중도 출금이나 납입금 환불이 불가능합니다.',''):html;
+    assert.doesNotMatch(copy,/환불|모집 실패|退款|返金|Aegora_Whitepaper_KO_v0\./iu,path);
   }
   for (const v of ['0.2','0.3','0.4','0.5','0.6','0.7','0.8','0.9','0.10']) {
     const name='Aegora_Whitepaper';
@@ -344,4 +355,29 @@ test('public one-touch page and signup still require an invitation-bound challen
   assert.equal(accepted.status,200);
   assert.equal((await submit(firstCookie(accepted))).status,403);
   assert.deepEqual(await (await submit(firstCookie(accepted),137)).json(),{error:'polygon'});
+});
+
+test('member navigation offers a localized retry during a BOT lookup outage', async t => {
+  const site = fixture();
+  const key = 'e'.repeat(64);
+  await site.binding.get(key).fetch('https://internal/put', {method:'POST', body:JSON.stringify({
+    kind:'session', origin, address:developer, chainId:'677', expiry:Date.now()+60000
+  })});
+  t.mock.method(globalThis, 'fetch', async () => { throw Error('simulated RPC outage'); });
+  const headers = {Cookie:'__Host-aegora_session='+key, Accept:'text/html'};
+  for (const [path, lang] of [['/dashboard/?lang=en','en'], ['/fr/ilo/?lang=ko','fr'], ['/ilo/','ko']]) {
+    const response = await site.request(path, {headers});
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const html = await response.text();
+    assert.ok(html.includes('<html lang="'+lang+'">'));
+    assert.match(html, /<button\b/);
+  }
+  const head = await site.request('/dashboard/', {method:'HEAD', headers});
+  assert.equal(head.status, 503);
+  assert.equal(await head.text(), '');
+  const api = await site.request('/dashboard/', {headers:{...headers, Accept:'application/json'}});
+  assert.deepEqual(await api.json(), {error:'membership_verification_unavailable'});
+  assert.equal(site.calls.length, 0);
 });

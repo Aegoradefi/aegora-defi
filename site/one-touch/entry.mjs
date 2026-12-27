@@ -1,4 +1,4 @@
-import {bindPlan} from './principal.mjs';
+import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
 import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
@@ -6,6 +6,14 @@ import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
 const url=new URL(location.href);
+const language=['ko','zh','ja','fr','ru'].includes(url.searchParams.get('lang'))?url.searchParams.get('lang'):null;
+const localPath=(path,hash)=>{
+  const next=new URL(path,location.origin);
+  if(language)next.searchParams.set('lang',language);
+  if(hash)next.hash=hash;
+  return next.pathname+next.search+next.hash;
+};
+const dashboardRoute=localPath('/dashboard/','one-touch');
 const member=url.searchParams.get('mode')==='member';
 const paymentNetwork=id=>id===137?polygonRoute:route;
 const token=()=>selected===137?'USDC':'USDT';
@@ -50,19 +58,21 @@ function progress(n){
     if(i===n-1)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');
   });
 }
-function tabs(staking){
+function tabs(staking,moveFocus=false){
   if(busy)return;
+  const activePanel=staking?'staking':'ilo';
   for(const panel of ['ilo','staking']){
-    const active=(panel==='staking')===staking,tab=$('tab-'+panel);
+    const active=panel===activePanel,tab=$('tab-'+panel);
     tab.tabIndex=active?0:-1;tab.setAttribute('aria-selected',String(active));$(panel).hidden=!active;
   }
+  if(moveFocus)$('tab-'+activePanel).focus();
 }
-$('tab-ilo').onclick=$('return').onclick=()=>tabs(false);
+$('tab-ilo').onclick=()=>tabs(false);
+$('return').onclick=()=>tabs(false,true);
 $('tab-staking').onclick=()=>tabs(true);
 document.querySelector('.tabs').onkeydown=ev=>{
   if(!busy && ['ArrowLeft','ArrowRight'].includes(ev.key)){
-    ev.preventDefault();tabs($('staking').hidden);
-    document.querySelector('.tabs [aria-selected=true]').focus();
+    ev.preventDefault();tabs($('staking').hidden,true);
   }
 };
 let clearPreview;
@@ -147,8 +157,8 @@ network(preferredNetwork(url));
 if(member){
   $('signup').hidden=$('join-step').hidden=true;
   $('member-entry').hidden=$('dashboard').hidden=false;
-  $('account-link').href='/dashboard/';$('account-link').textContent='대시보드';
-  $('dashboard').href='/dashboard/#one-touch';
+  $('account-link').href=localPath('/dashboard/');$('account-link').textContent='대시보드';
+  $('dashboard').href=dashboardRoute;
   const valid=url.searchParams.getAll('chain').length===1 && url.searchParams.get('chain')==='137' &&
     !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
@@ -169,7 +179,18 @@ function quote(){
   if(!current?.view || current.complete)return;
   const v=current.view;
   let amount,warning='';
-  try{amount=readAmount($('amount').value);}catch{if($('amount').value)warning='소수점 여섯 자리 이내로 금액을 입력하세요.';}
+  const raw=$('amount').value.trim();
+  try{
+    // New manual amounts are whole units. A server-bound order may already
+    // contain a fractional amount; resume it exactly, never round or replace it.
+    if(!v.amount && !/^\d+$/.test(raw))throw Error('amount');
+    const value=readAmount(raw);
+    if(v.amount && value!==BigInt(v.amount))throw Error('changed');
+    amount=value;
+  }catch{
+    if(v.amount)warning='기존 주문 금액이 변경되었습니다. 참여 내역을 다시 확인하세요.';
+    else if(raw)warning='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
+  }
   if(amount && (amount<BigInt(v.min)||amount>BigInt(v.max)))warning='참여 가능한 범위 안에서 선택하세요.';
   else if(amount && amount>BigInt(v.balance))warning='지갑의 '+token()+' 잔액이 부족합니다.';
   showOutputs(amount);
@@ -180,6 +201,7 @@ function quote(){
     btn.disabled=busy || !!v.amount || readAmount(btn.textContent)>BigInt(v.max);
   }
   $('amount').readOnly=busy || !!v.amount;
+  $('amount').setAttribute('aria-invalid',String(!!warning));
   $('choices').hidden=!!v.amount;
   if(!busy)status(warning,!!warning);
 }
@@ -311,7 +333,7 @@ async function run(s,action){
   }
 }
 function handle(error){
-  if(error.message==='member'){location.replace('/dashboard/#one-touch');return;}
+  if(error.message==='member'){location.replace(dashboardRoute);return;}
   if(error.message==='signin'){reset();wallet.forgetConnection();}
   if(error.message==='참여 네트워크를 확인해 주세요.'){
     status('지갑 연결 상태를 확인 중입니다. 잠시 후 선택한 네트워크로 다시 연결해 주세요.',true);return;
@@ -341,7 +363,7 @@ $('signup').onsubmit=async ev=>{
     const state=await participationStatus(wallet,id);
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
-    if(state.joined){needsReferral=null;location.replace('/dashboard/#one-touch');return;}
+    if(state.joined){needsReferral=null;location.replace(dashboardRoute);return;}
     if(id===677 && botPaused()){status('BOT 신규 납입은 중단되어 있습니다. 가입은 BOT 회원 가입하기에서 진행하세요.');return;}
     const confirmed=matchesWallet(needsReferral);
     needsReferral=state;
@@ -357,7 +379,7 @@ $('signup').onsubmit=async ev=>{
       try{next=await polygonSignup(ethers,invite);}
       catch(err){throw Error(['invite','setup'].includes(err.message)?err.message:'unavailable');}
       if(!matchesWallet(state))throw Error('signin');
-      location.assign(next);
+      location.assign(localPath(next));
       return;
     }
     if(selected!==137 && !window.AegoraGasFees)throw Error('unavailable');
@@ -371,7 +393,9 @@ $('signup').onsubmit=async ev=>{
 };
 $('participate').onsubmit=async ev=>{
   ev.preventDefault();
-  if(busy || $('go').disabled || !$('agree').checked || !current?.view || current.complete)return;
+  if(busy || !$('agree').checked || !current?.view || current.complete)return;
+  quote(); // The input may have changed without an input event.
+  if($('go').disabled)return;
   current.amount=$('amount').value;lock(true);
   let failure;
   try{await run(current,'next');}

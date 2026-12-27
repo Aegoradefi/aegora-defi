@@ -10,6 +10,12 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
+    '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
+    '사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':['请输入大于零且不超过可用余额的整数。','利用可能残高内で、0より大きい整数を入力してください。','Saisissez un entier positif dans la limite du solde disponible.','Введите положительное целое число в пределах доступного остатка.'],
+    // The Worker cannot read the browser's saved locale when no lang query is present.
+    "지갑 연결을 확인하고 있습니다.":["正在确认钱包连接…","ウォレットの接続を確認しています。","Vérification du portefeuille…","Проверяем подключение кошелька…"],
+    "지갑 다시 연결":["重新连接钱包","ウォレットを再接続","Reconnecter le portefeuille","Подключить кошелёк снова"],
     "POL 납입 사전 점검":["POL 支付预检", "POL 払込の事前確認", "Vérifier avant le versement sur POL", "Проверить платёж в сети POL"],
     "보유 USDC":["USDC 余额", "USDC 残高", "Solde USDC", "Баланс USDC"],
     "보유 POL":["POL 余额", "POL 残高", "Solde POL", "Баланс POL"],
@@ -46,7 +52,7 @@
     "회원 확인 중":["正在验证会员身份", "登録確認中", "Vérification en cours", "Проверка регистрации"],
     "다시 확인":["重新检查", "再確認", "Réessayer", "Проверить снова"],
     "ILO 참여 금액":["ILO 参与金额", "ILO 参加額", "Montant de l’ILO", "Сумма участия в ILO"],
-    "0보다 큰 금액을 소수점 여섯 자리까지 입력하세요.":["请输入大于零的金额，最多六位小数。", "0より大きい金額を小数点以下6桁以内で入力してください。", "Saisissez un montant positif avec six décimales au maximum.", "Введите сумму больше нуля, не более шести знаков после запятой."],
+    "0보다 큰 정수 금액을 입력하세요 (소수점 제외).":["请输入大于零的整数金额（不允许小数）。", "0より大きい整数の金額を入力してください（小数不可）。", "Saisissez un montant entier strictement positif (sans décimales).", "Введите целую сумму больше нуля (без дробной части)."],
     "추천인 확인":["验证推荐人", "紹介者の確認", "Vérifier le parrain", "Проверить пригласившего"],
     "가입 확인":["确认注册", "登録の確認", "Confirmer l’inscription", "Подтвердить регистрацию"],
     "참여 네트워크":["参与网络", "参加ネットワーク", "Réseau de participation", "Сеть для участия"],
@@ -126,10 +132,14 @@
     'Gemini로 질문에 답하고 문장을 요약하거나 번역합니다.':['使用 Gemini 回答问题、总结或翻译文本。','Geminiで質問に答え、文章を要約・翻訳します。','Posez une question, résumez ou traduisez un texte avec Gemini.','Задавайте вопросы, сокращайте и переводите тексты с помощью Gemini.'],
     'Aegora의 카드 서비스를 소개합니다.':['了解 Aegora 的银行卡服务。','Aegoraのカードサービスをご案内します。','Découvrez le service de carte Aegora.','О карточном сервисе Aegora.'],
     'Aegora의 결제 서비스를 소개합니다.':['了解 Aegora 的支付服务。','Aegoraの決済サービスをご案内します。','Découvrez le service de paiement Aegora.','О платёжном сервисе Aegora.'],
+    '지갑 주소가 담긴 링크로 친구를 아고라에 초대하세요.':['通过包含钱包地址的链接邀请朋友加入 Aegora。','ウォレットアドレスを含むリンクで友だちをAegoraに招待できます。','Invitez vos amis sur Aegora avec un lien contenant l’adresse du portefeuille.','Пригласите друзей в Aegora по ссылке с адресом кошелька.'],
+    '아고라 프로토콜의 한국어 기술 백서입니다. 최신판과 이전 판을 PDF로 내려받을 수 있습니다.':['Aegora 协议的韩文技术白皮书。可下载最新版和旧版 PDF。','Aegoraプロトコルの韓国語版技術ホワイトペーパーです。最新版と旧版をPDFでダウンロードできます。','Livre blanc technique du protocole Aegora en coréen. Les versions actuelle et précédentes sont disponibles en PDF.','Технический документ протокола Aegora на корейском языке. Текущую и предыдущие версии можно скачать в PDF.'],
     '카드 발급 준비 중':['暂未开放发卡','カード発行の準備中','Émission de cartes en préparation','Выпуск карт готовится'],
     '발급이 열리면 이곳에서 신청 조건과 이용 방법을 확인할 수 있습니다.':['开放发卡后，可在此查看申请条件和使用方法。','発行開始後、ここで申込条件と利用方法を確認できます。','Les conditions de demande et le mode d’emploi seront disponibles au lancement.','Условия оформления и инструкции появятся здесь после запуска.'],
     '결제 서비스 준비 중':['支付服务筹备中','決済サービスの準備中','Service de paiement en préparation','Платёжный сервис готовится'],
     '서비스가 열리면 이곳에서 지원 결제 수단과 가맹점을 확인할 수 있습니다.':['服务上线后，可在此查看支持的支付方式和商户。','開始後、対応する決済手段と加盟店をここで確認できます。','Les moyens de paiement et les commerçants participants seront indiqués au lancement.','После запуска здесь появятся способы оплаты и список магазинов.'],
+    '현재 실행할 수 없습니다.':['当前无法执行此操作。','現在は実行できません。','Cette action est actuellement indisponible.','Сейчас это действие недоступно.'],
+    '표시할 이력이 없습니다.':['暂无可显示的记录。','表示できる履歴がありません。','Aucun historique à afficher.','Нет истории для отображения.'],
     'AI에게 질문하기':['向 AI 提问','AIに質問する','Demander à l’IA','Спросить ИИ'],
     '질문':['问题','質問','Question','Вопрос'],
     '질문 보내기':['发送问题','質問を送信','Envoyer la question','Отправить вопрос'],
