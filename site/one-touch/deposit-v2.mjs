@@ -220,7 +220,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const inform=value=>{text('status',value);show('status',value);};
   text('read-only',billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   let state,rec,id,quote,accepted,busy=false,exit=false,canWrite=false;
-  let pendingRevision;
+  let pendingRevision,refreshQueued=false;
   function clear(){
     accepted=null;$('accept').checked=false;$('send').disabled=true;
   }
@@ -314,10 +314,16 @@ export function mountDepositV2({box,e,provider,owner,release}){
     try{if(action)result=await action();}
     catch(err){result=message(err);}
     if(signal.aborted)return;
-    inform(result);
-    try{await load();}
-    catch(err){if(!signal.aborted)inform(message(err));}
-    if(signal.aborted)return;
+    // Storage events during an in-flight lookup can invalidate the journal
+    // revision and wallet-wide balances just read. Keep controls disabled and
+    // coalesce those events into a fresh lookup before rendering.
+    do{
+      refreshQueued=false;
+      inform(result);
+      try{await load();}
+      catch(err){if(!signal.aborted)inform(message(err));}
+      if(signal.aborted)return;
+    }while(refreshQueued);
     busy=false;
     for(const el of controls)el.disabled=false;
     clear();render();
@@ -363,7 +369,13 @@ export function mountDepositV2({box,e,provider,owner,release}){
     });
   };
   $('verify').onclick=()=>run(()=>confirm($('hash').value.trim()));
-  window.addEventListener('storage',ev=>{if(!ev.key||ev.key===journal.key){clear();run();}},{signal});
+  window.addEventListener('storage',ev=>{
+    if(!ev.key||ev.key===journal.key){
+      clear();
+      if(busy)refreshQueued=true;
+      else run();
+    }
+  },{signal});
   window.addEventListener('pageshow',clear,{signal});
   window.addEventListener('aegora:account',clear,{signal});
   for(const name of ['accountsChanged','chainChanged','disconnect'])provider.on?.(name,cleanup);
