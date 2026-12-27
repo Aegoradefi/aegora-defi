@@ -74,8 +74,15 @@ function fixture(){
       }
       if(name==='members' && args[0]===root)return abi.encodeFunctionResult(name,[1n,zero]);
       if(args.length && name!=='quote')assert.equal(args[0],owner);
-      if(args.length===2)assert.equal(args[1],name==='allowance'?sale:id);
-      const value=state[to][name];
+      let source=state[to];
+      if(args.length===2){
+        if(name==='allowance')assert.equal(args[1],sale);
+        else if(f.orders){
+          assert.ok(f.orders.has(args[1]),'Unknown mock order');
+          source=f.orders.get(args[1]);
+        }else assert.equal(args[1],id);
+      }
+      const value=source[name];
       assert.notEqual(value,undefined,name);
       return abi.encodeFunctionResult(name,Array.isArray(value)?value:[value]);
     }
@@ -402,6 +409,122 @@ test('V2 journal + chain: reset, approve, subscribe and withdraw across page rel
   }
   assert.deepEqual(reload().read().orders,[id]);
   assert.equal(sends,4);
+});
+
+test('custody V2 refreshes the second order if a different tab confirms a withdrawal during its lookup',async t=>{
+  const f=fixture(),second=ethers.id('second order'),elements=new Map();
+  const record={chainId:137,mode:'custody-only',cap:String(cap),sale,agr,usdr,
+    hashes:{sale:release.hashes.sale,agr:release.hashes.agr,usdr:release.hashes.usdr}};
+  f.settle();
+  Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n,contributed:2n*paid});
+  const order={usedOrder:true,positions:[paid,paid*1000n,0n,0n,0n,0n,1n],vaultBalance:paid,orderGrossLimit:paid/100n};
+  f.orders=new Map([[id,{...order}],[second,{...order}]]);
+  f.state[usdr].balanceOf=1500000n;
+  f.state[agr].balanceOf=2n*paid*1000n;
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  const get=key=>elements.get(key);
+  const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
+  const records=new Map([[key,JSON.stringify({rev:1,orders:[id,second]})]]);
+  const fees=[],window=Object.assign(new EventTarget(),{AegoraGasFees:{consent:assert.fail,track:(...args)=>fees.push(args)}});
+  const store={getItem:k=>records.get(k)??null,setItem:(k,v)=>{
+    records.set(k,v);
+    // localStorage changes from another tab reach this tab via StorageEvent.
+    window.dispatchEvent(Object.assign(new Event('storage'),{key:k}));
+  }};
+  window.localStorage=store;
+  const locks={request:async (_key,_opts,fn)=>fn({})};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  for(const [name,value] of Object.entries({window,navigator:{locks},Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
+  }
+
+  let pause=false,entered,releaseLookup;
+  const lookupStarted=new Promise(resolve=>{entered=resolve;});
+  const resumeLookup=new Promise(resolve=>{releaseLookup=resolve;});
+  t.after(releaseLookup);
+  const provider={async request(args){
+    const result=await f.provider.request(args);
+    // Hold only the last canonical lookup, after every old balance/order read.
+    if(pause && args.method==='eth_getBlockByNumber' && args.params[0]===f.block.number){
+      pause=false;
+      const oldBlock={...result};
+      entered();
+      await resumeLookup;
+      return oldBlock;
+    }
+    return result;
+  }};
+  t.after(mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider,owner,release:record}));
+  await new Promise(resolve=>setImmediate(resolve));
+  await get('exit').onclick();
+  get('orders').value=second;
+  await get('orders').onchange();
+  assert.match(get('holdings').textContent,/내 USDR 잔액 1\.5/);
+  get('amount').value='0.9';
+  get('amount').oninput();
+  get('accept').checked=true;get('accept').onchange();
+  assert.equal(get('send').disabled,false);
+
+  // Start a refresh of order B, then complete the pending withdrawal of order A
+  // in another tab before B's old finalized snapshot has returned.
+  pause=true;
+  const refreshing=get('refresh').onclick();
+  await lookupStarted;
+  const otherJournal=v2Journal({owner,sale,store,locks,provider:f.provider,chain:f.make(record),fees:window.AegoraGasFees});
+  const {tx,gross,burn,fee,net}=await f.make(record).prepare(withdraw);
+  store.setItem(key,JSON.stringify({rev:2,orders:[id,second],pending:{...withdraw,
+    amount:String(gross),after:'80',net:String(net),hash}}));
+  Object.assign(f.prior,{number:hex(101),hash:ethers.id('withdrawal block')});
+  Object.assign(f.block,{number:hex(102),hash:ethers.id('new finalized block')});
+  f.include(tx,[event(usdr,'Transfer',owner,zero,gross),event(agr,'Transfer',owner,zero,burn),
+    event(stable,'Transfer',sale,owner,net),event(stable,'Transfer',sale,revenue,fee),
+    event(sale,'PrincipalExited',owner,id,gross,burn,fee,net)]);
+  f.orders.set(id,{...order,positions:[paid,paid*1000n,gross,0n,0n,0n,1n],vaultBalance:paid-gross,orderGrossLimit:0n});
+  f.state[usdr].balanceOf-=gross;
+  f.state[agr].balanceOf-=burn;
+  await otherJournal.verify(hash);
+  assert.equal(get('send').disabled,true);
+  assert.equal(get('orders').disabled,true);
+  let finalizedReads=0;
+  const request=provider.request;
+  provider.request=async args=>{
+    if(args.method==='eth_getBlockByNumber' && args.params[0]==='finalized')finalizedReads++;
+    return request(args);
+  };
+  releaseLookup();
+  await refreshing;
+
+  // Two storage events during one lookup should not launch overlapping reads.
+  assert.equal(finalizedReads,1);
+  assert.equal(get('order').value,second);
+  assert.match(get('holdings').textContent,/내 USDR 잔액 0\.5/);
+  assert.match(get('holdings').textContent,/(?:오늘 출금 가능|현재 USDR 기준 최대 출금 수량) 0\.5 USDR/);
+  assert.equal(get('accept').checked,false);
+  assert.equal(get('send').disabled,true);
+  assert.equal(get('quote').hidden,true);
+  assert.match(get('problem').textContent,/출금 가능한 수량/);
+  assert.equal(get('confirmation').hidden,true);
+  assert.match(get('proof').textContent,new RegExp(hash));
+  get('amount').value='0.5';get('amount').oninput();
+  assert.equal(get('x').textContent,'0.025 USDC');
+  assert.equal(get('y').textContent,'0.475 USDC');
+
+  // Normal order switching must retain distinct positions and the shared balance.
+  get('orders').value=id;await get('orders').onchange();
+  assert.match(get('holdings').textContent,/남은 원금 99 USDC/);
+  assert.equal(get('entry').hidden,true);
+  get('orders').value=second;await get('orders').onchange();
+  assert.match(get('holdings').textContent,/남은 원금 100 USDC/);
+  assert.match(get('holdings').textContent,/(?:오늘 출금 가능|현재 USDR 기준 최대 출금 수량) 0\.5 USDR/);
+  assert.equal(get('amount').value,'');
+  assert.deepEqual(fees,[[hash,owner,137]]);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 
 test('V2 read-only order lookup keeps specific search feedback visible',async t=>{
