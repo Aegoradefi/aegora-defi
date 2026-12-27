@@ -103,7 +103,11 @@ window.AegoraAccount = (() => {
       for(const delay of [0,180,480]){
         if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
         if(this.generation!==tag)throw this.invalid();
-        try {return await super.identity();}
+        try {
+          const identity=await super.identity();
+          if(identity.address===ethers.ZeroAddress)throw this.invalid();
+          return identity;
+        }
         catch(error){
           if(delay===480 || this.proof || this.expected?.chainId!=='137' ||
               !(error?.code==='WALLET_NOT_READY' || transient(error)))throw error;

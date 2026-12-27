@@ -356,6 +356,19 @@ test('rejected invitations, mismatched lineage and unrelated errors never trigge
   }
 });
 
+test('malformed invitation keys cannot silently select the default parent',async()=>{
+  for(const suffix of ['&r%E2%80%8Bef='+parent,'&ref%00='+parent,'&recomm%EF%BB%BFId='+parent,
+    '&ref='+parent+'&s%D1%96g=0x1234','&ref='+parent+'%E2%80%8B']){
+    const {el,calls,sent}=await mount(137,suffix,'new');
+    assert.match(el('notice').textContent,/추천 링크 형식/);
+    assert.equal(el('join').disabled,true);
+    assert.ok(!calls.some(path=>path.includes('/resolve')));
+    assert.equal(sent.length,0);
+  }
+  const clean=await mount(137,'&ref='+parent+'&utm_source='+encodeURIComponent('เมืองไทย'),'new');
+  assert.equal(clean.el('parent').textContent,parent);
+  assert.equal(clean.el('join').disabled,false);
+});
 test('one-touch POL handoff preserves the root or issued referral, locale and does not auto-join',async()=>{
   for(const who of [parent,root]){
     const {el,calls,sent}=await mount(137,'&from=one-touch&lang=ja&ref='+who+'&sig=0x1234','new');

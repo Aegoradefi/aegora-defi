@@ -67,6 +67,42 @@ test('public introduction, signup and gated member entry points',async()=>{
   }
   assert.equal(t.calls.length,before);
 });
+test('ambiguous keys stop before the home or member redirect without echoing the query',async()=>{
+  const t=fixture(),headers={Accept:'text/html'};
+  for(const [path,lang] of [['/','ko'],['/index.html','ko'],['/ja/','ja'],['/fr/ilo/','fr'],['/dashboard/','ko'],['/dashboard/index.html','ko']]){
+    const target=path+'?r%E2%80%8Bef='+developer+'&lang=ko&sig=secret&campaign=private';
+    const res=await t.request(target,{headers});
+    assert.equal(res.status,400);
+    assert.equal(res.headers.has('Location'),false);
+    assert.match(res.headers.get('Cache-Control'),/no-store/);
+    const html=await res.text();
+    assert.ok(html.includes('<html lang="'+lang+'">'));
+    if(lang==='ko')assert.match(html,/새 초대 링크/);
+    assert.doesNotMatch(html,/secret|private|name="ref"|<script/);
+    assert.ok(!html.includes(developer));
+    const head=await t.request(target,{headers,method:'HEAD'});
+    assert.equal(head.status,400);
+    assert.equal(await head.text(),'');
+  }
+  for(const lang of ['ko','zh','fr','ru','ja','en']){
+    const res=await t.request('/dashboard/?lang='+lang+'&recomm%EF%BB%BFId='+developer,{headers});
+    assert.ok((await res.text()).includes('<html lang="'+lang+'">'));
+  }
+  for(const path of ['/','/dashboard/']){
+    const only=await t.request(path+'?r%E2%80%8Bef='+developer);
+    assert.equal(only.status,400);
+    assert.equal(only.headers.has('Location'),false);
+  }
+  const api=await t.request('/?ref='+developer+'&s%D1%96g=secret');
+  assert.equal(api.status,400);
+  assert.deepEqual(await api.json(),{error:'invalid_ref'});
+  assert.equal(t.calls.length,0);
+  assert.equal((await t.request('/?utm_source='+encodeURIComponent('태국'))).status,200);
+  const valid=await t.request('/dashboard/?lang=ko&ref='+developer);
+  assert.equal(valid.status,303);
+  assert.equal(new URL(valid.headers.get('Location'),origin).searchParams.get('ref'),developer);
+});
+
 test('localized entries open the introduction, keep invitation parameters and preserve asset deep links',async()=>{
   const t=fixture();
   for(const lang of ['ko','fr','ja','ru','zh']){
@@ -323,6 +359,16 @@ test('member and operator gas controls reference only their own page elements',a
   }
 });
 
+test('challenge refuses zero wallets and hidden or confusable address fields before issuing a cookie',async()=>{
+  const t=fixture(),address=developer,chainId='137',ref='0x'+'1'.repeat(40);
+  for(const fields of [{address:ethers.ZeroAddress},{address:address+'\u200b'},
+    {oneTouchRef:ref+'\uFEFF'},{oneTouchRef:ref.replace('1','１')},{'oneTouch\u200BRef':ref}]){
+    const res=await t.api('challenge',{address,chainId,...fields});
+    assert.equal(res.status,400);
+    assert.equal(res.headers.has('Set-Cookie'),false);
+  }
+  assert.equal((await t.api('challenge',{address,chainId,oneTouchRef:ref})).status,200);
+});
 test('public one-touch page and signup still require an invitation-bound challenge for new registration',async context=>{
   context.mock.method(globalThis,'fetch',async()=>Response.json({result:'0x'}));
   const t=fixture(),w=ethers.Wallet.createRandom(),ref=ethers.Wallet.createRandom().address;

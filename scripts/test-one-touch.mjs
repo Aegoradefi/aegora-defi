@@ -20,6 +20,16 @@ test('BOT links, raw addresses and Polygon invitations remain distinct',()=>{
   for(const code of [e.ZeroAddress,'abc','https://unrelated.test/?ref='+ref,'/?ref='+ref+'&ref='+ref,'/?chain=56&ref='+ref])
     assert.throws(()=>referral(e,code,origin,677));
 });
+test('one-touch checks the original invite before URL and whitespace normalization',()=>{
+  const link=origin+'/membership/?ref='+ref;
+  for(const code of ['\uFEFF'+ref,ref+'\u00a0',ref.slice(0,8)+'\u200b'+ref.slice(8),
+    link.replace('aegora','ae\u200bgora'),link.replace('aegora','ae%E2%80%8Bgora'),
+    link.replace('aegora','ａｅｇｏｒａ'),link.replace('ref=','re\tf='),link+'&re%E2%80%8Bf='+owner,
+    link+'\u202e',link+'%E2%80%8B'])
+    assert.throws(()=>referral(e,code,origin,677),/invalid_ref/);
+  assert.equal(referral(e,' '+ref+' ',origin,137).ref,ref);
+  assert.equal(referral(e,link+'&utm_source='+encodeURIComponent('태국'),origin,677).ref,ref);
+});
 test('ILO issues wallet assets only and approvals have an exact upper bound',()=>{
   assert.deepEqual(outputs(readAmount('120')),{usdr:'108000000',agr:'20000000000'});
   assert.deepEqual(outputs(readAmount('100.000001')),{usdr:'90000001',agr:'16666666833'});

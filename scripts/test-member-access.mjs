@@ -30,6 +30,16 @@ function fixture(){
     async()=>who && {address:who,chainId:'677'},async who=>stakes.has(who),query);
   return {route,env,query,stakes};
 }
+test('resolve rejects ambiguous parameter names even if a default invite is configured',async()=>{
+  const {route}=fixture();
+  assert.equal((await route('default',rootReferrer,{signature:'0x1234'})).status,200);
+  for(const query of ['r%E2%80%8Bef='+other,'ref%00='+other,'ref='+other+'%EF%BB%BF','ref='+other+'&c%E2%80%8Bhain=137']){
+    const res=await route('resolve?'+query);
+    assert.equal(res.status,400);
+    assert.deepEqual(await res.json(),{error:'invalid_ref'});
+  }
+  assert.equal((await route('resolve?chain=677')).status,200);
+});
 test('root setup, explicit invitations, membership, staking and invalid inputs',async()=>{
   const {route,env,query,stakes}=fixture();
   assert.equal((await route('resolve')).status,409);
