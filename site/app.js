@@ -87,11 +87,20 @@ function notify(msg){const el=$('#toast');el.textContent=msg;el.classList.add('s
 function page(){
   const key=location.hash.slice(1);
   if(!key && beta?.panels.invite && (new URLSearchParams(location.search).has('ref') || new URLSearchParams(location.search).get('view')==='invite'))return 'invite';
+  if(beta && key==='stake/exit')return 'stake';
   if(Object.hasOwn(pages,key))return key;
   const root=key.split('/')[0];
   return beta?.catalogs && Object.hasOwn(beta.catalogs,root)?root:'dashboard';
 }
-function go(key,mode){if(key==='stake'&&mode)stakeMode=mode;if(key==='reward'&&mode)rewardMode=mode;setMenu(false);if(page()===key)render();else location.hash=key}
+function go(key,mode){
+  if(beta && key==='stake'){
+    const target=mode==='exit'?'stake/exit':'stake';
+    setMenu(false);
+    if(location.hash==='#'+target)render();else location.hash=target;
+    return;
+  }
+  if(key==='stake'&&mode)stakeMode=mode;if(key==='reward'&&mode)rewardMode=mode;setMenu(false);if(page()===key)render();else location.hash=key
+}
 function setMenu(open){
   const restoreFocus=!open && document.body.classList.contains('menu') && $('#rail').contains(document.activeElement);
   document.body.classList.toggle('menu',open);
@@ -193,7 +202,10 @@ if (!developerView && ['#lab','#console','#regression','#bottest'].includes(loca
   location.replace('#dashboard'); return;
 }
 if (beta && location.hash === '#ilo') { location.replace(iloPath()); return; }
-let k=page();header(k);document.title=pageTitles[k]+' · Aegora';const date=new Intl.DateTimeFormat(document.documentElement.lang,{year:'numeric',month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Bangkok'}).format(k==='lab'?now():Date.now());$('#main').innerHTML='<div class="inner"><div class="heading"><div>'+(k==='whitepaper'?'<p class="wp-label">문서</p>':'')+'<h1>'+pageTitles[k]+'</h1><p>'+descriptions[k]+'</p></div><span class="date">'+icon('calendar')+date+'</span></div>'+(beta && (k==='dashboard'||k==='intake')?accountLine('입금 출처 · 출금 수령 주소'):'')+(beta?'<p class="tp-line" data-tp-status role="status"></p>':'')+
+let k=page();
+// The member login return path preserves the hash, not in-memory tab state.
+if(beta && k==='stake')stakeMode=location.hash==='#stake/exit'?'exit':'deposit';
+header(k);document.title=pageTitles[k]+' · Aegora';const date=new Intl.DateTimeFormat(document.documentElement.lang,{year:'numeric',month:'long',day:'numeric',weekday:'short',timeZone:'Asia/Bangkok'}).format(k==='lab'?now():Date.now());$('#main').innerHTML='<div class="inner"><div class="heading"><div>'+(k==='whitepaper'?'<p class="wp-label">문서</p>':'')+'<h1>'+pageTitles[k]+'</h1><p>'+descriptions[k]+'</p></div><span class="date">'+icon('calendar')+date+'</span></div>'+(beta && (k==='dashboard'||k==='intake')?accountLine('입금 출처 · 출금 수령 주소'):'')+(beta?'<p class="tp-line" data-tp-status role="status"></p>':'')+
 (beta && Object.hasOwn(beta.panels,k) ? beta.screen(k) : (k==='lab' && developerView ? lab() : ({dashboard,stake:staking,swap:swapPage,reward:rewards,gov:govern,activity}[k])()))+'</div>';
 if(k==='dashboard') $('#main .inner').append(document.createElement('aegora-macro'));
 if(beta) {
@@ -218,7 +230,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button,a.nav,a.b
 if(d.switch){close();applyOp({kind:'select',to:d.switch},'계정 '+d.switch+'를 선택했습니다.');return}
 if(developerView&&d.case!==undefined){runChecks([Number(d.case)]);return}
 if(developerView&&d.action&&labAction(d.action))return;
-if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
+if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake'&&Object.hasOwn(labels,d.value)){if(beta){go('stake',d.value);return}stakeMode=d.value;}if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
 if(d.vote&&!state.vote){modal('모의 투표 확인','<p>예산 제안에 '+d.vote+'를 선택합니다.</p>',()=>applyOp({kind:'vote',choice:d.vote},'모의 투표를 기록했습니다.'),'투표 기록');return}
 switch(d.action){case 'menu':setMenu(!document.body.classList.contains('menu'));break;case 'deposit':case 'exit':go('stake',d.action);break;case 'swap':case 'activity':go(d.action);break;case 'rewards':go('reward','static');break;case 'max':$('#amount').value=(page()==='stake'?Math.floor(ctx().limit/PREC):ctx().limit/PREC).toLocaleString(document.documentElement.lang,{useGrouping:false,maximumFractionDigits:9});$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break;case 'wallet':modal('연습 계정','<p>화면에서 사용하는 모의 잔액입니다.</p>'+sums([['사용 가능 AGR',qty(state.agr)+' AGR'],['사용 가능 USDC',qty(state.usdc)+' USDC'],['활성 스테이킹',qty(summed())+' sAGR']])+'<div class="labcontrols"><button class="secondary" data-switch="'+(ledger.active==='A'?'B':'A')+'">다른 연습 계정으로 전환</button></div>'+button('연습 계정 초기화','reset','soft'));break;case 'reset':modal('연습 계정 초기화','<p>이 브라우저에서 추가한 모의 거래와 투표를 지우고 초기 설정 잔액으로 되돌립니다.</p>',()=>{ledger=Simulator.fresh();state=ledger.wallets.A;lastAction='';save();render();notify('연습 계정을 초기화했습니다.')},'초기화');break;case 'guide':modal('이용 가이드',beta?'<p>메뉴에서 스테이킹, 스왑, 보상과 거버넌스 화면을 살펴보세요. 수량을 입력하면 참고 견적을 확인할 수 있습니다.</p><p>모집 조건과 참여 상태는 <a href="'+iloPath()+'">1차 ILO 모집</a>에서 확인하세요.</p>':'<p>대시보드에서 활성 sAGR와 원금을 확인하세요. 스테이킹에서는 예치·전송·출금 견적을, 보상 센터에서는 기간별 상환액을 체험할 수 있습니다.</p><p>이 기능은 모의 잔액을 사용합니다. 모든 처리는 이 브라우저에 저장됩니다.</p>');break;case 'close':close();break;case 'confirm':{const f=pending;close();if(f)f();break}}});
 document.addEventListener('input',e=>{

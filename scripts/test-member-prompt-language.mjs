@@ -38,9 +38,10 @@ test('dashboard wallet restoration prompt follows the selected language without 
   const unauthenticated=await worker.fetch(new Request(origin+path),env);
   assert.equal(unauthenticated.status,303);
   assert.equal(new URL(unauthenticated.headers.get('Location'),origin).searchParams.get('next'),path);
-  for(const [saved,explicit,expected,blocked] of [
+  for(const [saved,explicit,expected,blocked,hash='#reward'] of [
     ['zh',null,'zh'],['ja',null,'ja'],['fr',null,'fr'],['ru',null,'ru'],
-    ['fr','unknown','fr'],['ru','fr','fr'],['fr','ko','ko'],[null,null,'ko',true],['ko','ja','ja',true]
+    ['fr','unknown','fr'],['ru','fr','fr'],['fr','ko','ko'],[null,null,'ko',true],['ko','ja','ja',true],
+    ['fr','fr','fr',false,'#stake/exit']
   ]){
     const url=new URL(origin+path);
     if(explicit)url.searchParams.set('lang',explicit);
@@ -62,7 +63,7 @@ test('dashboard wallet restoration prompt follows the selected language without 
       querySelectorAll:()=>[],
       createTreeWalker(){let index=0;return {nextNode:()=>nodes[index++]||null};}
     });
-    url.hash='#reward';
+    url.hash=hash;
     const context=vm.createContext({
       window:new EventTarget(),document,URL,URLSearchParams,location:url,NodeFilter:{SHOW_TEXT:4},
       localStorage:{getItem(){if(blocked)throw Error('storage unavailable');return saved;}},
