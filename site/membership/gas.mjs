@@ -3,11 +3,22 @@ const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
 const uncertainPayments=new Set();
+const submittedPayments=new Map();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
 function button(id,show){get(id).hidden=!show;get(id).disabled=busy || !show;}
 const isSource=()=>[56n,137n].includes(account?.chainId);
 const paymentKey=(kind,key)=>'aegora.gas.payment.'+(kind==='hash'?'':'uncertain.')+key;
+function knownPaymentHash(key){
+  if(!key)return '';
+  const remembered=submittedPayments.get(key);
+  try{return remembered||localStorage.getItem(paymentKey('hash',key))||'';}
+  catch{return remembered||'';}
+}
+function savePaymentHash(key,hash){
+  submittedPayments.set(key,hash);
+  try{localStorage.setItem(paymentKey('hash',key),hash);}catch{}
+}
 function uncertainPayment(key){
   if(!key)return false;
   const storageKey=paymentKey('uncertain',key);
@@ -31,15 +42,14 @@ function paint(){
   const expired=now>=validUntil;
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
   button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
-  if(stage==='checkout' && !get('gas-hash').value){
-    try{get('gas-hash').value=localStorage.getItem(paymentKey('hash',order.key))||'';}catch{}
-  }
+  const savedHash=knownPaymentHash(order?.key);
+  if(stage==='checkout' && !get('gas-hash').value)get('gas-hash').value=savedHash;
   const retry=stage==='checkout' && !get('gas-hash').value;
-  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && now<validUntil);
+  button('gas-pay',!savedHash && sameChain && refMatches && (stage==='quoted'||retry) && now<validUntil);
   get('gas-pay').textContent=retry && uncertainPayment(order?.key)?'결제 전송 여부 확인':retry?'같은 결제 다시 열기':order?.feeBps===5000?'환산 가스비 결제':'견적 금액 결제';
   get('gas-refresh').disabled=busy;
   button('gas-fee',sameChain && stage==='fee_due');
-  button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&expired));
+  button('gas-cancel',stage==='requested'||(stage==='quoted'&&!savedHash)||(stage==='checkout'&&expired));
   get('gas-evidence').hidden=stage!=='checkout';
   button('gas-confirm',stage==='checkout');
   button('gas-next',stage==='funded' && onSource);
@@ -78,10 +88,14 @@ function paint(){
     const term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;return [term,detail];
   }));
-  if(expired && stage==='quoted'){
+  if(stage==='quoted' && savedHash){
+    report('기존 결제 거래 해시가 저장되어 있습니다. 다시 결제하지 말고 상태 확인을 눌러 주세요.');
+  }else if(expired && stage==='quoted'){
     report('결제 견적이 만료됐습니다. 이 견적을 취소한 뒤 BNB 네트워크에서 새 견적을 요청하세요.');
   }else if(expired && stage==='checkout'){
     report('결제 견적이 만료됐습니다. 이미 전송했다면 거래 해시로 확인하세요. 전송하지 않았다면 기존 견적을 취소할 수 있습니다.');
+  }else if(stage==='checkout' && savedHash){
+    report('거래가 제출됐습니다. 다시 결제하지 말고 이 거래 해시로 결제 확인을 눌러 주세요.');
   }else{
     report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
   }
@@ -150,7 +164,10 @@ get('gas-fee').onclick=()=>{
     window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);
 };
 window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
-get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
+get('gas-cancel').onclick=()=>run(async()=>{
+  if(order?.stage==='quoted' && knownPaymentHash(order.key)){paint();return;}
+  await updateOrder('cancel',{key:order.key});
+});
 async function watchTransfer(action,key,hash,onSuccess,show){
   const tag=serial;
   for(let attempt=0;attempt<20 && tag===serial;attempt++){
@@ -169,6 +186,8 @@ async function watchTransfer(action,key,hash,onSuccess,show){
 }
 get('gas-pay').onclick=()=>run(async()=>{
   const key=order.key,who=order.payer,id=order.chainId,expected=order,tag=serial;
+  // A stale tab or an edited hash field must not reopen a submitted payment.
+  if(knownPaymentHash(key) || (order.stage==='checkout' && get('gas-hash').value)){paint();return;}
   if(uncertainPayment(key)){
     report('결제 거래의 전송 여부를 다시 확인하고 있습니다.');
     const current=await api('order');
@@ -191,6 +210,8 @@ get('gas-pay').onclick=()=>run(async()=>{
   if(BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
       data.tx.data!==expected.id || BigInt(data.tx.value)!==BigInt(expected.feeBps===5000?expected.baseWei:expected.amountWei))throw Error('결제 거래와 견적이 다릅니다.');
   order=data.order;paint();
+  // Another tab can save its payment hash while this checkout request is waiting.
+  if(knownPaymentHash(key) || get('gas-hash').value){paint();return;}
   saveUncertainPayment(key,true);
   let hash;
   try{hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});}
@@ -207,7 +228,7 @@ get('gas-pay').onclick=()=>run(async()=>{
     paint();
     throw Error('결제 거래의 전송 여부가 미확정입니다. 다시 결제하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
   }
-  try{localStorage.setItem(paymentKey('hash',key),hash);}catch{}
+  savePaymentHash(key,hash);
   saveUncertainPayment(key,false);
   if(order?.key!==key)return;
   if(account.address!==who){
@@ -231,7 +252,9 @@ get('gas-confirm').onclick=()=>run(async()=>{
   await updateOrder('payment',{key:order.key,hash:get('gas-hash').value.trim()});
 });
 get('gas-next').onclick=()=>run(async()=>{await account.switchNetwork(BigInt(target));});
-get('gas-hash').oninput=()=>{get('gas-pay').hidden=!!get('gas-hash').value || !order || Date.now()>=Number(order.validUntil)*1000 || order.chainId!==Number(account.chainId) || invitation?.ref!==order.referrer;};
+get('gas-hash').oninput=()=>button('gas-pay',order?.stage==='checkout' && !knownPaymentHash(order.key) &&
+  !get('gas-hash').value && Date.now()<Number(order.validUntil)*1000 &&
+  order.chainId===Number(account.chainId) && invitation?.ref===order.referrer);
 export function setGasInvite(value,joined=false){
   if(account.chainId!==137n || target===137)invitation=value;
   paint();
