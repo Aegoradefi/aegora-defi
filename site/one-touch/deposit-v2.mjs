@@ -18,6 +18,14 @@ const errors={
   wallet:'연결한 지갑과 Polygon 네트워크를 다시 확인하세요.'
 };
 const message=err=>errors[err?.message]||'상태를 확인할 수 없습니다. 지갑 내역을 확인한 후 새로고침하세요.';
+const closedMessages={
+  'not-started':'모집이 아직 시작되지 않았습니다. 개시 후 새로고침하여 확인하세요.',
+  'not-started-expired':'모집이 시작되지 않은 채 종료 시각에 도달했습니다. 신규 납입은 불가능합니다.',
+  paused:'신규 납입이 일시 중지되었습니다. 재개 후 새로고침하여 확인하세요.',
+  capacity:'모집 잔여 한도가 최소 납입액보다 적어 신규 납입이 종료되었습니다. 정산 완료 전에는 출금할 수 없습니다.',
+  deadline:'모집 종료 시각 기준으로 신규 납입을 중단했습니다. 정산 완료 전에는 출금할 수 없습니다.',
+  finalized:'모집 정산이 완료되어 신규 납입은 종료되었습니다. 주문 조회 · 출금에서 기존 주문을 확인하세요.'
+};
 const isRejectionCode=code=>code===4001 || code==='4001' || code==='ACTION_REJECTED';
 
 function walletRejected(err){
@@ -272,8 +280,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
     text('campaign','모집 총한도 '+usdc(s.cap)+' · 잔여 '+usdc(remaining));
     text('settlement-rule','모집 시작 후 '+deadline+'에 도달하거나 모집 잔여 '+usdc(s.min)+
       ' 미만이면 정산할 수 있습니다. 정산 완료 후 출금할 수 있습니다.');
-    text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?'신규 납입 중단':
-      headroom<s.min?'남은 한도가 최소 납입액보다 적습니다.':
+    text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?
+      (closedMessages[s.closedReason]||errors.closed+' 새로고침하여 상태를 확인하세요.'):
+      headroom<s.min?'지갑별 남은 한도가 최소 납입액보다 적습니다. 기존 주문은 주문 조회에서 확인하세요.':
       '이번 주문 '+fmt(s.min)+'~'+fmt(headroom)+' USDC · 누적 '+fmt(s.contributed)+' USDC'));
     const pos=exit?s.position:null;
     show('history',rec.orders.length);show('position',pos);

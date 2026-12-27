@@ -198,6 +198,30 @@ test('V2 distinguishes an unused order from token balances, prevents duplicates 
   Object.assign(f.ledger,{usedOrder:true,contributed:paid,totalRaised:paid});
   for(const intent of [approve,reset,subscribe])await assert.rejects(f.api.prepare(intent),code('order'));
 });
+test('V2 snapshot identifies the verified reason for a closed campaign without changing readiness',async ()=>{
+  const deadline=1801785600n;
+  const cases=[
+    ['not-started',f=>Object.assign(f.ledger,{startsAt:0n,subscriptionReady:false})],
+    ['paused',f=>Object.assign(f.ledger,{depositsPaused:true,subscriptionReady:false})],
+    ['capacity',f=>Object.assign(f.ledger,{totalRaised:cap-paid+1n,subscriptionReady:false})],
+    ['deadline',f=>{f.now=deadline;f.block.timestamp=hex(deadline);f.ledger.subscriptionReady=false;}],
+    // The browser must block a deposit across the boundary even if the last finalized block was still open.
+    ['deadline',f=>{f.now=deadline;f.block.timestamp=hex(deadline-1n);}],
+    ['not-started-expired',f=>{
+      f.now=deadline;f.block.timestamp=hex(deadline);Object.assign(f.ledger,{startsAt:0n,subscriptionReady:false});
+    }],
+    ['finalized',f=>Object.assign(f.ledger,{finalized:true,depositsPaused:true,totalRaised:cap,subscriptionReady:false})],
+    [null,f=>{f.ledger.totalRaised=cap-paid;}]
+  ];
+  for(const [reason,configure] of cases){
+    const f=fixture();
+    configure(f);
+    const s=await f.api.snapshot();
+    assert.equal(s.ready,reason===null);
+    assert.equal(s.closedReason,reason);
+    assert.ok(!f.calls.includes('eth_sendTransaction'));
+  }
+});
 test('V2 rejects nonmembers, pauses, limits, insufficient funds and simulation failures',async ()=>{
   const f=fixture();
   f.state[registry].members=[0n,zero];
@@ -229,7 +253,14 @@ test('V2 checkout shows the campaign limit and settlement threshold as the last 
     });
   },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
   t.mock.method(Date,'now',()=>Number(f.now)*1000);
-  const globals={window:new EventTarget(),Option:class {}};
+  const globals={
+    window:Object.assign(new EventTarget(),{
+      localStorage:{getItem:()=>null,setItem:assert.fail},
+      AegoraGasFees:{consent:assert.fail,track:assert.fail}
+    }),
+    navigator:{locks:{request:assert.fail}},
+    Option:class {}
+  };
   for(const [key,value] of Object.entries(globals)){
     const previous=Object.getOwnPropertyDescriptor(globalThis,key);
     Object.defineProperty(globalThis,key,{configurable:true,value});
@@ -245,6 +276,53 @@ test('V2 checkout shows the campaign limit and settlement threshold as the last 
   await elements.get('refresh').onclick();
   assert.equal(elements.get('entry').hidden,true);
   assert.match(elements.get('campaign').textContent,/잔여 99\.999999 USDC/);
+  assert.match(elements.get('limits').textContent,/모집 잔여 한도가 최소 납입액보다 적어.*정산 완료 전/);
+
+  const limits=elements.get('limits'),entry=elements.get('entry'),refresh=elements.get('refresh');
+  Object.assign(f.ledger,{totalRaised:0n,depositsPaused:true});
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/일시 중지.*재개 후 새로고침/);
+
+  Object.assign(f.ledger,{startsAt:0n,depositsPaused:false});
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/아직 시작되지.*개시 후 새로고침/);
+
+  Object.assign(f.ledger,{startsAt:f.now-100n,subscriptionReady:true,totalRaised:max,contributed:max});
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/지갑별 남은 한도가 최소 납입액보다 적습니다/);
+
+  Object.assign(f.ledger,{totalRaised:0n,contributed:0n});
+  await refresh.onclick();
+  assert.equal(entry.hidden,false);
+  assert.match(limits.textContent,/이번 주문 100~50000 USDC/);
+  elements.get('amount').value='120';
+  elements.get('amount').oninput();
+  assert.equal(elements.get('quote').hidden,false);
+  assert.equal(elements.get('confirmation').hidden,false);
+  elements.get('accept').checked=true;
+  elements.get('accept').onchange();
+  assert.equal(elements.get('send').disabled,false);
+
+  f.now=f.ledger.endsAt;f.block.timestamp=hex(f.now);f.ledger.subscriptionReady=false;
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/종료 시각.*정산 완료 전/);
+  assert.equal(elements.get('quote').hidden,true);
+  assert.equal(elements.get('send').disabled,true);
+  assert.equal(elements.get('accept').checked,false);
+  assert.equal(elements.get('confirmation').hidden,true);
+
+  f.ledger.finalized=true;
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/정산이 완료.*주문 조회/);
+  f.ledger.finalized=false;f.ledger.startsAt=0n;
+  await refresh.onclick();
+  assert.equal(entry.hidden,true);
+  assert.match(limits.textContent,/시작되지 않은 채 종료 시각/);
   assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 test('V2 reset and exact approval require the native USDC event, owner, spender and amount',async ()=>{
@@ -455,7 +533,7 @@ test('custody-only release deliberately omits governance and pins custodyOnly pl
   Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n});
   const chain=f.make(record);
   const s=await chain.snapshot(id);
-  assert.equal(s.custody,true);assert.equal(s.ready,true);
+  assert.equal(s.custody,true);assert.equal(s.ready,true);assert.equal(s.closedReason,null);
   assert.equal(s.dao,undefined);assert.equal(s.position,null);
   await assert.rejects(chain.prepare({...subscribe,amount:paid+1n}),code('amount'));
   await assert.rejects(chain.prepare({...approve,amount:paid+1n}),code('amount'));
@@ -463,6 +541,7 @@ test('custody-only release deliberately omits governance and pins custodyOnly pl
   f.settle();
   delete f.ledger.allocations; // custody contract deliberately has no external allocation interface
   const settled=await chain.snapshot(id);
+  assert.equal(settled.closedReason,'finalized');
   assert.equal(settled.position.locked,0n);assert.equal(settled.position.outstanding,0n);
   assert.equal(settled.position.vault,paid);assert.equal(settled.position.limit,paid/100n);
   assert.ok((await chain.prepare(withdraw)).tx);
