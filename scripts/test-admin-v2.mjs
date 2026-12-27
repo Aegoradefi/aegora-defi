@@ -14,7 +14,7 @@ async function fixture(action='activate',patch={}){
     resume:'resumeDeposits()',finalize:'finalize()'})[action]||'forbidden()').slice(0,10);
   const sale=e.getCreateAddress({from:operator,nonce});
   const plan=action===null?null:Object.freeze({action,chainId:137,mode:'dao',nonce,sale,cap:'200000000000',
-    dao:'0x'+'8'.repeat(40),governor:'0x'+'9'.repeat(40),hash:e.keccak256(data),...patch});
+    ...(patch.mode==='custody-only'?{}:{dao:'0x'+'8'.repeat(40),governor:'0x'+'9'.repeat(40)}),hash:e.keccak256(data),...patch});
   const f={sent:[],records:new Map(),calls:0,account:operator,network:'0x89',price:2n,
     tx:{from:operator,value:'0x0',chainId:'0x89',nonce,gas:'0x10000',data,...(action==='deploy'?{}:{to:sale})}};
   const store={
@@ -139,4 +139,16 @@ test('explicit wallet rejection removes the intent, new review required',async()
   f.error=Object.assign(Error('decline'),{code:4001});await ui.send.onclick();
   assert.equal(f.records.size,0);assert.equal(ui.review.hidden,false);assert.equal(ui.details.hidden,true);
   assert.equal(f.sent.length,1);
+});
+
+test('custody admin renders an explicit no-governance plan, requires fresh confirmation and rejects injected DAO',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'});
+  const ui=f.mount();await reviewAndAgree(ui);await ui.send.onclick();
+  assert.equal(f.sent.length,1);
+  const bad=await fixture('deploy',{mode:'custody-only',dao:other});
+  assert.equal(bad.mount().box.markup,undefined);
+  const changed=await fixture('activate',{mode:'custody-only'});
+  const v=changed.mount();await reviewAndAgree(v);
+  changed.review={dao:other};await v.send.onclick();
+  assert.equal(changed.sent.length,0);
 });

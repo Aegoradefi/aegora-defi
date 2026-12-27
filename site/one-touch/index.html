@@ -100,8 +100,9 @@
 <p data-plan="invalid" role="alert" hidden>100~50,000 USDC 사이의 정수 금액을 입력하세요 (소수점 제외).</p>
 <div data-plan="figures" aria-live="polite">
 <div class="plan-pair"><div>발행 예상량<strong data-plan="principal"></strong></div><div>AGR 수량<strong data-plan="agr"></strong></div></div>
-<p>Polygon V2 검토안 · 납입액 전액을 금고에 보관합니다. 추천 재원 공제 없이 1 USDC당 1 USDR와 1 AGR를 가정합니다. AGR는 외부로 전송할 수 없고 별도 상환권이 없습니다.</p>
+<p>Polygon 금고 전용 V2 검토안 · 납입액 전액을 금고에 보관합니다. 외부 운용·스테이킹·자동 이관은 이 계약에서 영구적으로 불가능합니다. 추천 재원 공제 없이 1 USDC당 1 USDR와 1 AGR를 가정합니다. AGR는 외부로 전송할 수 없고 별도 상환권이 없습니다.</p>
 <dl><dt>초기 금고 · 100%</dt><dd data-plan="initial"></dd></dl>
+<details><summary>향후 별도 DAO 상품의 비교 예시 (금고 전용 V2 미적용)</summary>
 <h3>원클릭 자동 스테이킹</h3>
 <p>원클릭은 납입과 동시에 이번 주문의 AGR 전량을 스테이킹합니다. 일반 납입은 자동으로 참여하지 않습니다.</p>
 <p>모집 정산과 DAO 안건의 실행 완료를 확인할 때까지 전액을 금고에 보관합니다. 외부 운용을 시작할 때 이 주문의 참여 원금만 다음과 같이 나눕니다.</p>
@@ -111,7 +112,7 @@
 <label class="stake-review"><input type="checkbox" data-plan="consent" autocomplete="off" required><span>이번 납입액의 자동 스테이킹과 모집 정산·DAO 안건 실행 후 30% 금고 보관·70% 외부 운용 및 손실 위험에 동의합니다. (체험용)</span></label>
 <button data-plan="review" type="button" disabled>원클릭 참여 내용 확인</button>
 <p role="status" data-plan="receipt" hidden></p>
-<p>미리보기 전용입니다. 실제 참여 시 운용처와 회수 조건을 확인하고 다시 동의해야 합니다.</p>
+<p>미리보기 전용입니다. 금고 전용 V2 주문에는 적용하지 않습니다. 별도의 미래 DAO 계약과 새 동의·거래가 필요합니다.</p></details>
 <h3>원금 출금 시 AGR 소각</h3>
 <label>누적 출금 비율 <strong data-plan="ratio"></strong><input type="range" min="0" max="100" value="1" data-plan="share"></label>
 <dl>
@@ -120,7 +121,7 @@
 <dt>남는 수량</dt><dd data-plan="remaining"></dd>
 </dl>
 <p>각 납입 건의 수수료 차감 전 원금 기준입니다. 누적 비율은 하루 출금 한도나 오늘 받을 금액을 뜻하지 않습니다.</p>
-<details><summary>정적·동적 수당과 재원 점검</summary>
+<details><summary>향후 별도 운용 상품의 정적·동적 수당과 재원 점검 (금고 전용 V2 미적용)</summary>
 <p>외부 운용 집행 후 30일을 가정합니다. 실현 순수익은 해당 납입 건에 배정할 수 있는 금액만 입력하세요. 실제 잔액이나 확정 수익이 아닙니다.</p>
 <label>정적수당 적립 기간<select data-plan="epochs"><option value="27">첫 30일 · 21일 대기 후 27회</option><option value="90">전체 적립 30일 · 90회</option></select></label>
 <label>정적수당 대비 동적수당 가정<select data-plan="match"><option value="0">0%</option><option value="50">50%</option><option value="100">100% · 최대 매칭</option></select></label>

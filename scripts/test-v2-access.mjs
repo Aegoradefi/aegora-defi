@@ -58,7 +58,8 @@ function review(changes={},overrides={}){
     default:throw Error('unexpected '+method);
     }
   }};
-  return reviewV2(e,provider,{...plan,...changes},()=>now);
+  const chosen=changes.mode==='custody-only'?changes:{...plan,...changes};
+  return reviewV2(e,provider,chosen,()=>now);
 }
 test('operator review returns only a bound, zero-value deployment and gas estimate',async()=>{
   const result=await review();
@@ -92,4 +93,17 @@ test('service fees accept only the released Polygon sale and ordinary member act
   }
   for(const t of [tx(sale,'activate'),tx(stable,'approve',dao,0),tx(sale,'subscribeAndStake',id,100,id,true)])
     assert.equal(ordinaryPayment(137,t,r),false);
+});
+
+test('custody deploy review uses only the one-argument constructor and no governance calls',async()=>{
+  const {dao:unusedDao,governor:unusedGov,hashes:oldHashes,...common}=plan;
+  const custodyInit=e.concat(['0x00',abi.encode(['uint256'],[cap])]);
+  const {dao:unusedDH,governor:unusedGH,...custodyHashes}=oldHashes;
+  const custody={...common,mode:'custody-only',init:custodyInit,hash:e.keccak256(custodyInit),hashes:custodyHashes};
+  const r=await review(custody,{eth_call:undefined}); // provider must not make a governance eth_call
+  assert.equal(r.mode,'custody-only');assert.equal(r.dao,undefined);assert.equal(r.governor,undefined);
+  assert.equal(r.tx.data,custodyInit);
+  await assert.rejects(review({...custody,dao:unusedDao}));
+  await assert.rejects(review({...custody,governor:unusedGov}));
+  await assert.rejects(review({...custody,init,hash:e.keccak256(init)}));
 });
