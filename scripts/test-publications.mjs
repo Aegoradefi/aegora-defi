@@ -73,3 +73,14 @@ test('home, whitepaper and dashboard offer the same versioned Korean deck', asyn
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
   assert.ok(pdf.subarray(-50).includes('%%EOF'));
 });
+
+test('the introduction links to the development process and separates review from release', () => {
+  const intro = home.match(/<section [^>]*id="ai-development"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  const process = paper.match(/<section id="ai-development">([\s\S]*?)<\/section>/)?.[1];
+  assert.match(intro, /AI가 개발을 이끌고/);
+  assert.match(intro, /href="\/whitepapers\/terms\/#ai-development"/);
+  assert.match(process, /github\.com\/Aegoradefi\/aegora-defi\/pull\/117"/);
+  assert.match(process, /운영팀이 검토한 뒤/);
+  assert.match(process, /서명하거나 자금을 이동하고 운용처를 결정할 권한이 없습니다/);
+  assert.match(process, /보장할 수 없습니다/);
+});
