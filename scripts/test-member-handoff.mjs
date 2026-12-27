@@ -36,7 +36,7 @@ const settle=()=>new Promise(resolve=>setImmediate(resolve));
 test('member content stays locked during restoration and recovers from temporary session-check failure',async()=>{
   const t=fixture();
   assert.equal(t.content.hidden,true);
-  assert.equal(t.link.href,'/membership/?next='+encodeURIComponent('/dashboard/?lang=ko#reward'));
+  assert.equal(t.link.href,'/membership/?next='+encodeURIComponent('/dashboard/?lang=ko#reward')+'&chain=677');
   t.access.ready(proof);assert.equal(t.content.hidden,false);assert.equal(t.prompt.hidden,true);
   t.window.dispatchEvent(new Event('pagehide'));assert.equal(t.content.inert,true);
   t.state.status=503;t.document.dispatchEvent(new Event('visibilitychange'));await settle();

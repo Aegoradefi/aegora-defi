@@ -10,6 +10,10 @@ window.AegoraAccess = (() => {
     for(const name of ['ref','recommId','sig']){
       for(const value of params.getAll(name))query.push(name+'='+encodeURIComponent(value));
     }
+    // A bare member return should start on the previously verified member chain.
+    // Explicit payment or invitation routing still takes precedence.
+    if(['677','137'].includes(root.dataset.chain) && !['chain','asset','ref','recommId','sig'].some(name=>params.has(name)))
+      query.push('chain='+root.dataset.chain);
     return '/membership/?'+query.join('&');
   }
   function connectionPrompt(visible){
