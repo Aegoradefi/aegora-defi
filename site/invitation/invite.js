@@ -89,20 +89,22 @@
     field.setSelectionRange(0, field.value.length);
   }
 
-  async function copy(root, link) {
+  let delivery=0;
+  async function copy(root, link, current) {
     try {
       await navigator.clipboard.writeText(link);
     } catch {
-      if (myLink() !== link || !root.isConnected) return;
+      if (!current()) return;
       selectLink(root.querySelector('[data-link-field]'));
+      if (!current()) return;
       let copied = false;
       try { copied = document.execCommand('copy'); } catch {}
       if (!copied) {
-        status(root,'길게 눌러 선택된 링크를 복사하세요.');
+        if (current()) status(root,'길게 눌러 선택된 링크를 복사하세요.');
         return;
       }
     }
-    if (myLink() === link && root.isConnected) status(root,'초대 링크를 복사했습니다.');
+    if (current()) status(root,'초대 링크를 복사했습니다.');
   }
 
   async function handleAction(event) {
@@ -134,16 +136,21 @@
       } finally {issuing=false;paint();}
       return;
     }
-    if (!link) return;
-    if (button.dataset.inviteAction === 'copy') {
-      await copy(root,link);
+    const action=button.dataset.inviteAction;
+    if (!link || !root.isConnected || !['copy','share'].includes(action)) return;
+    // Native clipboard/share callbacks can finish after a new action or a wallet refresh.
+    const attempt=++delivery, tag=lookup;
+    const current=()=>delivery===attempt && lookup===tag && root.isConnected && myLink()===link;
+    status(root,'');
+    if (action === 'copy') {
+      await copy(root,link,current);
       return;
     }
-    if (button.dataset.inviteAction === 'share') {
+    if (action === 'share') {
       try {
         await navigator.share({title: 'Aegora', url: link});
       } catch (error) {
-        if (error?.name !== 'AbortError' && myLink() === link && root.isConnected) {
+        if (error?.name !== 'AbortError' && current()) {
           status(root,'공유 창을 열 수 없습니다. 링크 복사를 이용하세요.');
         }
       }
