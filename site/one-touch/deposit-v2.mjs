@@ -210,6 +210,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const usdcFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6});
   const usdc=n=>usdcFormat.format(fmt(n))+' USDC';
   const abort=new AbortController(),{signal}=abort;
+  let resumeRevision=0;
   box.innerHTML=release.mode==='custody-only'?markup.replace(
     '납입액 전액을 금고에 보관합니다. 자동 스테이킹은 신청되지 않으며 외부 운용은 DAO 가결과 별도 참여 동의가 필요합니다.',
     '금고 전용 V2: 납입액 전액을 이 계약에 보관합니다. 스테이킹·외부 운용·자동 이관은 계약에서 영구적으로 불가능합니다. 별도의 미래 계약은 새로운 동의와 별도 거래가 필요합니다.'):markup;
@@ -291,6 +292,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     text('unit',exit?'USDR':'USDC');preview();
   }
   async function load(){
+    const revision=resumeRevision;
     state=null;clear();
     try{rec=journal.read();canWrite=journal.writable;}
     catch{rec={orders:[]};canWrite=false;}
@@ -299,8 +301,17 @@ export function mountDepositV2({box,e,provider,owner,release}){
     }else if(exit)id=$('order').value.trim().toLowerCase();
     else id=e.hexlify(e.randomBytes(32));
     if(exit&&id&&!isId(id)){id='';inform(errors.order);}
-    const s=await chain.snapshot(id||undefined);
+    let s;
+    try{s=await chain.snapshot(id||undefined);}
+    catch(err){
+      if(!signal.aborted && revision!==resumeRevision)return load();
+      throw err;
+    }
     if(signal.aborted)return;
+    // A native wallet can change balances without a browser storage/account
+    // event. If the page returned while this snapshot was in flight, discard
+    // it and read the current journal and finalized chain state again.
+    if(revision!==resumeRevision)return load();
     if(!s.member){inform('Polygon 회원으로 가입한 지갑을 연결하세요.');return;}
     state=s;box.hidden=false;
     if(exit&&id&&!s.position)inform(errors.order);
@@ -364,7 +375,17 @@ export function mountDepositV2({box,e,provider,owner,release}){
   };
   $('verify').onclick=()=>run(()=>confirm($('hash').value.trim()));
   window.addEventListener('storage',ev=>{if(!ev.key||ev.key===journal.key){clear();run();}},{signal});
-  window.addEventListener('pageshow',clear,{signal});
+  function refreshOnReturn(){
+    if(signal.aborted)return;
+    clear();resumeRevision++;
+    if(!busy)run();
+  }
+  window.addEventListener('pageshow',refreshOnReturn,{signal});
+  const doc=box.ownerDocument;
+  doc?.addEventListener('visibilitychange',()=>{
+    if(doc.visibilityState==='visible')refreshOnReturn();
+    else clear();
+  },{signal});
   window.addEventListener('aegora:account',clear,{signal});
   for(const name of ['accountsChanged','chainChanged','disconnect'])provider.on?.(name,cleanup);
   run();

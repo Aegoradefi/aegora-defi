@@ -475,3 +475,133 @@ test('custody-only release deliberately omits governance and pins custodyOnly pl
   for(const bad of [{...record,dao:zero},{...record,governor:zero},{...record,hashes:{...record.hashes,dao:empty}}])
     assert.throws(()=>f.make(bad),code('release'));
 });
+
+test('custody V2 refreshes external wallet balance on mobile return before allowing a new quote',async t=>{
+  const f=fixture(),elements=new Map();
+  const record={chainId:137,mode:'custody-only',cap:String(cap),sale,agr,usdr,
+    hashes:{sale:release.hashes.sale,agr:release.hashes.agr,usdr:release.hashes.usdr}};
+  f.settle();
+  Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n});
+  f.state[usdr].balanceOf=1500000n;
+  const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
+  const box={ownerDocument:doc,set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  const get=key=>elements.get(key);
+  const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
+  const records=new Map([[key,JSON.stringify({rev:1,orders:[id]})]]);
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:k=>records.get(k)??null,setItem:()=>assert.fail('Unexpected write')},
+    AegoraGasFees:{consent:assert.fail,track:assert.fail}
+  });
+  const locks={request:()=>assert.fail('Unexpected transaction lock')};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  for(const [name,value] of Object.entries({window,navigator:{locks},Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
+  }
+  let pause=false,entered,releaseLookup;
+  const started=new Promise(resolve=>{entered=resolve;});
+  const resumeLookup=new Promise(resolve=>{releaseLookup=resolve;});
+  t.after(releaseLookup);
+  const provider={async request(args){
+    const result=await f.provider.request(args);
+    if(pause && args.method==='eth_getBlockByNumber' && args.params[0]===f.block.number){
+      pause=false;
+      const old={...result};
+      entered();
+      await resumeLookup;
+      return old;
+    }
+    return result;
+  }};
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider,owner,release:record});
+  t.after(cleanup);
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  const visibility=value=>{
+    doc.visibilityState=value;
+    doc.dispatchEvent(new Event('visibilitychange'));
+  };
+  const balance=value=>{
+    f.state[usdr].balanceOf=value;
+    Object.assign(f.block,{number:hex(BigInt(f.block.number)+1n),hash:ethers.id('balance '+value)});
+  };
+  await tick();
+  await get('exit').onclick();
+  assert.match(get('holdings').textContent,/내 USDR 잔액 1\.5/);
+  get('amount').value='0.9';get('amount').oninput();
+  get('accept').checked=true;get('accept').onchange();
+  assert.equal(get('send').disabled,false);
+
+  // Native wallet app changes the shared balance without a storage/account event.
+  visibility('hidden');
+  balance(500000n);
+  visibility('visible');
+  await tick();
+  assert.match(get('holdings').textContent,/내 USDR 잔액 0\.5/);
+  assert.match(get('holdings').textContent,/(?:오늘 출금 가능|현재 USDR 기준 최대 출금 수량) 0\.5 USDR/);
+  assert.equal(get('order').value,id);
+  assert.equal(get('amount').value,'0.9');
+  assert.equal(get('accept').checked,false);
+  assert.equal(get('quote').hidden,true);
+  assert.equal(get('send').disabled,true);
+  get('amount').value='0.5';get('amount').oninput();
+  assert.equal(get('y').textContent,'0.475 USDC');
+  get('accept').checked=true;get('accept').onchange();
+  assert.equal(get('send').disabled,false);
+
+  // A return while an earlier lookup is in flight must not render that stale result.
+  pause=true;
+  const refreshing=get('refresh').onclick();
+  await started;
+  visibility('hidden');
+  balance(300000n);
+  visibility('visible');
+  assert.equal(get('send').disabled,true);
+  assert.equal(get('amount').disabled,true);
+  releaseLookup();
+  await refreshing;
+  assert.match(get('holdings').textContent,/내 USDR 잔액 0\.3/);
+  assert.equal(get('send').disabled,true);
+  assert.equal(get('quote').hidden,true);
+  assert.match(get('problem').textContent,/출금 가능한 수량/);
+
+  // A failed refresh must not expose the outdated quote; a later return can recover.
+  f.fail='eth_getBlockByNumber';
+  visibility('hidden');visibility('visible');
+  await tick();
+  assert.equal(get('normal').hidden,true);
+  assert.equal(get('send').disabled,true);
+  f.fail=null;
+  balance(1000000n);
+  window.dispatchEvent(new Event('pageshow'));
+  await tick();
+  assert.equal(get('normal').hidden,false);
+  assert.match(get('holdings').textContent,/내 USDR 잔액 1(?: |·)/);
+  assert.equal(get('quote').hidden,false);
+  assert.equal(get('send').disabled,true);
+  assert.equal(get('accept').checked,false);
+
+  // A durable, unverified wallet intent and a typed recovery hash survive return.
+  records.set(key,JSON.stringify({rev:2,orders:[id],pending:{id,step:'withdraw',amount:'500000',net:'475000',after:'80',hash:null}}));
+  await get('refresh').onclick();
+  get('hash').value=hash;
+  const calls=f.calls.length;
+  visibility('hidden');visibility('visible');
+  await tick();
+  assert.equal(get('pending').hidden,false);
+  assert.equal(get('normal').hidden,true);
+  assert.equal(get('hash').value,hash);
+  assert.ok(!f.calls.slice(calls).includes('eth_getTransactionReceipt'));
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+  assert.ok(!f.calls.includes('personal_sign'));
+  cleanup();
+  const cleaned=f.calls.length;
+  visibility('visible');
+  window.dispatchEvent(new Event('pageshow'));
+  await tick();
+  assert.equal(f.calls.length,cleaned);
+});
