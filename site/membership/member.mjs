@@ -378,9 +378,9 @@ el('join').onclick=()=>run(async()=>{
     const latest=await api('status',{});
     if(localMember(latest)){saveUncertain(who,id,false);if(tag===version)await refresh();return;}
     if(tag!==version)return;
-    const confirmed=window.confirm('지갑 거래내역에서 이 가입 거래가 제출되지 않은 것을 확인했습니까? 확인 전에는 같은 가입을 다시 전송하지 마세요.');
+    const confirmed=window.confirm('지갑에 이 가입 거래의 대기 중인 승인 요청이 없고, 거래내역에도 제출된 가입 거래가 없는 것을 확인했습니까? 둘 다 확인하기 전에는 같은 가입을 다시 전송하지 마세요.');
     if(!confirmed){
-      joinStatus('가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+      joinStatus('가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
       return;
     }
     saveUncertain(who,id,false);
@@ -413,14 +413,26 @@ el('join').onclick=()=>run(async()=>{
       from:who,to:registry,data:joinABI.encodeFunctionData('join',[ref,signature]),chainId:ethers.toQuantity(id),gas,gasPrice
     }]});
   }catch(error){
-    const code=Number(error?.info?.error?.code ?? error?.error?.code ?? error?.data?.originalError?.code ?? error?.code);
-    if(code===4001 || error?.code==='ACTION_REJECTED'){saveUncertain(who,id,false);throw error;}
+    // After the send call, clear the marker only for an unambiguous wallet rejection.
+    // Specific outer errors and transport interruptions override wrapper details.
+    const outer=error?.code;
+    const nested=[error?.info?.error?.code,error?.error?.code,error?.data?.originalError?.code];
+    const codes=(outer==null || outer==='UNKNOWN_ERROR' ? nested : [outer])
+      .filter(code=>code!=null).map(code=>String(code));
+    const interrupted=error?.name==='TimeoutError' || error?.name==='AbortError';
+    const rejected=code=>code==='4001'||code==='ACTION_REJECTED';
+    if(!interrupted && codes.length && codes.every(rejected)){
+      saveUncertain(who,id,false);
+      throw Error('지갑에서 가입 요청을 취소했습니다.');
+    }
     saveUncertain(who,id,true);
-    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+    if(codes.includes('-32002'))
+      throw Error('지갑에 대기 중인 가입 요청이 있습니다. 기존 승인창과 거래내역을 확인해 주세요. 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 마세요.');
+    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
   }
   if(!ethers.isHexString(hash,32)){
     saveUncertain(who,id,true);
-    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
   }
   if(saveHash(who,id,hash))saveUncertain(who,id,false);
   window.AegoraGasFees.track(hash,who,id);

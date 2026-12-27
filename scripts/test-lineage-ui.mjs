@@ -142,6 +142,81 @@ test('an explicit wallet rejection keeps direct join immediately retryable',asyn
   assert.match(el('join').textContent,/POL에 같은 추천인으로 등록/);
 });
 
+test('direct BOT and POL join keep uncertain submissions locked even with nested rejection',async()=>{
+  for(const id of [677,137]){
+    for(const failure of [
+      ...['WALLET_TIMEOUT','TIMEOUT','NETWORK_ERROR',-32002].map(code=>
+        Object.assign(Error('wallet request uncertain'),{code,info:{error:{code:4001}}})),
+      Object.assign(Error('transport timeout'),{name:'TimeoutError',error:{code:4001}}),
+      Object.assign(Error('conflicting nested errors'),{code:'UNKNOWN_ERROR',info:{error:{code:4001}},error:{code:-32002}})
+    ]){
+      const search='&ref='+parent+'&next='+encodeURIComponent('/dashboard/?lang=ja#one-touch');
+      const shared=new Map(),first=await mount(id,search,'new',new Map(),shared);
+      first.live.sendError=failure;
+      await first.el('join').onclick();
+      const label=id+' / '+(failure.code??failure.name);
+      assert.equal(first.sent.length,1,label);
+      assert.equal(first.storage.get('aegora.membership.uncertain.'+id+'.'+owner),'1',label);
+      assert.equal(shared.get('aegora.membership.uncertain.'+id+'.'+owner),'1',label);
+      assert.match(first.el('join-status').textContent,/전송 여부가 미확정/);
+      assert.match(first.el('join').textContent,/전송 여부 확인/);
+      assert.equal(first.el('enter').hidden,true);
+      await first.el('join').onclick();
+      assert.equal(first.sent.length,1);
+      assert.equal(first.calls.filter(path=>path.includes('join-cost')).length,1);
+      const restored=await mount(id,search,'new',new Map(),shared);
+      assert.match(restored.el('join').textContent,/전송 여부 확인/);
+      await restored.el('join').onclick();
+      assert.equal(restored.sent.length,0);
+      assert.equal(restored.el('enter').hidden,true);
+      assert.equal(restored.el('enter').href,'https://example.test/dashboard/?lang=ja#one-touch');
+    }
+  }
+});
+
+test('direct join recognizes unambiguous nested rejections without blocking explicit retries',async()=>{
+  for(const id of [677,137]){
+    for(const code of [undefined,'UNKNOWN_ERROR']){
+      for(const nested of ['4001','ACTION_REJECTED']){
+        const shared=new Map(),result=await mount(id,'','link',new Map(),shared);
+        result.live.sendError=Object.assign(Error('user rejected'),{code,data:{originalError:{code:nested}}});
+        await result.el('join').onclick();
+        assert.equal(result.sent.length,1);
+        assert.equal(result.storage.size,0);
+        assert.equal(shared.size,0);
+        assert.match(result.el('join-status').textContent,/취소/);
+        assert.match(result.el('join').textContent,/같은 추천인으로 등록/);
+        assert.equal(result.el('enter').hidden,false);
+        result.live.sendError=null;
+        await result.el('join').onclick();
+        assert.equal(result.sent.length,2);
+      }
+    }
+  }
+});
+
+test('a pending direct join asks users to check the existing approval and transaction history',async()=>{
+  for(const failure of [
+    Object.assign(Error('pending'),{code:-32002}),
+    Object.assign(Error('pending'),{code:'UNKNOWN_ERROR',error:{code:'-32002'}})
+  ]){
+    const shared=new Map(),first=await mount(677,'','link',new Map(),shared);
+    first.live.sendError=failure;
+    await first.el('join').onclick();
+    assert.match(first.el('join-status').textContent,/대기 중.*기존 승인창.*전송 여부가 미확정/);
+    const restored=await mount(677,'','link',new Map(),shared);
+    restored.window.confirm=message=>{
+      assert.match(message,/대기 중인 승인 요청이 없고.*제출된 가입 거래가 없는/);
+      return false;
+    };
+    await restored.el('join').onclick();
+    assert.equal(restored.sent.length,0);
+    assert.match(restored.el('join-status').textContent,/승인창과 거래내역/);
+    assert.equal(shared.get('aegora.membership.uncertain.677.'+owner),'1');
+    assert.equal(restored.el('enter').hidden,false);
+  }
+});
+
 test('a receipt lookup timeout keeps the submitted join hash and never resends',async()=>{
   const {el,live,sent,storage}=await mount();
   live.wait=true;
