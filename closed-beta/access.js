@@ -16,11 +16,15 @@ window.AegoraAccess = (() => {
       query.push('chain='+root.dataset.chain);
     return '/membership/?'+query.join('&');
   }
+  function updateReconnectLink(){
+    const link=document.getElementById('member-connection')?.querySelector('a');
+    if(link)link.href=memberGate();
+  }
   function connectionPrompt(visible){
     const prompt=document.getElementById('member-connection');
     if(!prompt)return;
     prompt.hidden=!visible;
-    prompt.querySelector('a').href=memberGate();
+    updateReconnectLink();
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
   let lifecycle=0, checkingLifecycle=0, repeatRecheck=false, suspended=false;
@@ -136,6 +140,10 @@ window.AegoraAccess = (() => {
   if(memberPage){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>connectionPrompt(!root.dataset.walletReady),{once:true});
     else connectionPrompt(!root.dataset.walletReady);
+    // Back/forward can change the menu or query while the wallet is still
+    // being checked. Refresh only the destination, never the access state.
+    window.addEventListener('popstate',updateReconnectLink);
+    window.addEventListener('hashchange',updateReconnectLink);
   }
   function resume(){
     if(document.hidden)return;
