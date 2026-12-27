@@ -20,12 +20,16 @@ export function mountV2Operator({box,wallet,e}){
   const info=box.querySelector('[role=status]');
   const say=value=>{info.textContent=value;};
   if(!adminPlan){
-    say('검증된 DAO와 배포 설정을 기다리고 있습니다. V1을 활성화하지 마세요.');return;
+    say('검증된 금고 전용 또는 DAO 배포 설정을 기다리고 있습니다. V1을 활성화하지 마세요.');return;
   }
   const {action,sale,hash,nonce}=adminPlan;
+  const custody=adminPlan.mode==='custody-only';
+  const governanceMatches=(a,b)=>custody? a.dao===undefined && a.governor===undefined && b.dao===undefined && b.governor===undefined :
+    same(a.dao,b.dao) && same(a.governor,b.governor);
   let key,store;
   try{
-    check(adminPlan.chainId===137 && adminPlan.mode==='dao' && adminPlan.cap==='200000000000' &&
+    check(adminPlan.chainId===137 && (adminPlan.mode==='dao'||custody) &&
+      (!custody || (!Object.hasOwn(adminPlan,'dao')&&!Object.hasOwn(adminPlan,'governor'))) && adminPlan.cap==='200000000000' &&
       Object.hasOwn(names,action) && e.isAddress(sale) && sale!==e.ZeroAddress &&
       validHash(e,hash) && quantity(nonce)>=0n);
     key=['aegora.admin.v2',137,action,sale.toLowerCase(),hash.toLowerCase(),BigInt(nonce)].join('.');
@@ -33,7 +37,7 @@ export function mountV2Operator({box,wallet,e}){
     check(navigator.locks?.request);
   }catch{say('운영 설정, 브라우저 저장소 또는 탭 잠금을 확인할 수 없어 전송을 차단했습니다.');return;}
   box.insertAdjacentHTML('beforeend',`
-    <p>납입액은 전액 금고에 보관합니다. 외부 운용과 자동 스테이킹은 이 화면에서 실행할 수 없습니다.</p>
+    <p>납입액은 전액 금고에 보관합니다. ${custody?'금고 전용 계약은 외부 운용과 스테이킹이 영구적으로 불가능합니다.':'외부 운용과 자동 스테이킹은 이 화면에서 실행할 수 없습니다.'}</p>
     <button type="button" class="secondary" data-v="review">계약과 가스비 검토</button>
     <div data-v="details" hidden>
       <dl></dl>
@@ -75,8 +79,8 @@ export function mountV2Operator({box,wallet,e}){
     check(authorized());
     const r=await reviewV2(e,provider,adminPlan),t=r.tx;
     check(r.action===action && same(r.sale,sale) && same(r.hash,hash) && r.cap==='200000000000' &&
-      [r.dao,r.governor].every(a=>e.isAddress(a)&&a!==e.ZeroAddress) &&
-      same(r.dao,adminPlan.dao) && same(r.governor,adminPlan.governor) &&
+      r.mode===adminPlan.mode && (custody || [r.dao,r.governor].every(a=>e.isAddress(a)&&a!==e.ZeroAddress)) &&
+      governanceMatches(r,adminPlan) &&
       same(t.from,operator) && quantity(t.nonce)===BigInt(nonce) && quantity(t.value??'0x0')===0n &&
       (t.chainId==null || BigInt(t.chainId)===137n) && same(e.keccak256(t.data),hash) &&
       quantity(t.gas)*quantity(t.gasPrice)===r.gasWei && r.gasWei>0n);
@@ -92,7 +96,7 @@ export function mountV2Operator({box,wallet,e}){
   function display(r){
     const dl=box.querySelector('dl');dl.replaceChildren();
     for(const [name,value] of [['단계',names[action]],['운영 지갑',operator],
-      [action==='deploy'?'예상 계약 주소':'계약 주소',sale],['DAO',r.dao],['거버너',r.governor],
+      [action==='deploy'?'예상 계약 주소':'계약 주소',sale],...(custody?[['유형','금고 전용 · 외부 운용 불가']]:[['DAO',r.dao],['거버너',r.governor]]),
       ['모집 한도',(BigInt(r.cap)/1000000n).toLocaleString('ko-KR')+' USDC'],
       ['거래 순번',String(BigInt(nonce))],['호출 데이터 해시',hash],['최대 가스비',e.formatEther(r.gasWei)+' POL']]){
       const term=document.createElement('dt'),detail=document.createElement('dd');
@@ -128,7 +132,7 @@ export function mountV2Operator({box,wallet,e}){
     await navigator.locks.request(key,{ifAvailable:true},async lock=>{
       check(lock && record()===null);
       const r=await inspect();
-      check(accepted() && record()===null && same(approved.dao,r.dao) && same(approved.governor,r.governor) &&
+      check(accepted() && record()===null && governanceMatches(approved,r) &&
         r.gasWei<=approved.gasWei);
       save('pending');
       hold('pending');

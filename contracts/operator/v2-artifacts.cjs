@@ -9,6 +9,8 @@ const { getAddress, getBytes, hexlify, toBeHex } = require('ethers');
 const root = path.resolve(__dirname, '../..');
 const principal = 'contracts/polygon/PolygonPrincipalV2.sol';
 const votes = 'contracts/polygon/AllocationVotes.sol';
+const custody = 'contracts/polygon/PolygonCustodyV2.sol';
+const custodySpec = { file: custody, name: 'PolygonCustodyV2', types: { HARD_CAP: 'uint256', usdr: 'address', agr: 'address' } };
 const inputs = {
   sale: { file: principal, name: 'PolygonPrincipalV2',
     types: { dao: 'address', HARD_CAP: 'uint256', usdr: 'address', agr: 'address' } },
@@ -49,19 +51,22 @@ function artifact(output, { file, name, types }) {
   return { creation, runtime, refs };
 }
 
-function compileV2() {
+function compileV2(mode='dao') {
+  if (!['dao','custody-only'].includes(mode)) throw Error('Unknown V2 build mode');
+  const custodyOnly=mode==='custody-only';
   if (!solc.version().startsWith('0.8.24+commit.e11b9ed9.') ||
       require('@openzeppelin/contracts/package.json').version !== '4.9.6') {
     throw Error('V2 requires solc 0.8.24 and OpenZeppelin Contracts 4.9.6');
   }
-  const sources = { [principal]: { content: read(principal) }, [votes]: { content: read(votes) } };
+  const sources = { [principal]: { content: read(principal) },
+    ...(custodyOnly?{[custody]:{content:read(custody)}}:{[votes]:{content:read(votes)}}) };
   const fields = ['evm.bytecode.object', 'evm.deployedBytecode.object', 'evm.deployedBytecode.immutableReferences'];
   const settings = {
     optimizer: { enabled: true, runs: 200 },
     evmVersion: 'shanghai',
     outputSelection: {
       [principal]: { '': ['ast'], PolygonPrincipalV2: fields, PrincipalAssetV2: fields },
-      [votes]: { '': ['ast'], AllocationVotes: fields }
+      ...(custodyOnly?{[custody]:{ '': ['ast'], PolygonCustodyV2: fields }}:{[votes]: { '': ['ast'], AllocationVotes: fields }})
     }
   };
   const output = JSON.parse(solc.compile(JSON.stringify({ language: 'Solidity', sources, settings }), {
@@ -69,7 +74,8 @@ function compileV2() {
   }));
   const errors = (output.errors || []).filter(e => e.severity === 'error');
   if (errors.length) throw Error(errors.map(e => e.formattedMessage).join('\n'));
-  return Object.fromEntries(Object.entries(inputs).map(([key, spec]) => [key, artifact(output, spec)]));
+  const specs=custodyOnly?{sale:custodySpec,token:inputs.token}:inputs;
+  return Object.fromEntries(Object.entries(specs).map(([key, spec]) => [key, artifact(output, spec)]));
 }
 
 function word(type, value) {
@@ -92,8 +98,10 @@ function word(type, value) {
 
 // Reconstruct the entire expected runtime, including metadata. Never mask out
 // immutable words in code obtained from RPC or infer their values from that code.
-function materialize({ runtime, refs }, values) {
-  const spec = Object.values(inputs).find(({ types }) =>
+function materialize({ runtime, refs }, values, mode='dao') {
+  if (!['dao','custody-only'].includes(mode)) throw Error('Unknown V2 build mode');
+  const specs=mode==='custody-only'?[custodySpec,inputs.token]:Object.values(inputs);
+  const spec = specs.find(({ types }) =>
     Object.keys(refs).some(key => Object.hasOwn(types, key)));
   if (!spec) throw Error('Unknown or missing immutable references');
   onlyKeys(refs, spec.types, 'immutable reference');

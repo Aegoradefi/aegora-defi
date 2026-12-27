@@ -448,3 +448,30 @@ test('V2 read-only order lookup keeps specific search feedback visible',async t=
   assert.equal(elements.get('confirmation').hidden,true);
   assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
+
+test('custody-only release deliberately omits governance and pins custodyOnly plus zero external allocation',async()=>{
+  const f=fixture(),record={chainId:137,mode:'custody-only',cap:String(cap),sale,agr,usdr,
+    hashes:{sale:release.hashes.sale,agr:release.hashes.agr,usdr:release.hashes.usdr}};
+  Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n});
+  const chain=f.make(record);
+  const s=await chain.snapshot(id);
+  assert.equal(s.custody,true);assert.equal(s.ready,true);
+  assert.equal(s.dao,undefined);assert.equal(s.position,null);
+  await assert.rejects(chain.prepare({...subscribe,amount:paid+1n}),code('amount'));
+  await assert.rejects(chain.prepare({...approve,amount:paid+1n}),code('amount'));
+  assert.equal((await chain.prepare(subscribe)).tx.to,sale);
+  f.settle();
+  delete f.ledger.allocations; // custody contract deliberately has no external allocation interface
+  const settled=await chain.snapshot(id);
+  assert.equal(settled.position.locked,0n);assert.equal(settled.position.outstanding,0n);
+  assert.equal(settled.position.vault,paid);assert.equal(settled.position.limit,paid/100n);
+  assert.ok((await chain.prepare(withdraw)).tx);
+  for(const val of [false,undefined]){
+    f.ledger.custodyOnly=val;
+    await assert.rejects(chain.snapshot());
+  }
+  f.ledger.custodyOnly=true;f.ledger.EXTERNAL_BPS=7000n;
+  await assert.rejects(chain.snapshot(),code('contract'));
+  for(const bad of [{...record,dao:zero},{...record,governor:zero},{...record,hashes:{...record.hashes,dao:empty}}])
+    assert.throws(()=>f.make(bad),code('release'));
+});

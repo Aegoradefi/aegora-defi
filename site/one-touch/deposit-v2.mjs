@@ -210,7 +210,9 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const usdcFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6});
   const usdc=n=>usdcFormat.format(fmt(n))+' USDC';
   const abort=new AbortController(),{signal}=abort;
-  box.innerHTML=markup;
+  box.innerHTML=release.mode==='custody-only'?markup.replace(
+    '납입액 전액을 금고에 보관합니다. 자동 스테이킹은 신청되지 않으며 외부 운용은 DAO 가결과 별도 참여 동의가 필요합니다.',
+    '금고 전용 V2: 납입액 전액을 이 계약에 보관합니다. 스테이킹·외부 운용·자동 이관은 계약에서 영구적으로 불가능합니다. 별도의 미래 계약은 새로운 동의와 별도 거래가 필요합니다.'):markup;
   box.hidden=false;
   const $=key=>box.querySelector('[data-v="'+key+'"]');
   const show=(key,on)=>{$(key).hidden=!on;};

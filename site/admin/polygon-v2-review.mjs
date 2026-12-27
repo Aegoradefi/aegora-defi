@@ -10,7 +10,8 @@ const names=['activate','pauseDeposits','resumeDeposits','finalize'];
 const functions={activate:names[0],pause:names[1],resume:names[2],finalize:names[3]};
 const ends=1801785600n;
 export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000)){
-  ensure(plan && plan.chainId===137 && plan.cap==='200000000000' && plan.mode==='dao');
+  const custody=plan?.mode==='custody-only';
+  ensure(plan && plan.chainId===137 && plan.cap==='200000000000' && (plan.mode==='dao'||custody));
   const {sale,action,dao,governor,hashes,cap,hash,nonce}=plan;
   const rpc=(method,...params)=>provider.request({method,params});
   const q=e.toQuantity;
@@ -35,12 +36,12 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   if(action==='deploy'){
     ensure(stamp<ends && now<ends && sale===e.getCreateAddress({from:operator,nonce}));
     ensure(plan.usdr===e.getCreateAddress({from:sale,nonce:1}) && plan.agr===e.getCreateAddress({from:sale,nonce:2}));
-    for(const [addr,expected] of [[polygon.registry,registryHash],[polygon.stable,stableHash],[dao,hashes.dao],[governor,hashes.governor]]){
+    for(const [addr,expected] of [[polygon.registry,registryHash],[polygon.stable,stableHash],...(custody?[]:[[dao,hashes.dao],[governor,hashes.governor]])]){
       const code=await rpc('eth_getCode',addr,head.number);
       ensure(code!=='0x' && e.keccak256(code)===expected);
     }
-    ensure(await get(dao,'governor')===governor && await rpc('eth_getCode',sale,'latest')==='0x');
-    const args=e.AbiCoder.defaultAbiCoder().encode(['uint256','address'],[cap,dao]);
+    ensure((custody || await get(dao,'governor')===governor) && await rpc('eth_getCode',sale,'latest')==='0x');
+    const args=e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao]);
     ensure(e.isHexString(plan.init,true) && plan.init.endsWith(args.slice(2)) && plan.init.length>args.length);
     tx.data=plan.init;
   }else{
@@ -61,5 +62,5 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   const gasWei=BigInt(tx.gas)*BigInt(tx.gasPrice);
   ensure(gasWei<=BigInt(balance));
   await verifyWallet();
-  return {tx,action,sale,dao,governor,cap,hash,gasWei};
+  return {tx,action,sale,dao,governor,cap,hash,gasWei,mode:plan.mode};
 }
