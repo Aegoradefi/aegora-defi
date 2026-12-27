@@ -167,7 +167,9 @@ function memberDocument(html,session,url){
   const code=Object.hasOwn(labels,language)?language:url.searchParams.get('lang');
   const [waiting,reconnect]=Object.hasOwn(labels,code)?labels[code]:labels.ko;
   const next=encodeURIComponent(url.pathname+url.search);
-  const prompt='<section id="member-connection"><p role="status">'+waiting+'</p><a href="/membership/?next='+next+'">'+reconnect+'</a></section>';
+  const chainHint=['677','137'].includes(session.chainId) && !['chain','asset','ref','recommId','sig'].some(name=>url.searchParams.has(name))
+    ?'&amp;chain='+session.chainId:'';
+  const prompt='<section id="member-connection"><p role="status">'+waiting+'</p><a href="/membership/?next='+next+chainHint+'">'+reconnect+'</a></section>';
   return html.replace(/<html\b/i,'<html data-access data-member data-account="'+session.address+'" data-chain="'+session.chainId+'" data-expires="'+session.expiry+'"')
     .replace(/<body\b[^>]*>/i,match=>match+prompt+'<div id="member-content" hidden inert>')
     .replace(/<\/body>/i,'</div></body>');
