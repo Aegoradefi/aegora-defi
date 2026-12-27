@@ -340,6 +340,7 @@ test('V2 order limit reflects available USDR, cumulative fee credits, locks and 
   f.state[usdr].balanceOf=777n;
   const {position}=await f.api.snapshot(id);
   assert.equal(position.vault,30000000n);
+  assert.equal(position.grossLimit,paid/100n);
   assert.equal(position.limit,777n);
   assert.equal(position.locked,paid);
   assert.equal(position.outstanding,70000000n);
@@ -351,9 +352,90 @@ test('V2 order limit reflects available USDR, cumulative fee credits, locks and 
     positions:[principal,principal*1000n,principal-21n,0n,0n,0n,1n],
     vaultBalance:21n,orderGrossLimit:21n});
   f.state[usdr].balanceOf=20n;
-  assert.equal((await f.api.snapshot(id)).position.limit,19n);
+  const dust=(await f.api.snapshot(id)).position;
+  assert.equal(dust.grossLimit,21n);assert.equal(dust.limit,19n);
   await assert.rejects(f.api.prepare({...withdraw,amount:20n}),code('limit'));
   assert.equal((await f.api.prepare({...withdraw,amount:19n})).net,18n);
+});
+test('custody V2 withdrawal shows the contract gross limit separately from the USDR-limited quote',async t=>{
+  const f=fixture(),elements=new Map(),principal=120000000n,gross=1200000n;
+  const record={chainId:137,mode:'custody-only',cap:String(cap),sale,agr,usdr,
+    hashes:{sale:release.hashes.sale,agr:release.hashes.agr,usdr:release.hashes.usdr}};
+  f.settle();
+  Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n,contributed:principal,
+    positions:[principal,principal*1000n,0n,0n,0n,0n,1n],vaultBalance:principal,orderGrossLimit:gross});
+  f.state[usdr].balanceOf=principal;f.state[agr].balanceOf=principal*1000n;
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:()=>null,setItem:assert.fail},
+    AegoraGasFees:{consent:assert.fail,track:assert.fail}
+  });
+  for(const [key,value] of Object.entries({window,navigator:{locks:{request:assert.fail}},Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  t.after(mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release:record}));
+  await new Promise(resolve=>setImmediate(resolve));
+  await elements.get('exit').onclick();
+  elements.get('order').value=id;
+  await elements.get('find').onclick();
+  const el=k=>elements.get(k),text=()=>el('holdings').textContent;
+  const refresh=()=>el('refresh').onclick();
+  const input=value=>{el('amount').value=value;el('amount').oninput();};
+  assert.match(text(),/계약 기준 오늘 주문 한도 1\.2 USDR/);
+  assert.match(text(),/현재 USDR 기준 최대 출금 수량 1\.2 USDR/);
+  input('1.2');
+  assert.equal(el('x').textContent,'0.06 USDC');
+  assert.equal(el('y').textContent,'1.14 USDC');
+  assert.match(el('cost').textContent,/1\.2 USDR와 1\.2 AGR/);
+
+  // USDR can be transferred, but the order and its contract limit do not transfer.
+  f.state[usdr].balanceOf=400000n;
+  await refresh();
+  assert.match(text(),/계약 기준 오늘 주문 한도 1\.2 USDR/);
+  assert.match(text(),/현재 USDR 기준 최대 출금 수량 0\.4 USDR/);
+  assert.match(text(),/USDR 잔액으로 출금 수량이 제한/);
+  assert.equal(el('quote').hidden,true);
+  input('0.4');assert.equal(el('y').textContent,'0.38 USDC');
+
+  f.state[usdr].balanceOf=0n;
+  await refresh();
+  assert.match(text(),/현재 USDR 기준 최대 출금 수량 0 USDR/);
+  assert.match(text(),/지갑에 USDR가 없어/);
+  assert.equal(el('entry').hidden,true);assert.equal(el('send').disabled,true);
+
+  f.state[usdr].balanceOf=1n;
+  await refresh();
+  assert.match(text(),/최소 단위와 수수료/);
+  assert.equal(el('entry').hidden,true);
+
+  f.state[usdr].balanceOf=principal;
+  await refresh();
+  assert.equal(el('entry').hidden,false);
+  input('1.2');assert.equal(el('y').textContent,'1.14 USDC');
+  el('accept').checked=true;el('accept').onchange();assert.equal(el('send').disabled,false);
+
+  Object.assign(f.ledger,{positions:[principal,principal*1000n,gross,f.now/86400n,gross,0n,1n],
+    vaultBalance:principal-gross,orderGrossLimit:0n});
+  f.state[usdr].balanceOf=principal-gross;f.state[agr].balanceOf=(principal-gross)*1000n;
+  await refresh();
+  assert.match(text(),/계약 기준 오늘 주문 한도 0 USDR/);
+  assert.match(text(),/한도 갱신 후/);
+  assert.equal(el('entry').hidden,true);assert.equal(el('quote').hidden,true);
+  assert.equal(el('accept').checked,false);assert.equal(el('send').disabled,true);
+
+  Object.assign(f.ledger,{positions:[principal,principal*1000n,principal,0n,0n,0n,1n],vaultBalance:0n});
+  f.state[usdr].balanceOf=0n;f.state[agr].balanceOf=0n;
+  await refresh();
+  assert.match(text(),/이 주문의 원금 출금이 완료/);
+  assert.doesNotMatch(text(),/한도 갱신 후/);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 test('V2 journal + chain: reset, approve, subscribe and withdraw across page reloads',async ()=>{
   const f=fixture(),records=new Map();

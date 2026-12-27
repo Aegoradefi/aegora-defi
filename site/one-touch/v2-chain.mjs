@@ -144,7 +144,7 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     let limit=gross<usdrBalance?gross:usdrBalance;
     if(limit && !exitQuote(position,limit))limit--;
     if(limit && !exitQuote(position,limit))limit=0n;
-    return {...position,limit};
+    return {...position,grossLimit:gross,limit};
   }
   async function snapshot(id){
     check(id===undefined || validId(id),'order');

@@ -14,7 +14,7 @@ const open={
   cap:200000000000n,raised:0n,contributed:0n,balance:50000000000n,allowance:0n
 };
 const closed={...open,ready:false,paused:true,finalized:true,usdrBalance:100000000n,agrBalance:100000000000n,
-  position:{id,limit:1000000n,principal:100000000n,vault:100000000n,remaining:100000000n,feeCredit:0n}};
+  position:{id,grossLimit:1000000n,limit:1000000n,principal:100000000n,vault:100000000n,remaining:100000000n,feeCredit:0n}};
 const approve=v2Quote(open,id,'100');
 const subscribe=v2Quote({...open,allowance:100000000n},id,'100');
 
