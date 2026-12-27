@@ -280,9 +280,21 @@ export function mountDepositV2({box,e,provider,owner,release}){
     $('orders').replaceChildren(new Option('주문 선택 또는 직접 입력',''),
       ...rec.orders.map(order=>new Option(order.slice(0,10)+'…'+order.slice(-8),order)));
     $('orders').value=rec.orders.includes(id)?id:'';
-    if(pos)text('holdings','주문 원금 '+fmt(pos.principal)+' USDC · 남은 원금 '+fmt(pos.remaining)+
-      ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' · '+
-      (s.finalized?'오늘 출금 가능 '+fmt(pos.limit)+' USDR':'모집 정산 전에는 출금할 수 없습니다.'));
+    if(pos){
+      let withdrawal='모집 정산 전에는 출금할 수 없습니다.';
+      if(s.finalized){
+        withdrawal='계약 기준 오늘 주문 한도 '+fmt(pos.grossLimit)+' USDR · 현재 USDR 기준 최대 출금 수량 '+
+          fmt(pos.limit)+' USDR (수수료 차감 전)';
+        const hint=pos.remaining===0n?'이 주문의 원금 출금이 완료되었습니다.':
+          pos.grossLimit===0n?'오늘 이 주문의 계약 기준 한도가 없습니다. 주문 상태를 확인하고 한도 갱신 후 다시 조회하세요.':
+          s.usdrBalance===0n?'이 주문의 지갑에 USDR가 없어 출금할 수 없습니다. 같은 지갑의 USDR 잔액을 확인하세요.':
+          pos.limit===0n?'현재 출금 가능한 최소 단위와 수수료 조건을 충족하지 못했습니다. 주문 한도와 USDR 잔액을 다시 확인하세요.':
+          s.usdrBalance<pos.grossLimit?'지갑 USDR 잔액으로 출금 수량이 제한됩니다. 표시된 수량 안에서 입력하세요.':'';
+        if(hint)withdrawal+='\n'+hint;
+      }
+      text('holdings','주문 원금 '+fmt(pos.principal)+' USDC · 남은 원금 '+fmt(pos.remaining)+
+        ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' USDR\n'+withdrawal);
+    }
     show('entry',exit?pos&&s.finalized&&pos.limit>0n:s.ready&&headroom>=s.min);
     $('amount').placeholder=exit?'소각할 수량':'납입할 정수 금액';
     $('amount').setAttribute('inputmode',exit?'decimal':'numeric');
