@@ -10,6 +10,9 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    // The Worker cannot read the browser's saved locale when no lang query is present.
+    "지갑 연결을 확인하고 있습니다.":["正在确认钱包连接…","ウォレットの接続を確認しています。","Vérification du portefeuille…","Проверяем подключение кошелька…"],
+    "지갑 다시 연결":["重新连接钱包","ウォレットを再接続","Reconnecter le portefeuille","Подключить кошелёк снова"],
     "POL 납입 사전 점검":["POL 支付预检", "POL 払込の事前確認", "Vérifier avant le versement sur POL", "Проверить платёж в сети POL"],
     "보유 USDC":["USDC 余额", "USDC 残高", "Solde USDC", "Баланс USDC"],
     "보유 POL":["POL 余额", "POL 残高", "Solde POL", "Баланс POL"],
