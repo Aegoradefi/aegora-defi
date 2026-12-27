@@ -224,7 +224,7 @@ test('V2 fee review needs fresh consent and one verified receipt, never an extra
 });
 
 // Exercise the actual screen handlers with only a mock DOM, stored journal and chain snapshot.
-async function screen(draft){
+async function screen(draft,initial=open){
   const nodes=new Map();
   function element(key){
     if(!nodes.has(key))nodes.set(key,{hidden:true,value:'',checked:false,disabled:false,textContent:'',
@@ -237,7 +237,7 @@ async function screen(draft){
   if(draft)records.set(key,JSON.stringify({rev:1,orders:[id],draft}));
   else records.set(key,JSON.stringify({rev:1,orders:[id]}));
   const storage={getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)};
-  let state=open;
+  let state=initial;
   const requests=[];
   const unexpected=(kind)=>{requests.push(kind);throw Error("unexpected "+kind);};
   const context={box,owner,release:{sale},provider:{request:()=>unexpected('wallet')},e:{...ethers,randomBytes:()=>id},readAmount,exitQuote,
@@ -285,4 +285,25 @@ test('V2 existing fractional draft can be reviewed exactly, but not changed to a
   amount.value='100.000001';amount.oninput();assert.equal(el('quote').hidden,false);
   amount.value='100';amount.oninput();assert.equal(el('quote').hidden,false);
   assert.deepEqual(s.requests,[]);
+});
+
+test('custody-only V2 never reviews a fractional stored deposit draft',async ()=>{
+  const custody={...open,custody:true},draft={id,paid:'100000001'};
+  assert.throws(()=>v2Quote(custody,id,'100.000001',false,draft),/whole/);
+  assert.equal(v2Quote(custody,id,'100',false,draft).paid,100000000n);
+  const s=await screen(draft,custody),el=s.element,amount=el('amount');
+  // Retain the stored amount visibly, but require the member to change it.
+  assert.equal(amount.value,'100.000001');
+  assert.equal(el('quote').hidden,true);
+  assert.equal(el('confirmation').hidden,true);
+  assert.equal(el('send').disabled,true);
+  assert.equal(el('prior-draft').hidden,true);
+  assert.equal(el('problem').hidden,false);
+  assert.match(el('problem').textContent,/정수/);
+  amount.value='100';amount.oninput();
+  assert.equal(el('quote').hidden,false);
+  assert.equal(el('x').textContent,'100');
+  assert.deepEqual(s.requests,[]);
+  const fractionalExit=v2Quote({...closed,custody:true},id,'0.000021',true);
+  assert.equal(fractionalExit.net,19n);
 });

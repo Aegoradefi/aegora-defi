@@ -41,7 +41,9 @@ function readV2Amount(raw,id,exit,draft){
 // The wallet can only perform one explicitly reviewed step at a time.
 export function v2Quote(s,id,raw,exit=false,draft){
   if(!s?.member || !isId(id))throw Error('order');
-  const paid=readV2Amount(raw,id,exit,draft);
+  // Only legacy DAO-mode contracts permitted fractional principal. A stored
+  // draft cannot override the custody-only contract's whole-USDC rule.
+  const paid=readV2Amount(raw,id,exit,s.custody?undefined:draft);
   if(exit){
     const p=s.position;
     if(!s.finalized || p?.id!==id || paid>p.limit || paid>s.usdrBalance || paid>p.remaining)throw Error('limit');
@@ -286,7 +288,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
     show('entry',exit?pos&&s.finalized&&pos.limit>0n:s.ready&&headroom>=s.min);
     $('amount').placeholder=exit?'소각할 수량':'납입할 정수 금액';
     $('amount').setAttribute('inputmode',exit?'decimal':'numeric');
-    show('prior-draft',!exit && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
+    show('prior-draft',!exit && !s.custody && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
     $('amount').setAttribute('aria-label',exit?'출금 수량 USDR':'납입 금액 USDC');
     text('unit',exit?'USDR':'USDC');preview();
   }
