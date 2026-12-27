@@ -10,20 +10,29 @@ const names={137:'POL',677:'BOT',56:'BNB'};
 const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
-export function memberRoute(status,owner,id,release=polygonRoute){
+const wholeAmount='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
+export function memberRoute(status,owner,id,release=polygonRoute,language){
   if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
   const local=status.localMember===true;
   const available=local && id===137 && release?.chainId===137 && !!release.sale && status.registry===release.registry;
-  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137':null};
+  const lang=['ko','zh','ja','fr','ru'].includes(language)?'&lang='+language:'';
+  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137'+lang:null};
 }
 
-export function estimate(raw,id,language){
+export function estimate(raw,id){
   if(!Object.hasOwn(names,id))throw Error('network');
-  const value=['fr','ru'].includes(language)?raw.replace(',','.'):raw;
+  // This field starts a new preview, not a previously reviewed or locked order.
+  const value=String(raw).trim();
+  if(!/^\d+$/.test(value))throw Error('amount');
   const amount=readAmount(value);
   const result=id===137 && !polygonRoute?principal(amount):outputs(amount,{chainId:id});
-  return {value:value.trim(),usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
+  return {value,usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
+}
+
+export function feeSummary(steps,pol){
+  if(!Number.isSafeInteger(steps) || steps<1 || typeof pol!=='string' || !pol)throw Error('fees');
+  return '$0.50 × '+steps+' = $'+(steps/2).toFixed(2)+' · '+pol;
 }
 
 export async function verifyInvite(e,raw,id,origin,lookup=fetch){
@@ -60,9 +69,9 @@ export async function mount(panel){
       <div data-ot="body" hidden>
         <div data-ot="legacy-quote">
         <div class="ot-head"><h2>ILO 참여 금액</h2><span data-ot="asset"></span></div>
-        <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="decimal" maxlength="22" placeholder="0.00"><b data-ot="unit"></b></label>
+        <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="numeric" maxlength="22" placeholder="0"><b data-ot="unit"></b></label>
         <div class="ot-values">${[100,120,300,500].map(n=>'<button type="button" data-value="'+n+'" aria-pressed="false">'+n+'</button>').join('')}</div>
-        <p data-ot="error" class="ot-error" role="alert" hidden>0보다 큰 금액을 소수점 여섯 자리까지 입력하세요.</p>
+        <p data-ot="error" class="ot-error" role="alert" hidden>${text(wholeAmount)}</p>
         <div class="ot-estimate" aria-live="polite"><h3>예상 수령량</h3>
           <div><span>USDR</span><strong data-ot="usdr">—</strong></div>
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
@@ -165,7 +174,7 @@ export async function mount(panel){
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
   try{
-    const current=memberRoute(await participationStatus(wallet,id),owner,id);
+    const current=memberRoute(await participationStatus(wallet,id),owner,id,polygonRoute,lang);
     if(!live())return;
     el('state').textContent=text('지갑 확인 완료');
     el('share').hidden=false;
@@ -215,8 +224,9 @@ export async function mount(panel){
       const valid=()=>live() && seq===revision;
       const notice=k=>{diagnostic.hidden=false;diagnostic.textContent=text(k);};
       let n;
-      try{n=readAmount(estimate(amount.value,id,lang).value);}catch{}
-      if(!n || n<100000000n || n>50000000000n){
+      try{n=readAmount(estimate(amount.value,id).value);}catch{}
+      if(!n){notice(wholeAmount);amount.focus();return;}
+      if(n<100000000n || n>50000000000n){
         notice('100~50,000 USDC 사이의 금액을 선택하세요.');amount.focus();return;
       }
       check.disabled=true;
@@ -236,7 +246,7 @@ export async function mount(panel){
         show('balance',display(q.balance,6));
         show('allowance',display(q.allowance,6)+' USDC');
         show('pol-balance',pol(q.native));
-        show('fees',pol(q.fees,true));
+        show('fees',feeSummary(q.steps.length,pol(q.fees,true)));
         show('check-state',q.steps.map(k=>text({reset:'승인 초기화',approve:'USDC 승인',subscribe:'ILO 납입'}[k])).join(' → '));
         show('deficit',q.shortage?text('가스비 제외 부족액')+' ≈ '+pol(q.shortage,true):text('실제 네트워크 가스비가 추가로 필요합니다.'));
         show('capability',text(caps==='supported'?'지갑이 합산 결제 지원을 표시했습니다.':
@@ -255,7 +265,7 @@ export async function mount(panel){
       clearCheck();
       const raw=amount.value.trim();
       let q;
-      try{q=estimate(raw,id,lang);}catch{}
+      try{q=estimate(raw,id);}catch{}
       for(const button of buttons)button.setAttribute('aria-pressed',String(raw===button.dataset.value));
       el('usdr').textContent=q?display(q.usdr,6):'—';
       el('reward').textContent=q?display(q.reward,9):'—';
@@ -267,7 +277,7 @@ export async function mount(panel){
       if(!live()){event.preventDefault();return;}
       if(normal || !current.url)return;
       let value;
-      try{value=estimate(amount.value,id,lang).value;}catch{
+      try{value=estimate(amount.value,id).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
       }
       saveQuote(owner,polygonRoute,value);

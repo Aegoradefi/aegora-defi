@@ -4,13 +4,26 @@ window.AegoraAccess = (() => {
   const protectedPage=root.hasAttribute('data-access');
   const memberPage=root.hasAttribute('data-member');
   const protectedContent=()=>document.getElementById('member-content') || document.body;
+  function memberGate(){
+    const query=['next='+encodeURIComponent(location.pathname+location.search+location.hash)];
+    const params=new URLSearchParams(location.search);
+    for(const name of ['ref','recommId','sig']){
+      for(const value of params.getAll(name))query.push(name+'='+encodeURIComponent(value));
+    }
+    // A bare member return should start on the previously verified member chain.
+    // Explicit payment or invitation routing still takes precedence.
+    if(['677','137'].includes(root.dataset.chain) && !['chain','asset','ref','recommId','sig'].some(name=>params.has(name)))
+      query.push('chain='+root.dataset.chain);
+    return '/membership/?'+query.join('&');
+  }
   function connectionPrompt(visible){
     const prompt=document.getElementById('member-connection');
     if(!prompt)return;
     prompt.hidden=!visible;
-    prompt.querySelector('a').href='/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+    prompt.querySelector('a').href=memberGate();
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
+  let lifecycle=0, checkingLifecycle=0, repeatRecheck=false, suspended=false;
   let expiryTimer;
   function scheduleExpiry(expiry){
     clearTimeout(expiryTimer);
@@ -33,7 +46,8 @@ window.AegoraAccess = (() => {
       // A manual in-place reconnect creates a new cookie. Re-run the same
       // membership gate and never treat a redirect to signup as admission.
       const response=await fetch(location.pathname+location.search,{
-        method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'manual'
+        method:'HEAD',credentials:'same-origin',cache:'no-store',redirect:'manual',
+        signal:globalThis.AbortSignal?.timeout?.(15000)
       });
       if(response.type==='opaqueredirect')void lock();
       if(leaving || !response.ok || session?.address!==proof.address || session.chainId!==proof.chainId ||
@@ -50,12 +64,23 @@ window.AegoraAccess = (() => {
     if(content){content.hidden=true;content.inert=true;}
     connectionPrompt(true);
   }
+  // A response started before the tab was suspended cannot admit a later
+  // return. Keep its content locked and coalesce a fresh check on resume.
+  function suspend(){
+    if(memberPage){
+      lifecycle++;
+      suspended=true;repeatRecheck=false;
+      clearTimeout(retryTimer);
+      waitingForServer=true;
+    }
+    hide();
+  }
   async function lock() {
     if(!protectedPage||leaving)return;
     leaving=true;hide();
     try{await api('logout');}catch{}
     // Always show the login page, including when a connection to the edge fails.
-    if(root.hasAttribute('data-member')){location.replace('/membership/?next='+encodeURIComponent(location.pathname+location.search+location.hash));return;}
+    if(memberPage){location.replace(memberGate());return;}
     location.replace('/'+(root.lang.split('-')[0]||'ko')+'/signin/?return='+encodeURIComponent(location.pathname+location.search+location.hash));
   }
   function destination(){
@@ -66,7 +91,7 @@ window.AegoraAccess = (() => {
   }
   function ready(proof){
     if(gate){ location.replace(destination());return; }
-    if(!protectedPage||leaving||waitingForServer)return;
+    if(!protectedPage||leaving||waitingForServer||(memberPage&&document.hidden))return;
     if(!proof||proof.address!==root.dataset.account||proof.chainId!==root.dataset.chain||
         Date.now()>=Number(root.dataset.expires)){void lock();return;}
     const content=protectedContent();
@@ -75,34 +100,56 @@ window.AegoraAccess = (() => {
   }
   let walletRetryDelay=500;
   async function recheck(){
-    if(!protectedPage||leaving||rechecking)return;
+    if(!protectedPage||leaving||(memberPage&&(suspended||document.hidden)))return;
+    if(rechecking){
+      if(memberPage&&checkingLifecycle!==lifecycle)repeatRecheck=true;
+      return;
+    }
     clearTimeout(retryTimer);
     rechecking=true;
+    const revision=checkingLifecycle=lifecycle;
+    const stale=()=>memberPage&&revision!==lifecycle;
     if(memberPage){waitingForServer=true;hide();}
     try{
       const s=await api('status');
+      if(stale())return;
       if(!s || s.address!==root.dataset.account || s.chainId!==root.dataset.chain){void lock();return;}
       waitingForServer=false;
       await window.AegoraAccount?.resumeAccess();
-      walletRetryDelay=500;
+      if(!stale())walletRetryDelay=500;
     }catch(error){
+      if(stale())return;
       if(!memberPage || error.status===401 || error.status===403){void lock();return;}
       waitingForServer=true;
       hide();
       const delay=error.code==='WALLET_NOT_READY'?walletRetryDelay:3000;
       walletRetryDelay=Math.min(4000,walletRetryDelay*2);
       if(!document.hidden && !leaving)retryTimer=setTimeout(recheck,delay);
-    }finally{rechecking=false;}
+    }finally{
+      rechecking=false;
+      if(repeatRecheck){
+        repeatRecheck=false;
+        if(!document.hidden&&!suspended&&!leaving)void recheck();
+      }
+    }
   }
   if(memberPage){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>connectionPrompt(!root.dataset.walletReady),{once:true});
     else connectionPrompt(!root.dataset.walletReady);
   }
+  function resume(){
+    if(document.hidden)return;
+    suspended=false;
+    void recheck();
+  }
   if(protectedPage){
     scheduleExpiry(Number(root.dataset.expires));
-    window.addEventListener('pagehide',hide);
-    window.addEventListener('pageshow',e=>{if(e.persisted)void recheck();});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void recheck();});
+    window.addEventListener('pagehide',suspend);
+    window.addEventListener('pageshow',e=>{if(e.persisted)resume();});
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)resume();
+      else if(memberPage)suspend();
+    });
   }
   return {gate,protectedPage,memberPage,ready,lock,verify,get waitingForServer(){return waitingForServer;},
     logout:()=>api('logout'),status:()=>api('status'),challenge:identity=>api('challenge',identity)};

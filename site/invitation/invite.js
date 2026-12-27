@@ -1,6 +1,7 @@
 'use strict';
 (() => {
   const zero = '0x' + '0'.repeat(40);
+  const iloRoute = /^\/(?:(?:ko|en|zh|ja|fr|ru)\/)?ilo\/$/;
 
   function address(value) {
     if (typeof value !== 'string' || !/^0x[0-9a-fA-F]{40}$/.test(value)) return '';
@@ -34,7 +35,9 @@
     const tag=++lookup,owner=address(window.AegoraAccount?.address);
     eligibility=null;lookupFailed=false;
     paint();
-    if(!owner || !document.getElementById('invite-panel'))return;
+    const root=document.getElementById('invite-panel');
+    if(root)status(root,'');
+    if(!owner || !root)return;
     try{
       const state=await fetch('/api/referrals/status',{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/json'},body:'{}'});
@@ -58,7 +61,7 @@
     issue.disabled=issuing;
     let note='sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.';
     if(!owner)note='지갑을 연결해 주세요.';
-    else if(![137n,677n].includes(window.AegoraAccount.chainId))note='BOT 메인넷에서 지갑을 연결해 주세요.';
+    else if(![137n,677n].includes(window.AegoraAccount.chainId))note='Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.';
     else if(lookupFailed)note='발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.';
     else if(!eligibility)note='초대 링크 발급 상태를 확인하고 있습니다.';
     else if(!eligibility.stakeConfigured)note='sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.';
@@ -150,8 +153,9 @@
   function carryRef() {
     const { inviter } = invitation();
     if (!inviter || inviter === address(window.AegoraAccount?.address)) return;
-    document.querySelectorAll('a[href="/ilo/"]').forEach(anchor => {
-      const target = new URL('/ilo/', location.origin);
+    document.querySelectorAll('a[href]').forEach(anchor => {
+      const target = new URL(anchor.href,location.origin);
+      if(target.origin!==location.origin || !iloRoute.test(target.pathname))return;
       target.searchParams.set('ref',inviter);
       anchor.href = target.href;
       anchor.dataset.inviteIlo = '';
@@ -160,7 +164,9 @@
 
   function sync() {
     document.querySelectorAll('a[data-invite-ilo]').forEach(anchor=>{
-      anchor.setAttribute('href','/ilo/');
+      const target=new URL(anchor.href,location.origin);
+      target.searchParams.delete('ref');
+      anchor.setAttribute('href',target.pathname+target.search+target.hash);
       anchor.removeAttribute('data-invite-ilo');
     });
     carryRef();

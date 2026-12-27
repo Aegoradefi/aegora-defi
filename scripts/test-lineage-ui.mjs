@@ -24,7 +24,7 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
     if(method==='eth_accounts')return [live.active];
     if(method==='eth_getTransactionReceipt'){
       if(live.receiptError)throw live.receiptError;
-      return null;
+      return live.receipt ?? null;
     }
     assert.equal(method,'eth_sendTransaction');
     sent.push(params[0]);
@@ -163,6 +163,37 @@ test('a receipt lookup timeout keeps the submitted join hash and never resends',
   assert.equal(storage.size,0);
 });
 
+for(const [id,state,dest] of [[677,'new','/ko/ilo/?lang=ko#terms'],[137,'link','/dashboard/#one-touch']]){
+  test('a confirmed join receipt on '+id+' keeps the original return path while membership verification catches up',async()=>{
+    const hash=ethers.id('pending');
+    const key='aegora.membership.'+id+'.'+owner;
+    const next='&next='+encodeURIComponent(dest);
+    const {el,live,sent,storage,calls,window}=await mount(id,'&ref='+parent+'&sig=0x1234'+next,state,new Map([[key,hash]]));
+    window.AegoraGasFees.track=()=>assert.fail('Checking a known join must not track another fee');
+    assert.equal(el('enter').hidden,state==='new');
+    await el('join').onclick();
+    assert.match(el('join-status').textContent,/가입 확정을 기다리고 있습니다/);
+
+    live.receipt={status:'0x1',transactionHash:hash};
+    await el('join').onclick();
+    assert.match(el('join-status').textContent,/가입 거래가 성공했습니다.*회원 등록을 확인.*다시 전송하지 말고/);
+    assert.ok(el('join-status').textContent.includes(hash));
+    assert.equal(storage.get(key),hash);
+    assert.equal(el('enter').hidden,state==='new');
+    assert.match(el('join').textContent,/가입 거래 상태 확인/);
+    assert.equal(sent.length,0);
+    assert.equal(calls.includes('/api/referrals/join-cost'),false);
+
+    live.local=true;
+    await el('join').onclick();
+    assert.equal(storage.has(key),false);
+    assert.equal(el('enrollment').hidden,true);
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('enter').href,'https://example.test'+dest);
+    assert.equal(sent.length,0);
+  });
+}
+
 test('the invitation field and QR on Polygon switch to the common BOT URL only when both signatures are ready',async()=>{
   const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
   const nodes={},location=new URL('https://example.test/invitation/');
@@ -183,6 +214,99 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   await check(common);
   wallet.chainId=677n;
   await check(common);
+  wallet.chainId=56n;
+  window.AegoraInvite.sync();await tick();
+  assert.equal(nodes['[data-link-field]'].value,'');
+  assert.equal(nodes['[data-eligibility]'].textContent,'Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.');
+});
+
+test('the unsupported-network invitation guidance is translated in every shipped locale',async()=>{
+  const source=await readFile(new URL('../site/invitation/strings.js',import.meta.url),'utf8');
+  const window={};
+  vm.runInNewContext(source,{window});
+  const key='Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.';
+  for(const locale of ['zh','ja','fr','ru']){
+    assert.equal(typeof window.AegoraInviteStrings[locale][key],'string');
+    assert.notEqual(window.AegoraInviteStrings[locale][key],key);
+  }
+});
+
+test('changing wallets while invitation signing is open clears the stale signing prompt',async()=>{
+  const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
+  const nodes={},listeners={},location=new URL('https://example.test/invitation/');
+  const panel={dataset:{},isConnected:true,querySelector:k=>nodes[k]??={}};
+  const issue=panel.querySelector('[data-invite-action="issue"]');
+  issue.dataset={inviteAction:'issue'};
+  issue.closest=selector=>selector==='#invite-panel'?panel:null;
+  const document={
+    getElementById:id=>id==='invite-panel'?panel:null,
+    querySelectorAll:()=>[],
+    addEventListener:(type,handler)=>{listeners[type]=handler;}
+  };
+  const window=new EventTarget();
+  let resolveSignature;
+  window.AegoraAccount={address:owner,chainId:137n,signReferral:()=>new Promise(resolve=>{resolveSignature=resolve;})};
+  window.AegoraInviteQR={draw(){}};
+  const fetch=async path=>{
+    assert.equal(path,'/api/referrals/status');
+    return Response.json({address:window.AegoraAccount.address,registry,canIssue:true,joined:true,issued:false,stakeConfigured:true});
+  };
+  vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch});
+  window.AegoraInvite.sync();await tick();
+  const pending=listeners.click({target:{closest:selector=>selector==='[data-invite-action]'?issue:null}});
+  await tick();
+  assert.equal(nodes['[data-message]'].textContent,'TokenPocket에서 초대 서명을 확인해 주세요.');
+  window.AegoraAccount.address=parent;
+  window.dispatchEvent(new Event('aegora:account'));
+  await tick();
+  assert.equal(nodes['[data-message]'].textContent,'');
+  assert.equal(nodes['[data-eligibility]'].textContent,'sAGR 스테이킹 계약에 예치한 잔액이 있으면 추천 코드를 발급할 수 있습니다.');
+  resolveSignature('0x1234');
+  await pending;
+  assert.equal(nodes['[data-message]'].textContent,'');
+});
+
+test('localized ILO navigation keeps one invitation and restores its original route',async()=>{
+  const invitation=await readFile(new URL('../site/invitation/invite.js',import.meta.url),'utf8');
+  const anchors=[];
+  const link=href=>{
+    const anchor={href:new URL(href,'https://example.test').href,dataset:{},
+      setAttribute(name,value){
+        if(name==='href')this.href=new URL(value,'https://example.test').href;
+      },
+      removeAttribute(name){if(name==='data-invite-ilo')delete this.dataset.inviteIlo;}};
+    anchors.push(anchor);return anchor;
+  };
+  const routes=['/ilo/','/ko/ilo/','/zh/ilo/','/ja/ilo/','/fr/ilo/','/ru/ilo/'];
+  for(const route of routes)link(route+'?asset=pol-usdc');
+  const unrelated=link('/whitepapers/terms/');
+  const external=link('https://outside.example/ilo/');
+  const location=new URL('https://example.test/dashboard/?lang=fr&ref='+parent);
+  const document={getElementById:()=>null,querySelector:()=>null,addEventListener(){},querySelectorAll(selector){
+    if(selector==='a[href]')return anchors;
+    if(selector==='a[data-invite-ilo]')return anchors.filter(anchor=>Object.hasOwn(anchor.dataset,'inviteIlo'));
+    return [];
+  }};
+  const window={AegoraAccount:{address:owner,chainId:677n},addEventListener(){}};
+  vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch:async()=>Response.json({})});
+  window.AegoraInvite.sync();
+  for(const [index,route] of routes.entries()){
+    const url=new URL(anchors[index].href);
+    assert.equal(url.pathname,route);
+    assert.equal(url.searchParams.get('asset'),'pol-usdc');
+    assert.deepEqual(url.searchParams.getAll('ref'),[parent]);
+  }
+  assert.equal(new URL(unrelated.href).searchParams.has('ref'),false);
+  assert.equal(new URL(external.href).searchParams.has('ref'),false);
+
+  location.search='?lang=fr';
+  window.AegoraInvite.sync();
+  for(const [index,route] of routes.entries()){
+    const url=new URL(anchors[index].href);
+    assert.equal(url.pathname,route);
+    assert.equal(url.searchParams.get('asset'),'pol-usdc');
+    assert.equal(url.searchParams.has('ref'),false);
+  }
 });
 
 const unavailable=()=>Response.json({error:'verification_unavailable'},{status:503});
@@ -232,11 +356,11 @@ test('rejected invitations, mismatched lineage and unrelated errors never trigge
   }
 });
 
-test('one-touch POL handoff preserves the root or issued referral and does not auto-join',async()=>{
+test('one-touch POL handoff preserves the root or issued referral, locale and does not auto-join',async()=>{
   for(const who of [parent,root]){
-    const {el,calls,sent}=await mount(137,'&from=one-touch&ref='+who+'&sig=0x1234','new');
+    const {el,calls,sent}=await mount(137,'&from=one-touch&lang=ja&ref='+who+'&sig=0x1234','new');
     assert.equal(el('one-touch-entry').hidden,true);
-    assert.equal(el('enter').href,'/dashboard/#one-touch');
+    assert.equal(el('enter').href,'/dashboard/?lang=ja#one-touch');
     assert.equal(el('parent').textContent,who);
     assert(calls.includes('/api/referrals/resolve?chain=137'+(who===root?'':'&ref='+who)));
     assert.equal(el('join').disabled,false);
@@ -249,9 +373,9 @@ test('one-touch POL handoff preserves the root or issued referral and does not a
 
 test('one-touch gives members a referral-free path and never requests another join',async()=>{
   for(const state of ['link','shared']){
-    const {el,sent,calls}=await mount(137,'&from=one-touch&ref='+parent+'&sig=0x1234',state);
+    const {el,sent,calls}=await mount(137,'&from=one-touch&lang=fr&ref='+parent+'&sig=0x1234',state);
     assert.equal(el('one-touch-entry').hidden,false);
-    assert.equal(el('one-touch-link').href,'/dashboard/#one-touch');
+    assert.equal(el('one-touch-link').href,'/dashboard/?lang=fr#one-touch');
     assert.equal(el('regular-entry').hidden,false);
     assert.equal(el('enter').hidden,false);
     assert.equal(el('enrollment').hidden,true);

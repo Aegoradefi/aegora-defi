@@ -26,7 +26,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
     calls.push(method);
     switch(method) {
       case 'eth_requestAccounts':
-        if (state.reject) throw Object.assign(new Error('cancelled'),{code:4001});
+        if (state.reject) throw state.reject===true?Object.assign(new Error('cancelled'),{code:4001}):state.reject;
         return [state.address];
       case 'eth_accounts': return state.address?[state.address]:[];
       case 'eth_chainId': return state.chain;
@@ -43,7 +43,7 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
         const [data,address]=params;
         assert.equal(address,state.address);
         state.lastMessage=ethers.toUtf8String(data);
-        if (state.rejectSignature)throw Object.assign(Error('declined'),{code:4001});
+        if (state.rejectSignature)throw state.rejectSignature===true?Object.assign(Error('declined'),{code:4001}):state.rejectSignature;
         const signer=state.wrongSigner?signers[1]:signers.find(s=>s.address===address);
         return state.pendingSignature || (signer?signer.signMessage(ethers.getBytes(data)):'0x1234');
       }
@@ -491,6 +491,71 @@ function polFixture({challengeError,verifyError,recovery,unavailable=false}={}){
   return {...t,auth};
 }
 
+test('mobile authentication reports nested wallet cancellation and pending requests without unlocking or replaying',async()=>{
+  const cancelled='연결 요청을 취소했습니다.';
+  const waiting='TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.';
+  const generic='연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
+  const cases=[
+    ['rejectSignature',{code:'UNKNOWN_ERROR',error:{code:4001}},cancelled],
+    ['rejectSignature',{code:'UNKNOWN_ERROR',info:{error:{code:'4001'}}},cancelled],
+    ['rejectSignature',{data:{originalError:{code:'ACTION_REJECTED'}}},cancelled],
+    ['reject',{code:'UNKNOWN_ERROR',error:{code:4001}},cancelled],
+    ['rejectSignature',{code:'UNKNOWN_ERROR',data:{originalError:{code:-32002}}},waiting],
+    ['reject',{info:{error:{code:'-32002'}}},waiting],
+    ['rejectSignature',{code:'WALLET_TIMEOUT',error:{code:4001}},waiting],
+    ['rejectSignature',{code:'UNKNOWN_ERROR',error:{code:-32603}},generic],
+    ['rejectSignature',{code:4001},cancelled]
+  ];
+  for(const chain of [677n,137n]){
+    for(const [flag,error,expected] of cases){
+      const t=polFixture();
+      t.state.chain=ethers.toQuantity(chain);
+      t.state[flag]=Object.assign(Error('provider error'),error);
+      await t.account.connect(chain);
+      assert.equal(t.element('[data-tp-status]').textContent,expected,chain+' '+JSON.stringify(error));
+      assert.equal(t.account.address,null);
+      assert.equal(t.account.provider,null);
+      assert.equal(t.storage.size,0);
+      assert.equal(t.element('[data-tp-connect]').disabled,false);
+      assert.equal(t.calls.filter(method=>method==='eth_requestAccounts').length,1);
+      assert.equal(t.calls.filter(method=>method==='personal_sign').length,flag==='rejectSignature'?1:0);
+      assert.deepEqual(t.auth,flag==='rejectSignature'?['challenge']:[]);
+      assert.ok(!t.calls.includes('eth_sendTransaction'));
+      // Retrying always requires a fresh, explicit user action.
+      t.state[flag]=false;
+      await t.account.connect(chain);
+      assert.equal(t.account.address,first);
+      assert.equal(t.account.chainId,chain);
+      assert.equal(t.calls.filter(method=>method==='eth_requestAccounts').length,2);
+      assert.equal(t.calls.filter(method=>method==='personal_sign').length,flag==='rejectSignature'?2:1);
+      assert.deepEqual(t.auth,flag==='rejectSignature'?['challenge','challenge','verify','ready']:['challenge','verify','ready']);
+      assert.ok(!t.calls.includes('eth_sendTransaction'));
+    }
+  }
+});
+
+test('a nested wallet cancellation during POL identity check is not a transient read to retry',async()=>{
+  const t=polFixture();
+  const request=t.rpc.request;
+  let rejectedReads=0;
+  t.rpc.request=async input=>{
+    if(t.state.lastMessage && input.method==='eth_accounts'){
+      rejectedReads++;
+      throw Object.assign(TypeError('provider error'),{code:'UNKNOWN_ERROR',info:{error:{code:4001}}});
+    }
+    return request(input);
+  };
+  const keepAlive=setTimeout(()=>{},3000);
+  try {await t.account.connect(137n);}finally{clearTimeout(keepAlive);}
+  assert.equal(rejectedReads,1);
+  assert.equal(t.element('[data-tp-status]').textContent,'연결 요청을 취소했습니다.');
+  assert.equal(t.account.provider,null);
+  assert.equal(t.storage.size,0);
+  assert.deepEqual(t.auth,['challenge']);
+  assert.equal(t.calls.filter(method=>method==='personal_sign').length,1);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
+
 test('POL owner signatures survive unavailable code reads and dashboard restoration',async()=>{
   const t=polFixture({unavailable:true});
   await t.account.connect(137n);
@@ -567,11 +632,14 @@ test('lost POL verification response recovers only the matching session and neve
 
 test('explicit authentication refusal cannot fall back to a previous session',async()=>{
   for(const status of [401,403]){
-    const t=polFixture({verifyError:Object.assign(Error('Authentication unavailable'),{status})});
-    await t.account.connect(137n);
-    assert.equal(t.account.provider,null);
-    assert.deepEqual(t.auth,['challenge','verify']);
-    assert.match(t.element('[data-tp-status]').textContent,new RegExp(String(status)));
+    for(const wrapped of [false,true]){
+      const t=polFixture({verifyError:Object.assign(Error('Authentication unavailable'),{status},
+        wrapped?{code:'UNKNOWN_ERROR',info:{error:{code:4001}}}:{})});
+      await t.account.connect(137n);
+      assert.equal(t.account.provider,null);
+      assert.deepEqual(t.auth,['challenge','verify']);
+      assert.match(t.element('[data-tp-status]').textContent,new RegExp(String(status)));
+    }
   }
 });
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {polygon} from '../site/one-touch/polygon.mjs';
 import {createV2Chain,v2Abi,exitQuote} from '../site/one-touch/v2-chain.mjs';
-import {v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
+import {mountDepositV2,v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
 
 const {stable,registry,root}=polygon;
 const {ZeroAddress:zero,ZeroHash:empty,toQuantity:hex}=ethers;
@@ -82,6 +82,7 @@ function fixture(){
     default:throw Error('unexpected RPC '+method);
     }
   }};
+  f.provider=provider;
   f.make=(record=release)=>createV2Chain(e,provider,record,owner,()=>f.now);
   f.api=f.make();
   f.settle=()=>{
@@ -93,10 +94,62 @@ function fixture(){
     f.receipt={...common,transactionHash:f.hash,status:'0x1',logs};
     f.tx={...common,hash:f.hash,value:'0x0',chainId:'0x89',input:tx.data};
   };
-  return f;
+  return Object.assign(f,{provider});
 }
 
 const code=code=>({code});
+test('V2 manual recovery keeps the typed hash until the pending order changes or confirms',async t=>{
+  const f=fixture();
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const tx=(await f.api.prepare(subscribe)).tx;
+  const pending={id,step:'subscribe',amount:String(paid),net:'0',after:String(after),hash:null};
+  const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
+  const records=new Map([[key,JSON.stringify({rev:1,orders:[],pending})]]);
+  const fees=[];
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)},
+    AegoraGasFees:{consent:assert.fail,track:(...args)=>fees.push(args)}
+  });
+  const navigator={locks:{request:async (_key,_opts,fn)=>fn({})}};
+  const nodes=new Map();
+  const get=k=>{
+    if(!nodes.has(k))nodes.set(k,{value:'',setAttribute(){},replaceChildren(){}});
+    return nodes.get(k);
+  };
+  const box={querySelector:s=>get(s.split('"')[1]),querySelectorAll:()=>[],replaceChildren(){}};
+  for(const [name,value] of Object.entries({window,navigator,Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
+  }
+  t.after(mountDepositV2({box,e,provider:f.provider,owner,release}));
+  await new Promise(resolve=>setImmediate(resolve));
+  const input=get('hash');
+  assert.equal(input.readOnly,false);
+  input.value=hash;
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,false);
+  assert.equal(input.value,hash);
+  assert.deepEqual(fees,[]);
+
+  records.set(key,JSON.stringify({rev:2,orders:[],pending:{...pending,id:ethers.id('different order')}}));
+  await get('refresh').onclick();
+  assert.equal(input.value,'');
+  records.set(key,JSON.stringify({rev:3,orders:[],pending}));
+  await get('refresh').onclick();
+  input.value=hash;
+  f.include(tx,[event(stable,'Transfer',owner,sale,paid),event(usdr,'Transfer',zero,owner,paid),
+    event(agr,'Transfer',zero,owner,paid*1000n),event(sale,'PrincipalIssued',owner,id,paid,paid,paid*1000n)]);
+  Object.assign(f.ledger,{usedOrder:true,contributed:paid,totalRaised:paid});
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,true);
+  assert.equal(input.value,'');
+  assert.match(get('status').textContent,/일반 납입 완료 · 100 USDC/);
+  assert.equal(get('order').value,id);
+  assert.deepEqual(fees,[[hash,owner,137]]);
+  assert.equal(f.calls.includes('eth_sendTransaction'),false);
+});
+
 test('V2 stays closed without distinct reviewed contracts, cap and governance',()=>{
   const f=fixture();
   for(const record of [null,{...release,chainId:677},{...release,cap:'1'},{...release,dao:zero},
@@ -166,6 +219,33 @@ test('V2 rejects nonmembers, pauses, limits, insufficient funds and simulation f
   f.approved=false;
   await assert.rejects(f.api.prepare(approve),code('contract'));
   await assert.rejects(f.api.prepare({...subscribe,step:'subscribeAndStake'}),code('order'));
+});
+test('V2 checkout shows the campaign limit and settlement threshold as the last order becomes unavailable',async t=>{
+  const f=fixture(),elements=new Map();
+  f.ledger.totalRaised=cap-paid;
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const globals={window:new EventTarget(),Option:class {}};
+  for(const [key,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release});
+  t.after(cleanup);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements.get('entry').hidden,false);
+  assert.match(elements.get('campaign')?.textContent??'',/200,000 USDC.*잔여 100 USDC/);
+  assert.match(elements.get('settlement-rule').textContent,/2027-02-05 00:00 UTC.*잔여 100 USDC 미만.*정산 완료/);
+  Object.assign(f.ledger,{totalRaised:cap-paid+1n,subscriptionReady:false});
+  await elements.get('refresh').onclick();
+  assert.equal(elements.get('entry').hidden,true);
+  assert.match(elements.get('campaign').textContent,/잔여 99\.999999 USDC/);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
 test('V2 reset and exact approval require the native USDC event, owner, spender and amount',async ()=>{
   for(const intent of [reset,approve]){
@@ -322,4 +402,49 @@ test('V2 journal + chain: reset, approve, subscribe and withdraw across page rel
   }
   assert.deepEqual(reload().read().orders,[id]);
   assert.equal(sends,4);
+});
+
+test('V2 read-only order lookup keeps specific search feedback visible',async t=>{
+  const f=fixture(),elements=new Map();
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:()=>null,setItem:()=>assert.fail('Read-only lookup wrote to storage')},
+    AegoraGasFees:{consent:()=>assert.fail('Unexpected fee review'),track:()=>assert.fail('Unexpected billing')}
+  });
+  for(const [key,value] of Object.entries({window,navigator:{},Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release});
+  t.after(cleanup);
+  await new Promise(resolve=>setImmediate(resolve));
+  await elements.get('exit').onclick();
+  const order=elements.get('order'),status=elements.get('status');
+  for(const invalid of ['', '0x1234', id]){
+    order.value=invalid;
+    order.oninput();
+    await elements.get('find').onclick();
+    assert.match(status.textContent,/납입 주문 ID를 확인/);
+    assert.equal(elements.get('position').hidden,true);
+    assert.match(elements.get('read-only').textContent,/조회만 가능/);
+  }
+  Object.assign(f.ledger,{usedOrder:true,totalRaised:paid,contributed:paid});
+  await elements.get('find').onclick();
+  assert.equal(status.hidden,true);
+  assert.match(elements.get('holdings').textContent,/모집 정산 전에는 출금할 수 없습니다/);
+  assert.equal(elements.get('entry').hidden,true);
+  f.settle();
+  await elements.get('refresh').onclick();
+  elements.get('amount').value='1';
+  elements.get('amount').oninput();
+  assert.equal(elements.get('read-only').hidden,false);
+  assert.equal(elements.get('quote').hidden,false);
+  assert.equal(elements.get('confirmation').hidden,true);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
 });
