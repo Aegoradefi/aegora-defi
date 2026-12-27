@@ -1,7 +1,7 @@
 import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
-let order,invitation,serial=0,busy=false,target=677;
+let order,invitation,serial=0,watchSerial=0,busy=false,target=677;
 const uncertainPayments=new Set();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
@@ -141,6 +141,8 @@ get('gas-request').onclick=()=>run(async()=>{
   if(tag===serial){order=next;paint();}
 });
 async function updateOrder(action,data){
+  // An explicit status/confirmation/cancel request takes over from automatic receipt polling.
+  ++watchSerial;
   const tag=serial, next=await api(action,data);
   if(tag===serial){order=next;paint();}
 }
@@ -152,18 +154,20 @@ get('gas-fee').onclick=()=>{
 window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
 get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
 async function watchTransfer(action,key,hash,onSuccess,show){
-  const tag=serial;
-  for(let attempt=0;attempt<20 && tag===serial;attempt++){
+  const tag=serial, watch=++watchSerial;
+  const current=()=>tag===serial && watch===watchSerial && order?.key===key && order.stage==='checkout';
+  for(let attempt=0;attempt<20 && current();attempt++){
     try{
       const next=await api(action,{key,hash});
-      if(tag===serial)onSuccess(next);
+      if(current())onSuccess(next);
       return;
     }catch(e){
-      if(!e.awaiting){if(tag===serial)show(e.message);return;}
+      if(!current())return;
+      if(!e.awaiting){show(e.message);return;}
     }
     await new Promise(resolve=>setTimeout(resolve,6000));
   }
-  if(tag===serial && order?.key===key && order.stage==='checkout'){
+  if(current()){
     show('자동 확인을 마쳤지만 결제 확정 여부를 확인하지 못했습니다. 다시 결제하지 말고 기존 거래 해시로 결제 확인을 눌러 주세요.');
   }
 }
