@@ -200,7 +200,7 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   const panel={dataset:{},querySelector:k=>nodes[k]??={}};
   const document={getElementById:id=>id==='invite-panel'?panel:null,querySelectorAll:()=>[],addEventListener(){}};
   const wallet={address:owner,chainId:137n};
-  const data={address:owner,canIssue:true,joined:true,issued:true,stakeConfigured:true,sharedLink:false};
+  const data={address:owner,chainId:'137',canIssue:true,joined:true,issued:true,stakeConfigured:true,sharedLink:false};
   const window={AegoraAccount:wallet,addEventListener(){},AegoraInviteQR:{draw:(canvas,url)=>canvas.url=url}};
   vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch:async()=>Response.json(data)});
   async function check(expected){
@@ -213,6 +213,7 @@ test('the invitation field and QR on Polygon switch to the common BOT URL only w
   data.sharedLink=true;
   await check(common);
   wallet.chainId=677n;
+  data.chainId='677';
   await check(common);
   wallet.chainId=56n;
   window.AegoraInvite.sync();await tick();
@@ -249,7 +250,7 @@ test('changing wallets while invitation signing is open clears the stale signing
   window.AegoraInviteQR={draw(){}};
   const fetch=async path=>{
     assert.equal(path,'/api/referrals/status');
-    return Response.json({address:window.AegoraAccount.address,registry,canIssue:true,joined:true,issued:false,stakeConfigured:true});
+    return Response.json({address:window.AegoraAccount.address,chainId:String(window.AegoraAccount.chainId),registry,canIssue:true,joined:true,issued:false,stakeConfigured:true});
   };
   vm.runInNewContext(invitation,{document,window,location,ethers,URL,navigator:{},fetch});
   window.AegoraInvite.sync();await tick();

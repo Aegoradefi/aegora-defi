@@ -21,7 +21,7 @@
   const translate=message=>window.AegoraPreviewLocale?.translate(message) || message;
   function canIssue(){
     const wallet=window.AegoraAccount;
-    return [137n,677n].includes(wallet?.chainId) && eligibility?.address===address(wallet.address) && eligibility?.joined && eligibility?.canIssue;
+    return [137n,677n].includes(wallet?.chainId) && eligibility?.address===address(wallet.address) && eligibility?.chainId===String(wallet.chainId) && eligibility?.joined && eligibility?.canIssue;
   }
   function myLink(){
     const owner=address(window.AegoraAccount?.address);
@@ -32,7 +32,7 @@
     return url.href;
   }
   async function loadIssued(){
-    const tag=++lookup,owner=address(window.AegoraAccount?.address);
+    const tag=++lookup,owner=address(window.AegoraAccount?.address),chain=String(window.AegoraAccount?.chainId);
     eligibility=null;lookupFailed=false;
     paint();
     const root=document.getElementById('invite-panel');
@@ -43,7 +43,11 @@
         headers:{'Content-Type':'application/json'},body:'{}'});
       if(!state.ok)throw Error();
       const data=await state.json();
-      if(tag===lookup && data.address===owner)eligibility=data;
+      if(tag===lookup){
+        // A different tab can replace the same-origin session even for the same address.
+        if(data.address===owner && data.chainId===chain)eligibility=data;
+        else lookupFailed=true;
+      }
     }catch{if(tag===lookup)lookupFailed=true;}finally{if(tag===lookup)paint();}
   }
   function paint() {
