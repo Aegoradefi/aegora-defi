@@ -11,6 +11,7 @@
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
     "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
+    '입력한 수량을 계산할 수 없습니다. 숫자 형식과 자릿수를 확인하세요.':['无法计算输入的数量。请检查数字格式和位数。','入力した数量を計算できません。数値の形式と桁数を確認してください。','Impossible de calculer la quantité saisie. Vérifiez le format numérique et le nombre de chiffres.','Не удалось рассчитать введённое количество. Проверьте формат числа и количество цифр.'],
     '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
     '사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':['请输入大于零且不超过可用余额的整数。','利用可能残高内で、0より大きい整数を入力してください。','Saisissez un entier positif dans la limite du solde disponible.','Введите положительное целое число в пределах доступного остатка.'],
     // The Worker cannot read the browser's saved locale when no lang query is present.
