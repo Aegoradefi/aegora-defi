@@ -155,13 +155,15 @@ const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operato
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
+// A membership check may fail on either chain (including a peer lookup).
+// The response does not identify the failing network; keep the notice neutral.
 const retryCopy = {
-  ko: ['BOT 회원 확인이 지연되고 있습니다', '잠시 후 이 페이지를 새로고침해 주세요.', '다시 확인'],
-  en: ['BOT membership check is temporarily unavailable', 'Refresh this page in a moment to try again.', 'Try again'],
-  fr: ['La vérification de votre adhésion sur BOT est momentanément indisponible', 'Actualisez cette page dans un instant.', 'Réessayer'],
-  ja: ['BOTの会員情報を一時的に確認できません', 'しばらくしてからこのページを更新してください。', '再確認'],
-  ru: ['Проверка членства в сети BOT временно недоступна', 'Обновите страницу через некоторое время.', 'Повторить'],
-  zh: ['暂时无法验证 BOT 会员身份', '请稍后刷新此页面重试。', '重新验证']
+  ko: ['회원 자격 확인이 지연되고 있습니다', '잠시 후 이 페이지를 새로고침해 주세요.', '다시 확인'],
+  en: ['Membership verification is temporarily unavailable', 'Refresh this page in a moment to try again.', 'Try again'],
+  fr: ['La vérification de votre adhésion est momentanément indisponible', 'Actualisez cette page dans un instant.', 'Réessayer'],
+  ja: ['会員資格を一時的に確認できません', 'しばらくしてからこのページを更新してください。', '再確認'],
+  ru: ['Проверка членства временно недоступна', 'Обновите страницу через некоторое время.', 'Повторить'],
+  zh: ['暂时无法验证会员身份', '请稍后刷新此页面重试。', '重新验证']
 };
 function membershipUnavailable(req, url) {
   const html = req.headers.get('Accept')?.includes('text/html');
