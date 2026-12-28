@@ -1,21 +1,22 @@
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
-const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link',savedStorage,shared=new Map()){
+async function mount(id=137,search='',state='link',savedStorage,shared=new Map(),statusReply){
   const nodes=new Map(),sent=[],storage=savedStorage??new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
     return nodes.get(k);
   };
   const session={address:owner,chainId:String(id),registry};
-  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
+  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null,statusReply,statusReads:0};
   const window=new EventTarget();
   window.confirm=()=>live.confirmRetry;
   window.AegoraGasFees={track(){}};
@@ -35,9 +36,13 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
   }}};
   const fetch=async(path,{body})=>{
     calls.push(path);
-    if(path==='/api/referrals/status')return Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
+    if(path==='/api/referrals/status'){
+      live.statusReads++;
+      return live.statusReply?.(live.statusReads) ?? Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
+    }
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
+    if(path.startsWith('/api/referrals/resolve?') && live.resolveFailure)return live.resolveFailure();
     if(path==='/api/referrals/resolve?chain=137' && id===137)
       return Response.json({chainId:id,registry,ref:root,signature:'0x1234'});
     if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
@@ -51,7 +56,7 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
   };
   const location=new URL('https://example.test/membership/?chain='+id+search);
   const context=vm.createContext({location,window,document:{getElementById:el},fetch,ethers,URL,AbortSignal,
-    refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>{live.onDelay?.();fn();},
+    readMembershipStatus,refreshGas:async()=>null,setGasInvite(){},setTimeout:fn=>{live.onDelay?.();fn();},
     localStorage:{getItem:k=>shared.get(k),setItem:(k,v)=>shared.set(k,v),removeItem:k=>shared.delete(k)},
     sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)}});
   vm.runInContext(source,context);await tick();
@@ -407,4 +412,49 @@ test('a new tab sees a direct join still waiting inside the wallet before any re
   assert.match(second.el('join-status').textContent,/다시 전송하지 말고/);
   release();await pending;
   assert.equal(shared.size,0);
+});
+
+test('member status 503 recovers on the same wallet without opening a join or another signature',async()=>{
+  for(const id of [677,137]){
+    const target='/fr/ilo/?lang=fr&asset='+(id===677?'bot-usdt':'pol-usdc')+'#terms';
+    const t=await mount(id,'&next='+encodeURIComponent(target),'shared',undefined,undefined,n=>n===1?unavailable():null);
+    await new Promise(resolve=>setTimeout(resolve,600));
+    assert.equal(t.live.statusReads,2);
+    assert.equal(t.el('enter').hidden,false);
+    assert.equal(t.el('enter').href,'https://example.test'+target);
+    assert.equal(t.el('member-refresh').hidden,true);
+    assert.equal(t.sent.length,0);
+    assert.ok(!t.calls.includes('/api/referrals/join-cost'));
+  }
+});
+
+test('persistent member status outage leaves gated content closed and gives a read-only retry action',async()=>{
+  const t=await mount(137,'&lang=ja&ref='+parent+'&sig=0x1234','shared',undefined,undefined,unavailable);
+  await new Promise(resolve=>setTimeout(resolve,600));
+  assert.equal(t.live.statusReads,2);
+  assert.equal(t.el('enter').hidden,true);
+  assert.equal(t.el('enrollment').hidden,true);
+  assert.equal(t.el('join').disabled,true);
+  assert.equal(t.el('member-refresh').hidden,false);
+  assert.match(t.el('notice').textContent,/다시 확인/);
+  t.live.statusReply=null;
+  await t.el('member-refresh').onclick();
+  assert.equal(t.live.statusReads,3);
+  assert.equal(t.el('enter').hidden,false);
+  assert.equal(t.el('member-refresh').hidden,true);
+  assert.equal(t.sent.length,0);
+});
+
+test('an unavailable referral read can be retried without a signature or a new order',async()=>{
+  const t=await mount(137,'&ref='+parent+'&sig=0x1234','new');
+  t.live.resolveFailure=unavailable;
+  t.window.dispatchEvent(new Event('aegora:account'));await tick();
+  assert.equal(t.el('enter').hidden,true);
+  assert.equal(t.el('join').disabled,true);
+  assert.equal(t.el('member-refresh').hidden,false);
+  t.live.resolveFailure=null;
+  await t.el('member-refresh').onclick();
+  assert.equal(t.el('parent').textContent,parent);
+  assert.equal(t.el('join').disabled,false);
+  assert.equal(t.sent.length,0);
 });

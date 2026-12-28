@@ -1,5 +1,7 @@
+import {readMembershipStatus} from './status.mjs?v=status-recovery-1';
 import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=gas-hash-return-1';
 const el=id=>document.getElementById(id);
+const memberRefresh=el('member-refresh');
 const lineageErrors={
   gas_parent_conflict:'가입비 대행 주문의 추천인이 다릅니다. 기존 주문을 먼저 확인해 주세요.',
   parent_missing:'기존 추천인이 이 네트워크에 먼저 등록해야 합니다.',
@@ -8,12 +10,28 @@ const lineageErrors={
   parent_pending:'다른 추천인으로 가입을 검토 중입니다. 기존 거래를 확인하고 2분 후 다시 시도해 주세요.',
   wrong_account:'지갑이 바뀌었습니다. 현재 지갑을 다시 연결해 주세요.'
 };
+const inviteUnavailable=()=>Object.assign(Error('추천인 확인이 지연되고 있습니다.'),{code:'INVITE_UNAVAILABLE'});
 const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   const tag=version;
-  const options={credentials:'same-origin',cache:'no-store',signal};
-  if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const res=await fetch('/api/referrals/'+path,options);
-  const result=await res.json();
+  let res,result;
+  if(path==='status'){
+    const owner=account.address,id=account.chainId;
+    const active=()=>tag===version && owner===account.address && id===account.chainId;
+    ({response:res,data:result}=await readMembershipStatus(fetch,active,signal));
+    if(!active())throw Error(lineageErrors.wrong_account);
+    if(res.ok && typeof result?.joined!=='boolean')throw Error('회원 정보를 다시 확인해 주세요.');
+  }else{
+    const options={credentials:'same-origin',cache:'no-store',signal};
+    if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    try{
+      res=await fetch('/api/referrals/'+path,options);
+      result=await res.json();
+    }catch(error){
+      if(!path.startsWith('resolve?') || (res && res.status<500))throw error;
+      throw inviteUnavailable();
+    }
+    if(path.startsWith('resolve?') && res.status>=500)throw inviteUnavailable();
+  }
   if(res.status===401 || (res.ok && (path==='status'||path==='lineage') && (result.address!==account.address || (result.chainId && BigInt(result.chainId)!==account.chainId)))){
     const message='지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.';
     if(tag===version){
@@ -154,6 +172,7 @@ function controls(){
   el('join').textContent=hash?'가입 거래 상태 확인':unknown?'가입 전송 여부 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
   el('lineage-refresh').disabled=busy || switching;
+  if(memberRefresh)memberRefresh.disabled=busy || switching;
   el('bootstrap').disabled=busy || switching;
   el('bootstrap').textContent=defaultReceipt?'초대 서명 저장 상태 확인':'기본 추천인 1회 등록';
   if(!hash && !unknown && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
@@ -214,6 +233,7 @@ async function loadLineage(tag,id,data){
 async function refresh(){
   const tag=++version;
   state=invite=inviteKind=defaultReceipt=null;
+  if(memberRefresh)memberRefresh.hidden=true;
   el('enrollment').hidden=el('enter').hidden=el('regular-entry').hidden=true;
   el('parent-row').hidden=true;
   el('parent').textContent='';
@@ -294,8 +314,14 @@ async function refresh(){
     else notice.textContent=refs.length?'링크의 추천인을 확인해 주세요.':'기본 추천인을 적용했습니다.';
     const hash=pendingHash(data.address,id);
     if(hash)joinStatus('제출한 가입 거래 · '+hash);
-  }catch(e){if(tag===version)el('notice').textContent=walletMessage(e);}
-  finally{if(tag===version)controls();}
+  }catch(e){
+    if(tag!==version)return;
+    const retry=!!account.address && (!state || e?.code==='INVITE_UNAVAILABLE');
+    el('notice').textContent=walletMessage(e)+(retry?(memberRefresh?' 가입 상태 다시 확인을 눌러 주세요.':' 페이지를 새로고침해 주세요.'):'');
+    // Do not treat an unavailable status as nonmembership, change the original
+    // invitation, or remove evidence of a pending join. Only repeat the lookup.
+    if(retry && memberRefresh)memberRefresh.hidden=false;
+  }finally{if(tag===version)controls();}
 }
 async function run(fn,report=message=>{el('notice').textContent=message;}){
   if(busy || switching)return;
@@ -316,6 +342,9 @@ async function selectNetwork(id){
   }catch(e){el('notice').textContent=walletMessage(e);}
   finally{switching=false;controls();}
 }
+if(memberRefresh)memberRefresh.onclick=()=>{
+  if(!busy && !switching && account.address && !memberRefresh.hidden)return refresh();
+};
 el('lineage-refresh').onclick=()=>{if(!busy && !switching)void refresh();};
 el('gas-networks').onclick=event=>{
   const choice=event.target.closest('[data-signup-chain]');
