@@ -172,7 +172,11 @@ export function decision(s, amount) {
   const p=phase(s);
   if (s.finalized && s.credit>0n) return ['claimRewards',s.directAgr?'AGR 수령':'gsAGR 발행받기'];
   if (s.finalized && s.referralCredit > 0n) return ['claimReferral','추천 수당 수령'];
-  if (p==='납입금 청구 가능' && s.contributed>0n && !s.refunded) return ['refund',s.symbol+' '+ '납입금 수령'];
+  if (p==='납입금 청구 가능') {
+    if (s.refunded) return [null,'이 지갑은 이미 환급받았습니다.'];
+    if (!(s.contributed>0n)) return [null,'이 지갑에 환급할 납입금이 없습니다.'];
+    return ['refund',s.symbol+' '+ '납입금 수령'];
+  }
   if (s.regularOpen || (s.now < s.endsAt && !s.finalized && s.totalRaised < s.HARD_CAP)) {
     if (s.registry && s.member?.level === 0n)
       return s.inviteOnly && s.inviteValid ? ['join','추천인 등록'] : [null,'유효한 추천 링크가 필요합니다.'];
