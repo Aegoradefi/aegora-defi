@@ -371,6 +371,18 @@ test('one-touch POL handoff preserves the root or issued referral, locale and do
   assert.equal(sent.length,0);
 });
 
+test('BOT signup fallback locale reaches an existing member dashboard without another join',async()=>{
+  for(const lang of ['ko','zh','ja','fr','ru']){
+    const {el,sent,calls}=await mount(677,'&lang='+lang+'&ref='+parent+'&sig=0x1234','shared');
+    assert.equal(el('enter').hidden,false);
+    assert.equal(el('enter').href,'https://example.test/dashboard/?lang='+lang);
+    assert.equal(el('one-touch-link').href,'/dashboard/?lang='+lang+'#one-touch');
+    assert.equal(el('enrollment').hidden,true);
+    assert.equal(sent.length,0);
+    assert.ok(!calls.includes('/api/referrals/join-cost'));
+  }
+});
+
 test('one-touch gives members a referral-free path and never requests another join',async()=>{
   for(const state of ['link','shared']){
     const {el,sent,calls}=await mount(137,'&from=one-touch&lang=fr&ref='+parent+'&sig=0x1234',state);

@@ -89,6 +89,7 @@ function network(chain){
   signupLink.hidden=chain!==677 || member;
   if(!signupLink.hidden){
     const next=new URL('/membership/?chain=677',location.origin);
+    if(language)next.searchParams.set('lang',language);
     if(receipt?.chainId===677){
       next.searchParams.set('ref',receipt.ref);
       if(receipt.signature)next.searchParams.set('sig',receipt.signature);

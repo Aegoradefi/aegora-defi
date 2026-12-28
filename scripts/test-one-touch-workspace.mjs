@@ -233,7 +233,7 @@ test('failed lookups and changes to wallet or network cannot trigger signup',asy
   }
 });
 
-async function entryFixture(t,wallet){
+async function entryFixture(t,wallet,href=origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root){
   const html=await file('one-touch/index.html');
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
     children:[],setAttribute(){},removeAttribute(){},classList:{toggle(){}}
@@ -243,7 +243,8 @@ async function entryFixture(t,wallet){
   const globals={
     ethers,window:{AegoraAccount:wallet,addEventListener(){}},
     document:{getElementById:id=>elements[id],querySelector:()=>({})},
-    location:{origin,href:origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root,replace:path=>jumps.push(path)},
+    location:{origin,href,replace:path=>jumps.push(path)},
+    history:{replaceState(_state,_title,next){globalThis.location.href=next.href;}},
     fetch:async()=>new Response(null,{status:503})
   };
   for(const [key,value] of Object.entries(globals)){
@@ -287,4 +288,48 @@ test('returning from the staking panel restores focus to the ILO tab without a w
   assert.equal(elements.ilo.hidden,false);
   assert.equal(iloTab.tabIndex,0);
   assert.equal(focused,iloTab);
+});
+
+test('BOT signup fallback preserves the selected language and only the matching invitation',async t=>{
+  const linkFor=(url)=>new URL(url,origin);
+  const wallet={switchNetwork(){assert.fail('Fallback navigation must not request wallet connection');}};
+  const supported=['ko','zh','ja','fr','ru'];
+  const cases=[...supported,undefined,'en','fr\u200b','ｆｒ','FR'];
+  for(const [index,lang] of cases.entries()){
+    await t.test('locale '+String(lang),async sub=>{
+      const url=new URL('/one-touch/?chain=677',origin);
+      if(lang!==undefined)url.searchParams.set('lang',lang);
+      url.searchParams.set('ref',owner);
+      url.searchParams.set('sig','0x1234');
+      const {elements}=await entryFixture(sub,wallet,url.href);
+      globalThis.fetch=()=>assert.fail('Fallback navigation must not query or submit anything');
+      await import('../site/one-touch/entry.mjs?bot-signup='+index);
+      const link=elements['bot-signup'];
+      assert.equal(link.hidden,false);
+      let next=linkFor(link.href);
+      assert.equal(next.pathname,'/membership/');
+      assert.deepEqual([...next.searchParams],[
+        ['chain','677'],...(supported.includes(lang)?[['lang',lang]]:[]),
+        ['ref',owner],['sig','0x1234']
+      ]);
+
+      elements.pol.onclick();
+      assert.equal(link.hidden,true);
+      elements.bot.onclick();
+      assert.equal(link.hidden,false);
+      next=linkFor(link.href);
+      assert.equal(next.searchParams.get('lang'),supported.includes(lang)?lang:null);
+      assert.equal(next.searchParams.get('ref'),owner);
+      assert.equal(next.searchParams.get('sig'),'0x1234');
+    });
+  }
+  await t.test('switching from a POL invite does not forward its ref or signature',async sub=>{
+    const {elements}=await entryFixture(sub,wallet,origin+'/one-touch/?chain=137&lang=fr&ref='+owner+'&sig=0x1234');
+    globalThis.fetch=()=>assert.fail('Fallback navigation must not query or submit anything');
+    await import('../site/one-touch/entry.mjs?bot-signup=pol');
+    assert.equal(elements['bot-signup'].hidden,true);
+    elements.bot.onclick();
+    const next=linkFor(elements['bot-signup'].href);
+    assert.deepEqual([...next.searchParams],[['chain','677'],['lang','fr']]);
+  });
 });
