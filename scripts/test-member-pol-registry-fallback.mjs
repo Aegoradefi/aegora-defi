@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+import ethers from '../public/evm/ethers.umd.min.js';
+import worker from '../worker/access.mjs';
+import {rootReferrer} from '../worker/referrals.mjs';
+import {registry as botRegistry} from '../contracts/operator/membership-gas.mjs';
+import {participationStatus} from '../site/one-touch/flow.mjs';
+import {memberRoute} from '../site/one-touch/workspace.mjs';
+
+const origin='https://example.test';
+const member='0x'+'1'.repeat(40), stranger='0x'+'2'.repeat(40), polMember='0x'+'3'.repeat(40);
+const polRegistry='0x'+'4'.repeat(40), key='a'.repeat(64);
+const registryKey='polygon-launch:137:membership:v1', legacyBlock='0x1f4568d', finalBlock='0x2000000';
+const abi=new ethers.Interface(['function members(address) view returns(uint256,address)',
+  'function rootReferrer() view returns(address)']);
+const final={hash:ethers.ZeroHash,number:finalBlock,timestamp:'0x20'};
+
+function fixture(t){
+  const live={registry:'http',botDown:false,botMember:true,polMember:false};
+  const session={kind:'session',origin,address:member,chainId:'137',ownerKey:true,expiry:Date.now()+60000};
+  const storageReads=[], rpcReads=[], assets=[];
+  const env={
+    WALLET_ACCESS:{idFromName:k=>k,get:k=>({fetch:async(url,init)=>{
+      const path=new URL(url).pathname;
+      storageReads.push({k,path,method:init.method});
+      if(k===key){
+        assert.equal(path,'/get');
+        return Response.json(session);
+      }
+      if(k===registryKey){
+        assert.equal(path,'/polygon/read');
+        assert.equal(init.method,'GET');
+        if(live.registry==='http')return new Response(null,{status:503});
+        if(live.registry==='throw')throw Error('simulated registry transport outage');
+        return Response.json({address:polRegistry});
+      }
+      assert.equal(path,'/referrals/invite');
+      assert.equal(init.method,'GET','no writes or signature submissions');
+      // Confirm ordinary Polygon membership with the ordinary default proof.
+      if(k==='ilo-referral:default:137:'+polRegistry+':'+rootReferrer)return Response.json('0x1234');
+      // Legacy BOT member predates the invitation policy.
+      return Response.json(null);
+    }})},
+    ASSETS:{fetch:async req=>{
+      const path=new URL(req.url).pathname;
+      assets.push(path+new URL(req.url).search);
+      return new Response(await readFile(new URL('../dist'+path+'index.html',import.meta.url),'utf8'),
+        {headers:{'Content-Type':'text/html','Cache-Control':'max-age=3600'}});
+    }}
+  };
+  t.mock.method(globalThis,'fetch',async(endpoint,options)=>{
+    const id=endpoint==='https://rpc.botchain.ai'?677:endpoint==='https://polygon-bor-rpc.publicnode.com'?137:null;
+    assert.ok(id,'only the two mocked registry RPCs');
+    const {method,params}=JSON.parse(options.body);
+    rpcReads.push({id,method,params});
+    if(id===677 && live.botDown)return new Response(null,{status:503});
+    let result;
+    if(method==='eth_chainId')result=ethers.toQuantity(id);
+    else if(method==='eth_getBlockByNumber')result=final;
+    else {
+      assert.equal(method,'eth_call','no wallet approval, signature or transaction requests');
+      assert.equal(params[0].to,id===677?botRegistry:polRegistry);
+      const call=abi.parseTransaction({data:params[0].data});
+      if(call.name==='rootReferrer'){
+        assert.equal(id,137);
+        result=abi.encodeFunctionResult(call.name,[rootReferrer]);
+      }else{
+        assert.equal(call.name,'members');
+        assert.ok([finalBlock,legacyBlock].includes(params[1]));
+        if(id===137)assert.equal(params[1],finalBlock);
+        const who=call.args[0], exists=id===677?live.botMember && who===member:live.polMember && who===polMember;
+        result=abi.encodeFunctionResult(call.name,exists?[2n,rootReferrer]:[0n,ethers.ZeroAddress]);
+      }
+    }
+    return Response.json({jsonrpc:'2.0',id:1,result});
+  });
+  const headers={Cookie:'__Host-aegora_session='+key,Accept:'text/html'};
+  const request=(path,init={})=>worker.fetch(new Request(origin+path,{headers,...init}),env);
+  const api=(path,body={})=>request('/api/referrals/'+path,{method:'POST',
+    headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return {live,session,assets,storageReads,rpcReads,request,api};
+}
+
+test('verified legacy BOT owner reconnects on POL even when POL registry storage is unavailable',async t=>{
+  const f=fixture(t);
+  for(const registry of ['http','throw']){
+    f.live.registry=registry;
+    const path='/dashboard/?lang=fr&view=stake';
+    const ilo='/ja/ilo/?asset=bot-usdt&ref='+encodeURIComponent(member);
+    for(const next of [path,ilo]){
+      const res=await f.request(next);
+      assert.equal(res.status,200,'the signed owner still has independently verified BOT membership: '+registry);
+      assert.equal(res.headers.get('Cache-Control'),'private, no-store');
+      const html=await res.text();
+      assert.match(html,/<html[^>]*\bdata-member\b[^>]*data-chain="137"/);
+      assert.match(html,/<div id="member-content" hidden inert>/,'browser must still verify the session before revealing content');
+      const link=html.match(/id="member-connection"[^>]*>.*?<a href="([^"]+)"/s);
+      assert.ok(link);
+      assert.equal(new URL(link[1].replaceAll('&amp;','&'),origin).searchParams.get('next'),next);
+    }
+    const r=await f.api('status');
+    assert.equal(r.status,200);
+    const s=await r.json();
+    assert.deepEqual({address:s.address,chainId:s.chainId,joined:s.joined,localMember:s.localMember,
+      registry:s.registry,compare:s.compare,canIssue:s.canIssue,issued:s.issued,sharedLink:s.sharedLink,needsDefault:s.needsDefault},
+      {address:member,chainId:'137',joined:true,localMember:false,registry:null,compare:false,
+        canIssue:false,issued:false,sharedLink:false,needsDefault:false});
+    assert.equal((await f.api('issue',{signature:'0x1234'})).status,403);
+    assert.equal((await f.api('default',{signature:'0x1234'})).status,403);
+    assert.equal((await f.api('lineage')).status,503);
+    assert.equal((await f.api('join-cost',{ref:rootReferrer,kind:'default'})).status,503);
+    assert.equal((await f.request('/api/referrals/resolve?chain=137')).status,503);
+  }
+  assert.ok(f.rpcReads.some(r=>r.id===677 && r.method==='eth_call' && r.params[1]===legacyBlock),
+    'legacy membership was established at its historical block, not inferred from the failure');
+  assert.ok(f.rpcReads.every(r=>r.id===677),'unavailable POL registry must not be replaced with a guessed address');
+});
+
+test('registry outage cannot admit an ERC-1271 POL session or an unverified owner',async t=>{
+  const f=fixture(t);
+  f.session.ownerKey=false;
+  const blocked=await f.request('/dashboard/?lang=fr');
+  assert.equal(blocked.status,503);
+  assert.doesNotMatch(await blocked.text(),/id="member-content"/);
+  assert.equal((await f.api('status')).status,503);
+  assert.equal(f.rpcReads.length,0,'same address on other chain does not authorize contract wallets');
+  f.session.ownerKey=true;
+  f.session.address=stranger;
+  assert.equal((await f.request('/ilo/?asset=pol-usdc')).status,503,'unknown local membership is not a confirmed nonmember');
+  assert.equal((await f.api('status')).status,503);
+  assert.ok(f.rpcReads.some(r=>r.id===677 && r.method==='eth_call'));
+  f.session.address=member;
+  f.live.botDown=true;
+  assert.equal((await f.request('/dashboard/')).status,503);
+  assert.equal((await f.api('status')).status,503);
+  assert.equal(f.assets.length,0);
+  const before=f.storageReads.length;
+  const path='/fr/ilo/?asset=pol-usdc&ref='+encodeURIComponent('０x\u200b'+member.slice(2));
+  const anonymous=await f.request(path,{headers:{Accept:'text/html'}});
+  assert.equal(anonymous.status,303);
+  const gate=new URL(anonymous.headers.get('Location'),origin);
+  assert.equal(gate.searchParams.get('next'),path);
+  assert.equal(gate.searchParams.get('ref'),'０x\u200b'+member.slice(2));
+  assert.equal(f.storageReads.length,before,'no unverified request reaches membership storage');
+});
+
+test('normal registry recovery keeps local POL registration distinct and direct BOT unaffected',async t=>{
+  const f=fixture(t);
+  f.session.chainId='677';
+  assert.equal((await f.request('/dashboard/')).status,200);
+  assert.equal(f.storageReads.filter(x=>x.k===registryKey).length,0,'verified local BOT membership needs no POL registry');
+  f.live.registry='ready';
+  f.session.chainId='137';
+  const peer=await (await f.api('status')).json();
+  assert.equal(peer.joined,true);
+  assert.equal(peer.localMember,false);
+  assert.equal(peer.registry,polRegistry);
+  assert.equal(peer.compare,true);
+  f.session.ownerKey=false;
+  f.session.address=polMember;
+  f.live.polMember=true;
+  const local=await (await f.api('status')).json();
+  assert.equal(local.joined,true);
+  assert.equal(local.localMember,true);
+  assert.equal(local.registry,polRegistry);
+  assert.equal((await f.request('/fr/ilo/?asset=pol-usdc')).status,200);
+  f.session.address=stranger;
+  const nonmember=await (await f.api('status')).json();
+  assert.equal(nonmember.joined,false);
+  assert.equal((await f.request('/dashboard/')).status,303);
+});
+
+test('mock membership screen returns to the original URL and never enables POL registration or payment',async t=>{
+  const f=fixture(t);
+  const next='/fr/ilo/?asset=pol-usdc&lang=fr#terms';
+  const url=new URL('/membership/?chain=137&next='+encodeURIComponent(next),origin);
+  let replaced;url.replace=value=>{replaced=value;};
+  const nodes=new Map(),el=id=>{
+    if(!nodes.has(id))nodes.set(id,{querySelectorAll:()=>[]});
+    return nodes.get(id);
+  };
+  const window=new EventTarget(),calls=[];
+  window.AegoraAccount={address:member,chainId:137n,signReferral:assert.fail,provider:{request:assert.fail}};
+  const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+  vm.runInNewContext(source,{document:{getElementById:el},window,location:url,URL,ethers,AbortSignal,
+    fetch:async path=>{calls.push(path);assert.equal(path,'/api/referrals/status');return f.api('status');},
+    refreshGas:async()=>null,setGasInvite(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(el('enter').hidden,false);
+  assert.equal(el('enter').href,origin+next);
+  assert.equal(el('enrollment').hidden,true);
+  assert.equal(el('bootstrap').hidden,true);
+  await el('bootstrap').onclick();
+  el('enter').onclick({button:0,preventDefault(){}});
+  assert.equal(replaced,origin+next);
+  assert.deepEqual(calls,['/api/referrals/status']);
+  const state=await participationStatus(window.AegoraAccount,137,path=>{
+    assert.equal(path,'/api/referrals/status');return f.api('status');
+  });
+  // Even a hypothetical configured release must not bypass local registry membership.
+  assert.deepEqual(memberRoute(state,member,137,{chainId:137,sale:polRegistry,registry:polRegistry},'fr'),
+    {network:'POL',local:false,url:null});
+});

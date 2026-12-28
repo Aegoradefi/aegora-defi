@@ -65,16 +65,18 @@ async function member(env,address,network,block,record){
 }
 
 async function membership(env,session,query,polQuery){
-  const primary=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
   const owner=session.ownerKey===true;
-  const localSession=primary && String(primary.chainId)===session.chainId;
-  let block, failure;
-  if(primary && (owner || localSession)){
-    try{
+  let primary=null, block, failure;
+  try{
+    // Registry discovery is also a local membership read. If it fails, keep
+    // the registry unknown and let a verified owner key check the other chain.
+    primary=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
+    const localSession=primary && String(primary.chainId)===session.chainId;
+    if(primary && (owner || localSession)){
       block=await checkedBlock(primary);
       if(await member(env,session.address,primary,block))return {joined:true,primary,block,local:localSession};
-    }catch(error){failure=error;}
-  }
+    }
+  }catch(error){failure=error;}
   // An ERC-1271 contract at the same address on another chain has a different authority.
   if(owner && ['677','137'].includes(session.chainId)){
     const other=session.chainId==='137'?{...bot,query}:await polygon(env,polQuery);
