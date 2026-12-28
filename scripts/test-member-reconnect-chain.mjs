@@ -118,3 +118,36 @@ test('member reconnect keeps BOT or POL as the default network without replacing
   assert.equal(unverified.el('enter').hidden,true);
   assert.deepEqual(unverified.calls,['/api/referrals/status']);
 });
+
+test('an ILO reconnect keeps its selected tab and routes the signed invite to its original chain',async()=>{
+  const access=await file('access.js');
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/,'');
+  const referral='0x2222222222222222222222222222222222222222';
+  for(const [lang,asset,refAsset,picked,inviteChain] of [
+    ['fr','pol-usdc','bot-usdt',137n,'677'],
+    ['ja','bot-usdt','pol-usdc',677n,'137'],
+    ['ru','bnb-usdt','pol-usdc',56n,'137'],
+    ['zh','pol-usdc',null,137n,'137'],
+    ['ko','pol-usdc','bot-usdt\u200b',137n,'137'],
+    ['fr','pol-usdc','ｂｏｔ-usdt',137n,'137'],
+    ['fr','pol-usdc',['bot-usdt','pol-usdc'],137n,'137']
+  ]){
+    const url=new URL('/'+lang+'/ilo/?lang='+lang+'&asset='+asset+'#ilo',origin);
+    url.searchParams.set('ref',referral);
+    url.searchParams.set('sig','0x1234');
+    for(const original of [refAsset].flat())if(original!==null)url.searchParams.append('refAsset',original);
+    const view=reconnect(access,url,'677');
+    const gate=new URL(view.link.href,origin);
+    const page=await membership(member,gate.href);
+    assert.equal(page.choices.find(choice=>choice['aria-pressed']==='true').dataset.signupChain,String(picked));
+    assert.equal(new URL(page.el('enter').href).href,url.href);
+    assert.equal(page.el('enter').hidden,true);
+    const alternate=new URL(page.el('one-touch-link').href,origin);
+    assert.equal(alternate.pathname,'/one-touch/');
+    assert.equal(alternate.searchParams.get('chain'),inviteChain);
+    assert.equal(alternate.searchParams.get('ref'),referral);
+    assert.equal(alternate.searchParams.get('sig'),'0x1234');
+    assert.deepEqual(page.switches,[]);
+    assert.deepEqual(page.calls,[]);
+  }
+});

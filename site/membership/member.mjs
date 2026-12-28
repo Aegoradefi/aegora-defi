@@ -59,6 +59,11 @@ const requestedAsset=(local && dest.searchParams.get('asset')) || params.get('as
 const requestedChain=params.get('chain') || (local && dest.searchParams.get('chain'));
 const chainByAsset=new Map([['pol-usdc',137n],['bot-usdt',677n],['bnb-usdt',56n]]);
 const linkedChain=[...networkNames.keys()].find(id=>String(id)===requestedChain);
+// ILO keeps the invitation's original asset when the user changes payment tabs.
+const iloReturn=local && /^\/(?:(?:ko|zh|ja|fr|ru)\/)?ilo(?:\/(?:index\.html)?)?$/.test(dest.pathname);
+const inviteAssets=iloReturn?dest.searchParams.getAll('refAsset'):[];
+const scopedInviteChain=inviteAssets.length===1?chainByAsset.get(inviteAssets[0]):null;
+const inviteChain=scopedInviteChain===677n || scopedInviteChain===137n?scopedInviteChain:null;
 let chosen=linkedChain ?? chainByAsset.get(requestedAsset) ?? (refs.length ? 677n : 137n);
 const bnbTarget=params.get('target')==='137'?137:677;
 const destination=id=>id===56n?bnbTarget:id===137n?137:677;
@@ -141,7 +146,7 @@ function controls(){
   }
   const entry=new URL('/one-touch/',location.href);
   // Signed links stay on their original network, even when another wallet session is restored.
-  const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
+  const inviteNetwork=refs.length?destination(linkedChain??inviteChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
   entry.searchParams.set('chain',String(inviteNetwork));
   if(language)entry.searchParams.set('lang',language);
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
