@@ -1,5 +1,6 @@
 import ethers from '../public/evm/ethers.umd.min.js';
-import {polygonRoute} from '../site/one-touch/polygon.mjs';
+import {v2Release} from '../site/one-touch/v2-release.mjs';
+import {polygon,polygonRoute} from '../site/one-touch/polygon.mjs';
 import config from '../closed-beta/ilo-config.json' with {type:'json'};
 import {readAiPayment} from './ai-payments.mjs';
 import {USDT,operator} from '../closed-beta/bot.mjs';
@@ -17,12 +18,26 @@ const join=new ethers.Interface(['function join(address,bytes)']);
 const currencies=[56,137,677];
 const approval=new ethers.Interface(['function approve(address,uint256)']);
 const pendingKey=(payer,chainId)=>'fee-open:'+chainId+':'+payer+':';
+const v2Paid=new ethers.Interface(['function subscribe(bytes32,uint256)','function withdraw(bytes32,uint256,uint256)']);
+export function ordinaryPayment(target,tx,release=v2Release){
+  if(target!==137 || release?.chainId!==137 || !release.sale || release.sale===ethers.ZeroAddress)return false;
+  try{
+    const to=ethers.getAddress(tx.to),data=tx.input.toLowerCase();
+    if(BigInt(tx.value)!==0n)return false;
+    const token=to===polygon.stable;
+    if(!token && to!==release.sale)return false;
+    const iface=token?approval:v2Paid;
+    const call=iface.parseTransaction({data});
+    if(!call || iface.encodeFunctionData(call.name,call.args)!==data)return false;
+    return token?call.args[0]===release.sale:call.args[0]!==ethers.ZeroHash && call.args[1]>0n;
+  }catch{return false;}
+}
 async function isMemberCall(target,tx,original,payer,rpc){
   const route=config[target===677?'bot-usdt':'pol-usdc'];
   const receiptSale=target===137?polygonRoute?.sale:null;
   const to=ethers.getAddress(tx.to);
   if(BigInt(tx.value)!==0n || !tx.input || tx.input==='0x')return false;
-  if([route.sale,route.vault,receiptSale].includes(to))return true;
+  if(ordinaryPayment(target,tx) || [route.sale,route.vault,receiptSale].includes(to))return true;
   const asset=target===677?USDT:'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359'.toLowerCase();
   if(to.toLowerCase()===asset.toLowerCase() && tx.input.startsWith(approval.getFunction('approve').selector)){
     const [spender]=approval.decodeFunctionData('approve',tx.input);

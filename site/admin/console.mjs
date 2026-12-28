@@ -194,6 +194,8 @@ async function start(){
   if(pol){
     await import('./polygon-setup.mjs?v=pol-proof-2');
     await import('./polygon-ilo.mjs?v=2');
+    const {mountV2Operator}=await import('./polygon-v2.mjs');
+    mountV2Operator({box:el('v2-operator'),wallet,e:ethers});
   }
   await import('./gas-admin.mjs?v=paired-1');
   await check();

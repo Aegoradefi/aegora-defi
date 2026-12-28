@@ -4,6 +4,20 @@ const stageText=target=>({fee_due:'환산 가스비 결제가 확인됐습니다
   checkout:'결제 거래 해시를 확인해 주세요.',paid:'원본 체인의 결제가 확정됐습니다. 운영 지갑의 '+symbol(target)+' 지급을 기다리고 있습니다.',
   late:'결제가 견적 만료 후 블록에 포함돼 운영자가 환율과 지급을 확인하고 있습니다.',
   paying:'운영 지갑이 '+symbol(target)+' 지급을 처리하고 있습니다.',funded:symbol(target)+' 가스비 지급이 확정됐습니다.',cancelled:'종료된 견적입니다.'});
+function paymentWalletMessage(error,chainId){
+  const nested=error?.info?.error || error?.error || error?.data?.originalError;
+  const code=Number(nested?.code ?? error?.code);
+  const message=nested?.message || error?.shortMessage || error?.message || '';
+  if(code===4001 || error?.code==='ACTION_REJECTED')
+    return '지갑에서 결제를 취소해 거래는 전송되지 않았습니다. 같은 결제를 다시 열 수 있습니다.';
+  if([4900,4901,4902].includes(code) || error?.code==='WALLET_NOT_READY' ||
+     /wallet changed|chain (?:changed|disconnected)|chain mismatch|network (?:changed|disconnected|mismatch)/i.test(message))
+    return symbol(chainId)+' 네트워크 연결이 바뀌어 거래는 전송되지 않았습니다. 지갑을 다시 연결한 뒤 같은 결제를 다시 열어 주세요.';
+  if(code===-32002)return '지갑에 대기 중인 결제 요청이 있습니다. 기존 승인창을 확인해 주세요.';
+  if(error?.name==='TimeoutError' || code==='WALLET_TIMEOUT')
+    return '지갑 응답이 지연되고 있습니다. 새 결제를 열기 전에 지갑의 승인창과 거래내역을 확인해 주세요.';
+  return message || '지갑에서 결제 결과를 확인하지 못했습니다. 승인창과 거래내역을 확인해 주세요.';
+}
 async function api(action,data={}){
   const res=await fetch('/api/membership-gas/'+action,{method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const x=await res.json();
@@ -33,4 +47,4 @@ async function api(action,data={}){
   }
   return x;
 }
-export {api,symbol,units,stageText};
+export {api,symbol,units,stageText,paymentWalletMessage};

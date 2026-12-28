@@ -4,7 +4,7 @@ export const sharedDashboardFiles = ['simulator.js','style.css','treasury.webp']
 export const siteFiles = [
   'downloads/aegora-ai-beta-v0.1.0.apk','downloads/aegora-ai-beta-v0.1.0.apk.sha256',
   'downloads/aegora-ai-beta-v0.2.1.apk','downloads/aegora-ai-beta-v0.2.1.apk.sha256','downloads/aegora-ai-beta-v0.2.3.apk','downloads/aegora-ai-beta-v0.2.3.apk.sha256',"downloads/apk-menu.css",
-  'aegora-lavender-symbol.svg','index.html','dashboard/index.html','app.js',
+  'aegora-lavender-symbol.svg','whole-input.js','index.html','dashboard/index.html','app.js',
   'rwa-launch/index.html','rwa-launch/launch.mjs','rwa-launch/launch.css',
   'ecosystem/ai.js','aegora-dashboard-mode.js','aegora-dev.css','aegora-preview-language.js',
   'aegora-rate-governance.js','aegora-swap-preview.js','whitepapers.css',
@@ -14,9 +14,10 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
+  'one-touch/connect-v2.mjs','one-touch/deposit-v2.css','one-touch/deposit-v2.mjs','one-touch/v2-chain.mjs','one-touch/v2-release.mjs',
   'one-touch/workspace.mjs','one-touch/workspace.css',
-  'one-touch/index.html','one-touch/flow.mjs','one-touch/polygon.mjs','one-touch/entry.mjs','one-touch/style.css',
-  'membership/fee-review.mjs','membership/fee-review.css','membership/index.html','membership/member.mjs','membership/status.mjs','membership/gas.mjs','membership/gas-api.mjs',
+  'one-touch/principal.mjs','one-touch/preflight.mjs','one-touch/bundle.mjs','one-touch/index.html','one-touch/flow.mjs','one-touch/polygon.mjs','one-touch/entry.mjs','one-touch/style.css',
+  'membership/checkout.mjs','membership/fee-review.mjs','membership/fee-review.css','membership/index.html','membership/member.mjs','membership/status.mjs','membership/gas.mjs','membership/gas-api.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
   'settlement/surplus.mjs','settlement/surplus-form.mjs',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'

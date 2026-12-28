@@ -155,6 +155,32 @@ const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operato
   '/ilo-launch/artifacts.json','/operator/rwa-launch.json','/settlement/contract.json']);
 const localizedAsset = /^\/l\/(ko|fr|ja|ru|zh)\/(?:tokenpocket\.js|evm\/wallet-session\.js|ilo\.mjs|sale\.mjs|usdr\.mjs)$/;
 const iloPage = /^\/(?:(?:ko|fr|ja|ru|zh)(?:\/|$))?(?:ilo(?:\/|$))?(?:index\.html)?$/;
+const retryCopy = {
+  ko: ['BOT 회원 확인이 지연되고 있습니다', '잠시 후 이 페이지를 새로고침해 주세요.', '다시 확인'],
+  en: ['BOT membership check is temporarily unavailable', 'Refresh this page in a moment to try again.', 'Try again'],
+  fr: ['La vérification de votre adhésion sur BOT est momentanément indisponible', 'Actualisez cette page dans un instant.', 'Réessayer'],
+  ja: ['BOTの会員情報を一時的に確認できません', 'しばらくしてからこのページを更新してください。', '再確認'],
+  ru: ['Проверка членства в сети BOT временно недоступна', 'Обновите страницу через некоторое время.', 'Повторить'],
+  zh: ['暂时无法验证 BOT 会员身份', '请稍后刷新此页面重试。', '重新验证']
+};
+function membershipUnavailable(req, url) {
+  const html = req.headers.get('Accept')?.includes('text/html');
+  const headers = {...noStore, Vary:'Cookie, Accept',
+    'Content-Type':html ? 'text/html; charset=utf-8' : 'application/json'};
+  const options = {status:503, headers};
+  if (req.method === 'HEAD') return new Response(null, options);
+  if (!html) return Response.json({error:'membership_verification_unavailable'}, options);
+  const prefix = url.pathname.split('/')[1];
+  const requested = Object.hasOwn(retryCopy, prefix) ? prefix : url.searchParams.get('lang');
+  const lang = Object.hasOwn(retryCopy, requested) ? requested : 'ko';
+  const [title, hint, retry] = retryCopy[lang];
+  return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Aegora</title></head>
+<body><main><h1>${title}</h1><p>${hint}</p>
+<button type="button" hidden>${retry}</button></main>
+<script>const button=document.querySelector('button');button.onclick=()=>location.reload();button.hidden=false;</script>
+</body></html>`, options);
+}
 function memberDocument(html,session,url){
   const labels={
     ko:['지갑 연결을 확인하고 있습니다.','지갑 다시 연결'],
@@ -167,7 +193,9 @@ function memberDocument(html,session,url){
   const code=Object.hasOwn(labels,language)?language:url.searchParams.get('lang');
   const [waiting,reconnect]=Object.hasOwn(labels,code)?labels[code]:labels.ko;
   const next=encodeURIComponent(url.pathname+url.search);
-  const prompt='<section id="member-connection"><p role="status">'+waiting+'</p><a href="/membership/?next='+next+'">'+reconnect+'</a></section>';
+  const chainHint=['677','137'].includes(session.chainId) && !['chain','asset','ref','recommId','sig'].some(name=>url.searchParams.has(name))
+    ?'&amp;chain='+session.chainId:'';
+  const prompt='<section id="member-connection"><p role="status">'+waiting+'</p><a href="/membership/?next='+next+chainHint+'">'+reconnect+'</a></section>';
   return html.replace(/<html\b/i,'<html data-access data-member data-account="'+session.address+'" data-chain="'+session.chainId+'" data-expires="'+session.expiry+'"')
     .replace(/<body\b[^>]*>/i,match=>match+prompt+'<div id="member-content" hidden inert>')
     .replace(/<\/body>/i,'</div></body>');
@@ -231,7 +259,7 @@ export default {async fetch(req,env) {
         for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
         return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
       }
-    }catch{return json({error:'membership_verification_unavailable'},503);}
+    }catch{return membershipUnavailable(req,url);}
     const asset=await env.ASSETS.fetch(req);
     const headers=new Headers(asset.headers);
     for(const [key,value] of Object.entries(noStore))headers.set(key,value);

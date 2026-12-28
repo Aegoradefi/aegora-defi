@@ -91,7 +91,7 @@ export async function readSale(provider, cfg, chain, account, offset = 0n, branc
   const names = ['sponsor','finalized','startsAt','endsAt','settleBy','MIN_PER_CALL','MAX_PER_ADDRESS',
     'SOFT_CAP','HARD_CAP','usdtPerLot','gsAgrPerLot','treasury','totalRaised'];
   const values = await Promise.all(names.map(name=>sale[name](options)));
-  const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt};
+  const s = {...Object.fromEntries(names.map((name,i)=>[name,values[i]])), symbol,now:BigInt(block.timestamp),sale,token,receipt,depositPaused:chain.id===677n};
   s.assetAddress = agr;
   s.directAgr = s.usdtPerLot===24000000n && (s.gsAgrPerLot===1000000000n || (chain.id===677n && [2000000000n,4000000000n].includes(s.gsAgrPerLot)));
   if (s.directAgr) {
@@ -178,6 +178,7 @@ export function decision(s, amount) {
       return s.inviteOnly && s.inviteValid ? ['join','추천인 등록'] : [null,'유효한 추천 링크가 필요합니다.'];
     if (!s.registry && !s.contributed) return [null,'이 모집 계약은 추천 가입을 지원하지 않습니다.'];
   }
+  if (s.depositPaused) return [null,'BOT 신규 납입 일시 중단'];
   if (!s.regularOpen && p!=='모집 중') return [null,p];
   if (!amount) return [null,'참여 금액 입력'];
   if (!s.regularOpen && (amount<s.MIN_PER_CALL || amount+s.contributed>s.MAX_PER_ADDRESS || amount+s.totalRaised>s.HARD_CAP))

@@ -1,6 +1,6 @@
 'use strict';
 
-// An address proof for this browser tab. Asset operations still go to the wallet as individual transactions.
+// An address proof for this browser tab. Wallet actions must match the active proof.
 globalThis.AegoraWalletSession = class {
   static duration = 30 * 60 * 1000;
 
@@ -170,7 +170,26 @@ globalThis.AegoraWalletSession = class {
       const bound = {...tx,chainId:ethers.toQuantity(BigInt(p.chainId))};
       return this.raw.request({method:'eth_sendTransaction',params:[bound]});
     }
-    // Only the actual transaction above may prompt the wallet through a connected signer.
+    if (request.method==='wallet_sendCalls' || request.method==='wallet_getCallsStatus') {
+      const p=this.proof;
+      if (!p || p.chainId!=='137' || !this.validTime(p) || location.pathname!=='/one-touch/') throw this.invalid();
+      if (request.method==='wallet_getCallsStatus') {
+        const id=request.params?.[0];
+        if (!ethers.isHexString(id,32)) throw this.invalid();
+        return this.raw.request({method:request.method,params:[id]});
+      }
+      const {checkedBatch}=await import('/one-touch/bundle.mjs');
+      if ((await this.check())!==p || this.proof!==p || !this.validTime(p)) throw this.invalid();
+      const payload=checkedBatch(ethers,request.params?.[0],p.address);
+      return this.raw.request({method:request.method,params:[payload]});
+    }
+    if (request.method === 'wallet_getCapabilities') {
+      const p=this.proof;
+      const [address,chains]=request.params||[];
+      if (!p || !this.validTime(p) || p.chainId!=='137' || address!==p.address ||
+          !Array.isArray(chains) || chains.length!==1 || chains[0]!=='0x89') throw this.invalid();
+      return this.raw.request({method:request.method,params:[address,['0x89']]});
+    }
     if (/^eth_get/.test(request.method) || ['eth_accounts','eth_chainId','eth_call','eth_estimateGas',
       'eth_blockNumber','eth_gasPrice','eth_feeHistory','eth_maxPriorityFeePerGas','eth_newFilter',
       'eth_newBlockFilter','eth_uninstallFilter','net_version'].includes(request.method)) return this.raw.request(request);

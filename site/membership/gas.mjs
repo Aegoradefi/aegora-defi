@@ -1,11 +1,25 @@
-import {api as send,symbol,units,stageText} from './gas-api.mjs?v=paired-1';
+import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
+const uncertainPayments=new Set();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
 function button(id,show){get(id).hidden=!show;get(id).disabled=busy || !show;}
 const isSource=()=>[56n,137n].includes(account?.chainId);
+const paymentKey=(kind,key)=>'aegora.gas.payment.'+(kind==='hash'?'':'uncertain.')+key;
+function uncertainPayment(key){
+  if(!key)return false;
+  const storageKey=paymentKey('uncertain',key);
+  try{return uncertainPayments.has(storageKey)||localStorage.getItem(storageKey)==='1';}
+  catch{return uncertainPayments.has(storageKey);}
+}
+function saveUncertainPayment(key,value){
+  if(!key)return;
+  const storageKey=paymentKey('uncertain',key);
+  if(value)uncertainPayments.add(storageKey);else uncertainPayments.delete(storageKey);
+  try{if(value)localStorage.setItem(storageKey,'1');else localStorage.removeItem(storageKey);}catch{}
+}
 function paint(){
   const unitName=symbol(target);
   get('gas-title').textContent=unitName+' 가입 가스비 대행';
@@ -13,27 +27,33 @@ function paint(){
   get('gas-continue').textContent='같은 추천인으로 '+unitName+' 가입';
   const onSource=account?.chainId!==BigInt(target), stage=order?.stage, sameChain=order?.chainId===Number(account?.chainId);
   const refMatches=!!invitation && (!order || order.referrer===invitation.ref);
+  const now=Date.now(), validUntil=Number(order?.validUntil)*1000;
+  const expired=now>=validUntil;
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
   button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
   if(stage==='checkout' && !get('gas-hash').value){
-    try{get('gas-hash').value=localStorage.getItem('aegora.gas.payment.'+order.key)||'';}catch{}
+    try{get('gas-hash').value=localStorage.getItem(paymentKey('hash',order.key))||'';}catch{}
   }
   const retry=stage==='checkout' && !get('gas-hash').value;
-  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && Date.now()<Number(order.validUntil)*1000);
-  get('gas-pay').textContent=retry?'같은 결제 다시 열기':order?.feeBps===5000?'환산 가스비 결제':'견적 금액 결제';
+  button('gas-pay',sameChain && refMatches && (stage==='quoted'||retry) && now<validUntil);
+  get('gas-pay').textContent=retry && uncertainPayment(order?.key)?'결제 전송 여부 확인':retry?'같은 결제 다시 열기':order?.feeBps===5000?'환산 가스비 결제':'견적 금액 결제';
   get('gas-refresh').disabled=busy;
   button('gas-fee',sameChain && stage==='fee_due');
-  button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&Date.now()>Number(order.validUntil)*1000));
+  button('gas-cancel',stage==='requested'||stage==='quoted'||(stage==='checkout'&&expired));
   get('gas-evidence').hidden=stage!=='checkout';
   button('gas-confirm',stage==='checkout');
   button('gas-next',stage==='funded' && onSource);
   get('gas-continue').hidden=stage!=='funded' || account.chainId!==BigInt(target);
   if(stage==='funded'){
+    const current=new URL(location.href);
     const url=new URL('/membership/',location.origin);
     url.searchParams.set('chain',String(target));
     if(order.invitation==='issued')url.searchParams.set('ref',order.referrer);
-    const next=new URL(location.href).searchParams.get('next');
+    const next=current.searchParams.get('next');
+    const lang=current.searchParams.get('lang');
     if(next)url.searchParams.set('next',next);
+    if(['ko','zh','ja','fr','ru'].includes(lang))url.searchParams.set('lang',lang);
+    url.hash=current.hash;
     get('gas-continue').href=url.href;
   }
   const rows=[];
@@ -41,9 +61,11 @@ function paint(){
     rows.push('결제 네트워크 · '+symbol(order.chainId),'가입 지갑 · '+order.payer,'추천인 · '+order.referrer);
     if(order.rate){
       const unit=symbol(order.chainId);
+      const pairedFee=order.feeBps===5000;
+      const subtotal=pairedFee?'견적 소계 (결제 거래 수수료와 네트워크 가스비 별도)':'견적 합계 (전송 비용 별도)';
       rows.push('적용 환율 · 1 '+unitName+' = '+order.rate+' '+unit,'예상 가스비 지급량 · '+units(order.botWei)+' '+unitName,
-        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(order.feeBps===5000?'대행 수수료 50%':'기존 수수료 5%')+' · '+units(order.feeWei)+' '+unit,
-        '견적 합계 (전송 비용 별도) · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
+        '환산 가입 가스비 · '+units(order.baseWei)+' '+unit,(pairedFee?'대행 수수료 50%':'기존 수수료 5%')+' · '+units(order.feeWei)+' '+unit,
+        subtotal+' · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
@@ -56,7 +78,13 @@ function paint(){
     const term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;return [term,detail];
   }));
-  report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
+  if(expired && stage==='quoted'){
+    report('결제 견적이 만료됐습니다. 이 견적을 취소한 뒤 BNB 네트워크에서 새 견적을 요청하세요.');
+  }else if(expired && stage==='checkout'){
+    report('결제 견적이 만료됐습니다. 이미 전송했다면 거래 해시로 확인하세요. 전송하지 않았다면 기존 견적을 취소할 수 있습니다.');
+  }else{
+    report(stageText(target)[stage] || (invitation?'유효한 추천인이 확인됐습니다. 가입비 견적을 요청할 수 있습니다.':'추천인 초대가 확인되면 가입비를 요청할 수 있습니다.'));
+  }
 }
 export async function refreshGas(destination){
   const tag=++serial; invitation=null;order=null;target=destination;
@@ -78,11 +106,17 @@ export async function refreshGas(destination){
     }
     paint();
     return target===destination?current:null;
-  }catch(e){if(tag===serial){get('gas-panel').hidden=account.chainId!==56n;report(e.message);}}
+  }catch(e){
+    if(tag!==serial)return;
+    order=null;invitation=null;
+    paint();
+    get('gas-panel').hidden=account.chainId!==56n;
+    report(e.message);
+  }
 }
 async function run(fn){
   if(busy)return;busy=true;const tag=serial;paint();
-  try{await fn();}catch(e){if(tag===serial)report(e.shortMessage||e.message);}
+  try{await fn();}catch(e){if(tag===serial)report(paymentWalletMessage(e,order?.chainId ?? account?.chainId));}
   finally{busy=false;for(const b of get('gas-panel').querySelectorAll('button'))b.disabled=b.hidden;}
 }
 function sameWallet(who,id){
@@ -129,19 +163,67 @@ async function watchTransfer(action,key,hash,onSuccess,show){
     }
     await new Promise(resolve=>setTimeout(resolve,6000));
   }
+  if(tag===serial && order?.key===key && order.stage==='checkout'){
+    show('자동 확인을 마쳤지만 결제 확정 여부를 확인하지 못했습니다. 다시 결제하지 말고 기존 거래 해시로 결제 확인을 눌러 주세요.');
+  }
 }
 get('gas-pay').onclick=()=>run(async()=>{
   const key=order.key,who=order.payer,id=order.chainId,expected=order,tag=serial;
+  if(uncertainPayment(key)){
+    report('결제 거래의 전송 여부를 다시 확인하고 있습니다.');
+    const current=await api('order');
+    if(tag!==serial)return;
+    order=current;paint();
+    if(current?.stage!=='checkout' || get('gas-hash').value)return;
+    if(!window.confirm('지갑 거래내역에서 이 결제 거래가 제출되지 않은 것을 확인했습니까? 확인 전에는 같은 결제를 다시 전송하지 마세요.')){
+      report('결제 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
+      return;
+    }
+    saveUncertainPayment(key,false);paint();
+    report('지갑 거래내역에서 미전송을 확인했습니다. 결제를 다시 눌러 새 거래를 시작할 수 있습니다.');
+    return;
+  }
   if(order.feeBps===5000 && !window.AegoraGasFees)throw Error('수수료 화면을 불러오지 못했습니다. 새로고침해 주세요.');
   const data=await api('checkout',{key,id:order.id});
   if(tag!==serial)return;
-  sameWallet(who,id);
+  try{sameWallet(who,id);}
+  catch{throw Object.assign(Error('Wallet changed'),{code:'WALLET_NOT_READY'});}
   if(BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
       data.tx.data!==expected.id || BigInt(data.tx.value)!==BigInt(expected.feeBps===5000?expected.baseWei:expected.amountWei))throw Error('결제 거래와 견적이 다릅니다.');
   order=data.order;paint();
-  const hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});
-  try{localStorage.setItem('aegora.gas.payment.'+key,hash);}catch{}
-  sameWallet(who,id);get('gas-hash').value=hash;paint();
+  saveUncertainPayment(key,true);
+  let hash;
+  try{hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});}
+  catch(error){
+    const code=Number(error?.info?.error?.code ?? error?.error?.code ?? error?.data?.originalError?.code ?? error?.code);
+    if(code===4001 || error?.code==='ACTION_REJECTED'){
+      saveUncertainPayment(key,false);paint();
+      throw Error('결제 요청을 취소했습니다. 거래는 전송되지 않았습니다.');
+    }
+    paint();
+    throw Error('결제 거래의 전송 여부가 미확정입니다. 다시 결제하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
+  }
+  if(!ethers.isHexString(hash,32)){
+    paint();
+    throw Error('결제 거래의 전송 여부가 미확정입니다. 다시 결제하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
+  }
+  try{localStorage.setItem(paymentKey('hash',key),hash);}catch{}
+  saveUncertainPayment(key,false);
+  if(order?.key!==key)return;
+  if(account.address!==who){
+    if(tag===serial)sameWallet(who,id);
+    return;
+  }
+  if(tag!==serial){
+    if(account.chainId===BigInt(id) && order.stage==='checkout' && !get('gas-hash').value){
+      get('gas-hash').value=hash;paint();
+      report('거래가 제출됐습니다. 다시 결제하지 말고 이 거래 해시로 결제 확인을 눌러 주세요.');
+    }
+    return;
+  }
+  get('gas-hash').value=hash;paint();
+  try{sameWallet(who,id);}
+  catch{throw Error('결제 거래가 제출됐지만 지갑 또는 네트워크가 바뀌었습니다. 다시 연결한 뒤 이 거래 해시로 상태를 확인해 주세요. '+hash);}
   report('거래를 제출했습니다. 결제 확정을 확인하고 있습니다. 화면을 다시 열면 거래 해시로 확인할 수 있습니다.');
   void watchTransfer('payment',key,hash,next=>{if(order?.key===key){order=next;paint();if(order.stage==='fee_due')get('gas-fee').click();}},report);
 });

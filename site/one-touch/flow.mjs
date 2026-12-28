@@ -1,4 +1,4 @@
-import {readMembershipStatus} from '../membership/status.mjs';
+import {readMembershipStatus} from '../membership/status.mjs?v=status-recovery-1';
 
 // Shared by the wallet, the verification service and the contract integration test.
 // Only existing referral addresses or official invitation links are accepted.
@@ -22,10 +22,9 @@ export function referral(e,raw,origin,defaultChain){
   return {ref:e.getAddress(code),chainId,signature};
 }
 
-export const botHold='BOT 공식 달러 시세를 확인할 때까지 신규 결제는 보류됩니다.';
-// The current release has no verified BOT/USD quote. Only an explicitly
-// enabled checkout can open a new BOT payment path in the one-touch UI.
-export const botPaused=()=>window.AegoraCheckout?.paused?.(677)!==false;
+export const botHold='BOT 신규 납입 일시 중단';
+// The deposit hold is independent of the fee oracle. Membership stays available.
+export const botPaused=()=>true;
 
 // Look up the signed wallet without binding it to a referral in the URL.
 // A missing or stale response must never open registration.
@@ -35,8 +34,8 @@ export async function participationStatus(wallet,id,lookup=fetch){
   const active=()=>wallet.address===owner && wallet.chainId===BigInt(id);
   let response,data;
   try{
-    ({response,data}=await readMembershipStatus(lookup,active));
-  }catch{throw Error('unavailable');}
+    ({response,data}=await readMembershipStatus(lookup,active,AbortSignal.timeout(15000)));
+  }catch{throw Error(active()?'unavailable':'signin');}
   if(response.status===401 || !active())throw Error('signin');
   if(!response.ok || typeof data?.joined!=='boolean')throw Error('unavailable');
   if(data.address!==owner || data.chainId!==String(id))throw Error('signin');

@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=invite-menu';
+import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=bot-deposit-hold-1';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
@@ -35,11 +35,15 @@ const connection=window.AegoraAccount;
 const tokenScale = 1000000000n;
 const dayMs = 86400000;
 
-function parseAmount(input) {
-  if (['fr','ru'].includes(document.documentElement.lang)) input=input.replace(',','.');
-  const parts = /^([0-9]{1,15})(?:\.([0-9]{0,9}))?$/.exec(input.trim());
-  if (!parts) return null;
-  return BigInt(parts[1])*tokenScale + BigInt((parts[2] || '').padEnd(9,'0'));
+// Manual participation amounts use whole tokens; derived allocations retain smallest units.
+function wholeAmount(input,maxDigits) {
+  const value=input.trim();
+  return /^\d+$/.test(value) && value.length<=maxDigits ? BigInt(value)*1000000n : 0n;
+}
+function showAmountError(input,errorId,units) {
+  const invalid=input.value.trim()!=='' && units===0n;
+  input.setAttribute('aria-invalid',String(invalid));
+  el(errorId).hidden=!invalid;
 }
 
 function formatAmount(value) {
@@ -79,10 +83,10 @@ el('vesting-days').max = String(termDays);
 el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다. 2년 잠금 해제일(오늘 구매 기준) · '+new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(purchaseDate.getTime()+termDays*dayMs));
 
 function updateIloQuote() {
-  const amount = parseAmount(el('amount').value);
+  const amount = quantity();
   const price = loaded?.regularOpen ? loaded.regularPrice : (loaded?.usdtPerLot ?? 24000000n);
   const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 4000000000n);
-  const total = amount !== null && amount > 0n ? amount*lot/(1000n*price) : null;
+  const total = amount > 0n ? amount*lot/price : null;
   el('quote').textContent = formatAmount(total);
   const elapsed = el('vesting-days').value;
   const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
@@ -95,30 +99,19 @@ function updateIloQuote() {
 el('vesting-days').addEventListener('input',()=>{if(chain)updateIloQuote();});
 
 function quantity() {
-  const raw=amount.value.trim();
-  const value=['fr','ru'].includes(document.documentElement.lang) ? raw.replace(',','.') : raw;
-  return /^\d{1,18}(\.\d{1,6})?$/.test(value) ? ethers.parseUnits(value,6) : 0n;
+  return wholeAmount(amount.value,18);
 }
 function quotePolygon() {
   const input = el('source-amount');
-  const raw = input.value.trim();
   const comma = ['fr','ru'].includes(document.documentElement.lang);
-  const normalized = comma ? raw.replace(',','.') : raw;
-  const value = normalized.includes('.') ? normalized.replace(/0+$/,'').replace(/\.$/,'') : normalized;
-  const parts = value.split('.');
-  const valid = /^\d{1,24}(?:\.\d*)?$/.test(normalized) && (parts[1]?.length || 0) <= 6;
-  const gross = valid ? ethers.parseUnits(value,6) : 0n;
-  const invalid = raw !== '' && gross === 0n;
-  input.setAttribute('aria-invalid',String(invalid));
-  el('source-error').hidden = !invalid;
+  const gross = wholeAmount(input.value,24);
+  showAmountError(input,'source-error',gross);
   function show(id,units,decimals) {
     let result = gross ? ethers.formatUnits(units,decimals).replace(/\.0$/,'') : '—';
     el(id).textContent = comma ? result.replace('.',',') : result;
   }
   show('source-gross',gross,6);
-  show('source-quote',gross - gross/10n,6);
-  show('source-ilo-agr',gross*1000000000n/6000000n,9);
-  show('source-regular-agr',gross*1000000000n/12000000n,9);
+  show('source-quote',selected==='pol-usdc' ? gross : gross - gross/10n,6);
 }
 el('source-amount').addEventListener('input',quotePolygon);
 function status(message) { el('status').textContent=message; }
@@ -129,6 +122,7 @@ function showTx(hash) {
 function paint() {
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
+  showAmountError(amount,'amount-error',n);
   const unit=s && !s.directAgr?'gsAGR':'AGR';
   const price=s?.regularOpen?s.regularPrice:(s?.usdtPerLot ?? 24000000n);
   const lot=s?.regularOpen ? 1000000000n : (s?.gsAgrPerLot ?? (selected==='bot-usdt' ? 4000000000n : 1000000000n));
@@ -153,10 +147,10 @@ function paint() {
   el('referral-terms').hidden = !s.registry;
   el('settlement-terms').textContent = s.settleBy === 0n ? actualReceiptsTerms : '기존 계약의 납입 내역과 청구 가능 금액은 연결한 지갑에서 확인하세요.';
   el('referral-terms').textContent=s.referralRates ? tieredReferralTerms : s.directAgr?'정산이 완료되면 직접 추천인은 ILO 납입액의 10%를 납입 자산으로 수령할 수 있습니다.':'정산이 완료되면 직접 추천인은 납입액의 3%, 상위 추천인은 2%를 납입 자산으로 수령할 수 있습니다.';
-  el('phase').textContent=p;
-  amount.disabled=busy;
+  el('phase').textContent=s.depositPaused && (p==='모집 중' || s.regularOpen) ? 'BOT 신규 납입 일시 중단' : p;
+  amount.disabled=busy || s.depositPaused;
   el('quote').textContent=n ? fmt(n*lot/price,9) : '—';
-  const [op,label]=account?decision(s,n):[null,'토큰포켓 연결 후 참여'];
+  const [op,label]=account?decision(s,n):[null,s.depositPaused?'지갑 연결':'토큰포켓 연결 후 참여'];
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);
@@ -190,8 +184,16 @@ action.onclick=async()=>{
   if (busy || !loaded || !chain) return;
   if (!connection.address) { await connection.connect(); return; }
   if (!account) {
-    try { await connection.switchNetwork(chain.id); }
-    catch { status(chain.name+' · '+'참여 네트워크를 확인해 주세요.'); }
+    const target=chain, version=sessionVersion;
+    try { await connection.switchNetwork(target.id); }
+    catch (err) {
+      // The wallet may return after another asset or session has been selected.
+      if (chain===target && version===sessionVersion) {
+        status(Number(err?.code)===4001 || err?.code==='ACTION_REJECTED'
+          ? '지갑에서 네트워크 전환을 취소했습니다. 다시 시도해 주세요.'
+          : target.name+' · '+'참여 네트워크를 확인해 주세요.');
+      }
+    }
     return;
   }
   const who=account, tag=sessionVersion, n=quantity();
@@ -234,7 +236,12 @@ action.onclick=async()=>{
     const tx=await method(...args,{chainId:chain.id});
     window.AegoraGasFees.track(tx.hash,who,chain.id);
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
-    const receipt=await tx.wait();
+    let receipt;
+    try { receipt=await tx.wait(); }
+    catch (err) {
+      if (err?.receipt?.status===0 || err?.receipt?.status===0n) throw Error('거래가 완료되지 않았습니다.');
+      throw Error('거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.');
+    }
     if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
     result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
       buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',

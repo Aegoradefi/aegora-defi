@@ -282,7 +282,14 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(phase(open),'모집 중');
   assert.equal(open.spender,gate.target);
   assert.equal(open.usdr,usdr.target);
-  assert.equal(decision(open,u('100'))[0],'subscribe');
+  // The BOT contract can be open while the web blocks new deposits.
+  // Check the real readSale state before exercising the legacy paths in isolation.
+  function checkBotPause(state, amount, legacyStep) {
+    assert.equal(state.depositPaused,true);
+    assert.deepEqual(decision(state,amount),[null,'BOT 신규 납입 일시 중단']);
+    assert.equal(decision({...state,depositPaused:false},amount)[0],legacyStep);
+  }
+  checkBotPause(open,u('100'),'subscribe');
   const initialOrder = flow.orderId(plan);
   const issuanceSnapshot = await rpc.request({method:'evm_snapshot',params:[]});
   await oneTouch('reset');
@@ -321,9 +328,9 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   assert.equal(await usdt.balanceOf(operating.address),u('75.6'));
   assert.equal(await usdt.balanceOf(reserve.address),u('32.4'));
   await rpc.request({method:'evm_revert',params:[issuanceSnapshot]});
-  assert.equal(decision(open,u('99'))[0],null);
-  assert.equal(decision({...open,allowance:0n},u('100'))[0],'approve');
-  assert.equal(decision({...open,allowance:1n},u('100'))[0],'reset');
+  checkBotPause(open,u('99'),null);
+  checkBotPause({...open,allowance:0n},u('100'),'approve');
+  checkBotPause({...open,allowance:1n},u('100'),'reset');
   await mined(sale.subscribe(order,u('100')));
   assert.equal(await receipt.balanceOf(alice.address),0n);
   assert.equal((await view()).grandparent,root.address);
@@ -408,7 +415,7 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   await mined(usdt.connect(bob).approve(gate.target,u('240')));
   const regularView=await readSale(provider,cfg,chain,bob.address);
   assert.equal(regularView.spender,gate.target);
-  assert.equal(decision(regularView,u('120'))[0],'buyRegular');
+  checkBotPause(regularView,u('120'),'buyRegular');
   async function checkRegular(send) {
     const balances = () => Promise.all([
       agr.balanceOf(bob.address),usdr.balanceOf(bob.address),usdt.balanceOf(ilo.target),

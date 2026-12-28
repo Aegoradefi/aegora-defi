@@ -14,6 +14,12 @@ const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.
 const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origin+'/api/polygon/'+path,
   {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
 
+test('POL admin does not promise an AGR amount before the launch terms are approved',async()=>{
+  const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
+  assert.match(html,/Polygon AGR 지급 수량은 검토 중입니다/);
+  assert.doesNotMatch(html,/108 USDR과 20 gsAGR/);
+});
+
 test('Polygon launch requires the designated owner on Polygon, same origin and a known release',async()=>{
   for(const path of ['status','plan','estimate','register']){
     assert.equal((await worker.fetch(req(path),env)).status,403);

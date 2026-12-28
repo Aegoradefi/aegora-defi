@@ -4,6 +4,15 @@
 
 원터치의 기본 네트워크는 Polygon PoS(137)다. 판매 개시 전에는 신규 지갑으로 추천인을 확인하고 기존 Polygon 가입 페이지에서 등록할 수 있다. 회원 가입에는 USDC 승인이 필요 없다. 먼저 가입한 지갑도 납입 개시 후 재가입 없이 원터치 ILO를 이용할 수 있다.
 
+### 개시 전 점검
+
+- Polygon PoS에서 [결제 계약 생성 거래](https://polygonscan.com/tx/0x2d1369ab951cd18195a6a76befabbebb9708ddd59e9ed74df41c46f15ca3000a)와 [ILO 생성 거래](https://polygonscan.com/tx/0xb6f00dade4dfdea2b46af4ae86c2c8743d845b90471dfaf80bd858edb549c757)를 대조한다. 배포된 주소를 다시 생성하지 않는다.
+- 이 변경의 기본값은 웹 납입 차단이다. 사전 점검용 주소는 판매 개시 권한을 부여하지 않는다. 기존 회원이 Polygon 지갑으로 대시보드의 원터치에서 120 USDC를 선택하고 **POL 납입 사전 점검**을 누르면 조회만 진행한다. 금액을 바꾸거나 견적 유효 시간이 지나면 다시 점검한다.
+- 120 USDC 납입 시 예상 수량은 108 USDR과 20 gsAGR이다. 기존 회원의 승인 한도가 0이면 승인과 납입 두 건의 수수료가 필요하다. 합계는 1 USD 상당의 POL이며 네트워크 가스비는 별도다. 양수인 한도가 부족하면 초기화가, 신규 회원이면 가입이 한 건씩 추가된다. 한도가 충분하면 승인 절차를 생략한다.
+- 각 단계는 해당 동작과 0.50 USD 수수료를 같은 거래로 요청한다. 단계 사이에는 시세가 달라질 수 있다. 잔액 검사는 남은 모든 수수료의 현 시세 추정치와 이번 단계의 동작 및 수수료 호출 가스 추정치를 사용한다. 지갑 자체의 처리 비용과 이후 단계 가스비까지 충당한다는 보장은 없다. 가입이나 승인이 이미 확정되면 이후 단계 취소 시에도 유지된다.
+- 지갑의 Polygon 합산 결제 지원 응답은 호환성 확인의 첫 단계다. 실기기에서 지갑의 묶음 처리, 취소와 재접속을 확인한다. 수수료 증빙과 동작이 같은 확정 거래에 없으면 완료로 표시하지 않는다. 지갑 업그레이드나 별도 수수료 전송을 자동 요청하지 않는다.
+- 실제 개시는 전체 등록 회원에게 적용된다. 테스트 지갑 한 개로 제한할 수 없고 개시를 취소하는 기능도 없다. 웹 밖의 직접 호출에까지 수수료가 필수라면 개시 전에 정책과 계약을 재검토한다. 미리보기에서는 회원·추천인 기록이 운영과 다를 수 있다.
+
 ### 원터치 참여
 
 - 신규·기존 회원을 구분하는 탭은 없다. 초대 링크로 열어도 연결 지갑의 가입 상태를 먼저 확인한다. 가입된 지갑은 기존 추천인을 유지하고, 가입이 필요한 지갑만 추천인을 확인한다. 조회 실패 시 다시 확인한다.
@@ -57,9 +66,12 @@ npm install --prefix contracts --no-package-lock
 npm test
 npm --prefix contracts test
 node contracts/operator/polygon-release.cjs
+node contracts/operator/polygon-preflight.mjs PUBLIC_ADDRESS 120
 node contracts/operator/checkout.cjs --verify 137 CHECKOUT_TX
 node contracts/operator/compile.cjs --polygon-receipts > /tmp/polygon-ilo-artifacts.json
 ```
+
+사전 점검 명령은 하나의 확정 블록에서 조회한다. 종료 코드 2는 판매 미개시, 해당 지갑 조건 미충족 또는 잔액 부족을 뜻한다. 조회에 실패하면 1로 종료한다. 지갑의 묶음 처리 능력은 연결된 기기에서만 확인할 수 있다.
 
 1. 관리자 화면에서 서명한 경우에는 중복 전송 없이 아래의 검증 절차만 사용한다. 배포 자료를 대조하려면 `node contracts/operator/polygon-receipts.cjs plan 200000`를 실행한다. 운영 지갑에서 체인 137, 발신자, 생성 코드, 전송액 0과 수수료를 확인한다. 구형 `--polygon` 재고 정산용 배포 코드를 사용하지 않는다.
 2. 별도 승인 후 배포했다면 `node contracts/operator/polygon-receipts.cjs verify 200000 DEPLOY_TX`로 확정 거래, 배포 바이트코드와 지갑, 토큰·회원 계약, 미개시 상태를 확인한다. 이 단계에서 실제 납입은 계속 닫혀 있다.

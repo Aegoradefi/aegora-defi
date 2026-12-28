@@ -1,0 +1,10 @@
+{
+  "chainId": 137,
+  "mode": "custody-only",
+  "cap": "200000000000",
+  "dao": null,
+  "governor": null,
+  "governorHash": null,
+  "deploymentNonce": null,
+  "deploymentTx": null
+}

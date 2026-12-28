@@ -1,0 +1,477 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import ethers from '../public/evm/ethers.umd.min.js';
+import {polygon} from '../site/one-touch/polygon.mjs';
+import {createV2Chain,v2Abi,exitQuote} from '../site/one-touch/v2-chain.mjs';
+import {mountDepositV2,v2Quote,v2Journal} from '../site/one-touch/deposit-v2.mjs';
+
+const {stable,registry,root}=polygon;
+const {ZeroAddress:zero,ZeroHash:empty,toQuantity:hex}=ethers;
+const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+const revenue='0x524b999661CA6b83d39c03c79Cb279aB634f9598';
+const abi=new ethers.Interface(v2Abi);
+const id=ethers.id('current order'),hash=ethers.id('transaction');
+const paid=100000000n,cap=200000000000n,max=50000000000n,after=80n;
+const subscribe={step:'subscribe',amount:paid,id,after};
+const approve={...subscribe,step:'approve'};
+const reset={...subscribe,step:'reset',amount:0n,paid};
+const withdraw={...subscribe,step:'withdraw',amount:1000000n,net:950000n};
+const address=label=>ethers.getAddress(ethers.dataSlice(ethers.id('mock '+label),12));
+const owner=address('member'),sale=address('principal'),agr=address('AGR'),usdr=address('USDR');
+const dao=address('adapter'),governor=address('governor');
+const codes=Object.fromEntries([registry,stable,sale,agr,usdr,dao,governor].map(a=>[a,ethers.id('mock code '+a)]));
+const release={chainId:137,cap:String(cap),sale,agr,usdr,dao,governor,hashes:{}};
+for(const key of ['sale','agr','usdr','dao','governor']){
+  release.hashes[key]=ethers.keccak256(codes[release[key]]);
+}
+// Substitute only the two pinned deployment hashes for these local test bytes.
+const e={...ethers,keccak256:bytes=>bytes===codes[registry]?
+  '0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7':bytes===codes[stable]?
+  '0x7dbf0ee7d6d69b563891ceb7056cf0ff0fa09d21a48e5f812d89981c2ef95944':ethers.keccak256(bytes)};
+const event=(address,name,...args)=>({address,...abi.encodeEventLog(abi.getEvent(name),args)});
+
+function fixture(){
+  const now=1798200000n;
+  const block={number:hex(100),timestamp:hex(now),hash:ethers.id('current block')};
+  const prior={number:hex(90),timestamp:hex(now-20n),hash:ethers.id('transaction block')};
+  const ledger={
+    receiptVersion:2n,operator,revenueVault:revenue,dao,EXTERNAL_BPS:7000n,paymentToken:stable,
+    membershipRegistry:registry,agr,usdr,quote:[paid,paid*1000n],HARD_CAP:cap,MAX_PER_ADDRESS:max,
+    MIN_PER_CALL:paid,startsAt:now-100n,endsAt:1801785600n,subscriptionReady:true,depositsPaused:false,
+    finalized:false,contributed:0n,totalRaised:0n,usedOrder:false,positions:[paid,paid*1000n,0n,0n,0n,0n,now-1n],
+    allocations:[empty,0n,0n],vaultBalance:paid,orderGrossLimit:0n
+  };
+  const state={
+    [sale]:ledger,[registry]:{members:[2n,root],rootReferrer:root},[dao]:{governor},
+    [stable]:{decimals:6n,balanceOf:max,allowance:paid},
+    [agr]:{decimals:9n,balanceOf:paid*1000n,issuer:sale,restricted:true},
+    [usdr]:{decimals:6n,balanceOf:paid,issuer:sale,restricted:false}
+  };
+  const f={now,block,prior,ledger,state,codes:{...codes},account:owner,chainId:'0x89',calls:[],approved:true,hash};
+  const provider={async request({method,params}){
+    f.calls.push(method);
+    if(method===f.fail)throw Error('reverted');
+    const [first,at]=params;
+    switch(method){
+    case 'eth_chainId':return f.chainId;
+    case 'eth_accounts':return [f.account];
+    case 'eth_getBlockByNumber':
+      if(first==='finalized')return f.block;
+      if(first===prior.number)return f.prior;
+      assert.equal(first,block.number);
+      return f.reorg?{...block,hash:ethers.id('replacement')}:block;
+    case 'eth_getTransactionByHash':assert.equal(first,f.hash);return f.tx;
+    case 'eth_getTransactionReceipt':assert.equal(first,f.hash);return f.receipt;
+    case 'eth_getCode':assert.equal(at,block.number);return f.codes[first];
+    case 'eth_call':{
+      assert.equal(at,block.number);
+      const {to,data}=first;
+      const {name,args}=abi.parseTransaction({data});
+      if(first.from){
+        assert.equal(first.from,owner);
+        f.simulation=first;
+        return name==='approve'?abi.encodeFunctionResult(name,[f.approved]):'0x';
+      }
+      if(name==='members' && args[0]===root)return abi.encodeFunctionResult(name,[1n,zero]);
+      if(args.length && name!=='quote')assert.equal(args[0],owner);
+      if(args.length===2)assert.equal(args[1],name==='allowance'?sale:id);
+      const value=state[to][name];
+      assert.notEqual(value,undefined,name);
+      return abi.encodeFunctionResult(name,Array.isArray(value)?value:[value]);
+    }
+    default:throw Error('unexpected RPC '+method);
+    }
+  }};
+  f.provider=provider;
+  f.make=(record=release)=>createV2Chain(e,provider,record,owner,()=>f.now);
+  f.api=f.make();
+  f.settle=()=>{
+    Object.assign(ledger,{subscriptionReady:false,finalized:true,depositsPaused:true,usedOrder:true,
+      totalRaised:cap,contributed:paid,orderGrossLimit:paid/100n});
+  };
+  f.include=(tx,logs)=>{
+    const common={from:owner,to:tx.to,blockNumber:prior.number,blockHash:prior.hash};
+    f.receipt={...common,transactionHash:f.hash,status:'0x1',logs};
+    f.tx={...common,hash:f.hash,value:'0x0',chainId:'0x89',input:tx.data};
+  };
+  return Object.assign(f,{provider});
+}
+
+const code=code=>({code});
+test('V2 manual recovery keeps the typed hash until the pending order changes or confirms',async t=>{
+  const f=fixture();
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const tx=(await f.api.prepare(subscribe)).tx;
+  const pending={id,step:'subscribe',amount:String(paid),net:'0',after:String(after),hash:null};
+  const key='aegora.v2.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
+  const records=new Map([[key,JSON.stringify({rev:1,orders:[],pending})]]);
+  const fees=[];
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:k=>records.get(k)??null,setItem:(k,v)=>records.set(k,v)},
+    AegoraGasFees:{consent:assert.fail,track:(...args)=>fees.push(args)}
+  });
+  const navigator={locks:{request:async (_key,_opts,fn)=>fn({})}};
+  const nodes=new Map();
+  const get=k=>{
+    if(!nodes.has(k))nodes.set(k,{value:'',setAttribute(){},replaceChildren(){}});
+    return nodes.get(k);
+  };
+  const box={querySelector:s=>get(s.split('"')[1]),querySelectorAll:()=>[],replaceChildren(){}};
+  for(const [name,value] of Object.entries({window,navigator,Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,name);
+    Object.defineProperty(globalThis,name,{value,configurable:true});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
+  }
+  t.after(mountDepositV2({box,e,provider:f.provider,owner,release}));
+  await new Promise(resolve=>setImmediate(resolve));
+  const input=get('hash');
+  assert.equal(input.readOnly,false);
+  input.value=hash;
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,false);
+  assert.equal(input.value,hash);
+  assert.deepEqual(fees,[]);
+
+  records.set(key,JSON.stringify({rev:2,orders:[],pending:{...pending,id:ethers.id('different order')}}));
+  await get('refresh').onclick();
+  assert.equal(input.value,'');
+  records.set(key,JSON.stringify({rev:3,orders:[],pending}));
+  await get('refresh').onclick();
+  input.value=hash;
+  f.include(tx,[event(stable,'Transfer',owner,sale,paid),event(usdr,'Transfer',zero,owner,paid),
+    event(agr,'Transfer',zero,owner,paid*1000n),event(sale,'PrincipalIssued',owner,id,paid,paid,paid*1000n)]);
+  Object.assign(f.ledger,{usedOrder:true,contributed:paid,totalRaised:paid});
+  await get('verify').onclick();
+  assert.equal(get('pending').hidden,true);
+  assert.equal(input.value,'');
+  assert.match(get('status').textContent,/일반 납입 완료 · 100 USDC/);
+  assert.equal(get('order').value,id);
+  assert.deepEqual(fees,[[hash,owner,137]]);
+  assert.equal(f.calls.includes('eth_sendTransaction'),false);
+});
+
+test('V2 stays closed without distinct reviewed contracts, cap and governance',()=>{
+  const f=fixture();
+  for(const record of [null,{...release,chainId:677},{...release,cap:'1'},{...release,dao:zero},
+    {...release,governor:undefined},{...release,mode:'custody-only'},{...release,agr:usdr},
+    {...release,sale:stable},{...release,hashes:{...release.hashes,dao:empty}}]){
+    assert.throws(()=>f.make(record),code('release'));
+  }
+  assert.deepEqual(f.calls,[]);
+});
+test('V2 pins the wallet, Polygon, fresh finalized block and its canonical hash',async ()=>{
+  for(const [key,value,error] of [['account',root,'wallet'],['chainId','0x2a5','network'],
+    ['now',1798200181n,'stale'],['now',1798199969n,'stale'],['reorg',true,'stale'],['block',null,'network']]){
+    const f=fixture();
+    f[key]=value;
+    await assert.rejects(f.api.snapshot(),code(error));
+  }
+});
+test('V2 pins each bytecode, DAO adapter, issuer, precision, pricing, cap, root and deadline',async ()=>{
+  for(const addr of Object.keys(codes)){
+    const f=fixture();
+    f.codes[addr]='0x01';
+    await assert.rejects(f.api.snapshot(),code('contract'));
+  }
+  for(const [addr,key,value] of [[dao,'governor',root],[sale,'dao',owner],[agr,'issuer',dao],
+    [agr,'restricted',false],[usdr,'decimals',9n],[stable,'decimals',18n],[registry,'rootReferrer',owner],
+    [sale,'quote',[paid-1n,paid*1000n]],[sale,'HARD_CAP',cap-1n],[sale,'endsAt',1801785601n],
+    [sale,'receiptVersion',1n],[sale,'paymentToken',usdr],[sale,'revenueVault',operator]]){
+    const f=fixture();
+    f.state[addr][key]=value;
+    await assert.rejects(f.api.snapshot(),code('contract'));
+  }
+});
+test('V2 distinguishes an unused order from token balances, prevents duplicates and stale approvals',async ()=>{
+  const f=fixture();
+  const s=await f.api.snapshot(id);
+  assert.equal(s.ready,true);
+  assert.equal(s.position,null);
+  assert.equal(s.usdrBalance,paid);
+  assert.equal(s.agrBalance,paid*1000n);
+  assert.equal(s.contributed,0n);
+  for(const bad of [empty,'0x1234',undefined])await assert.rejects(f.api.prepare({...approve,id:bad}),code('order'));
+  await assert.rejects(f.api.prepare(approve),code('allowance'));
+  await assert.rejects(f.api.prepare(reset),code('allowance'));
+  f.state[stable].allowance=paid+1n;
+  await assert.rejects(f.api.prepare(subscribe),code('allowance'));
+  Object.assign(f.ledger,{usedOrder:true,contributed:paid,totalRaised:paid});
+  for(const intent of [approve,reset,subscribe])await assert.rejects(f.api.prepare(intent),code('order'));
+});
+test('V2 rejects nonmembers, pauses, limits, insufficient funds and simulation failures',async ()=>{
+  const f=fixture();
+  f.state[registry].members=[0n,zero];
+  await assert.rejects(f.api.prepare(subscribe),code('member'));
+  f.state[registry].members=[2n,root];
+  Object.assign(f.ledger,{subscriptionReady:false,depositsPaused:true});
+  f.state[stable].allowance=paid+1n;
+  for(const intent of [reset,approve,subscribe])await assert.rejects(f.api.prepare(intent),code('closed'));
+  Object.assign(f.ledger,{subscriptionReady:true,depositsPaused:false});
+  await assert.rejects(f.api.prepare({...subscribe,amount:paid-1n}),code('amount'));
+  Object.assign(f.ledger,{totalRaised:max,contributed:max});
+  await assert.rejects(f.api.prepare(subscribe),code('amount'));
+  Object.assign(f.ledger,{totalRaised:cap-paid,contributed:0n});
+  await assert.rejects(f.api.prepare({...subscribe,amount:paid+1n}),code('amount'));
+  f.state[stable].balanceOf=0n;
+  await assert.rejects(f.api.prepare(subscribe),code('balance'));
+  f.state[stable].balanceOf=paid;
+  f.state[stable].allowance=0n;
+  f.approved=false;
+  await assert.rejects(f.api.prepare(approve),code('contract'));
+  await assert.rejects(f.api.prepare({...subscribe,step:'subscribeAndStake'}),code('order'));
+});
+test('V2 checkout shows the campaign limit and settlement threshold as the last order becomes unavailable',async t=>{
+  const f=fixture(),elements=new Map();
+  f.ledger.totalRaised=cap-paid;
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const globals={window:new EventTarget(),Option:class {}};
+  for(const [key,value] of Object.entries(globals)){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release});
+  t.after(cleanup);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(elements.get('entry').hidden,false);
+  assert.match(elements.get('campaign')?.textContent??'',/200,000 USDC.*잔여 100 USDC/);
+  assert.match(elements.get('settlement-rule').textContent,/2027-02-05 00:00 UTC.*잔여 100 USDC 미만.*정산 완료/);
+  Object.assign(f.ledger,{totalRaised:cap-paid+1n,subscriptionReady:false});
+  await elements.get('refresh').onclick();
+  assert.equal(elements.get('entry').hidden,true);
+  assert.match(elements.get('campaign').textContent,/잔여 99\.999999 USDC/);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+test('V2 reset and exact approval require the native USDC event, owner, spender and amount',async ()=>{
+  for(const intent of [reset,approve]){
+    const f=fixture();
+    f.state[stable].allowance=intent===reset?paid+1n:0n;
+    const {tx}=await f.api.prepare(intent);
+    assert.deepEqual(tx,f.simulation);
+    assert.equal(tx.to,stable);
+    assert.equal(tx.data,abi.encodeFunctionData('approve',[sale,intent.amount]));
+    f.include(tx,[event(stable,'Approval',owner,sale,intent.amount)]);
+    assert.equal(await f.api.verify(intent,hash),true);
+    f.receipt.logs=[event(stable,'Approval',owner,dao,intent.amount)];
+    await assert.rejects(f.api.verify(intent,hash),code('mismatch'));
+  }
+});
+async function included(){
+  const f=fixture();
+  const {tx}=await f.api.prepare(subscribe);
+  assert.deepEqual(tx,f.simulation);
+  assert.equal(tx.to,sale);
+  assert.equal(tx.data,abi.encodeFunctionData('subscribe',[id,paid]));
+  f.include(tx,[event(stable,'Approval',owner,sale,0n),event(stable,'Transfer',owner,sale,paid),
+    event(usdr,'Transfer',zero,owner,paid),event(agr,'Transfer',zero,owner,paid*1000n),
+    event(sale,'PrincipalIssued',owner,id,paid,paid,paid*1000n)]);
+  return f;
+}
+test('V2 ordinary receipt requires exactly one full deposit and both mints without stake',async ()=>{
+  const f=await included();
+  assert.equal(await f.api.verify(subscribe,hash),true);
+  const logs=f.receipt.logs;
+  for(const altered of [logs.slice(0,-1),logs.slice(2),[...logs,logs[1]],
+    [...logs,event(sale,'OptedIn',owner,id,id,paid)],
+    logs.map((log,i)=>i===2?event(usdr,'Transfer',zero,owner,paid-1n):log),
+    logs.map((log,i)=>i===3?event(agr,'Transfer',zero,owner,paid):log)]){
+    f.receipt.logs=altered;
+    await assert.rejects(f.api.verify(subscribe,hash),code('mismatch'));
+  }
+});
+test('V2 retry unlock requires the same canonical and finalized intent after wallet request',async ()=>{
+  const f=await included();
+  for(const status of ['0x0','0x1']){
+    f.receipt.status=status;
+    await assert.rejects(f.api.verify({...subscribe,after:90n},hash),code('mismatch'));
+    await assert.rejects(f.api.verify({...subscribe,after:undefined},hash),code('mismatch'));
+    await assert.rejects(f.api.verify({...subscribe,id:hash},hash),code('mismatch'));
+    for(const [key,value] of [['from',root],['to',dao],['chainId','0x1'],['value','0x1'],['hash',id],['blockHash',id]]){
+      const prior=f.tx[key];
+      f.tx[key]=value;
+      await assert.rejects(f.api.verify(subscribe,hash),code('mismatch'));
+      f.tx[key]=prior;
+    }
+    f.reorg=true;
+    await assert.rejects(f.api.verify(subscribe,hash),code('stale'));
+    f.reorg=false;
+  }
+  f.receipt.status='0x0';
+  await assert.rejects(f.api.verify(subscribe,hash),code('mismatch'));
+  f.receipt.logs=[];
+  await assert.rejects(f.api.verify(subscribe,hash),code('reverted'));
+  f.receipt.blockNumber=hex(101);
+  await assert.rejects(f.api.verify(subscribe,hash),code('pending'));
+  f.receipt=null;
+  await assert.rejects(f.api.verify(subscribe,hash),code('pending'));
+  f.fail='eth_getTransactionReceipt';
+  await assert.rejects(f.api.verify(subscribe,hash),code('network'));
+});
+test('V2 settled withdrawals remain available during pause, verifying both burns, net, and revenue',async ()=>{
+  const f=fixture();
+  await assert.rejects(f.api.prepare(withdraw),code('closed'));
+  f.settle();
+  const {tx,gross,burn,fee,net}=await f.api.prepare(withdraw);
+  assert.deepEqual([gross,burn,fee,net],[1000000n,1000000000n,50000n,950000n]);
+  assert.equal(tx.data,abi.encodeFunctionData('withdraw',[id,gross,net]));
+  const logs=[event(usdr,'Transfer',owner,zero,gross),event(agr,'Transfer',owner,zero,burn),
+    event(stable,'Transfer',sale,owner,net),event(stable,'Transfer',sale,revenue,fee),
+    event(sale,'PrincipalExited',owner,id,gross,burn,fee,net)];
+  f.include(tx,logs);
+  assert.equal(await f.api.verify(withdraw,hash),true);
+  await assert.rejects(f.api.verify({...withdraw,net:net-1n},hash),code('mismatch'));
+  for(let i=0;i<logs.length;i++){
+    f.receipt.logs=logs.filter((log,index)=>index!==i);
+    await assert.rejects(f.api.verify(withdraw,hash),code('mismatch'));
+  }
+  await assert.rejects(f.api.prepare({...withdraw,amount:gross+1n}),code('limit'));
+  f.state[agr].balanceOf=burn-1n;
+  await assert.rejects(f.api.prepare(withdraw),code('balance'));
+});
+test('V2 order limit reflects available USDR, cumulative fee credits, locks and one-unit dust',async ()=>{
+  const f=fixture();
+  f.settle();
+  Object.assign(f.ledger,{allocations:[id,paid,70000000n],vaultBalance:30000000n});
+  f.state[usdr].balanceOf=777n;
+  const {position}=await f.api.snapshot(id);
+  assert.equal(position.vault,30000000n);
+  assert.equal(position.limit,777n);
+  assert.equal(position.locked,paid);
+  assert.equal(position.outstanding,70000000n);
+  assert.equal(exitQuote(position,1n),null);
+  assert.equal(exitQuote({...position,feeCredit:500n},1n).fee,0n);
+  // 21 left, taking 20 would leave a one-unit payment fully consumed by its fee.
+  const principal=paid+1n;
+  Object.assign(f.ledger,{allocations:[empty,0n,0n],contributed:principal,
+    positions:[principal,principal*1000n,principal-21n,0n,0n,0n,1n],
+    vaultBalance:21n,orderGrossLimit:21n});
+  f.state[usdr].balanceOf=20n;
+  assert.equal((await f.api.snapshot(id)).position.limit,19n);
+  await assert.rejects(f.api.prepare({...withdraw,amount:20n}),code('limit'));
+  assert.equal((await f.api.prepare({...withdraw,amount:19n})).net,18n);
+});
+test('V2 journal + chain: reset, approve, subscribe and withdraw across page reloads',async ()=>{
+  const f=fixture(),records=new Map();
+  const store={getItem:key=>records.get(key)??null,setItem:(k,v)=>records.set(k,v)};
+  const locks={request(key,opts,fn){return fn({name:key});}};
+  let sends=0;
+  const provider={async request({method,params}){
+    if(method==='eth_accounts')return [owner];
+    if(method==='eth_chainId')return '0x89';
+    if(method==='eth_blockNumber')return f.block.number;
+    assert.equal(method,'eth_sendTransaction'); // local wallet stub only
+    assert.deepEqual(params,[f.simulation]);
+    sends++;
+    return f.hash;
+  }};
+  const reload=()=>v2Journal({owner,sale,store,locks,provider,chain:f.make()});
+  f.state[stable].allowance=paid+1n;
+  const steps=[
+    ['reset',[event(stable,'Approval',owner,sale,0n)]],
+    ['approve',[event(stable,'Approval',owner,sale,paid)]],
+    ['subscribe',[event(stable,'Transfer',owner,sale,paid),event(usdr,'Transfer',zero,owner,paid),
+      event(agr,'Transfer',zero,owner,paid*1000n),event(sale,'PrincipalIssued',owner,id,paid,paid,paid*1000n)]],
+    ['withdraw',[event(usdr,'Transfer',owner,zero,1000000n),event(agr,'Transfer',owner,zero,1000000000n),
+      event(stable,'Transfer',sale,owner,950000n),event(stable,'Transfer',sale,revenue,50000n),
+      event(sale,'PrincipalExited',owner,id,1000000n,1000000000n,50000n,950000n)]]
+  ];
+  for(const [step,logs] of steps){
+    const exit=step==='withdraw';
+    const q=v2Quote(await f.api.snapshot(id),id,exit?'1':'100',exit);
+    assert.equal(q.step,step);
+    f.receipt=null;
+    f.hash=ethers.id('mock transaction '+step);
+    const j=reload();
+    await j.submit(q,j.read().rev,()=>true);
+    const resumed=reload();
+    await assert.rejects(resumed.verify(f.hash),code('pending'));
+    await assert.rejects(resumed.submit(q,resumed.read().rev,()=>true),/pending/);
+    const before=BigInt(f.block.number);
+    Object.assign(f.prior,{number:hex(before+1n),hash:ethers.id('included '+step)});
+    Object.assign(f.block,{number:hex(before+2n),hash:ethers.id('finalized '+step)});
+    f.include(f.simulation,logs);
+    await resumed.verify(f.hash);
+    assert.equal(reload().read().pending,undefined);
+    f.state[stable].allowance=step==='approve'?paid:0n;
+    if(step==='subscribe')f.settle();
+  }
+  assert.deepEqual(reload().read().orders,[id]);
+  assert.equal(sends,4);
+});
+
+test('V2 read-only order lookup keeps specific search feedback visible',async t=>{
+  const f=fixture(),elements=new Map();
+  const box={set innerHTML(html){
+    for(const [,key] of html.matchAll(/data-v="([^"]+)"/g))elements.set(key,{
+      value:'',setAttribute(){},replaceChildren(){}
+    });
+  },querySelector(selector){return elements.get(selector.split('"')[1]);},querySelectorAll(){return elements.values();},replaceChildren(){}};
+  t.mock.method(Date,'now',()=>Number(f.now)*1000);
+  const window=Object.assign(new EventTarget(),{
+    localStorage:{getItem:()=>null,setItem:()=>assert.fail('Read-only lookup wrote to storage')},
+    AegoraGasFees:{consent:()=>assert.fail('Unexpected fee review'),track:()=>assert.fail('Unexpected billing')}
+  });
+  for(const [key,value] of Object.entries({window,navigator:{},Option:class {}})){
+    const previous=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if(previous)Object.defineProperty(globalThis,key,previous);else delete globalThis[key];});
+  }
+  const cleanup=mountDepositV2({box,e:{...e,randomBytes:()=>ethers.getBytes(id)},provider:f.provider,owner,release});
+  t.after(cleanup);
+  await new Promise(resolve=>setImmediate(resolve));
+  await elements.get('exit').onclick();
+  const order=elements.get('order'),status=elements.get('status');
+  for(const invalid of ['', '0x1234', id]){
+    order.value=invalid;
+    order.oninput();
+    await elements.get('find').onclick();
+    assert.match(status.textContent,/납입 주문 ID를 확인/);
+    assert.equal(elements.get('position').hidden,true);
+    assert.match(elements.get('read-only').textContent,/조회만 가능/);
+  }
+  Object.assign(f.ledger,{usedOrder:true,totalRaised:paid,contributed:paid});
+  await elements.get('find').onclick();
+  assert.equal(status.hidden,true);
+  assert.match(elements.get('holdings').textContent,/모집 정산 전에는 출금할 수 없습니다/);
+  assert.equal(elements.get('entry').hidden,true);
+  f.settle();
+  await elements.get('refresh').onclick();
+  elements.get('amount').value='1';
+  elements.get('amount').oninput();
+  assert.equal(elements.get('read-only').hidden,false);
+  assert.equal(elements.get('quote').hidden,false);
+  assert.equal(elements.get('confirmation').hidden,true);
+  assert.ok(!f.calls.includes('eth_sendTransaction'));
+});
+
+test('custody-only release deliberately omits governance and pins custodyOnly plus zero external allocation',async()=>{
+  const f=fixture(),record={chainId:137,mode:'custody-only',cap:String(cap),sale,agr,usdr,
+    hashes:{sale:release.hashes.sale,agr:release.hashes.agr,usdr:release.hashes.usdr}};
+  Object.assign(f.ledger,{custodyOnly:true,EXTERNAL_BPS:0n});
+  const chain=f.make(record);
+  const s=await chain.snapshot(id);
+  assert.equal(s.custody,true);assert.equal(s.ready,true);
+  assert.equal(s.dao,undefined);assert.equal(s.position,null);
+  await assert.rejects(chain.prepare({...subscribe,amount:paid+1n}),code('amount'));
+  await assert.rejects(chain.prepare({...approve,amount:paid+1n}),code('amount'));
+  assert.equal((await chain.prepare(subscribe)).tx.to,sale);
+  f.settle();
+  delete f.ledger.allocations; // custody contract deliberately has no external allocation interface
+  const settled=await chain.snapshot(id);
+  assert.equal(settled.position.locked,0n);assert.equal(settled.position.outstanding,0n);
+  assert.equal(settled.position.vault,paid);assert.equal(settled.position.limit,paid/100n);
+  assert.ok((await chain.prepare(withdraw)).tx);
+  for(const val of [false,undefined]){
+    f.ledger.custodyOnly=val;
+    await assert.rejects(chain.snapshot());
+  }
+  f.ledger.custodyOnly=true;f.ledger.EXTERNAL_BPS=7000n;
+  await assert.rejects(chain.snapshot(),code('contract'));
+  for(const bad of [{...record,dao:zero},{...record,governor:zero},{...record,hashes:{...record.hashes,dao:empty}}])
+    assert.throws(()=>f.make(bad),code('release'));
+});

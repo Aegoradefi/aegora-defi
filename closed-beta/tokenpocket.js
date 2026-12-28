@@ -69,9 +69,22 @@ window.AegoraAccount = (() => {
     } catch { if (tag === balanceRead) balance = '조회 실패'; }
     if (tag === balanceRead) paint();
   }
-  const transient=error=>error?.status ? error.status>=500 :
-    ['TypeError','TimeoutError','NetworkError'].includes(error?.name) &&
-    ![4001,-32002].includes(Number(error?.code ?? error?.error?.code)) && error?.code!=='ACTION_REJECTED';
+  const connectionErrorCode=error=>{
+    const direct=error?.code;
+    // A provider can wrap an explicit refusal or pending request in UNKNOWN_ERROR.
+    // Keep a specific outer error (for example WALLET_TIMEOUT) authoritative.
+    if(direct!=null && direct!=='UNKNOWN_ERROR')return direct;
+    for(const code of [error?.error?.code,error?.info?.error?.code,error?.data?.originalError?.code]){
+      if(Number(code)===4001 || Number(code)===-32002 || code==='ACTION_REJECTED')return code;
+    }
+    return direct ?? error?.error?.code;
+  };
+  const transient=error=>{
+    if(error?.status)return error.status>=500;
+    const code=connectionErrorCode(error);
+    return ['TypeError','TimeoutError','NetworkError'].includes(error?.name) &&
+      ![4001,-32002].includes(Number(code)) && code!=='ACTION_REJECTED';
+  };
 
   class MemberSession extends AegoraWalletSession {
     async verifySigner(proof,text){
@@ -227,7 +240,7 @@ window.AegoraAccount = (() => {
       showProof(proof);
     } catch (err) {
       session.invalidate();
-      const code=err?.code ?? err?.error?.code;
+      const code=stage==='wallet'?connectionErrorCode(err):(err?.code ?? err?.error?.code);
       if (Number(code)===4001 || code==='ACTION_REJECTED') message='연결 요청을 취소했습니다.';
       else if (code==='WALLET_NOT_READY') message='지갑에서 선택한 계정과 네트워크를 확인하고 다시 연결해 주세요.';
       else if (code==='WALLET_TIMEOUT' || Number(code)===-32002) message='TokenPocket의 대기 요청을 확인한 뒤 다시 연결해 주세요.';

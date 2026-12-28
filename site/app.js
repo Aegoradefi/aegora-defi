@@ -76,7 +76,9 @@ function esc(s){return String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;'
 function datetime(ms){return new Intl.DateTimeFormat(document.documentElement.lang,{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(ms)}
 function fmt(v,dp=2){return (v/PREC).toLocaleString(document.documentElement.lang,{minimumFractionDigits:dp,maximumFractionDigits:dp})}
 function qty(v){return (v/PREC).toLocaleString(document.documentElement.lang,{maximumFractionDigits:9})}
-function readAmount(s){if(['fr','ru'].includes(document.documentElement.lang))s=s.replace(',','.');if(!/^\d{1,7}(?:\.\d{1,9})?$/.test(s))return 0;const [integer,dec='']=s.split('.');const val=Number(BigInt(integer)*BigInt(PREC)+BigInt(dec.padEnd(9,'0')));return Number.isSafeInteger(val)?val:0}
+function readAmount(s,invalid=0){if(['fr','ru'].includes(document.documentElement.lang))s=s.replace(',','.');if(!/^\d{1,7}(?:\.\d{1,9})?$/.test(s))return invalid;const [integer,dec='']=s.split('.');const val=Number(BigInt(integer)*BigInt(PREC)+BigInt(dec.padEnd(9,'0')));return Number.isSafeInteger(val)?val:invalid}
+function readStakingAmount(s){return /^\d{1,7}$/.test(s)?readAmount(s,null):null}
+const stakingAmountError='수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.';
 function percent(v,pc){return Number(BigInt(v)*BigInt(pc)/100n)}
 function save(){if(beta)return;try{localStorage.setItem(storeKey,JSON.stringify(ledger))}catch{}}
 let timer,range=24,filter='all',stakeMode='deposit',rewardMode='static',govMode='budget',swapDir='buy',days=0;
@@ -91,8 +93,11 @@ function page(){
 }
 function go(key,mode){if(key==='stake'&&mode)stakeMode=mode;if(key==='reward'&&mode)rewardMode=mode;setMenu(false);if(page()===key)render();else location.hash=key}
 function setMenu(open){
+  const restoreFocus=!open && document.body.classList.contains('menu') && $('#rail').contains(document.activeElement);
   document.body.classList.toggle('menu',open);
-  document.querySelector('.hamb')?.setAttribute('aria-expanded',String(open));
+  const toggle=$('.hamb');
+  toggle?.setAttribute('aria-expanded',String(open));
+  if(restoreFocus)toggle?.focus({preventScroll:true});
 }
 function iloPath(){return '/'+document.documentElement.lang.split('-')[0]+'/ilo/';}
 function apkMenuLabel(){
@@ -149,8 +154,8 @@ function accountLine(label){
 }
 function explorerActivity(){
   const account=window.AegoraAccount.address;
-  if(!account) return '<p class="empty">연결된 거래 내역이 없습니다.</p>';
-  if(true) return '<p class="empty">연결된 거래 내역이 없습니다.</p>';
+  if(!account) return '<p class="empty">지갑을 연결하면 BOT 탐색기에서 거래 내역을 확인할 수 있습니다.</p>';
+  if(window.AegoraAccount.chainId!==AegoraChains.bot.id) return '<p class="empty">거래 내역을 보려면 BOT 메인넷을 선택해 주세요.</p>';
   return '<a class="beta-more" href="'+AegoraChains.bot.explorer+'/address/'+account+'" target="_blank" rel="noopener noreferrer">BOT 탐색기에서 거래 내역 보기</a>';
 }
 function dashboard(){return (beta?'<p class="tp-line" data-polygon-wallet hidden>Polygon PoS · <strong data-polygon-usdc>—</strong> USDC</p>':'')+'<section class="hero'+(beta?' wallet-balances':'')+'"><img class="art" src="/aegora-lavender-symbol.svg" width="192" height="192" alt=""><div><div class="herolabel">'+icon(beta?'wallet':'stake')+(beta?'지갑 잔액':'활성 스테이킹 잔액')+'</div>'+(beta?"<div class=\"wallet-usdr\"><p id=\"wallet-usdr-label\">USDR 예치 원금</p><div class=\"amount\" aria-labelledby=\"wallet-usdr-label\"><b data-wallet-balance=\"usdr-principal\" aria-label=\"원금 미확인\">—</b><em>USDR</em></div></div><dl class=\"wallet-breakdown\" aria-label=\"자산별 잔액\"><div><dt>AGR <small>지갑</small></dt><dd data-wallet-balance=\"agr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>sAGR <small>스테이킹</small></dt><dd data-wallet-balance=\"sagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>gsAGR <small>거버넌스</small></dt><dd data-wallet-balance=\"gsagr\" aria-label=\"잔액 미확인\">—</dd></div><div><dt>채권 베스팅 <small>락업 중</small></dt><dd data-wallet-balance=\"vesting\" aria-label=\"잔액 미확인\">—</dd></div></dl><p class=\"wallet-balance-note\">잔액과 채권 정보가 연결되면 표시됩니다.</p>":'<div class="amount"><b>'+fmt(summed())+'</b><em>sAGR</em></div><div class="heroactions">'+button(icon('plus')+'스테이킹','deposit','prime')+button('언스테이킹','exit','outline')+'</div>')+'</div></section><section class="metrics" aria-label="자산 지표">'+
@@ -159,7 +164,7 @@ metric('growth','누적 정적 보상',(beta?'—':'+'+fmt(state.reward))+'<span
 metric('clock',beta?'에포크 주기':'다음 에포크',beta?'8시간':'<span id="clock">--:--:--</span>',beta?'':'<div class="epochline"><div class="meter"><i id="progress"></i></div><span class="note">8시간 주기</span></div>')+'</section><div class="deskgrid"><section class="card"><div class="titleline"><h2>리베이스 추이</h2><div class="modes" aria-label="차트 기간">'+[8,16,24].map(n=>'<button data-range="'+n+'" aria-pressed="'+(range===n)+'" class="'+(range===n?'on':'')+'">'+n+'H</button>').join('')+'</div></div><div class="legend">기준 예치 10,000 AGR · 테스트 이율 0.27%</div>'+chart()+'</section><section class="card"><h2>빠른 실행</h2><div class="actionlist">'+action('reward','보상 청구','기간별 소각률과 수령액 확인','rewards','amber')+action('swap','토큰 스왑','USDR 교환 견적','swap','violet')+action('stake','스테이킹','AGR 스테이킹 화면 열기','deposit')+'</div></section></div><section class="card activity"><div class="titleline"><h2>최근 활동</h2>'+button('전체 보기','activity','textbutton')+'</div>'+(beta?explorerActivity():logRows(state.logs.slice(0,3)))+'</section>'}
 function tick(){if(!$('#clock'))return;const e=8*3600,remaining=Math.ceil((ledger.nextEpoch-ledger.time)/1000);$('#clock').textContent=[Math.floor(remaining/3600),Math.floor(remaining/60)%60,remaining%60].map(x=>String(x).padStart(2,'0')).join(':');$('#progress').style.width=(100*(e-remaining)/e)+'%'}
 function tabs(items,active,type){return '<div class="formtabs">'+Object.entries(items).map(([val,label])=>'<button data-tab="'+type+'" data-value="'+val+'" aria-pressed="'+(active===val)+'" class="'+(active===val?'on':'')+'">'+label+'</button>').join('')+'</div>'}
-function field(unit,limit){return '<label>수량<div class="field"><input id="amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00" aria-label="수량"><span>'+unit+'</span>'+(beta?'':'<button type="button" class="max" data-action="max">최대</button>')+'</div></label>'+(beta?'':'<span class="note">사용 가능 '+qty(limit)+' '+unit+'</span>')}
+function field(unit,limit){const whole=page()==='stake';return '<label>수량<div class="field"><input id="amount" type="text" inputmode="'+(whole?'numeric':'decimal')+'" autocomplete="off" placeholder="'+(whole?'0':'0.00')+'" aria-label="수량"'+(whole?' aria-describedby="error"':'')+'><span>'+unit+'</span>'+(beta?'':'<button type="button" class="max" data-action="max">최대</button>')+'</div></label>'+(beta?'':'<span class="note">사용 가능 '+qty(limit)+' '+unit+'</span>')}
 function ctx(){let k=page();if(k==='stake')return {kind:stakeMode,limit:stakeMode==='deposit'?state.agr:state.principal,unit:stakeMode==='exit'?'AGR':stakeMode==='deposit'?'AGR':'sAGR'};
 if(k==='reward')return {kind:'claim',limit:state.reward,unit:'AGR'};return {kind:swapDir,limit:swapDir==='buy'?state.usdc:state.agr,unit:swapDir==='buy'?'USDC':'AGR'}}
 const fees=Simulator.fees;
@@ -175,7 +180,7 @@ if(beta && ['deposit','exit','claim','buy','sell'].includes(kind)){
 if(beta && kind==='transfer') extra='<label>받는 주소<input placeholder="0x…" disabled></label>';
 if(!beta && kind==='transfer'){const other=ledger.active==='A'?'B':'A';extra='<label>받는 연습 계정<select id="recipient"><option value="'+other+'">계정 '+other+'</option></select></label>';}
 if(kind==='claim')extra+='<label>상환 대기 기간</label><div class="chips">'+Object.keys(fees).map(n=>'<button type="button" data-day="'+n+'" aria-pressed="'+(Number(n)===days)+'" class="'+(Number(n)===days?'on':'')+'">'+(n==='0'?'즉시':n+'일')+'</button>').join('')+'</div>';
-return '<form class="flowform" id="operation">'+field(c.unit,c.limit)+extra+'<div id="quote">'+sums(quote(kind,0))+'</div><div class="message" id="error" role="alert"></div><button type="submit" class="primary">'+(beta?'':'모의 ')+({deposit:'스테이킹',exit:'언스테이킹',transfer:'전송',claim:'청구',buy:'스왑',sell:'스왑'}[kind])+' 확인</button>'+(beta?'<p class="note">토큰 사용 승인이 필요한 거래는 승인과 실행에 각각 서명합니다.</p>':'')+'</form>'}
+return '<form class="flowform" id="operation">'+field(c.unit,c.limit)+extra+'<div id="quote">'+sums(quote(kind,0))+'</div><div class="message" id="error" role="alert"></div><button type="submit" class="primary"'+(beta?' aria-describedby="transaction-unavailable"':'')+'>'+(beta?'':'모의 ')+({deposit:'스테이킹',exit:'언스테이킹',transfer:'전송',claim:'청구',buy:'스왑',sell:'스왑'}[kind])+' 확인</button>'+(beta?'<p class="note" id="transaction-unavailable" role="status">이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.</p>':'')+'</form>'}
 function info(title,body){return '<section class="card"><h2>'+title+'</h2>'+body+'</section>'}
 function staking(){return '<div class="pagegrid"><section class="card">'+tabs(labels,stakeMode,'stake')+'<h2>'+labels[stakeMode]+' 견적</h2>'+form()+'</section><div class="twocards">'+info('내 포지션','<div class="flowform">'+sums([['활성 잔액',(beta?'—':fmt(summed()))+' sAGR'],['예치 원금',(beta?'—':qty(state.principal))+' sAGR'],['누적 정적 보상',(beta?'—':qty(state.reward))+' sAGR']])+'</div>')+'</div></div>'}
 function swapPage(){if(beta)return window.AegoraSwapPreview.render();return '<div class="pagegrid"><section class="card">'+tabs({buy:'USDC → AGR',sell:'AGR → USDC'},swapDir,'swap')+'<h2>토큰 교환</h2>'+form()+'</section>'+info(beta?'연결 계정 잔액':'연습 계정 잔액','<div class="flowform">'+(beta?sums([['BOT USDT','<span data-tp-balance>—</span>']]):sums([['AGR',qty(state.agr)],['USDC',qty(state.usdc)]]))+'</div><p class="detailp">이 견적에는 고정 환율을 적용합니다. 로컬 풀의 양방향 교환 방식은 <span>스왑 컨트랙트 테스트</span>에서 확인하세요.</p>')+'</div>'}
@@ -195,7 +200,7 @@ if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
   if(k==='one-touch'){
     const panel=$('#one-touch-panel');
-    import('/one-touch/workspace.mjs?v=3').then(module=>module.mount(panel)).catch(()=>{
+    import('/one-touch/workspace.mjs?v=status-recovery-1').then(module=>module.mount(panel)).catch(()=>{
       if(panel.isConnected)panel.textContent=window.AegoraPreviewLocale.translate('조회가 지연되고 있습니다. 다시 시도하세요.');
     });
   }
@@ -205,7 +210,7 @@ tick()}
 let pending=null;
 function modal(title,body,action,label){pending=action;$('#modal').innerHTML='<div class="titleline"><h2 id="dialog-title">'+title+'</h2>'+button(icon('x'),'close','ghost')+'</div>'+body+button(label||'확인',action?'confirm':'close');$('#dlg').setAttribute('aria-labelledby','dialog-title');$('#modal .ghost').setAttribute('aria-label','닫기');if(beta) beta.lockControls($('#modal'));if(!$('#dlg').open)$('#dlg').showModal()}
 function close(){pending=null;$('#dlg').close()}
-function review(){if(beta)return;const c=ctx(),v=readAmount($('#amount').value.trim()),err=$('#error');if(v<=0||v>c.limit){err.textContent='사용 가능 잔액 내에서 0보다 큰 수량을 입력하세요 (소수점 최대 9자리).';return}const to=c.kind==='transfer'?$('#recipient').value:undefined;
+function review(){if(beta)return;const c=ctx(),raw=$('#amount').value.trim(),whole=page()==='stake',v=whole?readStakingAmount(raw):readAmount(raw),err=$('#error');if(whole&&v===null){err.textContent=stakingAmountError;return}if(v<=0||v>c.limit){err.textContent=whole?'사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':'사용 가능 잔액 내에서 0보다 큰 수량을 입력하세요 (소수점 최대 9자리).';return}const to=c.kind==='transfer'?$('#recipient').value:undefined;
 if(c.kind==='buy'&&v<2){err.textContent='최소 수령 단위에 도달하도록 수량을 늘려주세요.';return}
 const kind=c.kind,day=days;
 modal('모의 거래 확인','<p>계정 '+ledger.active+'의 모의 잔액에 반영됩니다.</p>'+sums([['요청 수량',qty(v)+' '+c.unit],...(to?[['받는 계정','계정 '+to]]:[])])+sums(quote(kind,v)),()=>applyOp({kind,amount:v,to,days:day},'연습 계정의 활동 내역에 기록했습니다.'),'연습 계정에 반영')}
@@ -215,8 +220,17 @@ if(developerView&&d.case!==undefined){runChecks([Number(d.case)]);return}
 if(developerView&&d.action&&labAction(d.action))return;
 if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
 if(d.vote&&!state.vote){modal('모의 투표 확인','<p>예산 제안에 '+d.vote+'를 선택합니다.</p>',()=>applyOp({kind:'vote',choice:d.vote},'모의 투표를 기록했습니다.'),'투표 기록');return}
-switch(d.action){case 'menu':setMenu(!document.body.classList.contains('menu'));break;case 'deposit':case 'exit':go('stake',d.action);break;case 'swap':case 'activity':go(d.action);break;case 'rewards':go('reward','static');break;case 'max':$('#amount').value=(ctx().limit/PREC).toLocaleString(document.documentElement.lang,{useGrouping:false,maximumFractionDigits:9});$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break;case 'wallet':modal('연습 계정','<p>화면에서 사용하는 모의 잔액입니다.</p>'+sums([['사용 가능 AGR',qty(state.agr)+' AGR'],['사용 가능 USDC',qty(state.usdc)+' USDC'],['활성 스테이킹',qty(summed())+' sAGR']])+'<div class="labcontrols"><button class="secondary" data-switch="'+(ledger.active==='A'?'B':'A')+'">다른 연습 계정으로 전환</button></div>'+button('연습 계정 초기화','reset','soft'));break;case 'reset':modal('연습 계정 초기화','<p>이 브라우저에서 추가한 모의 거래와 투표를 지우고 초기 설정 잔액으로 되돌립니다.</p>',()=>{ledger=Simulator.fresh();state=ledger.wallets.A;lastAction='';save();render();notify('연습 계정을 초기화했습니다.')},'초기화');break;case 'guide':modal('이용 가이드',beta?'<p>메뉴에서 스테이킹, 스왑, 보상과 거버넌스 화면을 살펴보세요. 수량을 입력하면 참고 견적을 확인할 수 있습니다.</p><p>모집 조건과 참여 상태는 <a href="/ilo/">1차 ILO 모집</a>에서 확인하세요.</p>':'<p>대시보드에서 활성 sAGR와 원금을 확인하세요. 스테이킹에서는 예치·전송·출금 견적을, 보상 센터에서는 기간별 상환액을 체험할 수 있습니다.</p><p>이 기능은 모의 잔액을 사용합니다. 모든 처리는 이 브라우저에 저장됩니다.</p>');break;case 'close':close();break;case 'confirm':{const f=pending;close();if(f)f();break}}});
-document.addEventListener('input',e=>{if(e.target.id==='amount'){const v=readAmount(e.target.value.trim());$('#quote').innerHTML=sums(quote(ctx().kind,v));$('#error').textContent=''}});
+switch(d.action){case 'menu':setMenu(!document.body.classList.contains('menu'));break;case 'deposit':case 'exit':go('stake',d.action);break;case 'swap':case 'activity':go(d.action);break;case 'rewards':go('reward','static');break;case 'max':$('#amount').value=(page()==='stake'?Math.floor(ctx().limit/PREC):ctx().limit/PREC).toLocaleString(document.documentElement.lang,{useGrouping:false,maximumFractionDigits:9});$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break;case 'wallet':modal('연습 계정','<p>화면에서 사용하는 모의 잔액입니다.</p>'+sums([['사용 가능 AGR',qty(state.agr)+' AGR'],['사용 가능 USDC',qty(state.usdc)+' USDC'],['활성 스테이킹',qty(summed())+' sAGR']])+'<div class="labcontrols"><button class="secondary" data-switch="'+(ledger.active==='A'?'B':'A')+'">다른 연습 계정으로 전환</button></div>'+button('연습 계정 초기화','reset','soft'));break;case 'reset':modal('연습 계정 초기화','<p>이 브라우저에서 추가한 모의 거래와 투표를 지우고 초기 설정 잔액으로 되돌립니다.</p>',()=>{ledger=Simulator.fresh();state=ledger.wallets.A;lastAction='';save();render();notify('연습 계정을 초기화했습니다.')},'초기화');break;case 'guide':modal('이용 가이드',beta?'<p>메뉴에서 스테이킹, 스왑, 보상과 거버넌스 화면을 살펴보세요. 수량을 입력하면 참고 견적을 확인할 수 있습니다.</p><p>모집 조건과 참여 상태는 <a href="'+iloPath()+'">1차 ILO 모집</a>에서 확인하세요.</p>':'<p>대시보드에서 활성 sAGR와 원금을 확인하세요. 스테이킹에서는 예치·전송·출금 견적을, 보상 센터에서는 기간별 상환액을 체험할 수 있습니다.</p><p>이 기능은 모의 잔액을 사용합니다. 모든 처리는 이 브라우저에 저장됩니다.</p>');break;case 'close':close();break;case 'confirm':{const f=pending;close();if(f)f();break}}});
+document.addEventListener('input',e=>{
+  if(e.target.id!=='amount')return;
+  const raw=e.target.value.trim();
+  const stakingInput=page()==='stake';
+  const value=stakingInput?readStakingAmount(raw):readAmount(raw,null);
+  const invalid=stakingInput && raw!=='' && value===null;
+  if(stakingInput)e.target.setAttribute('aria-invalid',String(invalid));
+  $('#quote').innerHTML=invalid?'':sums(quote(ctx().kind,value??0));
+  $('#error').textContent=invalid?stakingAmountError:'';
+});
 document.addEventListener('submit',e=>{if(e.target.id==='operation'){e.preventDefault();review()}});
 $('#shade').onclick=()=>setMenu(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
 document.querySelector('.skip').addEventListener('click',e=>{e.preventDefault();$('#main').focus()});

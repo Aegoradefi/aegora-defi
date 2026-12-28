@@ -1,30 +1,16 @@
 'use strict';
 
 const translations = {
-  "Polygon 또는 BOT 지갑으로 연결하세요. 가입 가능 여부는 연결 후 확인할 수 있습니다.": ["Connect with Polygon or BOT to check enrollment availability.", "连接 Polygon 或 BOT 钱包，查看是否可以注册。", "Polygon または BOT で接続して登録状況を確認します。", "Connectez Polygon ou BOT pour vérifier les inscriptions.", "Подключите Polygon или BOT, чтобы проверить доступность регистрации."],
-  "어느 체인에서 시작하든, 함께 모은 자금을 어디에 쓸지 참여자가 정하는 금융을 만듭니다.": ["Our goal is to let people choose how pooled funds are used, whichever chain they start on.", "我们的目标是让参与者从不同链加入，共同决定资金的用途。", "どのチェーンから参加しても、集めた資金の使い道を参加者が選べる金融を目指します。", "Notre objectif est de permettre aux participants de choisir comment utiliser les fonds communs, quelle que soit leur chaîne de départ.", "Наша цель — дать участникам возможность выбирать, куда направлять общие средства, независимо от сети входа."],
-  "참여금 1,000 USDT의 쓰임": ["How a 1,000 USDT contribution is allocated", "1,000 USDT 参与资金的用途", "参加金1,000 USDTの内訳", "Répartition d’un apport de 1 000 USDT", "Как распределяется взнос в 1 000 USDT"],
-  "출금준비금": ["Withdrawal reserve", "提现准备金", "出金準備金", "Réserve de retrait", "Резерв для вывода"],
-  "운용자금": ["Operating capital", "运营资金", "運用資金", "Capital à investir", "Средства в управлении"],
-  "마케팅·추천 재원": ["Marketing and referrals", "市场推广与推荐预算", "マーケティング・紹介原資", "Marketing et parrainage", "Маркетинг и рекомендации"],
-  "신규 BOT ILO 정산 기준입니다. 출금에 쓸 준비금을 최소 27%로 유지하는 것이 목표이며, 실제 가용액과 담보 비율은 별도로 확인합니다. 10%는 현행 계약에서 추천 재원으로 배정합니다.": ["These figures apply to new BOT ILO settlement. The target is a withdrawal reserve of at least 27%. Available reserves and collateral coverage are verified separately. The current contract earmarks the 10% for referrals.", "以上是新 BOT ILO 的结算规则。提现准备金目标至少为 27%，可用余额与抵押覆盖率另行核实。现行合约将 10% 列为推荐预算。", "新規BOT ILOの精算基準です。出金準備金は最低27%の維持を目指し、利用可能額と担保比率は別途確認します。現行契約では10%を紹介原資に充てます。", "Ces chiffres concernent le règlement des nouveaux apports à l’ILO BOT. L’objectif de réserve de retrait est d’au moins 27 %. Le solde disponible et la couverture sont vérifiés séparément. Le contrat actuel affecte les 10 % au parrainage.", "Так распределяются новые взносы в ILO на BOT. Цель — поддерживать резерв для вывода на уровне не менее 27%. Доступный остаток и покрытие залогом проверяются отдельно. Действующий контракт выделяет 10% на рекомендации."],
-  "기본 금리와 선택형 사업 참여": ["Base interest and optional projects", "基础利息与自选项目", "基本金利と選択制の事業参加", "Intérêt de base et projets au choix", "Базовые проценты и участие в проектах"],
-  "설계안에서는 개별 사업을 선택하지 않은 사람에게 기본 금리 기준을 적용합니다. 사업에 참여하는 사람은 손실 가능성과 회수 조건을 먼저 보고, 해당 사업에서 비용을 뺀 실현이익을 약정에 따라 배분받습니다.": ["Under the proposed model, the base rate applies to people who opt out of individual projects. Those opting in review the risk of loss and exit terms, then share in realized profits after costs according to the project agreement.", "按设计，未选择具体项目的参与者适用基础利率。选择项目的人先了解亏损风险和退出条件，再按约定分享扣除成本后的已实现利润。", "個別事業に参加しない人には基本金利を適用する設計です。参加する人は損失リスクと回収条件を確認し、費用控除後の実現利益から契約に応じた分配を受けます。", "Le modèle proposé prévoit un taux de base pour ceux qui ne choisissent pas de projet. Les autres examinent le risque de perte et les conditions de sortie, puis partagent le bénéfice réalisé après frais selon l’accord du projet.", "По проекту базовая ставка применяется к тем, кто не выбирает отдельный проект. Его участники сначала оценивают риск убытков и условия выхода, а затем получают долю фактической прибыли после расходов по условиям соглашения."],
-  "기본 이자의 재원": ["Funding for base interest", "基础利息的资金来源", "基本利息の原資", "Financement de l’intérêt de base", "Источники базовых процентов"],
-  "DAO 투표와 내 자금의 선택": ["DAO voting and individual consent", "DAO 投票与个人选择", "DAO投票と個別の参加判断", "Vote de la DAO et choix individuel", "Голосование DAO и личный выбор"],
-  "충분한 자금이 모이면 운용처와 회수 조건을 안건으로 공개하고 참여자가 투표하는 구조를 준비합니다. 안건이 통과돼도 해당 사업에 자금을 넣을지는 각자가 결정합니다.": ["Once enough funds are available, the plan is to put investment venues and exit terms to a participant vote. Each person chooses whether to commit funds to an approved project.", "资金达到要求后，计划公布资金用途和退出条件，由参与者投票。即使提案通过，是否实际投入仍由个人决定。", "十分な資金が集まった段階で、運用先と回収条件を議案として公表し、参加者が投票する仕組みを準備しています。可決後も資金を出すかは本人が選びます。", "Une fois les fonds suffisants, il est prévu de soumettre les placements et les conditions de sortie au vote. Chacun choisit ensuite de financer ou non un projet approuvé.", "Когда средств будет достаточно, направления вложений и условия выхода планируется выносить на голосование. После одобрения каждый сам решит, вкладываться ли в проект."],
-  "호텔 건설에 참여한다면": ["A hotel construction proposal", "以酒店建设提案为例", "ホテル建設を例に", "Exemple d’un projet hôtelier", "Пример со строительством отеля"],
-  "예를 들어 호텔 건설안을 검토할 때, 숙박 서비스나 회원권을 참여금액에 따라 제공하는 조건을 제안할 수 있습니다. 실제 참여를 받기 전에 제휴사, 이용 기간, 예약 제한과 공사 지연 시 처리 방식을 공개하는 구상입니다.": ["A hotel construction proposal could offer stays or membership benefits tied to the amount contributed. The plan is to disclose the partner, validity period, booking limits and arrangements for construction delays before accepting contributions.", "酒店建设提案可按参与金额设计住宿服务或会员权益。计划在接受出资前公布合作方、有效期、预订限制及工期延误的处理办法。", "ホテル建設案では参加額に応じた宿泊サービスや会員権を提案できます。募集前に提携先、利用期間、予約制限、工事遅延時の対応を公表する構想です。", "Un projet de construction hôtelière pourrait proposer des séjours ou une adhésion selon le montant engagé. Le partenaire, la durée de validité, les restrictions de réservation et le traitement des retards seraient publiés avant tout apport.", "В предложении о строительстве отеля можно предусмотреть проживание или клубное членство соразмерно взносу. До сбора средств планируется раскрыть партнёра, срок действия, ограничения бронирования и порядок действий при задержке стройки."],
-  "현재 모집 화면에서 연결된 납입 경로는 BOT USDT입니다. BNB USDT와 Polygon USDC의 ILO 납입은 계약 연결을 준비하고 있습니다.": ["BOT USDT is the connected ILO contribution route. ILO contracts for BNB USDT and Polygon USDC are being prepared.", "当前已连接的 ILO 缴款路径为 BOT USDT。BNB USDT 和 Polygon USDC 的 ILO 合约仍在准备中。", "現在接続済みのILO払込経路はBOT USDTです。BNB USDTとPolygon USDCのILO契約は接続準備中です。", "Le versement ILO est connecté en USDT sur BOT. Les contrats pour les USDT sur BNB et les USDC sur Polygon sont en préparation.", "Для взносов ILO подключён USDT в сети BOT. Контракты для USDT в BNB и USDC в Polygon готовятся к подключению."],
-  "자금 배분과 사업 참여 조건 읽기": ["Read the allocation and project terms", "阅读资金分配和项目参与条件", "資金配分と事業参加条件を読む", "Lire les conditions de répartition et de participation", "Условия распределения средств и участия"],
-  "사전 납입 시작일 · 2026-12-06 · 정식 오픈 · 2026-12-14": ["Early payments from 2026-12-06 · Official opening 2026-12-14","提前认购起始日 2026-12-06 · 正式开放 2026-12-14","事前払込開始日 2026-12-06 · 正式オープン 2026-12-14","Début des versements anticipés le 06/12/2026 · Ouverture officielle le 14/12/2026","Начало предварительных взносов 06.12.2026 · Официальное открытие 14.12.2026"],
+  "Polygon이나 BOT에서 가입할 수 있습니다. 가입만으로는 납입이나 스테이킹이 진행되지 않습니다.": ["Register on Polygon or BOT. Registration alone does not deposit or stake funds.", "可在 Polygon 或 BOT 注册。仅注册不会缴款或质押。", "PolygonまたはBOTで会員登録できます。登録だけでは入金やステーキングは行われません。", "Inscrivez-vous sur Polygon ou BOT. L’inscription seule ne déclenche aucun dépôt ni staking.", "Зарегистрируйтесь в сети Polygon или BOT. Сама регистрация не приводит к внесению средств или стейкингу."],
+  "기존 BOT ILO에서 120 USDT를 납입한 경우 발행량은 108 USDR와 20 AGR입니다. 정산 시 출금준비금에 32.4 USDT를 배정합니다.": ["Under the original BOT ILO, a 120 USDT deposit issued 108 USDR and 20 AGR. At settlement, 32.4 USDT goes to the withdrawal reserve.", "按原 BOT ILO 规则，缴纳 120 USDT 可获得 108 USDR 和 20 AGR。结算时，32.4 USDT 划入提现准备金。", "従来のBOT ILOでは、120 USDTの入金に対して108 USDRと20 AGRを発行し、精算時に32.4 USDTを出金準備金に充てます。", "Dans le cadre de l’ILO initiale sur BOT, un dépôt de 120 USDT donnait droit à 108 USDR et 20 AGR. Au règlement, 32,4 USDT alimentent la réserve de retrait.", "По прежним условиям ILO в сети BOT за взнос в 120 USDT начислялись 108 USDR и 20 AGR. При расчёте в резерв для вывода направляется 32,4 USDT."],
+  "사이트에서 신규 납입과 이를 위한 USDT 승인을 일시 중단했습니다.": ["The site has paused new deposits and the USDT approvals required for them.", "网站已暂停新缴款及相关的 USDT 授权。", "サイトでは新規入金とそのためのUSDT承認を一時停止しています。", "Le site a suspendu les nouveaux dépôts et les autorisations USDT correspondantes.", "На сайте приостановлены новые взносы и связанные с ними разрешения на списание USDT."],
   "아고라 AI 앱 다운로드": ["Download Aegora AI app", "下载 Aegora AI 应用", "Aegora AIアプリをダウンロード", "Télécharger l’application Aegora AI", "Скачать приложение Aegora AI"],
-  "Aegora 공동 적립 프로토콜의 참여 방법과 토큰 구조를 살펴보고 ILO와 대시보드를 이용하세요.": [
-    "Explore Aegora’s collective savings protocol, token model, ILO and dashboard.",
-    "了解 Aegora 共同储蓄协议的参与方式与代币结构，并访问 ILO 和仪表板。",
-    "Aegoraの共同積立プロトコルへの参加方法とトークンの仕組みを確認し、ILOとダッシュボードをご利用ください。",
-    "Découvrez le protocole d’épargne collective Aegora, ses jetons, son ILO et son tableau de bord.",
-    "Узнайте, как устроен протокол совместных накоплений Aegora, его токены, ILO и панель управления."
+  "아고라의 가입 방법과 BOT ILO 현황을 확인하고, Polygon V2 검토안에서 내 자금이 어떻게 보관·운용되는지 살펴보세요.": [
+    "Learn how to join Aegora, check the BOT ILO status and explore how the Polygon V2 proposal would hold and allocate your funds.",
+    "了解如何加入 Aegora，查看 BOT ILO 状态，并了解 Polygon V2 提案中的资金保管和运用方式。",
+    "Aegoraへの登録方法とBOT ILOの状況を確認し、Polygon V2案での資金の保管・運用方法をご覧ください。",
+    "Découvrez comment rejoindre Aegora, consultez l’état de l’ILO sur BOT et explorez les règles de conservation et de gestion proposées pour Polygon V2.",
+    "Узнайте, как вступить в Aegora, проверьте статус ILO в сети BOT и изучите предложенные правила хранения и размещения средств в Polygon V2."
   ],
   "Aegora · 함께 성장하는 프로토콜": [
     "Aegora · A protocol for growing together",
@@ -131,13 +117,6 @@ const translations = {
     "Grandir ensemble",
     "Развиваемся вместе"
   ],
-  "ILO 참여 조건 보기": [
-    "View ILO terms",
-    "查看 ILO 参与条件",
-    "ILOの参加条件を見る",
-    "Voir les conditions de l’ILO",
-    "Условия участия в ILO"
-  ],
   "대시보드 보기": [
     "Open dashboard",
     "打开仪表板",
@@ -146,53 +125,53 @@ const translations = {
     "Открыть панель управления"
   ],
   "소개 덱 다운로드": [
-    "Download overview (Korean)",
-    "下载介绍资料（韩文）",
+    "Download deck (KO)",
+    "下载介绍材料（韩文）",
     "紹介資料をダウンロード（韓国語）",
-    "Télécharger la présentation (en coréen)",
-    "Скачать презентацию (на корейском)"
+    "Présentation (coréen)",
+    "Презентация (кор.)"
   ],
-  "높은 수익률보다": [
-    "Beyond high yields:",
-    "相比追求高收益，",
-    "高い利回りよりも",
-    "Au-delà des hauts rendements :",
-    "Вместо погони за доходностью:"
+  "함께 모으고,": [
+    "We pool funds.",
+    "共同积累，",
+    "一緒に積み立て、",
+    "Épargner ensemble,",
+    "Копим вместе."
   ],
-  "지속 가능한 운영을 먼저.": [
-    "Sustainable operations come first.",
-    "可持续运营优先。",
-    "持続可能な運営を優先。",
-    "Priorité à la pérennité des opérations.",
-    "Устойчивость работы прежде всего."
+  "각자 선택합니다.": [
+    "You choose how to participate.",
+    "自主选择。",
+    "参加は自分で決める。",
+    "décider pour soi.",
+    "Решаем каждый за себя."
   ],
-  "아고라는 단기 유입을 위해 높은 리베이스를 약속하지 않습니다. 토큰 수량의 변화와 실제 운용 손익을 구분하고, 충분한 예탁자산과 회수 조건을 확인한 뒤 운용을 시작하는 것을 원칙으로 삼습니다.": [
-    "Aegora does not promise high rebases to attract short-term inflows. Changes in token balances are distinct from actual gains or losses. Our principle is to begin deployment of funds only after checking that sufficient assets have been deposited and reviewing recovery conditions.",
-    "Aegora 不以承诺高额余额调整来吸引短期资金流入。我们区分代币数量变化与实际运营损益，并以确认托管资产充足及资金回收条件后才开始运作为原则。",
-    "Aegoraは短期的な資金流入のために高いリベース率を約束しません。トークン数量の変化と実際の運用損益を区別し、預託資産が十分であることと回収条件を確認してから運用を開始する方針です。",
-    "Aegora ne promet pas de rebasages élevés pour attirer des capitaux à court terme. La variation du nombre de jetons est distincte des gains ou pertes réels. Notre principe est de ne commencer à engager des fonds qu’après avoir vérifié que les actifs confiés sont suffisants et examiné les conditions de récupération.",
-    "Aegora не обещает высоких ставок ребейза ради краткосрочного притока средств. Изменение количества токенов не равно фактической прибыли или убытку. Планируется начинать размещение средств только после проверки достаточности внесённых активов и условий их возврата."
+  "아고라는 여러 사람이 자산을 함께 모으는 프로토콜입니다. 회원들의 수요를 모아 공동구매나 제휴 서비스의 조건을 협의하는 것이 목표입니다.": [
+    "Aegora is a protocol for pooling funds. We aim to bring members’ demand together to negotiate terms for group purchases and partner services.",
+    "Aegora 是一个共同积累资产的协议。我们希望汇集会员需求，协商团购和合作服务的条件。",
+    "Aegoraは共同で資産を積み立てるプロトコルです。会員の需要をまとめ、共同購入や提携サービスの条件を交渉することを目指します。",
+    "Aegora est un protocole de mise en commun de fonds. L’objectif est de regrouper les besoins des membres pour négocier les conditions d’achats groupés et de services partenaires.",
+    "Aegora — протокол для совместного накопления средств. Мы хотим объединить спрос участников, чтобы договариваться об условиях совместных закупок и услуг партнёров."
   ],
-  "USDT·USDC·USD1 같은 달러 연동 자산과 XAUT·PAXG 같은 금 연동 자산이 일상에 더 가까워질 때를 내다봅니다. 아고라는 USDR를 통해 개인이 함께 적립하고 자신의 담보와 상환 조건을 확인할 수 있는 기반을 만들고자 합니다.": [
-    "We anticipate wider use of dollar-linked assets such as USDT, USDC and USD1 and gold-linked assets such as XAUT and PAXG. With USDR, Aegora aims to enable people to save collectively and check their collateral and redemption terms.",
-    "我们预见到 USDT、USDC、USD1 等美元挂钩资产和 XAUT、PAXG 等黄金挂钩资产将更贴近日常使用。Aegora 希望借助 USDR 为共同储蓄以及查询个人抵押品和赎回条件提供基础。",
-    "USDT、USDC、USD1などの米ドル連動資産や、XAUT、PAXGなどの金連動資産が生活に浸透することを見据えています。AegoraはUSDRを通じ、共同で積み立て、自分の担保と償還条件を確認できる基盤づくりを目指します。",
-    "Nous anticipons un usage plus courant des actifs liés au dollar, comme USDT, USDC et USD1, et à l’or, comme XAUT et PAXG. Avec USDR, Aegora vise à faciliter l’épargne collective et à permettre à chacun de vérifier ses garanties et ses conditions de remboursement.",
-    "Мы ожидаем более широкого использования активов, привязанных к доллару (USDT, USDC, USD1) и золоту (XAUT, PAXG). С помощью USDR Aegora стремится создать основу для совместных накоплений и проверки собственного залога и условий погашения."
+  "지금은 Polygon과 BOT에서 회원 가입을 할 수 있습니다. BOT의 신규 납입은 일시 중단됐고, Polygon과 BNB에서는 아직 납입을 받지 않습니다.": [
+    "Registration is open on Polygon and BOT. New deposits are paused on BOT and have yet to open on Polygon and BNB.",
+    "Polygon 和 BOT 均可注册。BOT 已暂停新缴款，Polygon 和 BNB 尚未开放缴款。",
+    "PolygonとBOTで会員登録を受け付けています。BOTは新規入金を一時停止中で、PolygonとBNBは入金開始前です。",
+    "Les inscriptions sont ouvertes sur Polygon et BOT. Les nouveaux dépôts sont suspendus sur BOT et ne sont pas encore ouverts sur Polygon et BNB.",
+    "Зарегистрироваться можно в сетях Polygon и BOT. Новые взносы в сети BOT временно приостановлены, а в сетях Polygon и BNB приём средств ещё не начался."
   ],
-  "아고라는 대수의 법칙에서 꾸준히 쌓이는 경험의 가치를 봅니다. 여러 사람이 모이면 혼자서는 제안하기 어려운 조건도 함께 협의할 수 있습니다. 공동구매 할인이나 제휴 서비스 이용 혜택으로 그 힘을 참여자에게 돌려주는 것이 목표입니다.": [
-    "Aegora draws on the idea that experience accumulates over time, as illustrated by the law of large numbers. Together, people can negotiate terms that are harder to secure alone. The goal is to pass these benefits on through group discounts and access to partner services.",
-    "Aegora 重视大数定律所体现的持续积累经验的价值。多人可以共同协商个人难以提出的条件。我们希望通过团购折扣和合作服务权益，将这些好处回馈给参与者。",
-    "Aegoraは、大数の法則に通じる着実な経験の積み重ねを大切にします。複数人であれば、個人では提案しにくい条件も交渉できます。共同購入の割引や提携サービスの利用特典を参加者に還元することが目標です。",
-    "Aegora valorise l’expérience accumulée, comme l’illustre la loi des grands nombres. Ensemble, les participants peuvent négocier des conditions plus difficiles à obtenir seuls. L’objectif est de leur en faire bénéficier par des remises groupées ou des services partenaires.",
-    "Aegora ценит постепенное накопление опыта, которое иллюстрирует закон больших чисел. Вместе проще договариваться об условиях, недоступных поодиночке. Цель — передавать эту выгоду участникам в виде групповых скидок и доступа к услугам партнёров."
+  "Polygon V2는 미리보기 단계입니다. 예시 금액을 바꿔 가며 금고에 남는 금액과 외부에서 운용할 금액을 비교해 보세요.": [
+    "Polygon V2 is a preview. Change the sample amount to compare how much would stay in the vault and how much would be invested externally.",
+    "Polygon V2 目前仅供预览。调整示例金额，即可比较金库留存和外部投资的金额。",
+    "Polygon V2はプレビュー段階です。試算額を変えて、金庫に残る額と外部で運用する額を比較できます。",
+    "Polygon V2 est en démonstration. Faites varier le montant pour comparer la part qui resterait dans le coffre et celle qui serait investie à l’extérieur.",
+    "Polygon V2 доступна в режиме предварительного просмотра. Измените сумму примера и сравните, сколько останется в хранилище и сколько будет инвестировано вне его."
   ],
-  "금고는 스마트컨트랙트에 명시된 규칙으로 관리하는 것을 목표로 합니다. 검증 후 계약 주소와 관리자 권한을 공개하고, 멀티시그 권한 축소 또는 포기를 단계적으로 검토합니다. 이 계획은 이미 구현됐다는 뜻이 아닙니다.": [
-    "The goal is to manage the vault under smart-contract rules. After verification, Aegora plans to publish contract addresses and administrator permissions and consider gradually reducing or relinquishing multisig powers. This has not yet been implemented.",
-    "目标是按智能合约规则管理金库。验证后将公布合约地址及管理员权限，并逐步评估缩减或放弃多签权限。这些计划尚未实施。",
-    "金庫をスマートコントラクトの規則に基づいて管理することを目指します。検証後にコントラクトアドレスと管理者権限を公開し、マルチシグ権限の縮小・放棄を段階的に検討します。これらは未実装の計画です。",
-    "L’objectif est de gérer le coffre conformément aux règles des contrats intelligents. Après vérification, Aegora prévoit de publier les adresses des contrats et les droits d’administration, puis d’examiner la réduction ou l’abandon progressif des pouvoirs multisignatures. Ce plan n’est pas encore mis en œuvre.",
-    "Цель — управлять хранилищем по правилам смарт-контрактов. После проверки планируется опубликовать адреса контрактов и права администраторов, затем рассмотреть поэтапное сокращение полномочий мультиподписи или отказ от них. Этот план ещё не реализован."
+  "V2 검토안에서는 DAO가 운용 안건을 가결해도 본인이 동의한 금액만 운용 대상이 됩니다.": [
+    "Under the V2 proposal, even after a DAO vote passes, only the amount you agree to commit is eligible for investment.",
+    "根据 V2 提案，即使 DAO 投票通过，也只有您同意投入的金额才可用于投资。",
+    "V2案では、DAOが運用案を可決しても、本人が同意した金額だけが運用対象になります。",
+    "Selon le projet V2, même après un vote favorable de la DAO, seul le montant que vous acceptez d’engager peut être investi.",
+    "По проекту V2 даже после одобрения предложения со стороны DAO инвестировать можно только согласованную с вами сумму."
   ],
   "백서에서 운영 원칙 읽기": [
     "Read the operating principles (Korean)",
@@ -201,54 +180,47 @@ const translations = {
     "Lire les principes d’exploitation (en coréen)",
     "Принципы работы (на корейском)"
   ],
-  "참여 방법": [
-    "How to participate",
-    "参与方式",
-    "参加方法",
-    "Comment participer",
-    "Как участвовать"
+  "지금 할 수 있는 일": [
+    "What you can do today",
+    "当前可用功能",
+    "今できること",
+    "Ce que vous pouvez faire aujourd’hui",
+    "Что доступно сейчас"
   ],
-  "참여에 사용할 지갑을 연결하세요.": [
-    "Connect the wallet you plan to use.",
-    "连接用于参与的钱包。",
-    "参加に使うウォレットを接続してください。",
-    "Connectez le portefeuille que vous utiliserez.",
-    "Подключите кошелёк для участия."
+  "ILO 현황 보기": [
+    "Check ILO status",
+    "查看 ILO 状态",
+    "ILOの状況を確認",
+    "État de l’ILO",
+    "Статус ILO"
   ],
-  "ILO 참여": [
-    "Join the ILO",
-    "参与 ILO",
-    "ILOに参加",
-    "Participer à l’ILO",
-    "Участвовать в ILO"
+  "기존 BOT 납입 내역과 청구·환급 가능 여부를 확인하세요.": [
+    "Review past BOT deposits and check eligibility for claims and refunds.",
+    "查看已有 BOT 缴款记录及领取、退款资格。",
+    "過去のBOT入金履歴と受け取り・返金の可否を確認できます。",
+    "Consultez vos dépôts sur BOT et vos droits au versement ou au remboursement.",
+    "Проверьте историю взносов в сети BOT и возможность получения выплат или возврата средств."
   ],
-  "네트워크와 참여 자산을 선택하세요.": [
-    "Select a network and an asset.",
-    "选择网络和参与资产。",
-    "ネットワークと対象資産を選択してください。",
-    "Sélectionnez un réseau et un actif.",
-    "Выберите сеть и актив."
+  "BOT 발행 기준 보기": [
+    "BOT token amounts",
+    "查看 BOT 发行规则",
+    "BOTの発行基準",
+    "Émission sur BOT",
+    "Выпуск токенов в BOT"
   ],
-  "AGR 배정 확인": [
-    "Review AGR allocation",
-    "查看 AGR 分配",
-    "AGRの割当を確認",
-    "Vérifier l’allocation d’AGR",
-    "Проверить распределение AGR"
+  "기존 ILO의 USDR·AGR 발행량과 출금준비금 예시를 확인하세요.": [
+    "See an example of USDR and AGR issuance and the withdrawal reserve under the original ILO.",
+    "查看原 ILO 的 USDR、AGR 发行量及提现准备金示例。",
+    "従来のILOにおけるUSDR・AGR発行量と出金準備金の例をご覧ください。",
+    "Consultez un exemple d’émission d’USDR et d’AGR et de réserve de retrait pour l’ILO initiale.",
+    "Посмотрите пример расчёта выпуска USDR и AGR и резерва для вывода по прежним условиям ILO."
   ],
-  "입금 시 받을 USDR와 AGR를 확인하세요.": [
-    "Check the USDR and AGR issued on deposit.",
-    "查看入金时发放的 USDR 和 AGR。",
-    "入金時に受け取るUSDRとAGRを確認します。",
-    "Consultez les montants de USDR et AGR émis au versement.",
-    "Посмотрите, сколько USDR и AGR будет зачислено."
-  ],
-  "아고라는 어떻게 작동하나요?": [
-    "How does Aegora work?",
-    "Aegora 如何运作？",
-    "Aegoraの仕組み",
-    "Comment fonctionne Aegora ?",
-    "Как работает Aegora?"
+  "기존 BOT와 Polygon V2는 어떻게 다른가요?": [
+    "How does Polygon V2 differ from the original BOT ILO?",
+    "Polygon V2 与原 BOT ILO 有何不同？",
+    "従来のBOT ILOとPolygon V2の違いは？",
+    "Qu’est-ce qui distingue Polygon V2 de l’ILO initiale sur BOT ?",
+    "Чем Polygon V2 отличается от прежней ILO в сети BOT?"
   ],
   "투자 여부는 참여자가 직접 결정하며, 그 결정에 따른 손익은 참여자 본인에게 귀속됩니다. 투자 원금의 일부 또는 전부를 잃을 수 있습니다.": [
     "You decide whether to invest and bear the resulting gains or losses. You may lose some or all of your invested principal.",
@@ -257,40 +229,40 @@ const translations = {
     "Vous décidez d’investir ou non et assumez les gains ou pertes qui en découlent. Vous pouvez perdre une partie ou la totalité de votre capital investi.",
     "Решение об инвестициях принимаете вы и сами несёте связанные с ним прибыли или убытки. Возможна частичная или полная потеря вложенных средств."
   ],
-  "아고라는 커뮤니티를 위한 공동 적립 프로토콜입니다. 초기 유동성 모집에 참여하거나, 담보를 맡기고 그에 대한 권리를 토큰으로 보유하도록 설계했습니다.": [
-    "Aegora is a collective savings protocol for communities. It is designed to let you participate in the initial liquidity offering or post collateral and hold the corresponding rights as tokens.",
-    "Aegora 是面向社区的共同储蓄协议，旨在让用户参与初始流动性募集，或存入抵押品并以代币形式持有相应权利。",
-    "Aegoraはコミュニティ向けの共同積立プロトコルです。初期流動性募集に参加するか、担保を預けて対応する権利をトークンとして保有する設計です。",
-    "Aegora est un protocole d’épargne collective pour les communautés. Il permet, par sa conception, de participer à l’offre initiale de liquidité ou de déposer une garantie et de détenir les droits correspondants sous forme de jetons.",
-    "Aegora — протокол совместных накоплений для сообществ. По его модели можно принять участие в первичном привлечении ликвидности или внести залог и получить связанные с ним права в виде токенов."
+  "기존 BOT는 USDT, Polygon V2 검토안은 네이티브 USDC를 기준으로 합니다. V2 조건은 기존 BOT 납입에 소급 적용되지 않습니다.": [
+    "The original BOT ILO uses USDT. The Polygon V2 proposal uses native USDC. Existing BOT deposits keep their original terms.",
+    "原 BOT ILO 使用 USDT，Polygon V2 提案使用原生 USDC。已有 BOT 缴款仍适用原规则。",
+    "従来のBOT ILOはUSDT、Polygon V2案はネイティブUSDCを使います。既存のBOT入金には従来の条件が適用されます。",
+    "L’ILO initiale sur BOT utilise l’USDT. Le projet Polygon V2 prévoit l’USDC natif. Les dépôts existants sur BOT conservent leurs conditions d’origine.",
+    "В прежней ILO в сети BOT используется USDT. Проект Polygon V2 предусматривает нативный USDC. Для прежних взносов в BOT сохраняются исходные условия."
   ],
-  "초기 유동성 모집": [
-    "Initial liquidity offering",
-    "初始流动性募集",
-    "初期流動性募集",
-    "Offre initiale de liquidité",
-    "Первичное привлечение ликвидности"
+  "기존 BOT ILO": [
+    "Original BOT ILO",
+    "原 BOT ILO",
+    "従来のBOT ILO",
+    "ILO initiale sur BOT",
+    "Прежняя ILO в BOT"
   ],
-  "참여 조건 보기": [
-    "View participation terms",
-    "查看参与条件",
-    "参加条件を見る",
-    "Voir les conditions de participation",
-    "Условия участия"
+  "기존 ILO 조건 보기": [
+    "Review original ILO terms",
+    "查看原 ILO 条件",
+    "従来のILO条件を確認",
+    "Conditions de l’ILO initiale",
+    "Прежние условия ILO"
   ],
-  "담보 금고": [
-    "Collateral vault",
-    "抵押金库",
-    "担保金庫",
-    "Coffre de garantie",
-    "Хранилище залога"
+  "Polygon V2 미리보기": [
+    "Polygon V2 preview",
+    "Polygon V2 预览",
+    "Polygon V2プレビュー",
+    "Aperçu de Polygon V2",
+    "Предпросмотр Polygon V2"
   ],
-  "참여금 120 USDT당 출금준비금에 배정되는 금액은 32.4 USDT입니다.": [
-    "Of each 120 USDT subscription, 32.4 USDT is allocated to the withdrawal reserve.",
-    "每笔 120 USDT 的认购中有 32.4 USDT 划入提款准备金。",
-    "参加額 120 USDT ごとに 32.4 USDT を出金準備金に配分します。",
-    "Sur chaque souscription de 120 USDT, 32,4 USDT sont affectés à la réserve de retrait.",
-    "Из каждого взноса в 120 USDT на резерв для вывода выделяется 32,4 USDT."
+  "120 USDC를 납입한다고 가정하면 추천 재원 공제 없이 120 USDR와 120 AGR를 발행하고, 120 USDC 전액을 금고에 보관합니다.": [
+    "A sample deposit of 120 USDC would issue 120 USDR and 120 AGR. The full 120 USDC would go into the vault without any referral deduction.",
+    "假设缴纳 120 USDC，将发行 120 USDR 和 120 AGR。120 USDC 全额存入金库，不扣除推荐费用。",
+    "120 USDCを入金する例では、120 USDRと120 AGRを発行します。紹介報酬分を差し引かず、120 USDC全額を金庫で保管します。",
+    "Pour un dépôt simulé de 120 USDC, le protocole émettrait 120 USDR et 120 AGR. Les 120 USDC resteraient dans le coffre, sans prélèvement pour le parrainage.",
+    "При условном взносе в 120 USDC протокол выпустил бы 120 USDR и 120 AGR. Все 120 USDC поступили бы в хранилище без отчислений за приглашения."
   ],
   "토큰 구조 보기": [
     "Explore the token model",
@@ -299,61 +271,61 @@ const translations = {
     "Voir le modèle des jetons",
     "Модель токенов"
   ],
-  "투자풀 운용과 담보": [
-    "Investment pool and collateral",
-    "投资池运营与抵押品",
-    "投資プールの運用と担保",
-    "Gestion du pool et garanties",
-    "Управление пулом и обеспечение"
+  "V2에서 운용을 시작하는 조건": [
+    "When V2 funds could be invested",
+    "V2 启动投资的条件",
+    "V2で運用を始める条件",
+    "Conditions d’investissement en V2",
+    "Условия начала инвестирования в V2"
   ],
-  "담보 비율 확인 중": [
-    "Collateral ratio under review",
-    "抵押比例待核实",
-    "担保比率を確認中",
-    "Ratio de garantie en cours de vérification",
-    "Коэффициент обеспечения проверяется"
+  "초기 금고 보관 100%": [
+    "Initially, 100% stays in the vault",
+    "初始金库留存 100%",
+    "当初は100%を金庫で保管",
+    "Au départ, 100 % dans le coffre",
+    "Изначально 100 % в хранилище"
   ],
-  "같은 기준일의 투자 원금과 인출 가능한 예치금을 대조합니다. 사업 담보는 처분 예상액에서 선순위 채권과 처분 비용을 뺀 뒤, 회수할 권리가 확인된 금액만 반영합니다. 대조를 마치면 기준일과 실측 비율을 함께 공개합니다.": [
-    "We compare invested principal and withdrawable deposits on the same date. For business collateral, we subtract senior claims and disposal costs from estimated proceeds and count only amounts for which recovery rights are verified. After reconciliation, we will publish the observed ratio with its date.",
-    "我们以同一基准日核对投资本金与可提取存款。企业抵押品按预计变现额扣除优先债权和处置成本后，仅计入已确认享有追偿权的金额。核对后将公布基准日和实测比例。",
-    "同じ基準日の投資元本と引き出し可能な預託金を照合します。事業担保は処分見込額から優先債権と処分費用を引き、回収権が確認できた金額だけを計上します。照合後、基準日と実測比率を公開します。",
-    "Nous comparons à la même date le capital investi et les dépôts pouvant être retirés. Pour les garanties d’entreprise, nous déduisons les créances prioritaires et les frais de cession du produit estimé, puis ne retenons que les montants dont le droit de recouvrement est vérifié. Nous publierons ensuite le ratio mesuré et sa date.",
-    "На одну дату сверяются вложенный капитал и доступные к выводу средства. При оценке бизнес-залога из ожидаемой выручки вычитаются приоритетные требования и расходы на реализацию, а учитываются лишь суммы с подтверждённым правом взыскания. После сверки будут опубликованы дата и фактический коэффициент."
+  "일반 납입 후에는 안건과 참여 금액을 선택합니다. 원클릭은 해당 주문의 AGR 전량을 자동으로 스테이킹하므로 가입과 별도로 운용처·금액·회수 조건·손실 위험을 확인하고 동의해야 합니다.": [
+    "After a standard deposit, you would choose a proposal and an amount. One-click would automatically stake all AGR from that order. Separate from registration, you must review and accept the investment destination, amount, exit terms and risk of loss.",
+    "普通缴款后可选择提案和参与金额。一键操作将自动质押该笔订单的全部 AGR，因此须在注册之外另行确认并同意投资去向、金额、资金回收条件及亏损风险。",
+    "通常入金後は議案と参加額を選びます。ワンクリックではその注文のAGR全量を自動でステーキングするため、会員登録とは別に、運用先・金額・回収条件・損失リスクを確認し、同意する必要があります。",
+    "Après un dépôt classique, vous choisiriez une proposition et un montant. Le mode en un clic placerait automatiquement en staking tous les AGR de l’ordre. Un accord distinct de l’inscription est requis sur la destination, le montant, les conditions de sortie et le risque de perte.",
+    "После обычного взноса можно выбрать предложение и сумму. При участии в один клик все AGR по заявке автоматически отправятся в стейкинг. Отдельно от регистрации нужно ознакомиться с направлением и суммой инвестиций, условиями возврата и риском потерь и дать согласие."
   ],
-  "운용처로는 바이비트·바이낸스와 Polygon·BOT의 온체인 프로토콜을 검토하고 있습니다.": [
-    "Bybit, Binance and on-chain protocols on Polygon and BOT are being evaluated as potential venues.",
-    "正在评估 Bybit、Binance 及 Polygon、BOT 上的链上协议作为潜在运作渠道。",
-    "運用先候補としてBybit、Binanceのほか、PolygonとBOT上のオンチェーンプロトコルを検討しています。",
-    "Bybit, Binance et des protocoles sur Polygon et BOT sont étudiés comme options de placement.",
-    "Bybit, Binance и ончейн-протоколы Polygon и BOT рассматриваются как возможные площадки."
+  "모집 정산과 DAO 안건의 가결·실행이 끝난 뒤 실제 운용을 시작할 때, 동의한 원금의 30%를 금고에 두고 70%를 외부에서 운용합니다. 미참여분은 전액 금고에 남습니다.": [
+    "Once the offering settles and the DAO proposal is approved and executed, investment can begin. At that point, 30% of the principal you committed would stay in the vault and 70% would be invested externally. All uncommitted funds would stay in the vault.",
+    "募集结算完成且 DAO 提案获批并执行后，方可开始投资。届时，您同意参与的本金中，30% 留在金库，70% 用于外部投资。未参与部分全额留在金库。",
+    "募集の精算とDAO議案の可決・執行が完了した後、運用開始時に参加に同意した元本の30%を金庫に残し、70%を外部で運用します。不参加分は全額金庫に残ります。",
+    "L’investissement peut commencer après le règlement de la collecte, l’approbation et l’exécution de la proposition de la DAO. À ce moment, 30 % du capital engagé resteraient dans le coffre et 70 % seraient investis à l’extérieur. Les fonds non engagés resteraient intégralement dans le coffre.",
+    "После расчётов по сбору, одобрения и исполнения предложения DAO можно начинать инвестирование. В этот момент 30 % согласованной суммы останутся в хранилище, а 70 % будут инвестированы за его пределами. Остальные средства полностью останутся в хранилище."
   ],
-  "백서에서 담보 평가 기준 보기": [
-    "Read the collateral criteria (Korean)",
-    "阅读抵押品评估标准（韩文）",
-    "担保評価基準を読む（韓国語）",
-    "Lire les critères d’évaluation des garanties (en coréen)",
-    "Критерии оценки залога (на корейском)"
+  "백서에서 운용 개시 조건 보기": [
+    "Read the investment conditions",
+    "查看白皮书中的投资启动条件",
+    "白書で運用開始条件を確認",
+    "Conditions de mise en gestion",
+    "Условия начала инвестирования"
   ],
-  "운용처의 위험 판단 기준": [
-    "How we assess venue risk",
-    "运作渠道风险评估标准",
-    "運用先のリスク判断基準",
-    "Évaluation des risques des plateformes",
-    "Оценка рисков площадок"
+  "V2에서 120 USDC 전액을 선택하면": [
+    "If you commit all 120 USDC in V2",
+    "V2 全额参与 120 USDC 的示例",
+    "V2で120 USDC全額を選ぶ場合",
+    "Exemple avec 120 USDC engagés en V2",
+    "Если направить все 120 USDC в V2"
   ],
-  "자금을 어떻게 투자하고 회수할 수 있는지, 추가 자금을 어떤 조건에서 투입할 수 있는지 확인합니다. 세 가지 중 하나라도 방법을 확인할 수 없는 운용처는 위험 대상으로 분류합니다.": [
-    "We check how funds can be invested and recovered and when additional funds can be committed. If any of these three processes cannot be verified, we classify the venue as risky.",
-    "我们核实资金如何投入、如何收回，以及追加资金的条件。如其中任一项无法核实，即将该渠道列为风险对象。",
-    "投資と回収の方法、追加資金を投入できる条件を確認します。いずれかが確認できない運用先はリスクのある対象と分類します。",
-    "Nous vérifions comment les fonds peuvent être investis et récupérés, ainsi que les conditions d’un apport supplémentaire. Si l’un de ces trois points ne peut être vérifié, la plateforme est classée comme risquée.",
-    "Проверяется, как вложить и вернуть средства и на каких условиях их можно довнести. Если хотя бы один из трёх процессов не подтверждён, площадка считается рискованной."
+  "금고에 36 USDC를 남기고 84 USDC를 외부에서 운용합니다. 원금은 보장되지 않습니다. 집행 후 출금 가능액은 해당 주문의 금고 잔액과 회수액에 따라 달라지며, 손실이나 출금 지연이 생길 수 있습니다.": [
+    "The vault would keep 36 USDC and 84 USDC would be invested externally. Principal is not guaranteed. After execution, withdrawals depend on the vault balance and funds recovered for that order. Losses and delays are possible.",
+    "金库留存 36 USDC，外部投资 84 USDC。本金不受保障。执行后可提现金额取决于该笔订单的金库余额和已收回的资金，可能出现亏损或提现延迟。",
+    "金庫に36 USDCを残し、84 USDCを外部で運用します。元本の保証はありません。執行後の出金可能額は注文ごとの金庫残高と回収額により変わり、損失や出金の遅れが生じることがあります。",
+    "Le coffre conserverait 36 USDC et 84 USDC seraient investis à l’extérieur. Le capital n’est pas garanti. Après exécution, les retraits dépendent du solde du coffre et des fonds récupérés pour cet ordre. Des pertes et des retards sont possibles.",
+    "В хранилище останутся 36 USDC, а 84 USDC будут инвестированы вне его. Сохранность капитала не гарантируется. После исполнения доступная для вывода сумма зависит от остатка в хранилище и возврата средств по заявке. Возможны потери и задержки вывода."
   ],
-  "백서에서 운용 기준 보기": [
-    "Read the operating criteria (Korean)",
-    "阅读运营标准（韩文）",
-    "運用基準を読む（韓国語）",
-    "Lire les critères de gestion (en coréen)",
-    "Критерии управления (на корейском)"
+  "백서에서 출금 조건 보기": [
+    "Read the withdrawal terms",
+    "查看白皮书中的提现条件",
+    "白書で出金条件を確認",
+    "Conditions de retrait",
+    "Условия вывода"
   ],
   "Aegora 생태계": [
     "Aegora ecosystem",
@@ -362,26 +334,26 @@ const translations = {
     "Écosystème Aegora",
     "Экосистема Aegora"
   ],
-  "토큰마다 보유자가 행사할 수 있는 권리가 다릅니다.": [
-    "Each token grants its holder different rights.",
-    "不同代币赋予持有人不同的权利。",
-    "トークンごとに保有者が行使できる権利が異なります。",
-    "Chaque jeton confère des droits différents à son détenteur.",
-    "Каждый токен даёт держателю разные права."
+  "USDR와 AGR는 역할이 다릅니다. 두 토큰의 수량을 더해 출금 가능액을 계산할 수 없습니다.": [
+    "USDR and AGR serve different roles. Adding their balances does not give you the amount you can withdraw.",
+    "USDR 和 AGR 的用途不同。两者余额之和不代表可提现金额。",
+    "USDRとAGRは役割が異なります。両方の残高を足しても出金可能額にはなりません。",
+    "L’USDR et l’AGR ont des fonctions distinctes. Additionner leurs soldes ne permet pas de calculer le montant disponible au retrait.",
+    "USDR и AGR выполняют разные функции. По сумме их остатков нельзя определить, сколько средств доступно для вывода."
   ],
-  "프로토콜의 기본 자산": [
-    "Base protocol asset",
-    "协议基础资产",
-    "プロトコルの基本資産",
-    "Actif de base du protocole",
-    "Базовый актив протокола"
+  "V2 스테이킹에 쓰는 토큰": [
+    "Staking token in V2",
+    "V2 质押代币",
+    "V2のステーキング用トークン",
+    "Jeton de staking en V2",
+    "Токен для стейкинга в V2"
   ],
-  "초기 모집의 정산과 예치 보상에 쓰입니다.": [
-    "Used for initial offering settlement and deposit rewards.",
-    "用于初始募集结算和存入资产奖励。",
-    "初期募集の精算と預託報酬に使われます。",
-    "Sert au règlement de l’offre initiale et aux récompenses de dépôt.",
-    "Используется для расчётов по первичному предложению и вознаграждений за внесённые активы."
+  "V2 검토안에서 AGR는 외부로 전송할 수 없고 별도 상환권도 없습니다. 원금을 출금하면 그 비율만큼 AGR가 소각됩니다.": [
+    "Under the V2 proposal, AGR cannot be transferred or redeemed separately. A principal withdrawal burns the corresponding proportion of AGR.",
+    "按 V2 提案，AGR 不可转账，也没有独立赎回权。提取本金时，按相同比例销毁 AGR。",
+    "V2案ではAGRを送金することはできず、独自の償還権もありません。元本の出金割合に応じてAGRを焼却します。",
+    "Dans le projet V2, l’AGR est incessible et ne donne aucun droit de remboursement distinct. Un retrait de capital entraîne la destruction de la même proportion d’AGR.",
+    "Проект V2 не предусматривает перевода AGR или их отдельного погашения. При выводе основной суммы сжигается соответствующая доля AGR."
   ],
   "참여금 정산 단위": [
     "Participation settlement unit",
@@ -390,12 +362,12 @@ const translations = {
     "Unité de règlement des souscriptions",
     "Расчётная единица взноса"
   ],
-  "이번 참여로 발행된 USDR에는 USDT 자동 상환 기능이 없습니다.": [
-    "USDR issued for this subscription has no automatic USDT redemption function.",
-    "本次认购发行的 USDR 无自动赎回 USDT 功能。",
-    "今回の参加で発行される USDR には USDT 自動償還機能がありません。",
-    "Les USDR émis pour cette souscription ne permettent pas de remboursement automatique en USDT.",
-    "Для выпущенных по этой подписке USDR автоматическое погашение в USDT не предусмотрено."
+  "기존 BOT ILO의 USDR는 USDT로 자동 상환되지 않습니다. V2 검토안에서는 USDR를 양도해도 원금 출금 권리는 최초 납입 지갑에 남습니다.": [
+    "USDR from the original BOT ILO has no automatic USDT redemption. In the V2 proposal, the original depositing wallet keeps the right to withdraw principal even if USDR is transferred.",
+    "原 BOT ILO 发行的 USDR 不支持自动兑回 USDT。按 V2 提案，即使转让 USDR，本金提取权仍属于最初缴款的钱包。",
+    "従来のBOT ILOのUSDRはUSDTに自動償還されません。V2案ではUSDRを譲渡しても、元本の出金権は最初に入金したウォレットに残ります。",
+    "L’USDR de l’ILO initiale sur BOT n’est pas automatiquement remboursé en USDT. Dans le projet V2, le droit de retirer le capital reste lié au portefeuille du dépôt initial, même si les USDR sont transférés.",
+    "USDR прежней ILO в сети BOT не погашаются автоматически в USDT. По проекту V2 право на вывод основной суммы остаётся у кошелька, с которого внесены средства, даже после перевода USDR."
   ],
   "프로젝트별 참여 권리": [
     "Project-specific participation rights",
@@ -404,12 +376,12 @@ const translations = {
     "Droits de participation par projet",
     "Права участия в отдельных проектах"
   ],
-  "독립 프로젝트의 납입 시리즈와 만기를 기록합니다.": [
-    "Records contribution series and maturities for independent projects.",
-    "记录独立项目的缴款系列和到期日。",
-    "独立したプロジェクトの払込シリーズと満期を記録します。",
-    "Consigne les séries de versements et les échéances des projets indépendants.",
-    "Фиксирует серии взносов и сроки погашения независимых проектов."
+  "프로젝트별 참여 권리를 기록하기 위해 구상 중인 토큰입니다.": [
+    "AGS is a proposed token for recording participation rights in each project.",
+    "AGS 是拟用于记录各项目参与权益的代币。",
+    "プロジェクトごとの参加権を記録するために構想中のトークンです。",
+    "L’AGS est un projet de jeton qui enregistrerait les droits de participation à chaque projet.",
+    "AGS — предлагаемый токен для учёта прав участия в каждом проекте."
   ],
   "Aegora 기술 백서": [
     "Aegora technical whitepaper",
@@ -418,12 +390,12 @@ const translations = {
     "Livre blanc technique d’Aegora",
     "Техническая белая книга Aegora"
   ],
-  "ILO 정산, 신규 운용금 배분, 수당과 투자 위험을 확인하세요.": [
-    "Review ILO settlement, allocation of new funds, compensation and investment risks.",
-    "查看 ILO 结算、新增运营资金的分配、报酬和投资风险。",
-    "ILOの精算、新規運用資金の配分、報酬と投資リスクを確認できます。",
-    "Consultez le règlement de l’ILO, l’affectation des nouveaux fonds, les rémunérations et les risques d’investissement.",
-    "Сведения о расчётах ILO, распределении новых средств, вознаграждениях и инвестиционных рисках."
+  "소개 덱으로 전체 흐름을 살펴보고, 백서에서 기존 BOT 정산 기준과 Polygon V2의 운용·출금 조건, 수수료와 위험을 확인하세요.": [
+    "Start with the deck for an overview. The whitepaper covers the original BOT settlement rules, proposed Polygon V2 investment and withdrawal terms, fees and risks.",
+    "先通过介绍材料了解整体流程，再查阅白皮书，了解原 BOT 结算规则及 Polygon V2 拟议的资金运用与提现条件、费用和风险。",
+    "紹介資料で全体像をつかみ、白書で従来のBOT精算ルールとPolygon V2案の運用・出金条件、手数料、リスクをご確認ください。",
+    "La présentation donne une vue d’ensemble. Le livre blanc détaille le règlement initial sur BOT, les conditions d’investissement et de retrait proposées pour Polygon V2, les frais et les risques.",
+    "Начните с обзорной презентации. В техническом документе приведены прежние правила расчётов в BOT, предлагаемые условия инвестирования и вывода в Polygon V2, комиссии и риски."
   ],
   "2026.12 · 한국어 · 웹 문서": [
     "2026.12 · Korean · Web document",
@@ -440,11 +412,11 @@ const translations = {
     "Читать действующую белую книгу (на корейском)"
   ],
   "소개 덱 PDF 다운로드": [
-    "Download the overview PDF (Korean)",
-    "下载介绍资料 PDF（韩文）",
-    "紹介資料PDFをダウンロード（韓国語）",
-    "Télécharger la présentation PDF (en coréen)",
-    "Скачать PDF-презентацию (на корейском)"
+    "Download deck (PDF in Korean)",
+    "下载介绍材料（韩文 PDF）",
+    "紹介資料をダウンロード（韓国語PDF）",
+    "Télécharger la présentation (PDF en coréen)",
+    "Скачать презентацию (PDF на корейском)"
   ],
   "백서 목록 보기": [
     "Browse whitepapers",
@@ -466,6 +438,13 @@ const translations = {
     "ダッシュボード",
     "Tableau de bord",
     "Панель управления"
+  ],
+  "V2 배분 미리보기": [
+    "Preview the V2 split (Korean)",
+    "预览 V2 分配（韩文）",
+    "V2の配分を試算（韓国語）",
+    "Simuler la répartition V2 (coréen)",
+    "Расчёт распределения в V2 (на корейском)"
   ]
 };
 
