@@ -45,7 +45,7 @@ test('invited wallet confirms its parent and joins without loading the removed g
     assert.equal(sig,signature);
     assert.equal(options.chainId,677n);
     calls.push(ref);
-    return {hash:ethers.ZeroHash,wait:async()=>{
+    return {hash:"0x"+"ab".repeat(32),wait:async()=>{
       if(waitFailure==='timeout')throw Error('provider receipt timeout');
       if(waitFailure==='revert')throw Object.assign(Error('transaction execution reverted'),{code:'CALL_EXCEPTION',receipt:{status:0}});
       registered=true;return {status:1};

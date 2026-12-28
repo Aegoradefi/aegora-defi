@@ -16,7 +16,7 @@ const check='거래 상태 확인';
 const waiting='거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
 
 async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllowed=true,who=owner,initial={}}={}){
-  const nodes=new Map(),calls=[],receiptQueries=[],nonceQueries=[],events={},intervals=[];
+  const nodes=new Map(),calls=[],receiptQueries=[],nonceQueries=[],events={},intervals=[],confirmations=[];
   const el=id=>{
     if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;}});
     return nodes.get(id);
@@ -33,9 +33,10 @@ async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllo
   const method=async(...args)=>{
     calls.push([wallet.address,op,args]);
     if(live.beforeHash)await live.beforeHash;
-    return {hash,nonce:7,wait:async()=>{if(live.waitPromise)return live.waitPromise;if(live.waitError)throw live.waitError;return {status:1};}};
+    if(live.sendError)throw live.sendError;
+    return {hash:live.invalidHash?live.hashValue:hash,nonce:7,wait:async()=>{if(live.waitPromise)return live.waitPromise;if(live.waitError)throw live.waitError;return {status:1};}};
   };
-  method.staticCall=async()=>{};
+  method.staticCall=async()=>{if(live.preflightError)throw live.preflightError;};
   const sale={target:saleAddress,connect(){return this;},[op]:method};
   const readSale=async()=>{
     if(live.readError)throw Error('mock sale read unavailable');
@@ -52,7 +53,7 @@ async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllo
     document:{documentElement:{lang:languages[lang]},getElementById:el,querySelectorAll:q=>q.startsWith('.asset-tabs')?tabs:[]},
     history:{replaceState(_a,_b,url){location.href=url.href;}},
     setInterval(fn){intervals.push(fn);},localStorage:storage,
-    window:{AegoraAccount:wallet,AegoraGasFees:{consent:()=>true,track(){}},addEventListener(type,fn){events[type]=fn;}},
+    window:{confirm(message){confirmations.push(message);return live.confirm===true;},AegoraAccount:wallet,AegoraGasFees:{consent:()=>live.consent!==false,track(){}},addEventListener(type,fn){events[type]=fn;}},
     ethers:{...ethers,JsonRpcProvider:Reader,BrowserProvider:class{
       async getSigner(){return {};} async send(type){return type==='eth_chainId'?'0x2a5':[wallet.address];}
     }},AegoraChains:{bot:{id:677n,name:'BOT',explorer:'https://bot.example'},polygon:{id:137n}},
@@ -64,7 +65,7 @@ async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllo
   }
   vm.runInContext((await file('l/'+lang+'/ilo.mjs')).replace(/^import [^;]+;/,''),context);
   await tick();
-  return {el,live,calls,receiptQueries,nonceQueries,sharing,wallet,events,intervals};
+  return {el,live,calls,receiptQueries,nonceQueries,sharing,wallet,events,intervals,confirmations};
 }
 
 for(const op of ['claimRewards','claimReferral','refund']){
@@ -265,4 +266,189 @@ test('a receipt reader on the wrong network cannot unlock the pending BOT transa
   assert.equal(s.el('action').textContent,check);
   assert.deepEqual(s.receiptQueries,[]);
   assert.equal(s.calls.length,1);
+});
+
+
+// A request can reach the wallet even when the browser receives no hash.
+const noHash='거래 전송 여부 확인';
+const uncertain='거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래 내역을 확인해 주세요.';
+for(const op of ['claimRewards','claimReferral','refund']){
+  test(op+' no hash after wallet request cannot send again on retry',async()=>{
+    const s=await mount({op,initial:{sendError:Object.assign(Error('wallet response timeout'),{code:'TIMEOUT'})}});
+    await s.el('action').onclick();
+    await s.el('action').onclick();
+    assert.equal(s.calls.length,1,'a missing hash is not evidence of non-submission');
+    assert.equal(s.el('action').textContent,noHash);
+    assert.equal(s.el('status').textContent,uncertain);
+    assert.equal(s.el('tx').hidden,true);
+    assert.equal(s.sharing.size,1);
+  });
+}
+
+const checkedNotice='지갑 내역 확인 응답을 받았습니다. 현재 모집 상태와 잔액을 다시 확인하세요.';
+const confirmText='지갑에 이 요청의 대기 중인 승인이나 미확정 거래가 없고, 미전송 또는 확정·실패·취소 상태임을 확인했습니까? 확인하기 전에는 다시 전송하지 마세요.';
+const cancelled='지갑에서 요청을 취소했습니다. 거래는 전송되지 않았습니다.';
+
+test('request marker exists before wallet response and reload upgrades to the returned hash',async()=>{
+  const s=await mount();
+  let finish; s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  assert.equal(s.calls.length,1);
+  assert.equal(s.sharing.size,1);
+  assert.equal(ethers.isHexString(JSON.parse([...s.sharing.values()][0]).attempt,16),true);
+  const restored=await mount({sharing:s.sharing});
+  assert.equal(restored.el('action').textContent,noHash);
+  assert.equal(restored.el('tx').hidden,true);
+  await restored.el('action').onclick();
+  assert.deepEqual(restored.confirmations,[confirmText]);
+  assert.equal(restored.calls.length,0);
+  finish();await sending;
+  restored.intervals[0]();await tick();
+  assert.equal(restored.el('action').textContent,check);
+  assert.equal(restored.el('tx').href,'https://bot.example/tx/'+hash);
+  assert.equal(restored.el('status').textContent,unknown);
+});
+
+test('explicit wallet-side review unlocks only the existing record and never sends from the check action',async()=>{
+  const s=await mount({initial:{sendError:Error('wallet response lost')}});
+  await s.el('action').onclick();
+  const restored=await mount({sharing:s.sharing});
+  assert.equal(restored.el('action').textContent,noHash);
+  await restored.el('action').onclick();
+  assert.equal(restored.sharing.size,1);
+  assert.equal(restored.el('status').textContent,uncertain);
+  assert.deepEqual(restored.receiptQueries,[]);
+  restored.live.confirm=true;restored.live.claimed=true;
+  await restored.el('action').onclick();
+  assert.equal(restored.calls.length,0);
+  assert.equal(restored.sharing.size,0);
+  assert.equal(restored.el('status').textContent,checkedNotice);
+  assert.equal(restored.el('action').textContent,'BOT 신규 납입 일시 중단');
+  assert.equal(restored.el('action').disabled,true);
+});
+
+test('after manual acknowledgment a new request still needs a separate explicit click and fresh sale state',async()=>{
+  const s=await mount({initial:{sendError:Error('wallet response lost')}});
+  await s.el('action').onclick();
+  s.live.confirm=true;
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,1);
+  assert.equal(s.sharing.size,0);
+  s.live.sendError=null;s.live.waitError=null;
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,2);
+  assert.equal(s.sharing.size,0);
+});
+
+test('unavailable sale read after acknowledgement does not allow another send',async()=>{
+  const s=await mount({initial:{sendError:Error('wallet response lost')}});
+  await s.el('action').onclick();
+  s.live.confirm=true;s.live.readError=true;
+  await s.el('action').onclick();
+  assert.equal(s.el('action').disabled,true);
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,1);
+});
+
+test('a different account or chain cannot clear the unknown request',async()=>{
+  const s=await mount({initial:{sendError:Error('wallet response lost')}});
+  await s.el('action').onclick();
+  const saved=[...s.sharing.entries()];
+  s.wallet.address=other;s.events['aegora:account']();await tick();
+  assert.notEqual(s.el('action').textContent,noHash);
+  s.wallet.address=owner;s.events['aegora:account']();await tick();
+  assert.equal(s.el('action').textContent,noHash);
+  s.live.readerChain=137n;s.live.confirm=true;
+  await s.el('action').onclick();
+  assert.deepEqual(s.confirmations,[]);
+  assert.deepEqual([...s.sharing.entries()],saved);
+  assert.equal(s.calls.length,1);
+});
+
+for(const error of [Object.assign(Error('cancelled'),{code:4001}),Object.assign(Error('wrapped'),{code:'UNKNOWN_ERROR',info:{error:{code:4001}}})]){
+  test('definite rejection '+error.code+' clears the request and permits a separate retry',async()=>{
+    const s=await mount({initial:{sendError:error}});
+    const initial=s.el('action').textContent;
+    await s.el('action').onclick();
+    assert.equal(s.el('status').textContent,cancelled);
+    assert.equal(s.el('action').textContent,initial);
+    assert.equal(s.sharing.size,0);
+    s.live.sendError=null;s.live.waitError=null;
+    await s.el('action').onclick();
+    assert.equal(s.calls.length,2);
+    assert.equal(s.sharing.size,0);
+  });
+}
+for(const error of [Object.assign(Error('timeout'),{code:'TIMEOUT',info:{error:{code:4001}}}),Object.assign(Error('pending'),{code:'ACTION_REJECTED',error:{code:-32002}}),Object.assign(Error('already pending'),{code:-32002}),Object.assign(Error('conflicting receipt'),{code:4001,receipt:{status:1}}),Object.assign(Error('abort'),{name:'AbortError',code:4001})]){
+  test('uncertain or conflicting wallet error '+error.message+' stays locked',async()=>{
+    const s=await mount({initial:{sendError:error}});
+    await s.el('action').onclick();
+    assert.equal(s.el('action').textContent,noHash);
+    assert.equal(s.el('status').textContent,uncertain);
+    await s.el('action').onclick();
+    assert.equal(s.calls.length,1);
+    assert.equal(s.sharing.size,1);
+  });
+}
+
+for(const hashValue of [undefined,ethers.ZeroHash,'0x'+'Ａ'.repeat(64),'0x'+'a'.repeat(32)+'\u200b'+'a'.repeat(32)]){
+  test('absent or invalid hash '+String(hashValue)+' must not create a false explorer link',async()=>{
+    const s=await mount({initial:{invalidHash:true,hashValue}});
+    await s.el('action').onclick();
+    assert.equal(s.el('action').textContent,noHash);
+    assert.equal(s.el('tx').hidden,true);
+    assert.equal(s.sharing.size,1);
+    await s.el('action').onclick();
+    assert.equal(s.calls.length,1);
+  });
+}
+
+test('preflight failure or refusal of fee review precedes the wallet request marker',async()=>{
+  const s=await mount({initial:{preflightError:Error('preflight unavailable')}});
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,0);assert.equal(s.sharing.size,0);
+  s.live.preflightError=null;s.live.consent=false;
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,0);assert.equal(s.sharing.size,0);
+});
+
+test('late rejected attempt cannot erase a newer pending hash',async()=>{
+  const s=await mount({initial:{sendError:Object.assign(Error('cancelled'),{code:4001})}});
+  let finish;s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  const key=[...s.sharing.keys()][0];
+  s.sharing.set(key,JSON.stringify({hash:otherHash,nonce:8}));
+  finish();await sending;
+  assert.equal(s.el('action').textContent,check);
+  assert.equal(s.el('tx').href,'https://bot.example/tx/'+otherHash);
+  assert.equal(s.el('status').textContent,unknown);
+  assert.equal(JSON.parse(s.sharing.get(key)).hash,otherHash);
+});
+
+for(const lang of ['zh','ja','fr','ru']){
+  test(lang+' no-hash recovery instruction and wallet check survive language reload',async()=>{
+    const messages=JSON.parse(await readFile(new URL('./locales/ilo.json',import.meta.url),'utf8'))[lang];
+    const s=await mount({initial:{sendError:Error('wallet response lost')}});
+    await s.el('action').onclick();
+    const restored=await mount({lang,sharing:s.sharing});
+    assert.equal(restored.el('action').textContent,messages[noHash]);
+    assert.equal(restored.el('status').textContent,messages[uncertain]);
+    await restored.el('action').onclick();
+    assert.deepEqual(restored.confirmations,[messages[confirmText]]);
+    assert.equal(restored.calls.length,0);
+    restored.live.confirm=true;
+    await restored.el('action').onclick();
+    assert.equal(restored.el('status').textContent,messages[checkedNotice]);
+    assert.equal(restored.calls.length,0);
+  });
+}
+
+test('no hash with unavailable browser storage still blocks another request in this tab',async()=>{
+  const s=await mount({storageAllowed:false,initial:{sendError:Error('wallet response lost')}});
+  await s.el('action').onclick();
+  s.intervals[0]();await tick();
+  assert.equal(s.el('action').textContent,noHash);
+  await s.el('action').onclick();
+  assert.equal(s.calls.length,1);
+  assert.equal(s.el('status').textContent,uncertain);
 });
