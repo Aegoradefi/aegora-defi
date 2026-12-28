@@ -11,13 +11,13 @@ const symbol=id=>id===137?'USDC':'USDT';
 const text=k=>window.AegoraPreviewLocale?.translate(k)??k;
 const short=address=>address.slice(0,6)+'…'+address.slice(-4);
 const wholeAmount='0보다 큰 정수 금액을 입력하세요 (소수점 제외).';
+const localeQuery=language=>['ko','zh','ja','fr','ru'].includes(language)?'&lang='+language:'';
 export function memberRoute(status,owner,id,release=polygonRoute,language){
   if(!owner || !Object.hasOwn(names,id) || status?.address!==owner || status.chainId!==String(id) || status.joined!==true)
     throw Error('session');
   const local=status.localMember===true;
   const available=local && id===137 && release?.chainId===137 && !!release.sale && status.registry===release.registry;
-  const lang=['ko','zh','ja','fr','ru'].includes(language)?'&lang='+language:'';
-  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137'+lang:null};
+  return {network:names[id],local,url:available?'/one-touch/?mode=member&chain=137'+localeQuery(language):null};
 }
 
 export function estimate(raw,id){
@@ -205,7 +205,7 @@ export async function mount(panel){
     if(id===137 && !polygonRoute && !normal){
       if(current.local)el('availability').textContent=text('신규 기준 미리보기 · 납입 준비 중입니다. AGR는 회원 간 전송할 수 없으며 원금 출금 비율만큼 소각됩니다.');
       const detail=document.createElement('a');
-      detail.href='/one-touch/?chain=137#principal-plan';
+      detail.href='/one-touch/?chain=137'+localeQuery(lang)+'#principal-plan';
       detail.textContent=text('출금과 수당 계산하기');
       detail.className='ot-secondary';
       el('availability').after(detail);

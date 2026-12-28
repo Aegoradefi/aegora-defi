@@ -151,6 +151,7 @@ $('ref').oninput=()=>{status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
   clearPreview=bindPlan($('principal-plan'));
+  $('principal-dashboard').href=dashboardRoute;
   if(url.hash==='#principal-plan')$('principal-plan').open=true;
 }
 network(preferredNetwork(url));
