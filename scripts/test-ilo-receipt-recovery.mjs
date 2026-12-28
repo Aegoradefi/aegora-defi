@@ -15,7 +15,7 @@ const failed='거래가 완료되지 않았습니다.';
 const check='거래 상태 확인';
 const waiting='거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
 
-async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllowed=true,who=owner,initial={}}={}){
+async function mount({op='claimReferral',lang='ko',sharing=new Map(),sessionSharing=null,storageAllowed=true,who=owner,initial={}}={}){
   const nodes=new Map(),calls=[],receiptQueries=[],nonceQueries=[],events={},intervals=[],confirmations=[];
   const el=id=>{
     if(!nodes.has(id))nodes.set(id,{id,value:'',textContent:'',setAttribute(key,value){this[key]=value;},addEventListener(key,fn){this[key]=fn;}});
@@ -47,12 +47,13 @@ async function mount({op='claimReferral',lang='ko',sharing=new Map(),storageAllo
   };
   const location={href:'https://example.test/'+lang+'/ilo/?asset=bot-usdt&lang='+lang+'#ilo'};
   const storage={getItem:k=>{if(!live.storageAllowed)throw Error('denied');return sharing.get(k)??null;},
-    setItem:(k,v)=>{if(!live.storageAllowed)throw Error('denied');sharing.set(k,v);},
+    setItem:(k,v)=>{if(!live.storageAllowed || live.writeError)throw Error('write denied');sharing.set(k,v);},
     removeItem:k=>{if(!live.storageAllowed)throw Error('denied');sharing.delete(k);}};
   const context=vm.createContext({URL,location,readSale,decision,phase,inviteFrom,
     document:{documentElement:{lang:languages[lang]},getElementById:el,querySelectorAll:q=>q.startsWith('.asset-tabs')?tabs:[]},
     history:{replaceState(_a,_b,url){location.href=url.href;}},
     setInterval(fn){intervals.push(fn);},localStorage:storage,
+    ...(sessionSharing?{sessionStorage:{getItem:k=>sessionSharing.get(k)??null,setItem:(k,v)=>sessionSharing.set(k,v),removeItem:k=>sessionSharing.delete(k)}}:{}),
     window:{confirm(message){confirmations.push(message);return live.confirm===true;},AegoraAccount:wallet,AegoraGasFees:{consent:()=>live.consent!==false,track(){}},addEventListener(type,fn){events[type]=fn;}},
     ethers:{...ethers,JsonRpcProvider:Reader,BrowserProvider:class{
       async getSigner(){return {};} async send(type){return type==='eth_chainId'?'0x2a5':[wallet.address];}
@@ -451,4 +452,74 @@ test('no hash with unavailable browser storage still blocks another request in t
   await s.el('action').onclick();
   assert.equal(s.calls.length,1);
   assert.equal(s.el('status').textContent,uncertain);
+});
+
+
+test('write-only storage failure after the request marker preserves the returned hash and clears the old marker on confirmation',async()=>{
+  const s=await mount();
+  let finish;s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  const key=[...s.sharing.keys()][0];
+  assert.ok(JSON.parse(s.sharing.get(key)).attempt);
+  s.live.writeError=true;
+  finish();await sending;
+  assert.equal(s.el('action').textContent,check);
+  assert.equal(s.el('tx').href,'https://bot.example/tx/'+hash);
+  assert.equal(s.el('tx').hidden,false);
+  await s.el('action').onclick();
+  assert.deepEqual(s.receiptQueries,[hash]);
+  assert.equal(s.calls.length,1);
+  s.live.receipt={status:1};s.live.claimed=true;
+  await s.el('action').onclick();
+  assert.equal(s.sharing.size,0);
+  assert.equal(s.el('status').textContent,'거래 완료');
+  assert.equal(s.el('action').textContent,'BOT 신규 납입 일시 중단');
+});
+
+test('write-only storage failure does not leave a confirmed transaction as an uncertain request',async()=>{
+  const s=await mount({initial:{waitError:null}});
+  let finish;s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  s.live.writeError=true;s.live.claimed=true;
+  finish();await sending;
+  assert.equal(s.calls.length,1);
+  assert.equal(s.sharing.size,0);
+  assert.equal(s.el('action').textContent,'BOT 신규 납입 일시 중단');
+  assert.equal(s.el('action').disabled,true);
+});
+
+
+test('restored session hash takes priority over an older local marker only for the same request',async()=>{
+  const sessionSharing=new Map(),s=await mount({sessionSharing});
+  let finish;s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  const key=[...s.sharing.keys()][0],marker=JSON.parse(s.sharing.get(key));
+  s.live.writeError=true;
+  finish();await sending;
+  assert.equal(JSON.parse(sessionSharing.get(key)).hash,hash);
+  assert.equal(JSON.parse(sessionSharing.get(key)).attempt,marker.attempt);
+  const restored=await mount({sharing:s.sharing,sessionSharing});
+  assert.equal(restored.el('action').textContent,check);
+  assert.equal(restored.el('tx').href,'https://bot.example/tx/'+hash);
+  restored.live.receipt={status:0};await restored.el('action').onclick();
+  assert.equal(restored.sharing.size,0);assert.equal(sessionSharing.size,0);
+  assert.equal(restored.calls.length,0);
+});
+
+test('memory hash cannot override another request marker or clear that marker after a late receipt',async()=>{
+  const s=await mount();
+  let finish;s.live.beforeHash=new Promise(resolve=>{finish=resolve;});
+  let resolveReceipt;s.live.waitPromise=new Promise(resolve=>{resolveReceipt=resolve;});
+  const sending=s.el('action').onclick();await tick();
+  const key=[...s.sharing.keys()][0];
+  s.live.writeError=true;
+  finish();await tick();
+  const newer={attempt:'0x'+'dc'.repeat(16)};
+  s.sharing.set(key,JSON.stringify(newer));
+  resolveReceipt({status:1});await sending;
+  assert.deepEqual(JSON.parse(s.sharing.get(key)),newer);
+  assert.equal(s.el('action').textContent,noHash);
+  assert.equal(s.el('tx').hidden,true);
+  assert.equal(s.el('status').textContent,uncertain);
+  assert.equal(s.calls.length,1);
 });

@@ -134,6 +134,12 @@ function recordId(record) {
   return null;
 }
 function sameRecord(left,right) { return !!recordId(left) && recordId(left)===recordId(right); }
+// The hash upgrades only its own request marker, never another tab's request.
+function upgradesAttempt(candidate,marker) {
+  return validHash(candidate?.hash) && validRecord(marker) && !marker.hash &&
+    ethers.isHexString(candidate.attempt,16) && candidate.attempt===marker.attempt;
+}
+function matchesForClear(saved,record) { return sameRecord(saved,record) || upgradesAttempt(record,saved); }
 function pendingMessage(record) { return record?.hash ? submittedMessage : uncertainMessage; }
 function validRecord(record) { return !!recordId(record); }
 function walletRejected(error) {
@@ -145,13 +151,19 @@ function walletRejected(error) {
 }
 function submittedRecord(key=submittedKey()) {
   if(!key)return null;
+  let record=null;
   for(const name of ['localStorage','sessionStorage']){
     try{
       const saved=JSON.parse(globalThis[name].getItem(key));
-      if(validRecord(saved)){submittedRecords.set(key,saved);return saved;}
+      if(validRecord(saved) && (!record || upgradesAttempt(saved,record)))record=saved;
     }catch{}
   }
-  return submittedRecords.get(key) || null;
+  const memory=submittedRecords.get(key);
+  // A failed storage write can leave a readable but older attempt marker behind.
+  // Keep the returned hash in memory (or the other store) for that exact attempt.
+  if(!record || upgradesAttempt(memory,record))record=memory || null;
+  if(record)submittedRecords.set(key,record);
+  return record;
 }
 function saveSubmitted(key,record) {
   submittedRecords.set(key,record);
@@ -164,7 +176,7 @@ function rememberAttempt(key) {
   return saveSubmitted(key,{attempt:ethers.hexlify(ethers.randomBytes(16))});
 }
 function rememberSubmitted(key,tx,attempt) {
-  const record={hash:tx.hash.toLowerCase()};
+  const record={hash:tx.hash.toLowerCase(),attempt:attempt.attempt};
   if(Number.isSafeInteger(tx.nonce) && tx.nonce>=0)record.nonce=tx.nonce;
   const current=submittedRecord(key);
   if(!current || sameRecord(current,attempt))saveSubmitted(key,record);
@@ -173,11 +185,11 @@ function rememberSubmitted(key,tx,attempt) {
 function forgetSubmitted(key,record) {
   // Never delete a different transaction/request, including one recorded by another tab.
   if(!record)return;
-  if(sameRecord(submittedRecords.get(key),record))submittedRecords.delete(key);
+  if(matchesForClear(submittedRecords.get(key),record))submittedRecords.delete(key);
   for(const name of ['localStorage','sessionStorage']){
     try{
       const storage=globalThis[name], saved=JSON.parse(storage.getItem(key));
-      if(sameRecord(saved,record))storage.removeItem(key);
+      if(matchesForClear(saved,record))storage.removeItem(key);
     }catch{}
   }
 }
