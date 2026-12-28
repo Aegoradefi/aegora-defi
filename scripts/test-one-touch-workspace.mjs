@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {memberRoute,estimate,feeSummary,verifyInvite,mount} from '../site/one-touch/workspace.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
-import {route as bot,participationStatus,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
+import {route as bot,participationStatus,referral,saveQuote,takeQuote} from '../site/one-touch/flow.mjs';
 
 const origin='https://aegora-defi.com';
 const owner=ethers.Wallet.createRandom().address;
@@ -287,4 +287,71 @@ test('returning from the staking panel restores focus to the ILO tab without a w
   assert.equal(elements.ilo.hidden,false);
   assert.equal(iloTab.tabIndex,0);
   assert.equal(focused,iloTab);
+});
+
+test('a delayed one-touch clipboard read cannot replace a newer referral draft',async t=>{
+  const wallet={address:owner,chainId:137n,async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
+  const {elements,jumps}=await entryFixture(t,wallet);
+  location.href=origin+'/one-touch/?chain=137&lang=ja';
+  const queries=[];
+  globalThis.fetch=async path=>{
+    queries.push(path);
+    assert.equal(path,'/api/referrals/status');
+    return Response.json({...status,joined:false});
+  };
+  const reads=[];
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'navigator');
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'navigator',previous);else delete globalThis.navigator;});
+  Object.defineProperty(globalThis,'navigator',{configurable:true,value:{clipboard:{
+    readText:()=>new Promise((resolve,reject)=>reads.push({resolve,reject}))
+  }}});
+  elements.ref.dispatchEvent=()=>elements.ref.oninput();
+  elements.ref.focus=()=>assert.fail('a stale failure must not move focus');
+  await import('../dist/one-touch/entry.mjs?clipboard-race');
+  await elements.signup.onsubmit({preventDefault(){}});
+  assert.equal(elements['ref-fields'].hidden,false);
+
+  const first=elements.paste.onclick();
+  elements.ref.value=origin+'/membership/?chain=137&ref='+owner+'&lang=ja';
+  elements.ref.oninput();
+  const edited=elements.ref.value;
+  reads[0].resolve(polygon.root);
+  await first;
+  assert.equal(elements.ref.value,edited);
+
+  const earlier=elements.paste.onclick();
+  const latest=elements.paste.onclick();
+  const current=origin+'/membership/?chain=137&ref='+polygon.root+'&lang=fr';
+  reads[2].resolve(current);
+  await latest;
+  reads[1].reject(Error('clipboard permission denied'));
+  await earlier;
+  assert.equal(elements.ref.value,current);
+  assert.equal(elements.status.hidden,true);
+
+  assert.equal(referral(ethers,current,origin,137).ref,polygon.root);
+  for(const invalid of ['\u200b'+polygon.root,'０'+polygon.root.slice(1)]){
+    const paste=elements.paste.onclick();
+    reads.at(-1).resolve(invalid);
+    await paste;
+    assert.equal(elements.ref.value,invalid);
+    assert.throws(()=>referral(ethers,elements.ref.value,origin,137));
+  }
+
+  const oldWallet=elements.paste.onclick();
+  wallet.chainId=677n;
+  reads.at(-1).resolve(current);
+  await oldWallet;
+  assert.equal(elements.ref.value,'０'+polygon.root.slice(1));
+
+  wallet.chainId=137n;
+  let focused=false;
+  elements.ref.focus=()=>{focused=true;};
+  const currentDenial=elements.paste.onclick();
+  reads.at(-1).reject(Error('clipboard permission denied'));
+  await currentDenial;
+  assert.equal(focused,true);
+  assert.match(elements.status.textContent,/길게 눌러 붙여넣어/);
+  assert.deepEqual(queries,['/api/referrals/status']);
+  assert.deepEqual(jumps,[]);
 });
