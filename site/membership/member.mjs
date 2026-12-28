@@ -354,14 +354,34 @@ el('join').onclick=()=>run(async()=>{
     joinStatus('가입 거래 결과를 확인하고 있습니다. '+hash);
     if(localMember(await api('status',{}))){if(tag===version)await refresh();return;}
     if(tag!==version)return;
+    const provider=account.provider;
+    const current=()=>tag===version && account.address===who && account.chainId===id && account.provider===provider;
+    const identityMatches=async()=>{
+      const [selected,addresses]=await Promise.all([provider.request({method:'eth_chainId'}),provider.request({method:'eth_accounts'})]);
+      return current() && BigInt(selected)===id && ethers.isAddress(addresses?.[0]) && ethers.getAddress(addresses[0])===who;
+    };
+    const identityChanged=()=>{
+      if(tag===version)joinStatus('가입 거래를 확인하는 지갑 또는 네트워크가 다릅니다. 다시 전송하지 말고 기존 지갑과 네트워크에 연결한 뒤 상태 확인을 눌러 주세요. '+hash);
+    };
     let receipt;
-    try{receipt=await account.provider.request({method:'eth_getTransactionReceipt',params:[hash]});}
-    catch{
+    try{
+      // Read-only wallet requests are not bound to the authenticated chain by the transport.
+      // Check around the receipt lookup because mobile wallets can switch before emitting an event.
+      if(!current() || !await identityMatches()){identityChanged();return;}
+      receipt=await provider.request({method:'eth_getTransactionReceipt',params:[hash]});
+      if(!current() || (receipt!=null && !await identityMatches())){identityChanged();return;}
+    }catch{
       if(tag===version)joinStatus('가입 거래는 이미 제출됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 지갑 거래내역을 확인한 뒤 상태 확인을 다시 눌러 주세요. '+hash);
       return;
     }
-    if(tag!==version)return;
-    const receiptStatus=receipt?.status==null?null:BigInt(receipt.status);
+    if(!current())return;
+    // A different or malformed receipt is not evidence that this particular join failed.
+    const receiptStatus=['0x0',0,0n].includes(receipt?.status)?0n:['0x1',1,1n].includes(receipt?.status)?1n:null;
+    if(receipt!=null && (!ethers.isHexString(receipt.transactionHash,32) ||
+        receipt.transactionHash.toLowerCase()!==hash.toLowerCase() || receiptStatus===null)){
+      joinStatus('기존 가입 거래의 영수증을 확인할 수 없습니다. 다시 전송하지 말고 지갑 거래내역에서 해시를 확인한 뒤 상태 확인을 눌러 주세요. '+hash);
+      return;
+    }
     if(receiptStatus===0n){
       saveHash(who,id,null);saveUncertain(who,id,false);
       throw Error('이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. '+hash);

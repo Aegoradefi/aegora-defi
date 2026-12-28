@@ -15,15 +15,16 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
     return nodes.get(k);
   };
   const session={address:owner,chainId:String(id),registry};
-  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
+  const live={active:owner,chain:id,local:state==='shared',state,wait:false,quoteError:null};
   const window=new EventTarget();
   window.confirm=()=>live.confirmRetry;
   window.AegoraGasFees={track(){}};
   window.AegoraAccount={address:owner,chainId:BigInt(id),provider:{request:async({method,params})=>{
-    if(method==='eth_chainId')return ethers.toQuantity(id);
+    if(method==='eth_chainId')return ethers.toQuantity(live.chain);
     if(method==='eth_accounts')return [live.active];
     if(method==='eth_getTransactionReceipt'){
       if(live.receiptError)throw live.receiptError;
+      live.onReceipt?.();
       return live.receipt ?? null;
     }
     assert.equal(method,'eth_sendTransaction');
@@ -407,4 +408,69 @@ test('a new tab sees a direct join still waiting inside the wallet before any re
   assert.match(second.el('join-status').textContent,/다시 전송하지 말고/);
   release();await pending;
   assert.equal(shared.size,0);
+});
+
+test('direct join holds the saved hash when the receipt identity or status is unverified',async()=>{
+  const hash=ethers.id('pending');
+  const wrongHash=ethers.id('another transaction');
+  for(const id of [137,677]){
+    const key='aegora.membership.'+id+'.'+owner;
+    for(const receipt of [
+      {status:'0x0',transactionHash:wrongHash},
+      {status:'0x1',transactionHash:wrongHash},
+      {status:'0x0'},
+      {status:'0x0',transactionHash:hash+'\u200b'},
+      {status:'0x0',transactionHash:'０'+hash.slice(1)},
+      ...['', ' ', false, '0x2', 'invalid', null].map(status=>({status,transactionHash:hash}))
+    ]){
+      const shared=new Map([[key,hash]]);
+      const {el,live,sent,calls}=await mount(id,'&ref='+parent+'&sig=0x1234&lang=ja','new',new Map(),shared);
+      live.receipt=receipt;
+      await el('join').onclick();
+      assert.equal(shared.get(key),hash,JSON.stringify(receipt));
+      assert.match(el('join-status').textContent,/영수증.*확인할 수 없습니다.*다시 전송하지 말고/);
+      assert.equal(el('join').textContent,'가입 거래 상태 확인');
+      assert.equal(el('enter').hidden,true);
+      await el('join').onclick();
+      assert.equal(sent.length,0);
+      assert.equal(calls.includes('/api/referrals/join-cost'),false);
+    }
+  }
+});
+
+test('direct join does not clear a saved hash when the wallet reports a different identity during receipt recovery',async()=>{
+  for(const id of [137,677]){
+    const hash=ethers.id('pending'),key='aegora.membership.'+id+'.'+owner;
+    for(const change of ['chain-before','chain-during','account-during']){
+      const shared=new Map([[key,hash]]);
+      const {el,live,sent,calls}=await mount(id,'&lang=fr','link',new Map(),shared);
+      live.receipt={status:'0x0',transactionHash:hash};
+      if(change==='chain-before')live.chain=id===137?677:137;
+      if(change==='chain-during')live.onReceipt=()=>{live.chain=id===137?677:137;};
+      if(change==='account-during')live.onReceipt=()=>{live.active=parent;};
+      await el('join').onclick();
+      assert.equal(shared.get(key),hash,change);
+      assert.match(el('join-status').textContent,/지갑.*네트워크.*다시 전송하지 말고/);
+      assert.equal(el('join').textContent,'가입 거래 상태 확인');
+      assert.equal(el('enter').hidden,false);
+      assert.equal(sent.length,0);
+      assert.equal(calls.includes('/api/referrals/join-cost'),false);
+    }
+  }
+});
+
+test('only a matching failed direct join receipt unlocks a later explicit retry',async()=>{
+  for(const id of [137,677]){
+    const hash=ethers.id('pending'),key='aegora.membership.'+id+'.'+owner;
+    const shared=new Map([[key,hash]]);
+    const {el,live,sent}=await mount(id,'&lang=ru','link',new Map(),shared);
+    live.receipt={status:'0x0',transactionHash:'0x'+hash.slice(2).toUpperCase()};
+    await el('join').onclick();
+    assert.equal(shared.has(key),false);
+    assert.match(el('join-status').textContent,/이전 가입 거래가 실패/);
+    assert.equal(sent.length,0);
+    assert.match(el('join').textContent,/같은 추천인으로 등록/);
+    await el('join').onclick();
+    assert.equal(sent.length,1);
+  }
 });
