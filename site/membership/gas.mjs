@@ -2,11 +2,16 @@ import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
+let orderKnown=false,lookupError='';
 const uncertainPayments=new Set();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
 function button(id,show){get(id).hidden=!show;get(id).disabled=busy || !show;}
 const isSource=()=>[56n,137n].includes(account?.chainId);
+const canRequest=()=>orderKnown && account?.chainId===56n && !!invitation && (!order||order.stage==='cancelled');
+function validateOrder(current){
+  if(current && ((current.targetChainId??677)!==target || current.payer!==account.address))throw Error('주문 정보가 일치하지 않습니다.');
+}
 const paymentKey=(kind,key)=>'aegora.gas.payment.'+(kind==='hash'?'':'uncertain.')+key;
 function uncertainPayment(key){
   if(!key)return false;
@@ -30,7 +35,7 @@ function paint(){
   const now=Date.now(), validUntil=Number(order?.validUntil)*1000;
   const expired=now>=validUntil;
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
-  button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
+  button('gas-request',canRequest());
   if(stage==='checkout' && !get('gas-hash').value){
     try{get('gas-hash').value=localStorage.getItem(paymentKey('hash',order.key))||'';}catch{}
   }
@@ -78,7 +83,9 @@ function paint(){
     const term=document.createElement('dt'),detail=document.createElement('dd');
     term.textContent=label;detail.textContent=value;return [term,detail];
   }));
-  if(expired && stage==='quoted'){
+  if(account.chainId===56n && !orderKnown && (!order || stage==='cancelled')){
+    report(lookupError?lookupError+' 새 견적을 요청하기 전에 상태 확인을 눌러 주세요.':'가입비 주문 상태를 확인하고 있습니다.');
+  }else if(expired && stage==='quoted'){
     report('결제 견적이 만료됐습니다. 이 견적을 취소한 뒤 BNB 네트워크에서 새 견적을 요청하세요.');
   }else if(expired && stage==='checkout'){
     report('결제 견적이 만료됐습니다. 이미 전송했다면 거래 해시로 확인하세요. 전송하지 않았다면 기존 견적을 취소할 수 있습니다.');
@@ -88,6 +95,7 @@ function paint(){
 }
 export async function refreshGas(destination){
   const tag=++serial; invitation=null;order=null;target=destination;
+  orderKnown=false;lookupError='';
   get('gas-hash').value='';get('gas-panel').hidden=true;
   if(!account?.address || (!isSource() && account.chainId!==677n))return;
   try{
@@ -98,8 +106,8 @@ export async function refreshGas(destination){
       if(tag===serial && legacy?.chainId===137 && legacy.stage!=='cancelled'){target=677;current=legacy;}
     }
     if(tag!==serial)return;
-    if(current && ((current.targetChainId??677)!==target || current.payer!==account.address))throw Error('주문 정보가 일치하지 않습니다.');
-    order=current;
+    validateOrder(current);
+    order=current;orderKnown=true;
     // A pending Polygon sponsorship predates direct registration and uses its original BOT referrer.
     if(account.chainId===137n && order?.chainId===137 && order.payer===account.address && order.stage!=='cancelled'){
       invitation={ref:order.referrer,kind:order.invitation};
@@ -108,10 +116,11 @@ export async function refreshGas(destination){
     return target===destination?current:null;
   }catch(e){
     if(tag!==serial)return;
-    order=null;invitation=null;
+    order=null;lookupError=e.message;
+    if(account.chainId!==56n)invitation=null;
     paint();
     get('gas-panel').hidden=account.chainId!==56n;
-    report(e.message);
+    if(account.chainId!==56n)report(e.message);
   }
 }
 async function run(fn){
@@ -127,7 +136,7 @@ export async function openGasSignup(){
   const panel=get('gas-panel');
   panel.hidden=false;
   panel.scrollIntoView({block:'nearest'});
-  if(!get('gas-request').hidden) {
+  if(canRequest() && !get('gas-request').hidden) {
     await get('gas-request').onclick();
     return;
   }
@@ -136,6 +145,7 @@ export async function openGasSignup(){
   panel.querySelector('button:not([hidden]):not(:disabled)')?.focus({preventScroll:true});
 }
 get('gas-request').onclick=()=>run(async()=>{
+  if(!canRequest())return;
   report('가입비 견적을 요청하고 있습니다.');
   const tag=serial, next=await api('request',{referrer:invitation.ref,invitation:invitation.kind});
   if(tag===serial){order=next;paint();}
@@ -144,7 +154,21 @@ async function updateOrder(action,data){
   const tag=serial, next=await api(action,data);
   if(tag===serial){order=next;paint();}
 }
-get('gas-refresh').onclick=()=>run(()=>updateOrder('order'));
+get('gas-refresh').onclick=()=>run(async()=>{
+  const tag=serial;
+  const needsLookup=account.chainId===56n && (!order || order.stage==='cancelled');
+  if(needsLookup){orderKnown=false;lookupError='';paint();}
+  try{
+    const current=await api('order');
+    if(tag!==serial)return;
+    validateOrder(current);
+    order=current;orderKnown=true;lookupError='';paint();
+  }catch(e){
+    if(tag!==serial)return;
+    if(!needsLookup)throw e;
+    lookupError=e.message;paint();
+  }
+});
 get('gas-fee').onclick=()=>{
   if(order?.stage==='fee_due' && Number(account.chainId)===order.chainId && order.payer===account.address)
     window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);

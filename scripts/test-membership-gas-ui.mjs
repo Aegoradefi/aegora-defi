@@ -213,7 +213,7 @@ test('a failed lookup after switching BNB accounts cannot reopen the previous wa
   await refresh;
 
   assert.equal(el('gas-panel').hidden,false);
-  assert.equal(el('gas-status').textContent,'가입비 상태를 확인하지 못했습니다.');
+  assert.match(el('gas-status').textContent,/가입비 상태를 확인하지 못했습니다.*상태 확인/);
   assert.deepEqual(el('gas-terms').children,[]);
   for(const id of ['gas-pay','gas-cancel','gas-fee','gas-next','gas-confirm','gas-evidence'])
     assert.equal(el(id).hidden,true,id);
@@ -227,4 +227,83 @@ test('a failed lookup after switching BNB accounts cannot reopen the previous wa
   assert.ok(terms.includes(account.address));
   assert.ok(!terms.includes(owner));
   assert.equal(sent.length,0);
+});
+
+test('a verified BNB invite cannot turn a failed order lookup into permission to request a quote',async()=>{
+  const {el,context,sent,calls,setOrderLookup}=await mount();
+  setOrderLookup(()=>{throw Error('가입비 상태를 확인하지 못했습니다.');});
+  await context.refreshGas(677);
+  context.setGasInvite({ref:referrer,kind:'issued'});
+  assert.equal(el('gas-panel').hidden,false);
+  assert.equal(el('gas-request').hidden,true);
+  assert.equal(el('gas-request').disabled,true);
+  assert.equal(el('gas-refresh').disabled,false);
+  assert.match(el('gas-status').textContent,/가입비 상태를 확인하지 못했습니다.*상태 확인/);
+  await context.openGasSignup();
+  await el('gas-request').onclick(); // Simulate a stale tap.
+  assert.deepEqual(calls.map(call=>call.action),['order','order']);
+  assert.deepEqual(sent,[]);
+
+  await el('gas-refresh').onclick();
+  context.setGasInvite({ref:referrer,kind:'issued'});
+  assert.equal(el('gas-request').hidden,true);
+  assert.match(el('gas-status').textContent,/상태 확인/);
+
+  setOrderLookup(()=>null);
+  await el('gas-refresh').onclick();
+  assert.equal(el('gas-request').hidden,false);
+  assert.equal(el('gas-request').disabled,false);
+  assert.match(el('gas-status').textContent,/가입비 견적을 요청할 수 있습니다/);
+  assert.deepEqual(sent,[]);
+});
+
+test('BNB recovery rejects a mismatched order and restores the saved payment hash only for a matching order',async()=>{
+  const storage=new Map([['aegora.gas.payment.order-1',hash]]);
+  const {el,context,sent,calls,setOrderLookup}=await mount(storage,null,{stage:'checkout'});
+  const original=vm.runInContext('order',context);
+  let rejectLookup;
+  setOrderLookup(()=>new Promise((_,reject)=>{rejectLookup=reject;}));
+  const refresh=context.refreshGas(677);
+  context.setGasInvite({ref:referrer,kind:'issued'});
+  assert.equal(el('gas-request').hidden,true);
+  rejectLookup(Error('가입비 상태를 확인하지 못했습니다.'));
+  await refresh;
+  assert.equal(el('gas-request').hidden,true);
+  assert.match(el('gas-status').textContent,/상태 확인/);
+  setOrderLookup(()=>({...original,payer:collector}));
+  await el('gas-refresh').onclick();
+  assert.equal(el('gas-request').hidden,true);
+  assert.equal(el('gas-confirm').hidden,true);
+  assert.equal(el('gas-hash').value,'');
+  assert.match(el('gas-status').textContent,/주문 정보가 일치하지 않습니다/);
+  setOrderLookup(()=>original);
+  await el('gas-refresh').onclick();
+  assert.equal(el('gas-request').hidden,true);
+  assert.equal(el('gas-pay').hidden,true);
+  assert.equal(el('gas-hash').value,hash);
+  assert.equal(el('gas-confirm').disabled,false);
+  assert.deepEqual(calls.map(call=>call.action),['order','order','order','order']);
+  assert.deepEqual(sent,[]);
+});
+
+test('a failed manual BNB refresh revokes stale no-order and cancelled-order quote eligibility',async()=>{
+  for(const previous of [null,'cancelled']){
+    const {el,context,calls,sent,setOrderLookup}=await mount(new Map(),null,{stage:'cancelled'});
+    const cancelled=vm.runInContext('order',context);
+    setOrderLookup(()=>previous?cancelled:null);
+    await context.refreshGas(677);
+    context.setGasInvite({ref:referrer,kind:'issued'});
+    assert.equal(el('gas-request').hidden,false);
+    setOrderLookup(()=>{throw Error('가입비 상태를 확인하지 못했습니다.');});
+    await el('gas-refresh').onclick();
+    assert.equal(el('gas-request').hidden,true);
+    assert.match(el('gas-status').textContent,/상태 확인/);
+    await context.openGasSignup();
+    await el('gas-request').onclick();
+    assert.deepEqual(calls.map(call=>call.action),['order','order','order']);
+    assert.deepEqual(sent,[]);
+    setOrderLookup(()=>previous?cancelled:null);
+    await el('gas-refresh').onclick();
+    assert.equal(el('gas-request').hidden,false);
+  }
 });
