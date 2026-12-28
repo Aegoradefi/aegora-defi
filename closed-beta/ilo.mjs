@@ -82,7 +82,9 @@ const termDays = anniversaryDays(purchaseDate,2);
 el('vesting-days').max = String(termDays);
 el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다. 2년 잠금 해제일(오늘 구매 기준) · '+new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(purchaseDate.getTime()+termDays*dayMs));
 
+const vestingQuoteKeys=['immediate','daily','cliff','dailyUnlock','available','locked'];
 function updateIloQuote() {
+  if (reader && !loaded) return;
   const amount = quantity();
   const price = loaded?.regularOpen ? loaded.regularPrice : (loaded?.usdtPerLot ?? 24000000n);
   const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 4000000000n);
@@ -91,7 +93,7 @@ function updateIloQuote() {
   const elapsed = el('vesting-days').value;
   const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
   const values = total === null ? null : vestingAt(total,validDay ? Number(elapsed) : 0,linearDays,termDays);
-  for (const key of ['immediate','daily','cliff','dailyUnlock','available','locked']) {
+  for (const key of vestingQuoteKeys) {
     const needsDay = ['dailyUnlock','available','locked'].includes(key);
     el('ilo-'+key).textContent = formatAmount(values && (!needsDay || validDay) ? values[key] : null);
   }
@@ -120,6 +122,7 @@ function showTx(hash) {
   if (hash) link.href=chain.explorer+'/tx/'+hash;
 }
 function paint() {
+  if (reader && !loaded) return;
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
   showAmountError(amount,'amount-error',n);
@@ -157,7 +160,12 @@ function paint() {
 }
 function clear(message) {
   loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;
-  el('quote').textContent='—'; el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
+  const quoteIds=['quote','bot-gross','issued-usdr','exit-reserve',...vestingQuoteKeys.map(key=>'ilo-'+key)];
+  for (const id of quoteIds) {
+    const output=el(id);
+    if (output) output.textContent='—';
+  }
+  el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
 }
 async function refresh(message) {
   if (!reader) return;
