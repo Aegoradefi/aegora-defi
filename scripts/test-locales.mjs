@@ -22,7 +22,7 @@ for(const [lang,tag] of Object.entries(languages)){
       assert.match(html,new RegExp('<input id="'+id+'" inputmode="numeric"[^>]*aria-describedby="[^"]+"'));
     for(const id of ['source-error','amount-error'])
       assert.ok(html.includes('<p id="'+id+'" role="alert" hidden>'+wholeAmountMessages[lang]+'</p>'));
-    assert.ok(html.includes('/ilo.mjs?v=release-20261227-ilo-whole'));
+    assert.ok(html.includes('/ilo.mjs?v=release-20261228-ilo-receipt'));
     assert.doesNotMatch(html,/<input[^>]*type="file"/i);
     assert.match(html,/<p id="bnb-note" hidden>[^<]+<\/p>/);
     assert.match(html,/<p id="pol-preview" class="note">[^<]*Polygon[^<]*<\/p>/);

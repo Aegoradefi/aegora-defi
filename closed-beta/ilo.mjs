@@ -5,6 +5,8 @@ const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));
 const routes = {'bot-usdt':AegoraChains.bot};
 let selected, chain, symbol, config, cfg, reader, account, loaded;
 let busy=false, serial=0, sessionVersion=0;
+const submittedRecords=new Map();
+const submittedMessage='거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.';
 const entry = new URL(location.href);
 const pending = entry.searchParams.get('asset');
 const invitation = inviteFrom(entry);
@@ -119,6 +121,53 @@ function showTx(hash) {
   const link=el('tx'); link.hidden=!hash;
   if (hash) link.href=chain.explorer+'/tx/'+hash;
 }
+// Scope the recovery record to the authenticated wallet, chain and legacy sale.
+function submittedKey(who=account,network=chain,sale=cfg?.sale) {
+  return who && network && sale ? 'aegora.ilo.submitted.v1.'+network.id+'.'+who.toLowerCase()+'.'+sale.toLowerCase() : null;
+}
+function validRecord(record) {
+  return record && ethers.isHexString(record.hash,32);
+}
+function submittedRecord(key=submittedKey()) {
+  if(!key)return null;
+  for(const name of ['localStorage','sessionStorage']){
+    try{
+      const saved=JSON.parse(globalThis[name].getItem(key));
+      if(validRecord(saved)){submittedRecords.set(key,saved);return saved;}
+    }catch{}
+  }
+  return submittedRecords.get(key) || null;
+}
+function rememberSubmitted(key,tx) {
+  if(!key || !ethers.isHexString(tx.hash,32))return null;
+  const record={hash:tx.hash.toLowerCase()};
+  if(Number.isSafeInteger(tx.nonce) && tx.nonce>=0)record.nonce=tx.nonce;
+  submittedRecords.set(key,record);
+  for(const name of ['localStorage','sessionStorage'])
+    try{globalThis[name].setItem(key,JSON.stringify(record));}catch{}
+  return record;
+}
+function forgetSubmitted(key,record) {
+  // Never delete a different transaction, including one recorded by another tab.
+  if(!record)return;
+  if(submittedRecords.get(key)?.hash===record.hash)submittedRecords.delete(key);
+  for(const name of ['localStorage','sessionStorage']){
+    try{
+      const storage=globalThis[name], saved=JSON.parse(storage.getItem(key));
+      if(saved?.hash===record.hash)storage.removeItem(key);
+    }catch{}
+  }
+}
+function confirmedStatus(receipt) {
+  return receipt?.status===1 || receipt?.status===1n ? 1 :
+    receipt?.status===0 || receipt?.status===0n ? 0 : null;
+}
+function paintSubmitted(record=submittedRecord()) {
+  if(!record)return false;
+  showTx(record.hash);action.textContent='거래 상태 확인';action.disabled=busy || !reader;
+  amount.disabled=true;
+  return true;
+}
 function paint() {
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
@@ -141,7 +190,7 @@ function paint() {
   el('unit-price').textContent=fmt(price,6);
   el('lot-output').textContent=fmt(lot,9)+' '+unit+(immediate ? ' + '+fmt(price-price/10n,6)+' USDR' : '');
   el('output-symbol').textContent=unit;
-  if (!s) return;
+  if (!s) {paintSubmitted();return;}
   const p=phase(s);
   showReferralAccount(s);
   el('referral-terms').hidden = !s.registry;
@@ -154,21 +203,32 @@ function paint() {
   const needsNetwork = connection.address && !account;
   action.textContent = needsNetwork ? chain.name+' · '+ '참여 네트워크를 확인해 주세요.' : label;
   action.disabled = busy || (!!account && !op);
+  paintSubmitted();
 }
 function clear(message) {
   loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;
   el('quote').textContent='—'; el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
 }
-async function refresh(message) {
+function submittedStatus(message,messageHash,record) {
+  return message && record?.hash===messageHash ? message : submittedMessage;
+}
+async function refresh(message,messageHash) {
   if (!reader) return;
   const tag=++serial, who=account;
   clear('모집 상태를 확인하고 있습니다.');
   try {
     const s=await readSale(reader,cfg,chain,who,0n,null,selectedInvite());
     if (tag!==serial) return;
-    loaded=s; paint();status(message || (who?'':chain.name+' · '+ '지갑 연결'));
+    loaded=s; paint();
+    const record=submittedRecord();
+    status(record?submittedStatus(message,messageHash,record):message || (who?'':chain.name+' · '+ '지갑 연결'));
   } catch (err) {
-    if (tag===serial) { clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요'; }
+    if (tag===serial) {
+      clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요';
+      const record=submittedRecord();
+      if(paintSubmitted(record))status(submittedStatus(message,messageHash,record));
+      else if(message)status(message+' · '+(err.shortMessage || err.message));
+    }
   }
 }
 async function wallet() {
@@ -180,8 +240,35 @@ async function wallet() {
 function assertSession(who,tag) {
   if (account!==who || tag!==sessionVersion) throw Error('연결 상태가 변경됐습니다. 다시 확인해 주세요.');
 }
+async function checkSubmitted(record,key) {
+  const tag=sessionVersion, who=account, network=chain, provider=reader;
+  busy=true;serial++;paintSubmitted(record);status('거래 상태를 확인하고 있습니다.');
+  for(const tab of tabs)tab.disabled=true;
+  let result;
+  try{
+    if((await provider.getNetwork()).chainId!==network.id)throw Error('참여 네트워크를 확인해 주세요.');
+    const receipt=await provider.getTransactionReceipt(record.hash), state=confirmedStatus(receipt);
+    if(state!==null){
+      forgetSubmitted(key,record);
+      result=state===1?'거래 완료':'거래가 완료되지 않았습니다.';
+    }else if(!receipt && Number.isSafeInteger(record.nonce) && record.nonce>=0 &&
+        BigInt(await provider.getTransactionCount(who,'latest'))>BigInt(record.nonce)){
+      forgetSubmitted(key,record);
+      if(tag===sessionVersion)showTx(null);
+      result='원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.';
+    }else result='거래가 아직 확정되지 않았습니다. 다시 서명하지 말고 거래 상태를 확인하세요.';
+  }catch{
+    result='거래 상태 확인이 지연되고 있습니다. 다시 서명하지 말고 잠시 후 확인하세요.';
+  }finally{
+    busy=false;for(const tab of tabs)tab.disabled=false;
+    await refresh(tag===sessionVersion?result:undefined,record.hash);
+  }
+}
 action.onclick=async()=>{
-  if (busy || !loaded || !chain) return;
+  if (busy || !chain) return;
+  const key=submittedKey(), record=submittedRecord(key);
+  if(record){if(reader)await checkSubmitted(record,key);return;}
+  if (!loaded) return;
   if (!connection.address) { await connection.connect(); return; }
   if (!account) {
     const target=chain, version=sessionVersion;
@@ -201,7 +288,7 @@ action.onclick=async()=>{
   if (!expected) return;
   busy=true; serial++; paint(); showTx(null);
   for (const tab of tabs) tab.disabled=true;
-  let result;
+  let result, submitted=null;
   try {
     const provider=await wallet(), signer=await provider.getSigner(who);
     const s=await readSale(provider,cfg,chain,who,0n,null,selectedInvite());
@@ -232,23 +319,36 @@ action.onclick=async()=>{
     if (BigInt(await provider.send('eth_chainId',[]))!==chain.id ||
         ethers.getAddress((await provider.send('eth_accounts',[]))[0])!==who) throw Error('토큰포켓 연결을 다시 확인해 주세요.');
     assertSession(who,tag);
+    if(submittedRecord(key))throw Error(submittedMessage);
     if(!window.AegoraGasFees.consent())return;
     const tx=await method(...args,{chainId:chain.id});
+    submitted=rememberSubmitted(key,tx);
     window.AegoraGasFees.track(tx.hash,who,chain.id);
     if (tag===sessionVersion) {showTx(tx.hash);status('거래 확인을 기다리고 있습니다.');}
     let receipt;
     try { receipt=await tx.wait(); }
     catch (err) {
-      if (err?.receipt?.status===0 || err?.receipt?.status===0n) throw Error('거래가 완료되지 않았습니다.');
-      throw Error('거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.');
+      const state=confirmedStatus(err?.receipt);
+      if(state===0){forgetSubmitted(key,submitted);throw Error('거래가 완료되지 않았습니다.');}
+      if(err?.code==='TRANSACTION_REPLACED' && state===1){
+        forgetSubmitted(key,submitted);
+        const replacement=err.replacement?.hash || err.receipt.hash || err.receipt.transactionHash;
+        if(tag===sessionVersion && ethers.isHexString(replacement,32))showTx(replacement);
+        result='원래 거래 또는 대체·취소 거래가 확정됐습니다. 지갑 거래 내역과 현재 잔액을 확인하세요.';
+        return;
+      }
+      throw Error(submittedMessage);
     }
-    if (receipt.status!==1) throw Error('거래가 완료되지 않았습니다.');
+    const state=confirmedStatus(receipt);
+    if(state===null)throw Error(submittedMessage);
+    forgetSubmitted(key,submitted);
+    if(state===0)throw Error('거래가 완료되지 않았습니다.');
     result={join:'추천 계보 등록이 확인됐습니다.',claimReferral:'추천 수당 수령이 확인됐습니다.',approve:s.regularOpen?'승인이 완료됐습니다. AGR 구매를 눌러 주세요.':'승인이 완료됐습니다. ILO 참여하기를 눌러 참여를 확정하세요.',reset:'승인을 초기화했습니다.',
       buyRegular:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':'AGR 구매가 완료됐습니다.',subscribe:s.immediate?'USDR와 AGR가 지갑에 지급됐습니다.':s.directAgr?'참여가 확인됐습니다. 정산 후 AGR를 수령하세요.':'참여가 확인됐습니다. 정산 후 참여한 계정으로 gsAGR를 청구하세요.',
       claimRewards:s.directAgr?'AGR 수령이 확인됐습니다.':'gsAGR 발행이 확인됐습니다.',
       refund:symbol+ ' ' + '납입금 수령이 확인됐습니다.'}[expected];
-  } catch(err) { result=err.shortMessage || err.message; }
-  finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined); }
+  } catch(err) { result=submitted && submittedRecord(key)?.hash===submitted.hash ? submittedMessage : err.shortMessage || err.message; }
+  finally { busy=false; for (const tab of tabs) tab.disabled=false; await refresh(tag===sessionVersion?result:undefined,submitted?.hash); }
 };
 amount.addEventListener('input',paint);
 function accountChanged() {
