@@ -288,3 +288,44 @@ test('returning from the staking panel restores focus to the ILO tab without a w
   assert.equal(iloTab.tabIndex,0);
   assert.equal(focused,iloTab);
 });
+
+test('one-touch explains wrapped network-switch refusal and pending requests before enrollment',async t=>{
+  let failure;
+  const calls=[];
+  const wallet={address:owner,chainId:137n,async switchNetwork(...args){
+    calls.push(args);
+    if(failure)throw failure;
+  }};
+  const {elements,jumps}=await entryFixture(t,wallet);
+  const href=location.href,lookups=[];
+  globalThis.fetch=async path=>{
+    lookups.push(path);
+    assert.equal(path,'/api/referrals/status');
+    return Response.json(status);
+  };
+  await import('../dist/one-touch/entry.mjs?network-switch-guidance');
+  const submit=()=>elements.signup.onsubmit({preventDefault(){}});
+  for(const [error,hint] of [
+    [{code:'UNKNOWN_ERROR',error:{code:4001}},/지갑 연결.*취소/],
+    [{info:{error:{code:'ACTION_REJECTED'}}},/지갑 연결.*취소/],
+    [{code:'-32002'},/대기 중인 연결 요청.*기존 승인창/],
+    [{code:'UNKNOWN_ERROR',data:{originalError:{code:-32002}}},/대기 중인 연결 요청.*기존 승인창/],
+    [{code:'WALLET_TIMEOUT',error:{code:4001}},/지갑 연결 상태를 확인하지 못했습니다/],
+    [{code:'UNKNOWN_ERROR',error:{code:4001},info:{error:{code:-32002}}},/지갑 연결 상태를 확인하지 못했습니다/]
+  ]){
+    failure=Object.assign(Error('mock wallet response'),error);
+    await submit();
+    assert.match(elements.status.textContent,hint);
+    assert.equal(elements['ref-fields'].hidden,true);
+    assert.equal(elements.sign.disabled,false);
+    assert.equal(elements.ref.value,polygon.root);
+    assert.equal(location.href,href);
+    assert.deepEqual(jumps,[]);
+    assert.deepEqual(lookups,[]);
+  }
+  failure=null;
+  await submit();
+  assert.deepEqual(lookups,['/api/referrals/status']);
+  assert.deepEqual(jumps,['/dashboard/?lang=zh#one-touch']);
+  assert.deepEqual(calls,Array.from({length:7},()=>[137n]));
+});
