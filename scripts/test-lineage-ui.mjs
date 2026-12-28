@@ -8,14 +8,14 @@ const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta
 const addr=n=>ethers.getAddress(ethers.toBeHex(n,20));
 const [owner,registry,parent,root]=[12,20,33,48].map(addr);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-async function mount(id=137,search='',state='link',savedStorage,shared=new Map()){
+async function mount(id=137,search='',state='link',savedStorage,shared=new Map(),initial={}){
   const nodes=new Map(),sent=[],storage=savedStorage??new Map(),calls=[];
   const el=k=>{
     if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});
     return nodes.get(k);
   };
   const session={address:owner,chainId:String(id),registry};
-  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null};
+  const live={active:owner,local:state==='shared',state,wait:false,quoteError:null,...initial};
   const window=new EventTarget();
   window.confirm=()=>live.confirmRetry;
   window.AegoraGasFees={track(){}};
@@ -35,9 +35,12 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
   }}};
   const fetch=async(path,{body})=>{
     calls.push(path);
+    if(path==='/api/referrals/status' && live.statusError)return Response.json({error:live.statusError},{status:503});
     if(path==='/api/referrals/status')return Response.json({...session,joined:live.local || state!=='new',localMember:live.local,compare:true,root});
     if(path==='/api/referrals/lineage')return Response.json({...session,state:live.local?'shared':live.state,ref:parent,
       local:live.local,peer:true,kind:'issued'});
+    if(path.startsWith('/api/referrals/resolve?') && live.resolveError)
+      return Response.json({error:live.resolveError},{status:503});
     if(path==='/api/referrals/resolve?chain=137' && id===137)
       return Response.json({chainId:id,registry,ref:root,signature:'0x1234'});
     if(path==='/api/referrals/resolve?chain='+id+'&ref='+parent)
@@ -407,4 +410,110 @@ test('a new tab sees a direct join still waiting inside the wallet before any re
   assert.match(second.el('join-status').textContent,/다시 전송하지 말고/);
   release();await pending;
   assert.equal(shared.size,0);
+});
+
+for(const id of [137,677]){
+  test('direct join recovery on '+id+' does not depend on the current invitation',async()=>{
+    const first=await mount(id);
+    first.live.wait=true;
+    await first.el('join').onclick();
+    assert.equal(first.sent.length,1);
+    const hash=ethers.id('pending');
+    assert.equal(first.storage.get('aegora.membership.'+id+'.'+owner),hash);
+    // The member returns without an available referral (or with a stale/malformed link).
+    for(const [search,state,initial] of [
+      ['', 'invite_missing',{}],
+      ['&lang=ja&ref='+encodeURIComponent(parent+'\u200b'),'link',{}],
+      ['&lang=ru&ref='+encodeURIComponent(parent.replace('0x','０x')),'link',{}],
+      ['&lang=fr&ref='+parent,'link',{resolveError:'verification_unavailable'}]
+    ]){
+      const restored=await mount(id,search,state,new Map(first.storage),new Map(),initial);
+      assert.equal(restored.el('enter').hidden,false,'existing peer member retains dashboard access');
+      assert.equal(restored.el('parent-row').hidden,true);
+      assert.equal(restored.el('enrollment').hidden,false,'submitted join must be visible without a usable invitation');
+      assert.equal(restored.el('join').disabled,false);
+      assert.match(restored.el('join-status').textContent,new RegExp(hash));
+      restored.live.receipt={status:'0x1'};
+      await restored.el('join').onclick();
+      assert.equal(restored.sent.length,0);
+      assert.match(restored.el('join-status').textContent,/가입 거래가 성공.*회원 등록을 확인 중/);
+      assert(!restored.calls.some(path=>path.includes('join-cost')));
+      restored.live.local=true;
+      await restored.el('join').onclick();
+      assert.equal(restored.storage.size,0);
+      assert.equal(restored.el('enrollment').hidden,true);
+      assert.equal(restored.el('enter').hidden,false);
+    }
+  });
+
+  test('uncertain direct join on '+id+' is recoverable after an invalid invite without opening member access',async()=>{
+    const first=await mount(id,'&ref='+parent,'new');
+    first.live.sendError=Object.assign(Error('wallet timeout'),{name:'TimeoutError'});
+    await first.el('join').onclick();
+    assert.equal(first.sent.length,1);
+    const key='aegora.membership.uncertain.'+id+'.'+owner;
+    assert.equal(first.storage.get(key),'1');
+    const invalid='&lang=ja&ref='+encodeURIComponent(parent+'\u200b');
+    const restored=await mount(id,invalid,'new',new Map(first.storage));
+    assert.equal(restored.el('enter').hidden,true);
+    assert.equal(restored.el('parent-row').hidden,true);
+    assert.equal(restored.el('enrollment').hidden,false);
+    assert.equal(restored.el('join').disabled,false);
+    assert.match(restored.el('join-status').textContent,/전송 여부가 미확정/);
+    restored.live.confirmRetry=false;
+    await restored.el('join').onclick();
+    assert.equal(restored.storage.get(key),'1');
+    assert.equal(restored.sent.length,0);
+    restored.live.confirmRetry=true;
+    await restored.el('join').onclick();
+    assert.equal(restored.storage.has(key),false);
+    assert.equal(restored.el('join').disabled,true,'invalid invitation must still block any new join');
+    assert.equal(restored.el('enter').hidden,true);
+    assert.equal(restored.sent.length,0);
+    assert(!restored.calls.some(path=>path.includes('join-cost')));
+    // Without a marker, same invalid input does not expose a recovery action.
+    const fresh=await mount(id,invalid,'new');
+    assert.equal(fresh.el('join').disabled,true);
+    assert.equal(fresh.el('enrollment').hidden,true);
+    assert.equal(fresh.el('enter').hidden,true);
+  });
+}
+
+test('direct join recovery remains scoped to authenticated wallet and chain',async()=>{
+  const hash=ethers.id('pending');
+  for(const id of [137,677]){
+    const other=id===137?677:137;
+    const wrong=new Map([
+      ['aegora.membership.'+other+'.'+owner,hash],
+      ['aegora.membership.uncertain.'+id+'.'+parent,'1']
+    ]);
+    const foreign=await mount(id,'&ref=invalid','new',wrong);
+    assert.equal(foreign.el('enrollment').hidden,true);
+    assert.equal(foreign.el('join').disabled,true);
+    assert.equal(foreign.el('enter').hidden,true);
+    assert.equal(wrong.size,2);
+    const key='aegora.membership.'+id+'.'+owner;
+    const record=new Map([[key,hash]]);
+    const noStatus=await mount(id,'&ref=invalid','new',record,new Map(),{statusError:'verification_unavailable'});
+    assert.equal(noStatus.el('enrollment').hidden,true);
+    assert.equal(noStatus.el('join').disabled,true);
+    assert.equal(noStatus.el('enter').hidden,true);
+    assert.equal(record.get(key),hash);
+    const reverted=await mount(id,'&ref=invalid','new',record,new Map());
+    assert.equal(reverted.el('join').disabled,false);
+    reverted.live.receipt={status:'0x0'};
+    await reverted.el('join').onclick();
+    assert.equal(record.has(key),false);
+    assert.equal(reverted.el('join').disabled,true);
+    assert.match(reverted.el('join-status').textContent,/가입 화면을 다시 열어 추천인을 확인/);
+    assert.equal(reverted.el('enter').hidden,true);
+    assert.equal(reverted.sent.length,0);
+  }
+  const handoff=new Map([['aegora.membership.137.'+owner,hash]]);
+  const member=await mount(137,'&from=one-touch','link',handoff);
+  assert.equal(member.el('enter').hidden,false);
+  assert.equal(member.el('enrollment').hidden,true);
+  await member.el('join').onclick();
+  assert.equal(member.sent.length,0);
+  assert.equal(handoff.size,1);
 });
