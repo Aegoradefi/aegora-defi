@@ -13,6 +13,7 @@
     "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
     '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
     '사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':['请输入大于零且不超过可用余额的整数。','利用可能残高内で、0より大きい整数を入力してください。','Saisissez un entier positif dans la limite du solde disponible.','Введите положительное целое число в пределах доступного остатка.'],
+    '0보다 큰 수량을 입력하세요. 자리 구분 기호 없이 정수부 15자리, 소수부 9자리까지 입력할 수 있습니다.':['请输入大于零的数量，不使用千位分隔符。整数部分最多 15 位，小数部分最多 9 位。','0 より大きい数量を入力してください。桁区切り記号は使わず、整数部は最大 15 桁、小数部は最大 9 桁まで入力できます。','Saisissez une quantité strictement positive, sans séparateur de milliers : 15 chiffres au maximum avant la virgule et 9 après.','Введите положительное количество без разделителей разрядов: не более 15 цифр в целой части и 9 в дробной.'],
     // The Worker cannot read the browser's saved locale when no lang query is present.
     "지갑 연결을 확인하고 있습니다.":["正在确认钱包连接…","ウォレットの接続を確認しています。","Vérification du portefeuille…","Проверяем подключение кошелька…"],
     "지갑 다시 연결":["重新连接钱包","ウォレットを再接続","Reconnecter le portefeuille","Подключить кошелёк снова"],
