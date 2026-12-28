@@ -12,6 +12,7 @@
   const catalogMessages={
     "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
     '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
+    '숫자(0~9)만 입력할 수 있습니다. 입력이 반영되지 않았으며 이전 수량을 유지합니다.':['仅可输入数字（0–9）。此次输入未生效，保留原数量。','数字（0〜9）のみ入力できます。この入力は反映されず、以前の数量が維持されます。','Seuls les chiffres de 0 à 9 sont acceptés. La saisie a été refusée ; la quantité précédente est conservée.','Допускаются только цифры 0–9. Ввод отклонён, прежнее количество сохранено.'],
     '사용 가능 잔액 내에서 0보다 큰 정수를 입력하세요.':['请输入大于零且不超过可用余额的整数。','利用可能残高内で、0より大きい整数を入力してください。','Saisissez un entier positif dans la limite du solde disponible.','Введите положительное целое число в пределах доступного остатка.'],
     // The Worker cannot read the browser's saved locale when no lang query is present.
     "지갑 연결을 확인하고 있습니다.":["正在确认钱包连接…","ウォレットの接続を確認しています。","Vérification du portefeuille…","Проверяем подключение кошелька…"],

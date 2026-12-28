@@ -19,6 +19,15 @@
   };
   const insertion = event => String(event.inputType || '').startsWith('insert');
   const insertedText = event => event.data ?? event.dataTransfer?.getData('text/plain');
+  // Report a rejected edit without copying its text or changing the prior
+  // value. For rollback, identify the input event still in flight.
+  const rejected = (el, input = null) => el.dispatchEvent(new CustomEvent(
+    'aegora:whole-input-rejected', {bubbles: true, detail: input}
+  ));
+  const block = (el, event) => {
+    event.preventDefault();
+    if (event.defaultPrevented) rejected(el);
+  };
 
   document.addEventListener('focusin', event => {
     if (eligible(event.target)) remember(event.target);
@@ -29,14 +38,14 @@
     remember(el);
     // Preserve navigation, deletion, Ctrl/Meta shortcuts, IME and accessibility keys.
     if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing &&
-        event.key?.length === 1 && !digits.test(event.key)) event.preventDefault();
+        event.key?.length === 1 && !digits.test(event.key)) block(el, event);
   }, true);
   document.addEventListener('beforeinput', event => {
     const el = event.target;
     if (!eligible(el)) return;
     remember(el);
     const text = insertedText(event);
-    if (insertion(event) && text != null && !digits.test(text)) event.preventDefault();
+    if (insertion(event) && text != null && !digits.test(text)) block(el, event);
   }, true);
   for (const [type, key] of [['paste','clipboardData'], ['drop','dataTransfer']]) {
     document.addEventListener(type, event => {
@@ -45,7 +54,7 @@
       remember(el);
       const text = event[key]?.getData('text/plain');
       // Do not turn an invalid pasted amount such as 120.5 into 1205.
-      if (text != null && !digits.test(text)) event.preventDefault();
+      if (text != null && !digits.test(text)) block(el, event);
     }, true);
   }
   document.addEventListener('input', event => {
@@ -60,6 +69,7 @@
     if (event.isTrusted && before && insertion(event) &&
         (text != null ? !digits.test(text) : digits.test(before.value) && !digits.test(el.value))) {
       restore(el, before);
+      rejected(el, event);
     }
     remember(el);
   }, true);

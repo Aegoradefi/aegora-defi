@@ -79,6 +79,8 @@ function qty(v){return (v/PREC).toLocaleString(document.documentElement.lang,{ma
 function readAmount(s,invalid=0){if(['fr','ru'].includes(document.documentElement.lang))s=s.replace(',','.');if(!/^\d{1,7}(?:\.\d{1,9})?$/.test(s))return invalid;const [integer,dec='']=s.split('.');const val=Number(BigInt(integer)*BigInt(PREC)+BigInt(dec.padEnd(9,'0')));return Number.isSafeInteger(val)?val:invalid}
 function readStakingAmount(s){return /^\d{1,7}$/.test(s)?readAmount(s,null):null}
 const stakingAmountError='수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.';
+const stakingRejectedEdit='숫자(0~9)만 입력할 수 있습니다. 입력이 반영되지 않았으며 이전 수량을 유지합니다.';
+const rejectedStakingInputs=new WeakSet();
 function percent(v,pc){return Number(BigInt(v)*BigInt(pc)/100n)}
 function save(){if(beta)return;try{localStorage.setItem(storeKey,JSON.stringify(ledger))}catch{}}
 let timer,range=24,filter='all',stakeMode='deposit',rewardMode='static',govMode='budget',swapDir='buy',days=0;
@@ -221,6 +223,13 @@ if(developerView&&d.action&&labAction(d.action))return;
 if(d.range){range=Number(d.range);render();return}if(d.tab){if(d.tab==='stake'&&Object.hasOwn(labels,d.value))stakeMode=d.value;if(d.tab==='swap')swapDir=d.value;if(d.tab==='gov')govMode=d.value;if(d.tab==='reward')rewardMode=d.value;if(d.tab==='filter')filter=d.value;render();return}if(d.day!==undefined){days=Number(d.day);document.querySelectorAll('[data-day]').forEach(x=>{x.classList.toggle('on',Number(x.dataset.day)===days);x.setAttribute('aria-pressed',Number(x.dataset.day)===days)});$('#quote').innerHTML=sums(quote('claim',readAmount($('#amount').value)));return}if(d.collect!==undefined){applyOp({kind:'collect',id:Number(d.collect)},'만기 보상을 수령했습니다.');return}
 if(d.vote&&!state.vote){modal('모의 투표 확인','<p>예산 제안에 '+d.vote+'를 선택합니다.</p>',()=>applyOp({kind:'vote',choice:d.vote},'모의 투표를 기록했습니다.'),'투표 기록');return}
 switch(d.action){case 'menu':setMenu(!document.body.classList.contains('menu'));break;case 'deposit':case 'exit':go('stake',d.action);break;case 'swap':case 'activity':go(d.action);break;case 'rewards':go('reward','static');break;case 'max':$('#amount').value=(page()==='stake'?Math.floor(ctx().limit/PREC):ctx().limit/PREC).toLocaleString(document.documentElement.lang,{useGrouping:false,maximumFractionDigits:9});$('#amount').dispatchEvent(new Event('input',{bubbles:true}));break;case 'wallet':modal('연습 계정','<p>화면에서 사용하는 모의 잔액입니다.</p>'+sums([['사용 가능 AGR',qty(state.agr)+' AGR'],['사용 가능 USDC',qty(state.usdc)+' USDC'],['활성 스테이킹',qty(summed())+' sAGR']])+'<div class="labcontrols"><button class="secondary" data-switch="'+(ledger.active==='A'?'B':'A')+'">다른 연습 계정으로 전환</button></div>'+button('연습 계정 초기화','reset','soft'));break;case 'reset':modal('연습 계정 초기화','<p>이 브라우저에서 추가한 모의 거래와 투표를 지우고 초기 설정 잔액으로 되돌립니다.</p>',()=>{ledger=Simulator.fresh();state=ledger.wallets.A;lastAction='';save();render();notify('연습 계정을 초기화했습니다.')},'초기화');break;case 'guide':modal('이용 가이드',beta?'<p>메뉴에서 스테이킹, 스왑, 보상과 거버넌스 화면을 살펴보세요. 수량을 입력하면 참고 견적을 확인할 수 있습니다.</p><p>모집 조건과 참여 상태는 <a href="'+iloPath()+'">1차 ILO 모집</a>에서 확인하세요.</p>':'<p>대시보드에서 활성 sAGR와 원금을 확인하세요. 스테이킹에서는 예치·전송·출금 견적을, 보상 센터에서는 기간별 상환액을 체험할 수 있습니다.</p><p>이 기능은 모의 잔액을 사용합니다. 모든 처리는 이 브라우저에 저장됩니다.</p>');break;case 'close':close();break;case 'confirm':{const f=pending;close();if(f)f();break}}});
+document.addEventListener('aegora:whole-input-rejected',e=>{
+  if(!beta || page()!=='stake' || e.target!==$('#amount'))return;
+  // A non-cancelable IME edit is restored in the capture-phase guard;
+  // the same input event must not clear the explanation in the bubble phase.
+  if(e.detail && typeof e.detail==='object')rejectedStakingInputs.add(e.detail);
+  $('#error').textContent=window.AegoraPreviewLocale?.translate(stakingRejectedEdit)??stakingRejectedEdit;
+});
 document.addEventListener('input',e=>{
   if(e.target.id!=='amount')return;
   const raw=e.target.value.trim();
@@ -229,7 +238,7 @@ document.addEventListener('input',e=>{
   const invalid=stakingInput && raw!=='' && value===null;
   if(stakingInput)e.target.setAttribute('aria-invalid',String(invalid));
   $('#quote').innerHTML=invalid?'':sums(quote(ctx().kind,value??0));
-  $('#error').textContent=invalid?stakingAmountError:'';
+  if(!rejectedStakingInputs.has(e))$('#error').textContent=invalid?stakingAmountError:'';
 });
 document.addEventListener('submit',e=>{if(e.target.id==='operation'){e.preventDefault();review()}});
 $('#shade').onclick=()=>setMenu(false);document.addEventListener('keydown',e=>{if(e.key==='Escape')setMenu(false)});
