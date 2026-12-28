@@ -169,13 +169,35 @@
       +'<a data-swap-network-guide hidden target="_blank" rel="noopener noreferrer">BOT 공식 네트워크 추가 안내</a>'
       +'<button class="secondary" type="button" data-swap-close>닫기</button></div></dialog></div>';
   }
-  function render(){
+  function markup(){
     return '<section class="card" id="swap-preview"><h2>토큰 교환</h2><div class="formtabs swap-networks" role="tablist" aria-label="스왑 네트워크">'
       +ids.map(id=>'<button type="button" data-swap-network="'+id+'" id="swap-network-'+id+'" role="tab" aria-controls="swap-network-panel" aria-selected="'+(id===selected)+'" tabindex="'+(id===selected?0:-1)+'" class="'+(id===selected?'on':'')+'">'+networks[id].label+'</button>').join('')
       +'</div>'+panel()+'</section>';
   }
+  function render(){
+    if(window.location){
+      const params=new URLSearchParams(window.location.search);
+      const [network,...otherNetworks]=params.getAll('swapNetwork');
+      const [direction,...otherDirections]=params.getAll('swapDirection');
+      selected=otherNetworks.length===0 && ids.includes(network)?network:ids[0];
+      reverse=otherDirections.length===0 && direction==='redeem';
+    }
+    return markup();
+  }
+  function saveView(){
+    if(!window.location || !window.history)return;
+    const url=new URL(window.location.href);
+    if(selected===ids[0])url.searchParams.delete('swapNetwork');
+    else url.searchParams.set('swapNetwork',selected);
+    if(reverse)url.searchParams.set('swapDirection','redeem');
+    else url.searchParams.delete('swapDirection');
+    if(url.href===window.location.href)return;
+    try{window.history.replaceState(window.history.state,'',url);}
+    catch{/* A wallet browser may restrict history updates. Keep the current preview usable. */}
+  }
   function update(root,focus){
-    root.innerHTML=render().match(/<section[^>]*>([\s\S]*)<\/section>$/)[1];
+    saveView();
+    root.innerHTML=markup().match(/<section[^>]*>([\s\S]*)<\/section>$/)[1];
     root.querySelector(focus)?.focus();
     check(root,{prompt:focus.startsWith('#swap-network-')?'wrong':'none'});
   }
