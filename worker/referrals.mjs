@@ -256,23 +256,30 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
       return eligibility(who,await finalized(query),query);
     }
     if(route==='status'){
-      let canIssue=await eligible();
-      const issued=local && !!await entry(env,who,primary);
-      let sharedLink=false;
-      if(canIssue && session.ownerKey){
-        try{
-          const path=await inspect(env,who,primary,query,polQuery);
-          canIssue=['single','local','shared'].includes(path.state);
-          if(issued && path.state==='shared'){
-            const peer=primary.chainId===137?bot:{chainId:137,registry:path.polygonRegistry};
-            sharedLink=!!await entry(env,who,peer);
-          }
-        }catch{canIssue=false;}
-      }
-      return reply({address:who,chainId:session.chainId,joined,localMember:local,
+      const facts={address:who,chainId:session.chainId,joined,localMember:local,
         compare:!!session.ownerKey && !!primary && ['677','137'].includes(session.chainId),registry:primary?.registry??null,root:rootReferrer,
-        canIssue,issued,sharedLink,stakeConfigured:Boolean(stakePolicy.sagrStaking),
-        needsDefault:who===rootReferrer && local && !await entry(env,who,primary,'default')});
+        stakeConfigured:Boolean(stakePolicy.sagrStaking)};
+      try{
+        let canIssue=await eligible();
+        const issued=local && !!await entry(env,who,primary);
+        let sharedLink=false;
+        if(canIssue && session.ownerKey){
+          try{
+            const path=await inspect(env,who,primary,query,polQuery);
+            canIssue=['single','local','shared'].includes(path.state);
+            if(issued && path.state==='shared'){
+              const peer=primary.chainId===137?bot:{chainId:137,registry:path.polygonRegistry};
+              sharedLink=!!await entry(env,who,peer);
+            }
+          }catch{canIssue=false;}
+        }
+        return reply({...facts,canIssue,issued,sharedLink,
+          needsDefault:who===rootReferrer && local && !await entry(env,who,primary,'default')});
+      }catch{
+        // Membership (including required parent proof) was already verified above.
+        // Optional invite reads must not block access or enable an unverified invite action.
+        return reply({...facts,canIssue:false,issued:false,sharedLink:false,needsDefault:false,inviteStatusUnavailable:true});
+      }
     }
     const bootstrap=route==='default';
     if(route!=='issue' && !bootstrap)return reply(null,404);
