@@ -152,7 +152,7 @@ function controls(){
   const hash=pendingHash(account?.address,id);
   const unknown=uncertainSubmit(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':unknown?'가입 전송 여부 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
-  el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
+  el('join').disabled=busy || switching || !name || !state || (!hash && !unknown && (!invite || invite.ref===account?.address));
   el('lineage-refresh').disabled=busy || switching;
   el('bootstrap').disabled=busy || switching;
   el('bootstrap').textContent=defaultReceipt?'초대 서명 저장 상태 확인':'기본 추천인 1회 등록';
@@ -216,6 +216,7 @@ async function refresh(){
   state=invite=inviteKind=defaultReceipt=null;
   el('enrollment').hidden=el('enter').hidden=el('regular-entry').hidden=true;
   el('parent-row').hidden=true;
+  el('join-terms').hidden=false;
   el('parent').textContent='';
   el('bootstrap').hidden=true;
   el('lineage').hidden=el('lineage-ref').hidden=true;
@@ -295,7 +296,24 @@ async function refresh(){
     const hash=pendingHash(data.address,id);
     if(hash)joinStatus('제출한 가입 거래 · '+hash);
   }catch(e){if(tag===version)el('notice').textContent=walletMessage(e);}
-  finally{if(tag===version)controls();}
+  finally{
+    if(tag===version){
+      // A saved direct join is recoverable after authenticated status succeeds,
+      // even when the current invitation/lineage can no longer be resolved.
+      // Recovery only checks the prior transaction; it cannot authorize a new join.
+      if(state && state.address===account.address && id===account.chainId &&
+          !localMember(state) && !(polHandoff && state.joined)){
+        const hash=pendingHash(state.address,id), unknown=uncertainSubmit(state.address,id);
+        if(hash || unknown){
+          el('enrollment').hidden=false;
+          if(!invite)el('join-terms').hidden=true;
+          joinStatus(hash?'가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash:
+            '가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
+        }
+      }
+      controls();
+    }
+  }
 }
 async function run(fn,report=message=>{el('notice').textContent=message;}){
   if(busy || switching)return;
@@ -364,7 +382,7 @@ el('join').onclick=()=>run(async()=>{
     const receiptStatus=receipt?.status==null?null:BigInt(receipt.status);
     if(receiptStatus===0n){
       saveHash(who,id,null);saveUncertain(who,id,false);
-      throw Error('이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. '+hash);
+      throw Error((invite?'이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. ':'이전 가입 거래가 실패했습니다. 가입 화면을 다시 열어 추천인을 확인해 주세요. ')+hash);
     }
     if(receiptStatus===1n){
       joinStatus('가입 거래가 성공했습니다. 회원 등록을 확인 중입니다. 다시 전송하지 말고 잠시 후 상태 확인을 눌러 주세요. '+hash);
@@ -384,7 +402,7 @@ el('join').onclick=()=>run(async()=>{
       return;
     }
     saveUncertain(who,id,false);
-    joinStatus('지갑 거래내역에서 미전송을 확인했습니다. 가입을 다시 눌러 새 거래를 시작할 수 있습니다.');
+    joinStatus(invite?'지갑 거래내역에서 미전송을 확인했습니다. 가입을 다시 눌러 새 거래를 시작할 수 있습니다.':'지갑 거래내역에서 미전송을 확인했습니다. 가입 화면을 다시 열어 추천인을 확인해 주세요.');
     return;
   }
   if(!invite || invite.ref===who)return;
