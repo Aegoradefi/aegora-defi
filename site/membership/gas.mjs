@@ -152,17 +152,17 @@ get('gas-request').onclick=()=>run(async()=>{
 });
 async function updateOrder(action,data){
   const tag=serial, next=await api(action,data);
-  if(tag===serial){order=next;paint();}
+  if(tag===serial){
+    if(action==='order'){validateOrder(next);orderKnown=true;lookupError='';}
+    order=next;paint();
+  }
 }
 get('gas-refresh').onclick=()=>run(async()=>{
   const tag=serial;
   const needsLookup=account.chainId===56n && (!order || order.stage==='cancelled');
   if(needsLookup){orderKnown=false;lookupError='';paint();}
   try{
-    const current=await api('order');
-    if(tag!==serial)return;
-    validateOrder(current);
-    order=current;orderKnown=true;lookupError='';paint();
+    await updateOrder('order');
   }catch(e){
     if(tag!==serial)return;
     if(!needsLookup)throw e;
