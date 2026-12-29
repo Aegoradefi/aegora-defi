@@ -53,7 +53,10 @@ async function reviewDeployments({sources,caps,walletCaps}) {
     const expected=await factory.getDeployTransaction(chainId,caps,walletCaps);
     check(tx.from===operator && tx.to===null && tx.value===0n && tx.data===expected.data &&
       receipt.contractAddress===sale,'creation or allocation mismatch');
-    check(chainId!==137 || sale!=='0xBBcF667DEe53Fb68BA3F92c6D91a7f4F52b2e903','reserved Polygon V2 address');
+    if(chainId===137){
+      const {verifyPriorV2}=await import('./polygon-ilo-order.mjs');
+      await verifyPriorV2((method,params)=>provider.send(method,params),source.v2TxHash,tx.nonce,receipt.blockNumber);
+    }
     const child=nonce=>e.getCreateAddress({from:sale,nonce});
     const registry=existing || child(1), usdr=child(existing?1:2), agr=child(existing?2:3);
     const ledger=new e.Contract(sale,build.abi,provider);

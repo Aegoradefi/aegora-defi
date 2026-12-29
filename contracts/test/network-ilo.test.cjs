@@ -60,7 +60,7 @@ const artifacts = compilation.contracts;
 const mined = async tx => (await tx).wait();
 const reverts = tx => assert.rejects(tx,{code:'CALL_EXCEPTION'});
 
-async function setup(t,{id:chainId,stable,registry}) {
+async function setup(t,{id:chainId,stable,registry},{nonce='0x7',beforeSale}={}) {
   const node = ganache.provider({
     chain:{chainId,hardfork:'shanghai',time:new Date('2026-12-30T00:00:00Z')},
     miner:{timestampIncrement:0},wallet:{deterministic:true,unlockedAccounts:[operator,root]},logging:{quiet:true}
@@ -69,8 +69,7 @@ async function setup(t,{id:chainId,stable,registry}) {
   const provider = new e.BrowserProvider(node,undefined,{cacheTimeout:-1,pollingInterval:10});
   t.after(async()=>{provider.destroy();await node.disconnect();});
   await rpc('evm_setAccountBalance',operator,e.toQuantity(e.parseEther('100')));
-  // Same deployment address on all three simulated chains.
-  await rpc('evm_setAccountNonce',operator,'0x7');
+  await rpc('evm_setAccountNonce',operator,nonce);
   await rpc('evm_setAccountBalance',root,e.toQuantity(e.parseEther('100')));
   const [ops,user,other] = await Promise.all([operator,root,1].map(a=>provider.getSigner(a)));
   async function fixture(address,name) {
@@ -81,6 +80,7 @@ async function setup(t,{id:chainId,stable,registry}) {
 
   const usd = await fixture(stable,'USD');
   if (registry) await fixture(registry,'Members');
+  if(beforeSale)await beforeSale(ops,provider);
   const factory = new e.ContractFactory(build.abi,build.bytecode,ops);
   const sale = await factory.deploy(chainId,caps,wallets);
   await sale.waitForDeployment();
@@ -256,15 +256,61 @@ test('independent BNB membership rejects BOT and POL invites and a local member 
 });
 
 test('three exact creations share one cap table and cannot be substituted for each other',async t=>{
+  const {adminPlan}=await import('../../site/admin/polygon-v2-plan.mjs');
+  const {candidate}=await import('../../site/one-touch/preflight.mjs');
+  const {inspectSlot}=await import('../operator/network-ilo-preflight.mjs');
+  assert.equal(adminPlan.action,'deploy');
+  assert.equal(adminPlan.nonce,'0x3');
+  let v2TxHash;
+  async function deployV2First(ops,provider){
+    const receipt=await mined(ops.sendTransaction({data:adminPlan.init,nonce:3}));
+    assert.equal(receipt.contractAddress,adminPlan.sale);
+    v2TxHash=receipt.hash;
+    const v2=new e.Contract(adminPlan.sale,['function subscriptionReady() view returns(bool)'],provider);
+    assert.equal(await v2.subscriptionReady(),false);
+    const slot=await inspectSlot(137,async(method,params)=>{
+      // Only the legacy Polygon ILO is absent from this local chain.
+      if(method==='eth_call' && params[0].to===candidate.sale){
+        assert.ok(['subscriptionReady()','totalRaised()'].some(name=>params[0].data===e.id(name).slice(0,10)));
+        return e.toBeHex(0,32);
+      }
+      return provider.send(method,params);
+    },v2TxHash);
+    assert.equal(slot.confirmed,'4');
+    assert.equal(slot.pending,'4');
+    assert.equal(slot.addresses.sale,e.getCreateAddress({from:operator,nonce:4}));
+    assert.deepEqual(slot.blockers,[]);
+    assert.deepEqual(slot.priorV2,{txHash:v2TxHash,sale:adminPlan.sale,block:String(receipt.blockNumber)});
+    const {verifyPriorV2}=await import('../operator/polygon-ilo-order.mjs');
+    const read=(method,params)=>provider.send(method,params);
+    await assert.rejects(verifyPriorV2(read,v2TxHash,3,receipt.blockNumber),/finalized Polygon V2/);
+    await assert.rejects(verifyPriorV2(read,v2TxHash,4,receipt.blockNumber-1),/later/);
+    for(const [mutate,reason] of [
+      [(m,r)=>m==='eth_getTransactionReceipt'?{...r,status:'0x0'}:r,/creation/],
+      [(m,r)=>m==='eth_getCode'?'0x6000':r,/runtime/],
+      [(m,r)=>m==='eth_getBlockByNumber'?{...r,transactions:[]}:r,/Noncanonical/]
+    ]){
+      const altered=async(m,p)=>mutate(m,await read(m,p));
+      await assert.rejects(verifyPriorV2(altered,v2TxHash,4,receipt.blockNumber),reason);
+    }
+  }
   const sources=[];
   for(const chain of networks) {
-    const {provider,sale}=await setup(t,chain);
-    sources.push({chainId:chain.id,provider,txHash:sale.deploymentTransaction().hash});
+    // All three simulated ILOs still have the same address. Only Polygon needs V2.
+    const pol=chain.id===137;
+    const {provider,sale}=await setup(t,chain,pol?{nonce:adminPlan.nonce,beforeSale:deployV2First}:{nonce:'0x4'});
+    assert.equal(sale.deploymentTransaction().nonce,4);
+    sources.push({chainId:chain.id,provider,txHash:sale.deploymentTransaction().hash,...(pol?{v2TxHash}:{})});
   }
   const reviewed=await reviewDeployments({sources,caps,walletCaps:wallets});
   assert.deepEqual(reviewed.map(x=>x.chainId),[677,56,137]);
   assert.ok(reviewed.every(x=>x.allocationHash===allocation(caps,wallets)));
   assert.equal(new Set(reviewed.map(x=>x.sale)).size,1); // Same address, different networks.
+  const polygon=sources.find(s=>s.chainId===137);
+  for(const invalid of [undefined,polygon.txHash]){
+    const changed=sources.map(s=>s===polygon?{...s,v2TxHash:invalid}:s);
+    await assert.rejects(reviewDeployments({sources:changed,caps,walletCaps:wallets}));
+  }
   for(const invalid of [[200000,200000,200000],[100,200],['60000',60000,80000]])
     assert.throws(()=>allocation(invalid,wallets));
   await assert.rejects(reviewDeployments({sources,caps:[50000,70000,80000],walletCaps:wallets}),/allocation mismatch/);

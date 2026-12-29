@@ -47,6 +47,10 @@ test('Polygon reserves the ordinary V2 slot before a new ILO can consume its non
   assert.deepEqual(calls,[p.legacy.sale,p.legacy.sale]);
   const later=await inspectSlot(137,fixture(137,{confirmed:4}).read);
   assert.deepEqual(later.blockers,['reconcile-polygon-v2']);
+  assert.equal(later.priorV2,undefined);
+  const earlier=await inspectSlot(137,fixture(137,{confirmed:1}).read);
+  assert.ok(earlier.blockers.includes('polygon-v2-reserved'));
+  await assert.rejects(inspectSlot(137,fixture(137,{confirmed:4}).read,e.ZeroHash),/finalized Polygon V2/);
 });
 
 test('BOT reports the existing sale separately without using it as the new destination',async()=>{
