@@ -76,7 +76,7 @@ test('only BOT and BNB keep their existing floating control when switching chain
   assert.deepEqual(ui.calls,[]);
 });
 
-for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137]]){
+for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137],[56,677]]){
   test('a late pending snapshot cannot restore a fee already confirmed on '+chainId+'→'+target,async()=>{
     const item=record(chainId,target),paymentHash=ethers.id('already received');
     const other={...item,hash:ethers.id('another pending fee')};
@@ -286,4 +286,94 @@ test('the uncertain marker is saved before the wallet responds and survives clos
   await resumedLink.onclick({preventDefault(){}});await tick();
   assert.deepEqual(resumed.calls,[['fee-prepare',item.hash]]);
   assert.match(resumed.dialog.querySelector('[data-info]').textContent,/지갑의 최근 거래/);
+});
+
+async function feeErrorFixture(chainId,target,failure,{prepareFails=false}={}){
+  const item=record(chainId,target),id=ethers.id('fee-error-'+chainId+'-'+target),methods=[];
+  const provider={request:async({method})=>{
+    methods.push(method);
+    if(method==='eth_estimateGas')return '0x5208';
+    if(method==='eth_gasPrice')return '0x1';
+    if(method==='eth_sendTransaction')throw failure;
+    throw Error('unexpected '+method);
+  }};
+  const bill={stage:'fee_due',original:item.hash,chainId,target,payer,
+    revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+  const reply=async action=>{
+    if(action==='fee-review')return bill;
+    if(action==='fee-prepare'){
+      if(prepareFails)throw failure;
+      return {...bill,tx:{from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:ethers.toQuantity(chainId)}};
+    }
+    throw Error('unexpected '+action);
+  };
+  const open=async ui=>{
+    if(chainId===137){
+      const [link]=ui.walletLinks;await link.onclick({preventDefault(){}});
+    }else{
+      await ui.change(chainId);await ui.floating().onclick();
+    }
+    await tick();
+  };
+  const ui=await mount({local:[item],provider,reply});
+  await open(ui);
+  const pay=ui.dialog.querySelector('[data-pay]'),retry=ui.dialog.querySelector('[data-check]');
+  const info=ui.dialog.querySelector('[data-info]');
+  const saved=()=>JSON.parse(ui.storage['aegora.fee.v1.'+chainId+'.'+payer+'.'+item.hash]);
+  assert.equal(pay.hidden,false);
+  return {ui,item,methods,provider,reply,open,pay,retry,info,saved};
+}
+
+test('conflicting fee wallet responses preserve uncertainty across chains and block an immediate second request',async()=>{
+  const failures=[
+    {code:4001,info:{error:{code:'WALLET_TIMEOUT'}}},
+    {code:'ACTION_REJECTED',error:{code:'NETWORK_ERROR'}},
+    {code:'WALLET_TIMEOUT',data:{originalError:{code:4001}}},
+    {code:4001,name:'TimeoutError'},
+    {code:'UNKNOWN_ERROR',info:{error:{code:4001}},error:{code:-32002}},
+    {code:4001,data:{originalError:{name:'AbortError'}}},
+    null
+  ];
+  for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137],[56,677]]){
+    for(const failure of failures){
+      const {ui,item,methods,provider,reply,open,pay,retry,info,saved}=await feeErrorFixture(chainId,target,failure);
+      await pay.onclick();
+      const context=chainId+'->'+target+' '+JSON.stringify(failure);
+      assert.equal(saved().paymentUncertain,true,context);
+      assert.equal(pay.hidden,true,context);
+      assert.equal(retry.hidden,false,context);
+      assert.match(info.textContent,/결과를 확인할 수 없습니다.*다시 제출하지 말고/,context);
+      await pay.onclick(); // stale tap must not request another transfer
+      assert.equal(methods.filter(x=>x==='eth_sendTransaction').length,1,context);
+      const resumed=await mount({local:[saved()],provider,reply});
+      await open(resumed);
+      assert.deepEqual(resumed.calls,[['fee-prepare',item.hash]],context);
+      assert.equal(methods.filter(x=>x==='eth_sendTransaction').length,1,context);
+    }
+  }
+});
+
+test('consistent nested fee rejection allows fee-only retry without automatically sending again',async()=>{
+  for(const failure of [
+    {code:'UNKNOWN_ERROR',info:{error:{code:4001}},data:{originalError:{code:'ACTION_REJECTED'}}},
+    {error:{code:'4001'}},
+    {code:4001,error:{code:'ACTION_REJECTED'}}
+  ]){
+    const {ui,item,methods,pay,info,saved}=await feeErrorFixture(137,137,failure);
+    await pay.onclick();
+    assert.equal(saved().paymentUncertain,undefined);
+    assert.equal(pay.hidden,false);
+    assert.match(info.textContent,/수수료 이체를 취소.*원거래는 유지.*수수료 이체만 다시 시도/);
+    assert.equal(methods.filter(x=>x==='eth_sendTransaction').length,1);
+    assert.deepEqual(ui.calls,[['fee-review',item.hash],['fee-prepare',item.hash]]);
+  }
+});
+
+test('a prepare failure is not a wallet cancellation before any send request',async()=>{
+  const {pay,info,methods,saved}=await feeErrorFixture(137,137,
+    Object.assign(Error('fee preparation failed'),{code:4001}),{prepareFails:true});
+  await pay.onclick();
+  assert.equal(info.textContent,'fee preparation failed');
+  assert.equal(saved().paymentUncertain,undefined);
+  assert.equal(methods.includes('eth_sendTransaction'),false);
 });
