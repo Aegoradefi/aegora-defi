@@ -1,6 +1,6 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
+import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
 import {capabilities,preflight} from './preflight.mjs';
 import {principal} from './principal.mjs';
 import {v2Release} from './v2-release.mjs';

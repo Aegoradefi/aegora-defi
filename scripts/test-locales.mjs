@@ -182,7 +182,7 @@ for(const [lang,tag] of Object.entries(languages)){
       assert.equal(element('action').disabled,false);
       assert.equal(input.disabled,true);
     }
-    const refundWindow={...openSale,depositPaused:true,regularOpen:false,settleBy:1n,now:2n,
+    const refundWindow={...openSale,depositPaused:true,regularOpen:false,endsAt:3n,settleBy:4n,now:4n,
       symbol:'USDT',contributed:120000000n,refunded:false};
     const view=sale=>{
       context.mockSale=sale;
