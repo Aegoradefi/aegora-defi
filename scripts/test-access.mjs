@@ -285,6 +285,11 @@ test('admin HTML, scripts and tools require the signed operator on their own net
       }
     }
     assert.equal((await t.request('/api/admin/overview',{headers,method:'HEAD'})).status,allow?200:403);
+    const estimate=await t.request('/api/admin/v2-estimate',{headers,method:'HEAD'});
+    assert.equal(estimate.status,allow && chainId==='137'?200:403);
+    assert.match(estimate.headers.get('Cache-Control'),/private, no-store/);
+    assert.equal(estimate.headers.get('Vary'),'Cookie');
+    if(!allow || chainId!=='137')assert.equal((await t.request('/api/admin/v2-estimate',{headers})).status,403);
     for(const target of ['137','677']){
       const r=await t.request('/api/admin/joins?chain='+target,{headers,method:'HEAD'});
       assert.equal(r.status,allow && target===chainId?200:403);
@@ -294,6 +299,58 @@ test('admin HTML, scripts and tools require the signed operator on their own net
       assert.equal((await t.request('/admin/?chain='+other,{headers})).headers.get('Location'),'/ilo-access/?chain='+other);
     }
   }
+});
+
+test('V2 estimate is pinned, read-only and never returns a transaction or upstream errors',async context=>{
+  const {adminPlan,operator}=await import('../site/admin/polygon-v2-review.mjs');
+  const {polygon}=await import('../site/one-touch/polygon.mjs');
+  const t=fixture(),key='a'.repeat(64),headers={Cookie:'__Host-aegora_session='+key};
+  const now=1798200000000;
+  context.mock.method(Date,'now',()=>now);
+  await t.binding.get(key).fetch('https://internal/put',{method:'POST',body:JSON.stringify({
+    kind:'session',origin,address:operator,chainId:'137',ownerKey:true,expiry:now+60000})});
+  const request=(suffix='',method='GET')=>t.request('/api/admin/v2-estimate'+suffix,{headers,method});
+  const calls=[],hash=ethers.keccak256;
+  // Substitute only the two reference contract bytecodes in this fixture.
+  context.mock.method(ethers,'keccak256',code=>code==='0x11'?'0x7dbf0ee7d6d69b563891ceb7056cf0ff0fa09d21a48e5f812d89981c2ef95944':
+    code==='0x22'?'0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7':hash(code));
+  let mode='ok';
+  context.mock.method(globalThis,'fetch',async (endpoint,opts)=>{
+    const {method,params}=JSON.parse(opts.body);
+    calls.push({method,params,endpoint});
+    if(mode==='outage')throw Error('private upstream failure');
+    const result={
+      eth_chainId:mode==='chain'?'0x1':'0x89',
+      eth_getTransactionCount:mode===params[1]?'0xff':adminPlan.nonce,
+      eth_getBlockByNumber:{hash:ethers.id('block'),number:'0x80',timestamp:ethers.toQuantity(now/1000)},
+      eth_getCode:params[0]===polygon.registry?'0x22':params[0]===polygon.stable?'0x11':'0x',
+      eth_estimateGas:'0x64',eth_gasPrice:'0x5',eth_getBalance:'0x1000'
+    }[method];
+    return Response.json({result});
+  });
+  assert.equal((await request('?chain=137')).status,400);
+  assert.equal((await request('?method=eth_sendTransaction')).status,400);
+  assert.equal((await request('','POST')).status,405);
+  assert.equal((await request('','HEAD')).status,200);
+  assert.equal(calls.length,0);
+  if(adminPlan?.mode!=='custody-only'||adminPlan.action!=='deploy'){
+    assert.equal((await request()).status,503);assert.equal(calls.length,0);return;
+  }
+  const response=await request();
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('Cache-Control'),/private, no-store/);
+  assert.deepEqual(await response.json(),{chainId:137,operator,sale:adminPlan.sale,nonce:adminPlan.nonce,
+    hash:adminPlan.hash,gasWei:'600',checkedAt:now});
+  assert.deepEqual(calls.filter(c=>c.method==='eth_getTransactionCount').map(c=>c.params),
+    ['pending','latest','pending','latest'].map(tag=>[operator,tag]));
+  for(const failure of ['chain','outage','pending','latest']){
+    mode=failure;
+    const r=await request(),mismatch=['pending','latest'].includes(mode);
+    assert.equal(r.status,mismatch?409:503);
+    assert.deepEqual(await r.json(),{error:mismatch?'nonce':'unavailable'});
+  }
+  assert.ok(calls.every(({method,endpoint})=>endpoint==='https://polygon-bor-rpc.publicnode.com' &&
+    /^eth_(chainId|getTransactionCount|getBlockByNumber|getCode|estimateGas|gasPrice|getBalance)$/.test(method)));
 });
 
 test('admin overview verifies BOT sale, preserves zero, separates POL and isolates endpoint failures',async()=>{
