@@ -9,8 +9,8 @@ const payer=ethers.getAddress(ethers.toBeHex(1,20));
 const revenueVault=ethers.getAddress(ethers.toBeHex(2,20));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const record=(chainId,target=chainId)=>({chainId,target,payer,hash:ethers.id(chainId+'-'+target)});
-async function mount({local=[],remote=[],reply,provider}={}){
-  const calls=[],window=new EventTarget(),body=new Set(),walletLinks=new Set();
+async function mount({local=[],remote=[],reply,provider,deferClose=false}={}){
+  const calls=[],window=new EventTarget(),body=new Set(),walletLinks=new Set(),closeEvents=[];
   const wallet={address:payer,chainId:137n,provider};
   window.AegoraAccount=wallet;
   const localStorage={getItem(key){return this[key];},setItem(key,value){this[key]=value;},removeItem(key){delete this[key];}};
@@ -21,7 +21,11 @@ async function mount({local=[],remote=[],reply,provider}={}){
     return {tag,open:false,closest:()=>details,append(){},replaceChildren(){},
       get isConnected(){return body.has(this)||walletLinks.has(this);},
       remove(){body.delete(this);walletLinks.delete(this);},
-      showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
+      showModal(){this.open=true;},close(){
+        this.open=false;
+        if(deferClose)closeEvents.push(()=>this.onclose?.());
+        else this.onclose?.();
+      },
       querySelector(selector){
         if(!nodes.has(selector))nodes.set(selector,element('field'));
         return nodes.get(selector);
@@ -40,6 +44,7 @@ async function mount({local=[],remote=[],reply,provider}={}){
   await tick();
   return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,storage:localStorage,
     floating:()=>[...body].find(el=>el.id==='fee-open'),
+    flushClose:()=>{for(const dispatch of closeEvents.splice(0))dispatch();},
     change:async(id,address=payer)=>{wallet.chainId=BigInt(id);wallet.address=address;window.dispatchEvent(new Event('aegora:account'));await tick();}};
 }
 
@@ -311,3 +316,54 @@ test('a prepare failure is not a wallet cancellation before any send request',as
   assert.equal(saved().paymentUncertain,undefined);
   assert.equal(methods.includes('eth_sendTransaction'),false);
 });
+
+for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137],[56,677]]){
+  test('closing fee review before preparation returns prevents a late wallet request '+chainId+'→'+target,async()=>{
+    const item=record(chainId,target),id=ethers.id('fee-close-before-prepare'),methods=[];
+    const provider={request:async({method})=>{
+      methods.push(method);
+      if(method==='eth_estimateGas')return '0x5208';
+      if(method==='eth_gasPrice')return '0x1';
+      if(method==='eth_sendTransaction')throw Object.assign(Error('User rejected'),{code:4001});
+      throw Error('unexpected '+method);
+    }};
+    const bill={stage:'fee_due',original:item.hash,chainId,target,payer,
+      revenueVault,feeBps:5000,gasWei:'10',orderFeeWei:'0',feeWei:'5',id};
+    const tx={from:payer,to:revenueVault,value:'0x5',data:id,nonce:'0x1',chainId:ethers.toQuantity(chainId)};
+    let resolvePreparation;
+    const reply=async action=>{
+      if(action==='fee-review')return bill;
+      if(action==='fee-prepare')return new Promise(resolve=>{resolvePreparation=resolve;});
+      throw Error('unexpected '+action);
+    };
+    const ui=await mount({local:[item],provider,reply,deferClose:true});
+    await ui.change(chainId);
+    const open=async()=>{
+      if(chainId===137)await [...ui.walletLinks][0].onclick({preventDefault(){}});
+      else await ui.floating().onclick();
+      await tick();
+    };
+    await open();
+    const pay=ui.dialog.querySelector('[data-pay]');
+    assert.equal(pay.hidden,false);
+    const payment=pay.onclick();
+    await tick();
+    assert.equal(typeof resolvePreparation,'function');
+    // A native dialog loses its open state immediately; the close event is queued.
+    ui.dialog.querySelector('[data-close]').onclick();
+    assert.equal(ui.dialog.open,false);
+    resolvePreparation({...bill,tx});
+    await payment;
+    assert.deepEqual(methods,['eth_estimateGas','eth_gasPrice'], 'no wallet request after close');
+    const storageKey='aegora.fee.v1.'+chainId+'.'+payer+'.'+item.hash;
+    assert.deepEqual(JSON.parse(ui.storage[storageKey]),item);
+    ui.flushClose();
+    // The original fee stays pending, and reopening is a fresh explicit review.
+    await open();
+    assert.equal(ui.dialog.open,true);
+    assert.equal(pay.hidden,false);
+    assert.equal(pay.disabled,false);
+    assert.deepEqual(ui.calls,[['fee-review',item.hash],['fee-prepare',item.hash],['fee-review',item.hash]]);
+    assert(!methods.includes('eth_sendTransaction'));
+  });
+}
