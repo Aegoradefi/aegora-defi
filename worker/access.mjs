@@ -100,10 +100,18 @@ async function signed(p,sig) {
   const result=await resp.json();
   return result.result?.toLowerCase()===contractABI.encodeFunctionResult('isValidSignature',['0x1626ba7e']);
 }
+class SessionUnavailable extends Error {}
 async function readSession(req,env) {
   const key=token(req,sessionCookie);
   if(!key)return null;
-  const item=await (await record(env,key,'get')).json();
+  // An unsuccessful store response is not evidence of a missing (or valid)
+  // session. Preserve the cookie and distinguish an outage from a 401.
+  let item;
+  try{
+    const response=await record(env,key,'get');
+    if(!response.ok)throw Error('Session store unavailable');
+    item=await response.json();
+  }catch{throw new SessionUnavailable('Session verification unavailable');}
   return item?.kind==='session' && item.origin===new URL(req.url).origin ? item : null;
 }
 async function auth(req,env,url) {
@@ -163,17 +171,26 @@ const retryCopy = {
   ru: ['Проверка членства в сети BOT временно недоступна', 'Обновите страницу через некоторое время.', 'Повторить'],
   zh: ['暂时无法验证 BOT 会员身份', '请稍后刷新此页面重试。', '重新验证']
 };
-function membershipUnavailable(req, url) {
+const sessionRetryTitles = {
+  ko: '지갑 인증 상태를 일시적으로 확인할 수 없습니다',
+  en: 'Wallet session verification is temporarily unavailable',
+  fr: 'La vérification de votre session de portefeuille est momentanément indisponible',
+  ja: 'ウォレットの認証状態を一時的に確認できません',
+  ru: 'Проверка сеанса кошелька временно недоступна',
+  zh: '暂时无法验证钱包会话'
+};
+function verificationUnavailable(req, url, sessionFailure) {
   const html = req.headers.get('Accept')?.includes('text/html');
   const headers = {...noStore, Vary:'Cookie, Accept',
     'Content-Type':html ? 'text/html; charset=utf-8' : 'application/json'};
   const options = {status:503, headers};
   if (req.method === 'HEAD') return new Response(null, options);
-  if (!html) return Response.json({error:'membership_verification_unavailable'}, options);
+  if (!html) return Response.json({error:sessionFailure?'session_verification_unavailable':'membership_verification_unavailable'}, options);
   const prefix = url.pathname.split('/')[1];
   const requested = Object.hasOwn(retryCopy, prefix) ? prefix : url.searchParams.get('lang');
   const lang = Object.hasOwn(retryCopy, requested) ? requested : 'ko';
-  const [title, hint, retry] = retryCopy[lang];
+  const [membershipTitle, hint, retry] = retryCopy[lang];
+  const title = sessionFailure ? sessionRetryTitles[lang] : membershipTitle;
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Aegora</title></head>
 <body><main><h1>${title}</h1><p>${hint}</p>
@@ -200,7 +217,7 @@ function memberDocument(html,session,url){
     .replace(/<body\b[^>]*>/i,match=>match+prompt+'<div id="member-content" hidden inert>')
     .replace(/<\/body>/i,'</div></body>');
 }
-export default {async fetch(req,env) {
+async function route(req,env) {
   const url=new URL(req.url),path=url.pathname;
   if(path==='/admin' || path.startsWith('/admin/') || path.startsWith('/api/admin/'))
     return adminRoute(req,env,readSession);
@@ -251,15 +268,16 @@ export default {async fetch(req,env) {
   const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
     /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
   if(memberPage){
-    const session=await readSession(req,env);
+    let session;
     try{
+      session=await readSession(req,env);
       if(!await admitted(env,session)){
         const gate=new URL('/membership/',url);
         gate.searchParams.set('next',url.pathname+url.search);
         for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
         return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
       }
-    }catch{return membershipUnavailable(req,url);}
+    }catch(error){return verificationUnavailable(req,url,error instanceof SessionUnavailable);}
     const asset=await env.ASSETS.fetch(req);
     const headers=new Headers(asset.headers);
     for(const [key,value] of Object.entries(noStore))headers.set(key,value);
@@ -278,4 +296,14 @@ export default {async fetch(req,env) {
   }
   if (path.startsWith('/one-touch/') || path.startsWith('/ilo-access/') || path.startsWith('/membership/') || iloPage.test(path) || path === '/dashboard' || path === '/dashboard/' || path === '/dashboard/index.html' || path === '/ilo-config.json') result.headers.set('Cache-Control','no-store');
   return result;
+}
+export default {async fetch(req,env) {
+  try{return await route(req,env);}
+  catch(error){
+    // All other consumers of the shared session reader fail closed, rather
+    // than reporting missing authorization or leaking an unhandled exception.
+    if(!(error instanceof SessionUnavailable))throw error;
+    if(req.method==='HEAD')return new Response(null,{status:503,headers:{...noStore,'Content-Type':'application/json'}});
+    return json({error:'session_verification_unavailable'},503);
+  }
 }};
