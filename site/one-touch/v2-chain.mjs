@@ -144,7 +144,7 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     let limit=gross<usdrBalance?gross:usdrBalance;
     if(limit && !exitQuote(position,limit))limit--;
     if(limit && !exitQuote(position,limit))limit=0n;
-    return {...position,limit};
+    return {...position,grossLimit:gross,limit};
   }
   async function snapshot(id){
     check(id===undefined || validId(id),'order');
@@ -166,7 +166,14 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     await wallet();
     const now=BigInt(clock());
     check(stamp>=now-180n && stamp<=now+30n,'stale');
-    return {member,ready:open && now<endsAt,paused,finalized,stable,agr,usdr,sale,owner,dao,custody,cap,min,max,
+    const ready=open && now<endsAt;
+    // Explain the same fail-closed gate with the already validated snapshot.
+    // A terminal campaign state wins over a temporary operator pause.
+    const deadlineReached=stamp>=endsAt || now>=endsAt;
+    const closedReason=ready?null:finalized?'finalized':
+      start===0n?(deadlineReached?'not-started-expired':'not-started'):
+      deadlineReached?'deadline':raised+min>cap?'capacity':paused?'paused':null;
+    return {member,ready,closedReason,paused,finalized,stable,agr,usdr,sale,owner,dao,custody,cap,min,max,
       raised,contributed,endsAt,balance,allowance,usdrBalance,agrBalance,position,block:at};
   }
 
