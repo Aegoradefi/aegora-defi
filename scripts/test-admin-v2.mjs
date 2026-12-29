@@ -569,6 +569,40 @@ test('every failover endpoint is chain-checked before its read is accepted',asyn
     'https://polygon.drpc.org eth_chainId']);
 });
 
+test('pinned node reads keep their attempt timeout when AbortSignal.timeout is unavailable',async t=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount();
+  await ui.review.onclick();
+  const reads=f.readProvider;
+  f.wallet.provider.request=async()=>{throw new TypeError('Failed to fetch');};
+  const native=globalThis.AbortSignal.timeout;
+  globalThis.AbortSignal.timeout=undefined;
+  t.mock.timers.enable({apis:['setTimeout']});
+  t.after(()=>{globalThis.AbortSignal.timeout=native;});
+  const seen=[],stalled=[];
+  f.fetch=(url,options)=>{
+    const {id,method}=JSON.parse(options.body);seen.push(url+' '+method);
+    if(method==='eth_chainId')return Promise.resolve(Response.json({jsonrpc:'2.0',id,result:'0x89'}));
+    stalled.push(options.signal);
+    return new Promise((resolve,reject)=>{
+      assert.ok(options.signal,'read must carry a timeout signal');
+      options.signal.addEventListener('abort',()=>reject(Object.assign(new Error('The operation was aborted'),{name:'AbortError'})));
+    });
+  };
+  const pending=reads.request({method:'eth_getTransactionCount',params:[operator,'pending']});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(seen,['https://polygon-bor-rpc.publicnode.com eth_chainId',
+    'https://polygon-bor-rpc.publicnode.com eth_getTransactionCount']);
+  t.mock.timers.tick(5000);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(seen.slice(2),['https://polygon.drpc.org eth_chainId',
+    'https://polygon.drpc.org eth_getTransactionCount']);
+  t.mock.timers.tick(5000);
+  await assert.rejects(pending,/시간이 초과/);
+  assert.equal(seen.length,4);
+  for(const signal of stalled){assert.ok(signal instanceof AbortSignal);assert.equal(signal.aborted,true);}
+  assert.equal(f.sent.length,0);
+});
+
 test('HTTP failures on both pinned nodes stay classified for the diagnostic server estimate',async()=>{
   const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount();
   await ui.review.onclick();

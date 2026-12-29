@@ -61,22 +61,42 @@ function transportFailure(error){
   return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
     .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
 }
+function attemptTimeout(ms){
+  if(typeof globalThis.AbortSignal?.timeout==='function')
+    return {signal:globalThis.AbortSignal.timeout(ms),clear(){}};
+  // WebViews without AbortSignal.timeout still need the attempt to end.
+  const controller=new globalThis.AbortController();
+  const timer=setTimeout(()=>controller.abort(),ms);
+  timer?.unref?.();
+  return {signal:controller.signal,clear(){clearTimeout(timer);}};
+}
 async function endpointRead(endpoint,method,params,deadline){
   const remaining=deadline-Date.now();
   if(remaining<=0)throw timeoutError();
-  const response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
-    headers:{'Content-Type':'application/json'},
-    signal:globalThis.AbortSignal?.timeout?.(Math.min(polygonAttemptMs,remaining)),
-    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-  if(!response.ok)throw upstreamError('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');
-  let reply;
-  try{reply=await response.json();}
-  catch{throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');}
-  if(reply?.jsonrpc!=='2.0' || reply.id!==1)throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');
-  if(reply.error)throw Object.assign(Error(reply.error.message || 'Polygon 조회가 실패했습니다.'),
-    {code:reply.error.code,data:reply.error.data,rpc:true});
-  if(!Object.hasOwn(reply,'result'))throw upstreamError('Polygon 조회 결과를 확인할 수 없습니다.');
-  return reply.result;
+  const limit=attemptTimeout(Math.min(polygonAttemptMs,remaining));
+  try{
+    let response;
+    try{
+      response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
+        headers:{'Content-Type':'application/json'},signal:limit.signal,
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+    }catch(error){
+      if(limit.signal?.aborted)throw timeoutError();
+      throw error;
+    }
+    if(!response.ok)throw upstreamError('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');
+    let reply;
+    try{reply=await response.json();}
+    catch{
+      if(limit.signal?.aborted)throw timeoutError();
+      throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');
+    }
+    if(reply?.jsonrpc!=='2.0' || reply.id!==1)throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');
+    if(reply.error)throw Object.assign(Error(reply.error.message || 'Polygon 조회가 실패했습니다.'),
+      {code:reply.error.code,data:reply.error.data,rpc:true});
+    if(!Object.hasOwn(reply,'result'))throw upstreamError('Polygon 조회 결과를 확인할 수 없습니다.');
+    return reply.result;
+  }finally{limit.clear();}
 }
 async function pinnedRead(method,params){
   let failure;
