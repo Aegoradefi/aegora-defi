@@ -57,11 +57,13 @@ test('only a local member on a released sale gets a referral-free one-touch link
 
 test('new preview amounts must be whole payments in every locale, without rounding calculated outputs',()=>{
   for(const id of [137,677,56]){
-    assert.deepEqual(estimate('120',id),{value:'120',usdr:id===137?'120000000':'108000000',reward:id===137?'120000000000':'20000000000'});
-    assert.deepEqual(estimate(' 121 ',id),{value:'121',usdr:id===137?'121000000':'108900000',reward:id===137?'121000000000':'20166666666'});
+    assert.deepEqual(estimate('120',id),{value:'120',usdr:'108000000',reward:'20000000000'});
+    assert.deepEqual(estimate(' 121 ',id),{value:'121',usdr:'108900000',reward:'20166666666'});
     for(const bad of ['', '0','-1','1.5','120.0','100.000001','1,003','120,0','1e3','010','１２１'])
       assert.throws(()=>estimate(bad,id),/amount/);
   }
+  assert.equal(estimate('20000',137).usdr,'18000000000');
+  for(const n of ['99','20001','50000','50001'])assert.throws(()=>estimate(n,137),/amount/);
   assert.throws(()=>estimate('120',1),/network/);
 });
 
@@ -116,7 +118,20 @@ test('dashboard mock renders localized whole-number input and clears stale estim
       buttons[1].onclick();
       assert.equal(amount.value,'120');
       assert.equal(error.hidden,true);
-      assert.equal(elements.get('usdr').textContent,id===137?'120':'108');
+      assert.equal(elements.get('usdr').textContent,'108');
+      assert.equal(elements.get('reward').textContent,'20');
+      assert.equal(elements.has('new-ilo-limits'),id===137);
+      if(id===137){
+        assert.match(panel.html,/data-ot="new-ilo-limits">[^<]*80,000 USDC[^<]*20,000 USDC/);
+        assert.equal(elements.get('reserve').textContent,'12');
+        amount.value='20001';amount.oninput();
+        assert.equal(error.hidden,false);
+        assert.match(error.textContent,/100–20,000 USDC/);
+        for(const key of ['usdr','reward','reserve'])assert.equal(elements.get(key).textContent,'—');
+        amount.value='20000';amount.oninput();
+        assert.equal(error.hidden,true);
+        assert.equal(elements.get('reserve').textContent,'2000');
+      }
       for(const invalid of ['120.5','120,5','120.0','1e2']){
         amount.value=invalid;amount.oninput();
         assert.equal(amount.value,invalid); // no silent truncation
@@ -124,11 +139,12 @@ test('dashboard mock renders localized whole-number input and clears stale estim
         assert.equal(error.hidden,false);
         assert.equal(elements.get('usdr').textContent,'—');
         assert.equal(elements.get('reward').textContent,'—');
+        if(id===137)assert.equal(elements.get('reserve').textContent,'—');
       }
       amount.value='121';amount.oninput();
       assert.equal(error.hidden,true);
       assert.equal(amount.attrs['aria-invalid'],'false');
-      assert.equal(elements.get('usdr').textContent,id===137?'121':['fr','ru'].includes(locale)?'108,9':'108.9');
+      assert.equal(elements.get('usdr').textContent,['fr','ru'].includes(locale)?'108,9':'108.9');
       assert.equal(elements.get('check').hidden,true); // no released sale
     }
   }
