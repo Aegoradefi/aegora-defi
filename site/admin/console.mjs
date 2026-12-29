@@ -55,19 +55,37 @@ function draw(data){
   for(const [id,chain] of Object.entries({bot,polygon})){
     const gas=chain?.gas;
     const visible=gas==null?'—':BigInt(gas)>0n && BigInt(gas)<1000000000000n?'<0.000001':amount(ethers.formatEther(gas));
-    el(id+'-gas').textContent=visible;
+    el(id+'-gas').textContent=id==='polygon' && gas==null?'조회 지연':visible;
     el(id+'-gas').title=gas==null?'':ethers.formatEther(gas);
     el(id+'-block').textContent=chain?.block?'#'+amount(BigInt(chain.block)):'';
   }
   const ok=!!(bot?.memberVerified && bot.info);
   badge('bot-badge',ok?'계약 확인 완료':'계약 확인 필요',ok?'ok':'');
-  const stages={ready:'가입 가능',root_setup:'추천인 서명 대기',unconfigured:'계약 연결 대기'};
-  badge('polygon-badge',stages[polygon?.stage]||'계약 확인 필요',polygon?.stage==='ready'?'ok':polygon?'wait':'');
+  const stages={ready:'가입 가능',root_setup:'추천인 서명 대기',unconfigured:'계약 연결 대기',
+    registry_error:'회원 조회 지연',invite_error:'초대 조회 지연',mismatch:'회원 계약 불일치'};
+  const delayed=!['ready','root_setup','unconfigured'].includes(polygon?.stage);
+  const missing=polygon?.gas==null;
+  el('polygon-gas').dataset.missing=String(missing);
+  el('polygon-unit').hidden=missing;
+  const label=stages[polygon?.stage]||'상태 조회 지연';
+  badge('polygon-badge',label,polygon?.stage==='ready'?'ok':'wait');
+  const notices=[];
+  if(missing)notices.push('Polygon 잔액을 불러오지 못했습니다. 새로고침하거나 아래에서 잔액을 확인하세요.');
+  if(polygon?.stage==='mismatch')notices.push('회원 계약 정보가 일치하지 않습니다. 서명을 중단하고 등록된 주소를 확인하세요.');
+  else if(polygon?.stage==='invite_error')notices.push('기본 추천인 등록 상태를 확인하지 못했습니다.');
+  else if(delayed)notices.push('회원 계약 조회가 지연되고 있습니다. 다시 배포하지 마세요.');
+  el('polygon-reason').textContent=notices.join(' ');
+  el('polygon-wallet').href='https://polygonscan.com/address/'+operator;
+  el('polygon-wallet').hidden=!missing;
+  el('polygon-notice').hidden=!notices.length;
+  // A stored invitation does not prove that the on-chain registry matches.
+  // Keep the configured address available for comparison, but not a conflicting success message.
+  if(network===137n)el('pol-progress').hidden=polygon?.stage==='mismatch';
   el('raised').textContent=bot?.info?amount(ethers.formatUnits(bot.info.raised,6))+' USDT':'조회 불가';
   rows('bot-addresses',[['회원 계약',bot?.registry],['ILO',bot?.sale],['gsAGR',bot?.gsAGR],['정산 계약',bot?.info?.settlement]],'https://scan.botchain.ai');
   rows('pol-addresses',[['회원 계약',polygon?.registry]],'https://polygonscan.com');
-  el('pol-readonly').textContent=stages[polygon?.stage]||'현재 Polygon 회원 계약 상태를 확인하지 못했습니다.';
-  const partial=!ok || !polygon || bot?.gas==null || polygon?.gas==null;
+  el('pol-readonly').textContent=label;
+  const partial=!ok || delayed || bot?.gas==null || missing;
   el('asof').textContent=(partial?'일부 조회 지연 · ':'최근 조회 · ')+new Date().toLocaleTimeString('ko-KR',{hour12:false});
 }
 async function refresh(){

@@ -24,6 +24,7 @@ function controls(){
   id('register').disabled=busy || registered || !ethers.isHexString(id('receipt').value.trim(),32);
   id('kind').disabled=busy;
   id('receipt').disabled=registered || busy;
+  id('actions').hidden=registered;
 }
 function clear(){review=null;id('review').hidden=true;}
 function guard(tag){
@@ -60,7 +61,7 @@ function showCurrent(record){
   id('contract').href='https://polygonscan.com/address/'+record.address;
   id('contract').textContent='Polygon PoS · '+record.address;
   id('contract').hidden=false;
-  info('회원 계약이 연결되어 있습니다. 기본 추천인 지갑에서 초대 서명 등록 상태를 확인하세요.');
+  info('등록된 회원 계약 주소입니다. 다시 배포할 필요가 없습니다.');
 }
 async function plan(tag,kind){
   const data=await api('plan',kind);
@@ -176,7 +177,7 @@ if(window.location){
         id('invite').hidden=false;
         id('step').textContent='2단계 · 가입 화면에서 기본 추천인 지갑 0xfba4…22Cb로 전환하고 기본 추천인 1회 등록을 선택하세요.';
       }else if(res.ok && data.chainId===137 && ethers.isAddress(data.registry) && data.registry!==ethers.ZeroAddress && ethers.isHexString(data.signature,true) && data.signature!=='0x'){
-        id('step').textContent='회원 계약과 기본 추천인 등록이 완료됐습니다. Polygon에서 가입할 수 있습니다.';
+        id('step').textContent='회원 계약과 기본 추천인 등록이 완료됐습니다. V2 납입 계약은 아래에서 별도로 확인하세요.';
         id('scan').href='https://polygonscan.com/address/'+data.registry;
         id('scan').hidden=false;
       }else throw Error('unavailable');
