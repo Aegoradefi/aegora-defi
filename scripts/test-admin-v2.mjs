@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import e from '../public/evm/ethers.umd.min.js';
-import {operator} from '../site/admin/polygon-v2-review.mjs';
+import {operator,ReviewReadFailed,checkReviewWallet} from '../site/admin/polygon-v2-review.mjs';
 
 const src=await readFile(new URL('../site/admin/polygon-v2.mjs',import.meta.url),'utf8');
 const hash=e.id('mock transaction'),other='0x'+'7'.repeat(40),nonce='0x4';
@@ -33,19 +33,21 @@ async function fixture(action='activate',patch={}){
   const wallet={provider,address:operator,chainId:137n};
   const listeners={};
   const mocks={
-    operator,adminPlan:plan,
+    operator,ReviewReadFailed,checkReviewWallet,adminPlan:plan,
+    fetch:(...args)=>f.fetch(...args),
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
     document:{createElement:()=>({})},
-    async reviewV2(library,p,pinned){
+    async reviewV2(library,p,pinned,clock,step){
       assert.equal(library,e);assert.equal(provider,p);assert.equal(pinned,plan);
       f.calls++;
+      if(f.onRead)await f.onRead(step);
       return {...pinned,tx:{...f.tx,gasPrice:e.toQuantity(f.price)},gasWei:65536n*f.price,...f.review};
     }
   };
   const key='__mockOperator'+(++serial);
-  const body=src.replace(/^import .*polygon-v2-review\.mjs';$/m,
-    'const {operator,adminPlan,reviewV2,window,navigator,document}=globalThis.'+key+';');
+  const body=src.replace(/^import .*polygon-v2-review\.mjs\?v=__REVIEW_BUILD__';$/m,
+    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
   globalThis[key]=mocks;
   const {mountV2Operator}=await import('data:text/javascript;base64,'+Buffer.from(body).toString('base64'));
   delete globalThis[key];
@@ -54,7 +56,8 @@ async function fixture(action='activate',patch={}){
       insertAdjacentHTML(_,markup){this.markup=markup;},
       querySelector(selector){
         const name=selector.match(/data-v="(\w+)"/)?.[1]??selector;
-        return nodes[name]??={hidden:false,disabled:false,replaceChildren(){},append(){}};
+        return nodes[name]??={hidden:false,disabled:false,replaceChildren(){},append(){},
+          after(node){this.next=node;},scrollIntoView(options){this.scrolled=options.block;}};
       }
     };
     mountV2Operator({box,wallet,e});
@@ -67,6 +70,99 @@ async function reviewAndAgree(ui){
   assert.equal(ui.details.hidden,false);assert.equal(ui.send.disabled,true);
   ui.confirm.checked=true;ui.confirm.onchange();assert.equal(ui.send.disabled,false);
 }
+
+test('mobile review keeps progress, error and success beside the button and never requests a signature',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  assert.equal(ui.review.next,status);
+  for(const [name,label] of [['wallet',/운영 계정/],['block',/확정 블록/],['nonce',/거래 순번/],
+    ['time',/기기의 시간/],['contract',/계약 코드/],['gas',/가스비/],['balance',/POL 잔액/]]){
+    f.onRead=step=>{step(name);throw Error('untrusted RPC response');};
+    await ui.review.onclick();
+    assert.match(status.textContent,label);
+    assert.doesNotMatch(status.textContent,/untrusted/);
+    assert.equal(status.scrolled,'center');
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled);
+  }
+  f.onRead=null;
+  await ui.review.onclick();
+  assert.match(status.textContent,/검토 완료.*POL/);
+  assert.equal(ui.review.scrolled,'start');
+  assert.equal(f.sent.length,0);
+});
+
+test('stalled reads unlock manual review, ignore late results and keep timed-out rechecks from sending',async t=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  t.mock.timers.enable({apis:['setTimeout']});
+  for(const recheck of [false,true]){
+    if(recheck)await reviewAndAgree(ui);
+    const delayed=Promise.withResolvers();
+    f.onRead=step=>{step('gas');return delayed.promise;};
+    const job=recheck?ui.send.onclick():ui.review.onclick();
+    assert.match((recheck?ui.send:ui.review).textContent,/가스비.*중/);
+    await ui.review.onclick();
+    assert.equal(ui.review.disabled,true);
+    t.mock.timers.tick(15000);
+    await job;
+    assert.match(status.textContent,/가스비.*응답이 늦어/);
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled && !ui.confirm.checked);
+    f.onRead=null;
+    await reviewAndAgree(ui);
+    delayed.resolve();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(ui.confirm.checked && !ui.send.disabled && !ui.details.hidden);
+    assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+  }
+});
+
+test('initial review is bounded at 75s, pre-signature review still at 45s',async t=>{
+  const f=await fixture(),ui=f.mount();
+  t.mock.timers.enable({apis:['setTimeout']});
+  let advance;
+  for(const recheck of [false,true]){
+    if(recheck)await reviewAndAgree(ui);
+    f.onRead=step=>{advance=step;return new Promise(()=>{});};
+    const job=recheck?ui.send.onclick():ui.review.onclick();
+    for(let i=0;i<(recheck?4:7);i++){
+      t.mock.timers.tick(10000);
+      advance('contract');
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(ui.review.disabled,true);
+    }
+    t.mock.timers.tick(5000);
+    await job;
+    assert.equal(ui.review.disabled,false);assert.equal(ui.details.hidden,true);
+    assert.match(ui['[role=status]'].textContent,/응답이 늦어/);
+    assert.equal(f.sent.length,0);
+    f.onRead=null;
+  }
+});
+
+test('a refresh while reading cannot restore stale details, and a slow wallet prompt stays pending',async t=>{
+  const f=await fixture(),ui=f.mount();
+  const delayed=Promise.withResolvers();
+  f.onRead=()=>delayed.promise;
+  const reading=ui.review.onclick();
+  f.listeners['aegora:refresh']();
+  delayed.resolve();await reading;
+  assert.equal(ui.details.hidden,true);
+  f.onRead=null;
+  t.mock.timers.enable({apis:['setTimeout']});
+  await reviewAndAgree(ui);
+  const prompt=Promise.withResolvers(),original=f.wallet.provider.request;
+  f.wallet.provider.request=async req=>{
+    const result=await original(req);
+    if(req.method==='eth_sendTransaction')await prompt.promise;
+    return result;
+  };
+  const sending=ui.send.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(90000);
+  assert.equal(f.sent.length,1);
+  assert.equal(ui.review.hidden,true);
+  assert.deepEqual([...f.records.values()],['pending']);
+  prompt.resolve();await sending;
+  assert.equal(f.sent.length,1);assert.equal(ui.scan.hidden,false);
+});
 
 test('no plan, invalid mode, arbitrary operator action or unauthorized wallet exposes a send control',async()=>{
   for(const f of [await fixture(null),await fixture('stake'),await fixture('subscribeAndStake'),
@@ -151,4 +247,182 @@ test('custody admin renders an explicit no-governance plan, requires fresh confi
   const v=changed.mount();await reviewAndAgree(v);
   changed.review={dao:other};await v.send.onclick();
   assert.equal(changed.sent.length,0);
+});
+
+test('custody deploy step binds the selected creation to the current policy with both payment routes still closed',async()=>{
+  const {adminPlan:plan}=await import('../site/admin/polygon-v2-plan.mjs');
+  const {v2Release}=await import('../site/one-touch/v2-release.mjs');
+  const {polygonRoute}=await import('../site/one-touch/polygon.mjs');
+  const policy=JSON.parse(await readFile(new URL('../contracts/operator/v2-policy.json',import.meta.url),'utf8'));
+  if(policy.mode!=='custody-only' || policy.deploymentTx || !policy.deploymentNonce)return;
+  assert.equal(v2Release,null);
+  assert.equal(polygonRoute,null);
+  assert.equal(plan.action,'deploy');
+  assert.equal(plan.mode,policy.mode);
+  assert.equal(plan.chainId,137);
+  assert.equal(plan.cap,policy.cap);
+  assert.equal(plan.nonce,policy.deploymentNonce);
+  assert.equal(plan.sale,e.getCreateAddress({from:operator,nonce:plan.nonce}));
+  for(const [key,n] of [['usdr',1],['agr',2]])assert.equal(plan[key],e.getCreateAddress({from:plan.sale,nonce:n}));
+  assert.equal(e.keccak256(plan.init),plan.hash);
+  assert.equal(plan.hash,'0x03d0a6c81806a84bae3f2dab8288436462e39f677a3d40f6b19b20c905e86161');
+  assert.deepEqual(Object.keys(plan.hashes).sort(),['agr','sale','usdr']);
+  assert.ok(!('dao' in plan) && !('governor' in plan));
+  const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
+  assert.match(html,/스테이킹, 외부 운용과 자동 이관은 불가능합니다/);
+  assert.doesNotMatch(html,/참여자가 동의한 금액만 금고 30%/);
+});
+
+test('V2 accepts only exact Polygon identity variants and keeps strict transaction quantities',async()=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  for(const id of ['0x89','0x089',137,'137',137n]){
+    f.network=id;
+    await ui.review.onclick();
+    assert.match(status.textContent,/검토 완료/);
+    assert.ok(ui.send.disabled);
+  }
+  for(const id of [1,'0x1','0x13881','0x137','0x89garbage',' 137',true,null,{},['0x89'],'0x'+'0'.repeat(63)+'89']){
+    f.network=id;
+    await ui.review.onclick();
+    assert.match(status.textContent,/결과 표시 전.*Polygon/);
+    assert.ok(ui.details.hidden && ui.send.disabled);
+  }
+  f.network=137;f.tx.gas='65536';
+  await ui.review.onclick();
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
+});
+
+test('review separates missing and different wallet, RPC rejection, storage and display errors',async()=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  const failed=async label=>{
+    await ui.review.onclick();
+    assert.match(status.textContent,label);
+    assert.doesNotMatch(status.textContent,/private|운영 지갑, 계약 상태/);
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled);
+    assert.equal(f.sent.length,0);
+  };
+  f.account=undefined;await failed(/결과 표시 전.*계정을 받지/);
+  f.account=other;await failed(/결과 표시 전.*일치하지/);
+  f.account=operator;
+  const request=f.wallet.provider.request;
+  f.wallet.provider.request=async()=>{throw Error('private response');};
+  await failed(/결과 표시 전.*eth_chainId/);
+  f.wallet.provider.request=request;
+  const get=f.store.getItem;
+  f.store.getItem=()=>{f.store.getItem=get;throw Error('private storage');};
+  await failed(/전송 기록/);
+  const dl=ui.box.querySelector('dl');
+  dl.append=()=>{throw Error('private display');};
+  await failed(/표시하지/);
+  dl.append=()=>{};
+  status.scrollIntoView=ui.review.scrollIntoView=()=>{throw Error('not supported');};
+  await ui.review.onclick();assert.match(status.textContent,/검토 완료/);
+  assert.equal(f.sent.length,0);
+});
+
+test('only an isolated nonce read failure can show a non-actionable estimate, never on recheck',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let fetches=0;
+  f.fetch=async (url,options)=>{
+    fetches++;
+    assert.equal(url,'/api/admin/v2-estimate');
+    assert.equal(options.cache,'no-store');
+    assert.equal(options.redirect,'error');
+    return Response.json({chainId:137,operator,sale:f.plan.sale,hash:f.plan.hash,nonce,gasWei:'1200000000000000000',checkedAt:Date.now()});
+  };
+  const fail=(code,stage='pending')=>step=>{
+    step('wallet','조회 시작');step(stage);
+    throw new ReviewReadFailed('eth_getTransactionCount',{code,message:'private message'});
+  };
+  for(const [code,reason] of [[4001,/거절/],[4100,/거절/],[-32002,/다른 요청/],[4900,/끊겼/]]){
+    f.onRead=fail(code);
+    await ui.review.onclick();
+    assert.match(status.textContent,reason);
+    assert.doesNotMatch(status.textContent,/private|조회 전용/);
+    assert.equal(fetches,0);
+  }
+  f.onRead=fail(-32601);
+  await ui.review.onclick();
+  assert.match(status.textContent,/미결 거래 순번.*조회 전용.*1.2 POL/);
+  assert.equal(fetches,1);
+  assert.ok(ui.details.hidden && ui.send.disabled && !ui.confirm.checked);
+  ui.confirm.checked=true;ui.confirm.onchange();assert.ok(ui.send.disabled);
+  f.onRead=null;await reviewAndAgree(ui);
+  f.onRead=fail(4200,'latest');
+  await ui.send.onclick();
+  assert.equal(fetches,1);
+  assert.match(status.textContent,/최신 거래 순번/);
+  assert.ok(ui.details.hidden && ui.send.disabled && !ui.confirm.checked);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+});
+
+test('wrong, stale or late estimates cannot become wallet approval',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  f.onRead=step=>{
+    step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  const quote={chainId:137,operator,sale:f.plan.sale,hash:f.plan.hash,nonce,gasWei:'100',checkedAt:Date.now()};
+  for(const patch of [{chainId:1},{operator:other},{hash:e.ZeroHash},{nonce:'0x5'},{sale:other},
+    {gasWei:'0'},{checkedAt:Date.now()-61000},{checkedAt:Date.now()+61000}]){
+    f.fetch=async()=>Response.json({...quote,...patch});
+    await ui.review.onclick();
+    assert.doesNotMatch(status.textContent,/조회 전용|검토 완료/);
+    assert.ok(ui.details.hidden && ui.send.disabled);
+  }
+  const late=Promise.withResolvers(),started=Promise.withResolvers();
+  f.fetch=()=>{started.resolve();return late.promise;};
+  const job=ui.review.onclick();await started.promise;
+  f.listeners['aegora:refresh']();
+  late.resolve(Response.json(quote));await job;
+  assert.doesNotMatch(status.textContent,/조회 전용|검토 완료/);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+});
+
+test('only a first pending transport outage triggers one fresh wallet review, never a send recheck',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let estimates=0;
+  f.fetch=async()=>{estimates++;return Response.json({error:'unavailable',stage:'pending',reason:'rate_limit'},{status:503});};
+  const outage=step=>{
+    step('wallet','조회 시작');step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  f.onRead=step=>{if(f.calls===1)outage(step);};
+  await reviewAndAgree(ui);
+  assert.equal(f.calls,2);
+  f.onRead=outage;
+  await ui.send.onclick();
+  assert.equal(f.calls,3);assert.equal(estimates,0);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  await ui.review.onclick();
+  assert.equal(f.calls,5);assert.equal(estimates,1);
+  assert.match(status.textContent,/서버.*미결 거래 순번.*한도/);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
+});
+
+test('review ignores stale transport failures and only reports fixed server reasons',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let requests=0;
+  f.fetch=async()=>{requests++;return Response.json({error:'unavailable',stage:'constructor',reason:'private text'},{status:503});};
+  f.onRead=step=>{
+    step('wallet','조회 시작');step('pending');
+    f.listeners['aegora:refresh']();
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  await ui.review.onclick();
+  assert.equal(f.calls,1);assert.equal(requests,0);
+  f.onRead=step=>{
+    step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',{code:-32601});
+  };
+  await ui.review.onclick();
+  assert.match(status.textContent,/HTTP 503/);
+  assert.doesNotMatch(status.textContent,/constructor|private/);
+  assert.equal(requests,1);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
 });

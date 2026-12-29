@@ -10,6 +10,20 @@ const [html,operatorModule,sessionScript,artifact,gateHtml,walletModule,loginMod
   read('dist/l/ko/evm/wallet-session.js'),read('dist/ilo-launch/artifacts.json'),
   read('dist/ilo-access/index.html'),read('dist/ilo-access/wallet.mjs'),read('dist/ilo-access/login.mjs')
 ]);
+const reviewVersion=gateHtml.match(/\/ilo-access\/login\.mjs\?v=([0-9a-f]{12})"/)?.[1];
+test('Polygon login, console and every operator V2 import share a content version',async()=>{
+  assert.ok(reviewVersion);
+  for(const [file,paths] of [
+    ['index.html',['console.mjs','console.css']],['console.mjs',['polygon-v2.mjs']],
+    ['polygon-v2.mjs',['polygon-v2-review.mjs']],['polygon-v2-review.mjs',['polygon-v2-plan.mjs']]
+  ]){
+    const code=await read('dist/admin/'+file);
+    assert.doesNotMatch(code,/__REVIEW_BUILD__/);
+    for(const path of paths)assert.ok(code.includes(path+'?v='+reviewVersion),file+' -> '+path);
+    if(file==='polygon-v2.mjs')assert.ok(code.includes('검토 버전 '+reviewVersion));
+  }
+  assert.ok(loginModule.includes('&v='+reviewVersion));
+});
 const wallet = ethers.Wallet.createRandom();
 const location = new URL('https://aegora-defi.com/ilo-launch/');
 
@@ -225,7 +239,7 @@ test('POL admin signs on 137 only and cannot enter the BOT panel with that proof
   gate.node('choose-pol').onclick();
   await gate.connect();
   assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
-  assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+  assert.ok(gate.calls.includes('navigate:/admin/?chain=137&v='+reviewVersion));
   assert.equal(JSON.parse(storage.get('aegora.admin.session')).chainId,'137');
   assert.equal(storage.has('aegora.ilo.operator.handoff'),false);
   const panel=fixture({chain:'0x89',storage});
@@ -256,7 +270,7 @@ test('POL owner signature survives failed code lookup and never uses the BOT RPC
   const gate=await polLogin({failWallet:['eth_getCode','eth_call']});
   assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
   assert.equal(gate.calls.filter(x=>x==='verify').length,1);
-  assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+  assert.ok(gate.calls.includes('navigate:/admin/?chain=137&v='+reviewVersion));
   assert.ok(!gate.calls.some(x=>x.startsWith('rpc:') || x==='eth_getCode' || x==='eth_call' || x==='eth_sendTransaction'));
 });
 test('brief loss of wallet identity after POL approval rechecks the same provider, without re-signing',async()=>{
@@ -270,7 +284,7 @@ test('brief loss of wallet identity after POL approval rechecks the same provide
     }});
     assert.equal(failed,true);
     assert.equal(gate.calls.filter(x=>x==='personal_sign').length,1);
-    assert.ok(gate.calls.includes('navigate:/admin/?chain=137'));
+    assert.ok(gate.calls.includes('navigate:/admin/?chain=137&v='+reviewVersion));
   }
 });
 test('POL rejects wrong signer, wrong wallet, changed chain and missing signature',async()=>{

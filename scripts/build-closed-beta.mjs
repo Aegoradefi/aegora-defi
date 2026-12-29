@@ -21,6 +21,20 @@ try {
   }
   await cp(join(root,'closed-beta/operator/operator.css'),join(stage,'operator.css'));
   await cp(join(root,'site/admin'),join(stage,'admin'),{recursive:true});
+  // A wallet browser can reuse an old admin module even after the panel is
+  // reopened. Give the entry and every V2 import the same content version.
+  const reviewFiles=['ilo-access/index.html','ilo-access/login.mjs','admin/index.html',
+    'admin/console.mjs','admin/polygon-v2.mjs','admin/polygon-v2-review.mjs'];
+  const reviewHash=createHash('sha256');
+  for(const name of [...reviewFiles,'admin/console.css','admin/polygon-v2-plan.mjs']){
+    reviewHash.update(name).update(await readFile(join(stage,name)));
+  }
+  const reviewVersion=reviewHash.digest('hex').slice(0,12);
+  for(const name of reviewFiles){
+    const file=join(stage,name),source=await readFile(file,'utf8');
+    if(!source.includes('__REVIEW_BUILD__'))throw Error('Missing V2 version in '+name);
+    await writeFile(file,source.replaceAll('__REVIEW_BUILD__',reviewVersion));
+  }
   const launchDir = join(stage,'ilo-launch');
   await mkdir(launchDir);
   for (const name of ['index.html','operator.css','operator.mjs','transactions.mjs','deploy-artifacts.json']) {
