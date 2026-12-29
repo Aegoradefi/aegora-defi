@@ -42,6 +42,55 @@ const stages={
   price:['가스비 변경 확인','최대 가스비가 올랐습니다. 변경된 금액을 다시 검토하세요.']
 };
 
+// TokenPocket may perform an injected wallet's read RPC with a fetch in this
+// page's context, where the admin CSP blocks every Polygon host. Stateless
+// reads may then use the same pinned public Polygon nodes the server uses.
+// Wallet identity, permissions, signatures and broadcasts always stay on the
+// selected wallet.
+const polygonNodes=['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org'];
+const polygonReads=new Set(['eth_getCode','eth_call','eth_estimateGas','eth_blockNumber','eth_gasPrice',
+  'eth_feeHistory','eth_getBlockByNumber','eth_getBlockByHash','eth_getTransactionByHash',
+  'eth_getTransactionReceipt','eth_getTransactionCount','eth_getBalance']);
+let polygonNode=0;
+function transportFailure(error){
+  const code=Number(error?.code);
+  if(code===4001 || code===-32002 || code===3 || error?.revert || error?.data?.startsWith?.('0x'))return false;
+  return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
+    .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
+}
+async function pinnedRead(method,params){
+  let failure;
+  for(let attempt=0;attempt<polygonNodes.length;attempt++){
+    const endpoint=polygonNodes[(polygonNode+attempt)%polygonNodes.length];
+    let response,reply;
+    try{
+      response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
+        headers:{'Content-Type':'application/json'},signal:globalThis.AbortSignal?.timeout?.(12000),
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+    }catch(error){failure=error;continue;}
+    if(!response.ok){failure=Error('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');continue;}
+    try{reply=await response.json();}
+    catch{failure=Error('Polygon 조회 응답을 확인할 수 없습니다.');continue;}
+    if(reply?.jsonrpc!=='2.0' || reply.id!==1){failure=Error('Polygon 조회 응답을 확인할 수 없습니다.');continue;}
+    if(reply.error)throw Object.assign(Error(reply.error.message || 'Polygon 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
+    if(!Object.hasOwn(reply,'result')){failure=Error('Polygon 조회 결과를 확인할 수 없습니다.');continue;}
+    polygonNode=(polygonNode+attempt)%polygonNodes.length;
+    return reply.result;
+  }
+  throw failure;
+}
+function readProvider(selected){
+  return {async request(input){
+    try{return await selected.request(input);}
+    catch(error){
+      if(!polygonReads.has(input?.method) || !transportFailure(error))throw error;
+      if(BigInt(await pinnedRead('eth_chainId',[]))!==137n)
+        throw Error('Polygon 조회 노드의 체인 ID가 137과 다릅니다.');
+      return pinnedRead(input.method,input.params??[]);
+    }
+  }};
+}
+
 function estimateFailure(status,data){
   if(status===403 || status===401)return '운영 인증을 다시 확인하세요. 전송을 차단했습니다.';
   if(status===409)return stages.nonce[1];
@@ -69,6 +118,7 @@ export function mountV2Operator({box,wallet,e}){
   const provider=wallet.provider;
   const authorized=()=>wallet.chainId===137n && wallet.address===operator && provider?.request && wallet.provider===provider;
   if(!authorized())return;
+  const reads=readProvider(provider);
   box.innerHTML='<h2>Polygon V2 · 일반 납입</h2><small>검토 버전 __REVIEW_BUILD__</small><p role="status" aria-live="polite" aria-atomic="true"></p>';
   box.hidden=false;
   const info=box.querySelector('[role=status]');
@@ -144,7 +194,7 @@ export function mountV2Operator({box,wallet,e}){
   }
   async function inspect(step){
     check(authorized());
-    const r=await reviewV2(e,provider,adminPlan,undefined,step),t=r.tx;
+    const r=await reviewV2(e,reads,adminPlan,undefined,step),t=r.tx;
     check(r.action===action && same(r.sale,sale) && same(r.hash,hash) && r.cap==='200000000000' &&
       r.mode===adminPlan.mode && (custody || [r.dao,r.governor].every(a=>e.isAddress(a)&&a!==e.ZeroAddress)) &&
       governanceMatches(r,adminPlan) &&
@@ -153,7 +203,7 @@ export function mountV2Operator({box,wallet,e}){
       quantity(t.gas)*quantity(t.gasPrice)===r.gasWei && r.gasWei>0n);
     if(action==='deploy')check(t.to==null && same(e.getCreateAddress({from:operator,nonce:t.nonce}),sale));
     else check(same(t.to,sale) && same(t.data,e.id(methods[action]).slice(0,10)));
-    await checkReviewWallet(e,provider,step,'결과 표시 전');
+    await checkReviewWallet(e,reads,step,'결과 표시 전');
     check(authorized());
     // Allowlist legacy gas fields. Never forward side effects or overrides.
     const tx={from:operator,data:t.data,value:'0x0',chainId:'0x89',nonce:t.nonce,gas:t.gas,gasPrice:t.gasPrice};
@@ -185,7 +235,7 @@ export function mountV2Operator({box,wallet,e}){
     if(quote?.chainId!==137 || quote.operator!==operator || quote.sale!==sale || quote.hash!==hash ||
       quote.nonce!==nonce || typeof quote.gasWei!=='string' || !/^[1-9][0-9]{0,77}$/.test(quote.gasWei))
       return '서버의 예상액과 배포 설정을 대조하지 못했습니다. 전송을 차단했습니다.';
-    await checkReviewWallet(e,provider,step,'서버 조회 후');
+    await checkReviewWallet(e,reads,step,'서버 조회 후');
     const age=Date.now()-quote.checkedAt;
     if(!Number.isSafeInteger(quote.checkedAt) || age < -30000 || age>30000)
       return '서버 응답 시각과 기기 시각을 대조하지 못했습니다. 자동 날짜 및 시간을 확인하세요.';
@@ -237,7 +287,8 @@ export function mountV2Operator({box,wallet,e}){
       }).catch(async error=>{
         if(!(error instanceof ReviewReadFailed) || error.message!=='eth_getTransactionCount')throw error;
         const reason=error.reason==='transport' && blocked?
-          '조회 중 웹 화면의 연결 정책이 외부 요청을 차단했습니다.':nonceFailure[error.reason];
+          '지갑의 외부 요청이 웹 화면 연결 정책에 차단되고 보조 Polygon 노드 조회도 실패했습니다.':
+          nonceFailure[error.reason];
         const failure=point+' · '+stages[stage][0]+' 실패. '+reason+' (eth_getTransactionCount)';
         if(recheck || !custody || action!=='deploy' || !['unsupported','params','transport','rpc'].includes(error.reason))
           throw new ReviewNotice(failure);

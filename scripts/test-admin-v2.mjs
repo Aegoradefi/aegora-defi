@@ -39,9 +39,10 @@ async function fixture(action='activate',patch={}){
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
     document:{createElement:()=>({})},
     async reviewV2(library,p,pinned,clock,step){
-      assert.equal(library,e);assert.equal(provider,p);assert.equal(pinned,plan);
-      f.calls++;
+      assert.equal(library,e);assert.ok(p && typeof p.request==='function');assert.equal(pinned,plan);
+      f.readProvider=p;f.calls++;
       if(f.onRead)await f.onRead(step);
+      if(f.reviewRead)await f.reviewRead(p,step);
       return {...pinned,tx:{...f.tx,gasPrice:e.toQuantity(f.price)},gasWei:65536n*f.price,...f.review};
     }
   };
@@ -425,4 +426,103 @@ test('review ignores stale transport failures and only reports fixed server reas
   assert.equal(requests,1);
   assert.ok(ui.details.hidden && ui.send.disabled);
   assert.equal(f.sent.length,0);
+});
+
+
+test('CSP-blocked wallet reads use the pinned Polygon nodes and stay read-only',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  const wallet=f.wallet.provider.request;
+  f.wallet.provider.request=async req=>{
+    if(req.method==='eth_getTransactionCount')throw new TypeError('Failed to fetch');
+    return wallet(req);
+  };
+  const seen=[];
+  f.fetch=async(url,options)=>{
+    assert.equal(options.method,'POST');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+    const {id,method}=JSON.parse(options.body);seen.push([url,method]);
+    const results={eth_chainId:'0x89',eth_getTransactionCount:'0x4'};
+    assert.ok(Object.hasOwn(results,method));
+    return Response.json({jsonrpc:'2.0',id,result:results[method]});
+  };
+  f.reviewRead=async p=>{
+    assert.equal(await p.request({method:'eth_getTransactionCount',params:[operator,'pending']}),'0x4');
+  };
+  await ui.review.onclick();
+  assert.deepEqual(seen,[['https://polygon-bor-rpc.publicnode.com','eth_chainId'],
+    ['https://polygon-bor-rpc.publicnode.com','eth_getTransactionCount']]);
+  assert.match(status.textContent,/검토 완료.*POL/);
+  assert.equal(f.sent.length,0);
+});
+
+test('wallet identity, permissions, signatures and broadcasts never fall back to public nodes',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount();
+  await ui.review.onclick();
+  const reads=f.readProvider;
+  let fetched=0;
+  f.fetch=async()=>{fetched++;throw Error('unexpected public read');};
+  f.wallet.provider.request=async()=>{throw new TypeError('Failed to fetch');};
+  for(const method of ['eth_chainId','eth_accounts','eth_requestAccounts','personal_sign','eth_sendTransaction'])
+    await assert.rejects(reads.request({method,params:[]}),/Failed to fetch/);
+  assert.equal(fetched,0);
+});
+
+test('wallet refusals and contract reverts are returned without a public node read',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount();
+  await ui.review.onclick();
+  const reads=f.readProvider;
+  let fetched=0;
+  f.fetch=async()=>{fetched++;throw Error('unexpected public read');};
+  for(const error of [Object.assign(new Error('denied'),{code:4001}),
+    Object.assign(new Error('unsupported'),{code:-32601}),
+    Object.assign(new Error('execution reverted: Failed to fetch'),{code:3,data:'0x08c379a0'})]){
+    f.wallet.provider.request=async()=>{throw error;};
+    await assert.rejects(reads.request({method:'eth_call',params:[]}),e=>e===error);
+  }
+  assert.equal(fetched,0);
+});
+
+test('Polygon read fallback fails over between pinned nodes and rejects a wrong chain',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount();
+  await ui.review.onclick();
+  const reads=f.readProvider;
+  f.wallet.provider.request=async()=>{throw new TypeError('Failed to fetch');};
+  const urls=[];
+  f.fetch=async(url,options)=>{
+    urls.push(url);
+    const {id,method}=JSON.parse(options.body);
+    if(url.includes('publicnode'))throw new TypeError('Failed to fetch');
+    return Response.json({jsonrpc:'2.0',id,result:method==='eth_chainId'?'0x89':'0x4'});
+  };
+  assert.equal(await reads.request({method:'eth_getTransactionCount',params:[operator,'pending']}),'0x4');
+  assert.deepEqual(urls,['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org','https://polygon.drpc.org']);
+  const g=await fixture('deploy',{mode:'custody-only'}),gu=g.mount();
+  await gu.review.onclick();
+  g.wallet.provider.request=async()=>{throw new TypeError('Failed to fetch');};
+  const calls=[];
+  g.fetch=async(url,options)=>{
+    calls.push(url);
+    const {id}=JSON.parse(options.body);
+    return Response.json({jsonrpc:'2.0',id,result:'0x1'});
+  };
+  await assert.rejects(g.readProvider.request({method:'eth_getTransactionCount',params:[operator,'pending']}),/체인 ID가 137/);
+  assert.deepEqual(calls,['https://polygon-bor-rpc.publicnode.com']);
+  const h=await fixture('deploy',{mode:'custody-only'}),hu=h.mount();
+  await hu.review.onclick();
+  h.wallet.provider.request=async()=>{throw new TypeError('Failed to fetch');};
+  const rpcCalls=[];
+  h.fetch=async(url,options)=>{
+    rpcCalls.push(url);
+    const {id}=JSON.parse(options.body);
+    return Response.json({jsonrpc:'2.0',id,error:{code:-32000,message:'rpc'}});
+  };
+  await assert.rejects(h.readProvider.request({method:'eth_getTransactionCount',params:[operator,'pending']}),/rpc/);
+  assert.deepEqual(rpcCalls,['https://polygon-bor-rpc.publicnode.com']);
+});
+
+test('admin CSP allows only the pinned Polygon read nodes that the V2 fallback uses',async()=>{
+  const html=await readFile(new URL('../site/admin/index.html',import.meta.url),'utf8');
+  const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1]||'';
+  assert.match(csp,/connect-src 'self' https:\/\/rpc\.botchain\.ai https:\/\/polygon-bor-rpc\.publicnode\.com https:\/\/polygon\.drpc\.org;/);
+  for(const endpoint of ['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org'])
+    assert.ok(src.includes("'"+endpoint+"'"),endpoint);
 });
