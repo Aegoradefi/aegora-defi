@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import e from '../public/evm/ethers.umd.min.js';
-import {operator} from '../site/admin/polygon-v2-review.mjs';
+import {operator,ReviewReadFailed,checkReviewWallet} from '../site/admin/polygon-v2-review.mjs';
 
 const src=await readFile(new URL('../site/admin/polygon-v2.mjs',import.meta.url),'utf8');
 const hash=e.id('mock transaction'),other='0x'+'7'.repeat(40),nonce='0x4';
@@ -33,7 +33,7 @@ async function fixture(action='activate',patch={}){
   const wallet={provider,address:operator,chainId:137n};
   const listeners={};
   const mocks={
-    operator,adminPlan:plan,
+    operator,ReviewReadFailed,checkReviewWallet,adminPlan:plan,
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
     document:{createElement:()=>({})},
@@ -45,8 +45,8 @@ async function fixture(action='activate',patch={}){
     }
   };
   const key='__mockOperator'+(++serial);
-  const body=src.replace(/^import .*polygon-v2-review\.mjs';$/m,
-    'const {operator,adminPlan,reviewV2,window,navigator,document}=globalThis.'+key+';');
+  const body=src.replace(/^import .*polygon-v2-review\.mjs\?v=__REVIEW_BUILD__';$/m,
+    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan,reviewV2,window,navigator,document}=globalThis.'+key+';');
   globalThis[key]=mocks;
   const {mountV2Operator}=await import('data:text/javascript;base64,'+Buffer.from(body).toString('base64'));
   delete globalThis[key];
@@ -266,4 +266,52 @@ test('custody deploy step binds the selected creation to the current policy with
   const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
   assert.match(html,/스테이킹, 외부 운용과 자동 이관은 불가능합니다/);
   assert.doesNotMatch(html,/참여자가 동의한 금액만 금고 30%/);
+});
+
+test('V2 accepts only exact Polygon identity variants and keeps strict transaction quantities',async()=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  for(const id of ['0x89','0x089',137,'137',137n]){
+    f.network=id;
+    await ui.review.onclick();
+    assert.match(status.textContent,/검토 완료/);
+    assert.ok(ui.send.disabled);
+  }
+  for(const id of [1,'0x1','0x13881','0x137','0x89garbage',' 137',true,null,{},['0x89'],'0x'+'0'.repeat(63)+'89']){
+    f.network=id;
+    await ui.review.onclick();
+    assert.match(status.textContent,/결과 표시 전.*Polygon/);
+    assert.ok(ui.details.hidden && ui.send.disabled);
+  }
+  f.network=137;f.tx.gas='65536';
+  await ui.review.onclick();
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
+});
+
+test('review separates missing and different wallet, RPC rejection, storage and display errors',async()=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  const failed=async label=>{
+    await ui.review.onclick();
+    assert.match(status.textContent,label);
+    assert.doesNotMatch(status.textContent,/private|운영 지갑, 계약 상태/);
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled);
+    assert.equal(f.sent.length,0);
+  };
+  f.account=undefined;await failed(/결과 표시 전.*계정을 받지/);
+  f.account=other;await failed(/결과 표시 전.*일치하지/);
+  f.account=operator;
+  const request=f.wallet.provider.request;
+  f.wallet.provider.request=async()=>{throw Error('private response');};
+  await failed(/결과 표시 전.*eth_chainId/);
+  f.wallet.provider.request=request;
+  const get=f.store.getItem;
+  f.store.getItem=()=>{f.store.getItem=get;throw Error('private storage');};
+  await failed(/전송 기록/);
+  const dl=ui.box.querySelector('dl');
+  dl.append=()=>{throw Error('private display');};
+  await failed(/표시하지/);
+  dl.append=()=>{};
+  status.scrollIntoView=ui.review.scrollIntoView=()=>{throw Error('not supported');};
+  await ui.review.onclick();assert.match(status.textContent,/검토 완료/);
+  assert.equal(f.sent.length,0);
 });

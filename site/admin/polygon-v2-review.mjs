@@ -1,6 +1,6 @@
 import {createV2Chain} from '../one-touch/v2-chain.mjs';
 import {polygon} from '../one-touch/polygon.mjs';
-export {adminPlan} from './polygon-v2-plan.mjs';
+export {adminPlan} from './polygon-v2-plan.mjs?v=__REVIEW_BUILD__';
 
 export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
 const registryHash='0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7';
@@ -9,21 +9,43 @@ const ensure=ok=>{if(!ok)throw Error('Polygon 배포 정보 또는 운영 지갑
 const names=['activate','pauseDeposits','resumeDeposits','finalize'];
 const functions={activate:names[0],pause:names[1],resume:names[2],finalize:names[3]};
 const ends=1801785600n;
+// Keep the failing method when several reads run in parallel, never the
+// provider's text, transaction parameters or account data.
+export class ReviewReadFailed extends Error {}
+async function read(provider,method,...params){
+  try{return await provider.request({method,params});}
+  catch{throw new ReviewReadFailed(method);}
+}
+export async function checkReviewWallet(e,provider,step,point){
+  step('wallet',point);
+  const [id,accounts]=await Promise.all([read(provider,'eth_chainId'),read(provider,'eth_accounts')]);
+  // Normalize only the wallet's chain ID, never a transaction quantity.
+  step('network');
+  ensure(id===137 || id===137n || id==='137' || (typeof id==='string' && /^0x0{0,62}89$/i.test(id)));
+  step('missing');
+  ensure(Array.isArray(accounts) && accounts[0]);
+  step('account');
+  ensure(e.getAddress(accounts[0])===operator);
+}
 export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000),step=()=>{}){
   const custody=plan?.mode==='custody-only';
   ensure(plan && plan.chainId===137 && plan.cap==='200000000000' && (plan.mode==='dao'||custody));
   const {sale,action,dao,governor,hashes,cap,hash,nonce}=plan;
-  const rpc=(method,...params)=>provider.request({method,params});
+  const rpc=(method,...params)=>read(provider,method,...params);
   const q=e.toQuantity;
-  const verifyWallet=async()=>{
-    const [id,accounts,pending,latest]=await Promise.all([rpc('eth_chainId'),rpc('eth_accounts'),
-      rpc('eth_getTransactionCount',operator,'pending'),rpc('eth_getTransactionCount',operator,'latest')]);
-    ensure(BigInt(id)===137n && e.getAddress(accounts[0])===operator);
+  const verifyWallet=async point=>{
+    // Some mobile providers reject overlapping calls to the same method.
+    // Overlap only independent methods to stay within the review deadline.
+    const [,pending]=await Promise.all([
+      checkReviewWallet(e,provider,step,point).then(()=>step('pending')),
+      rpc('eth_getTransactionCount',operator,'pending')
+    ]);
+    step('latest');
+    const latest=await rpc('eth_getTransactionCount',operator,'latest');
     step('nonce');
     ensure(pending===nonce && latest===nonce);
   };
-  step('wallet');
-  await verifyWallet();
+  await verifyWallet('조회 시작');
   step('block');
   const head=await rpc('eth_getBlockByNumber','finalized',false);
   ensure(head && e.isHexString(head.hash,32) && /^0x(0|[1-9a-f][0-9a-f]*)$/i.test(head.number));
@@ -47,9 +69,12 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
     // predicted address at latest, never just at the older finalized block.
     const pins=[[polygon.registry,registryHash],[polygon.stable,stableHash],
       ...(custody?[]:[[dao,hashes.dao],[governor,hashes.governor]])];
-    const [existing,...codes]=await Promise.all([rpc('eth_getCode',sale,'latest'),
-      ...pins.map(([addr])=>rpc('eth_getCode',addr,head.number))]);
-    ensure(existing==='0x' && codes.every((code,i)=>code!=='0x' && e.keccak256(code)===pins[i][1]));
+    ensure(await rpc('eth_getCode',sale,'latest')==='0x');
+    for(const [addr,expected] of pins){
+      step('contract');
+      const code=await rpc('eth_getCode',addr,head.number);
+      ensure(code!=='0x' && e.keccak256(code)===expected);
+    }
     ensure(custody || await get(dao,'governor')===governor);
     const args=e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao]);
     ensure(e.isHexString(plan.init,true) && plan.init.endsWith(args.slice(2)) && plan.init.length>args.length);
@@ -75,8 +100,7 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   const gasWei=BigInt(tx.gas)*BigInt(tx.gasPrice);
   step('balance');
   ensure(gasWei<=BigInt(balance));
-  step('wallet');
-  await verifyWallet();
+  await verifyWallet('가스비 계산 후');
   step('contract');
   return {tx,action,sale,dao,governor,cap,hash,gasWei,mode:plan.mode};
 }

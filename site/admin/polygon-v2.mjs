@@ -1,6 +1,6 @@
 // The authenticated admin console supplies the wallet. The release supplies the
 // only permitted action. This page never advances a release from a receipt.
-import {adminPlan,reviewV2,operator} from './polygon-v2-review.mjs';
+import {adminPlan,reviewV2,operator,ReviewReadFailed,checkReviewWallet} from './polygon-v2-review.mjs?v=__REVIEW_BUILD__';
 
 const names={deploy:'V2 계약 배포',activate:'일반 납입 개시',pause:'신규 납입 일시 중지',
   resume:'신규 납입 재개',finalize:'모집 정산'};
@@ -10,8 +10,18 @@ const quantity=v=>{check(typeof v==='string' && /^0x(0|[1-9a-f][0-9a-f]*)$/i.tes
 const same=(a,b)=>typeof a==='string' && typeof b==='string' && a.toLowerCase()===b.toLowerCase();
 const validHash=(e,h)=>e.isHexString(h,32)&&h!==e.ZeroHash;
 class ReviewNotice extends Error {}
+const readNames={
+  eth_chainId:'네트워크',eth_accounts:'연결된 지갑',eth_getTransactionCount:'거래 순번',
+  eth_getBlockByNumber:'Polygon 블록',eth_getCode:'계약 코드',eth_call:'계약 상태',
+  eth_estimateGas:'예상 가스 사용량',eth_gasPrice:'가스 단가',eth_getBalance:'지갑 잔액'
+};
 const stages={
   wallet:['지갑과 네트워크 확인','TokenPocket의 Polygon PoS(137)와 운영 계정을 확인하세요.'],
+  network:['네트워크 확인','Polygon PoS(137)를 확인할 수 없습니다. TokenPocket에서 연결된 네트워크를 확인하세요.'],
+  missing:['연결 계정 확인','지갑에서 연결된 계정을 받지 못했습니다. TokenPocket의 사이트 연결을 확인하세요.'],
+  account:['운영 계정 확인','연결된 계정이 지정된 운영 지갑과 일치하지 않습니다. 운영 계정을 확인하세요.'],
+  pending:['미결 거래 순번 조회','미결 거래 순번을 조회하지 못했습니다.'],
+  latest:['최신 거래 순번 조회','최신 거래 순번을 조회하지 못했습니다.'],
   nonce:['거래 순번 확인','거래 순번이 맞지 않습니다. 지갑의 미결·완료 거래를 확인하고 재전송하지 마세요.'],
   block:['Polygon 확정 블록 조회','확정 블록을 확인하지 못했습니다. Polygon 연결을 확인하고 다시 검토하세요.'],
   time:['블록 시각 확인','블록과 기기의 시간이 맞지 않습니다. 자동 날짜 및 시간과 Polygon 연결을 확인하세요.'],
@@ -26,7 +36,7 @@ export function mountV2Operator({box,wallet,e}){
   const provider=wallet.provider;
   const authorized=()=>wallet.chainId===137n && wallet.address===operator && provider?.request && wallet.provider===provider;
   if(!authorized())return;
-  box.innerHTML='<h2>Polygon V2 · 일반 납입</h2><p role="status" aria-live="polite" aria-atomic="true"></p>';
+  box.innerHTML='<h2>Polygon V2 · 일반 납입</h2><small>검토 버전 __REVIEW_BUILD__</small><p role="status" aria-live="polite" aria-atomic="true"></p>';
   box.hidden=false;
   const info=box.querySelector('[role=status]');
   const say=value=>{info.textContent=value;};
@@ -65,9 +75,16 @@ export function mountV2Operator({box,wallet,e}){
   const review=el('review'),confirm=el('confirm'),send=el('send'),scan=el('scan'),lookup=el('lookup');
   review.after(info);
   const reviewLabel='계약과 가스비 검토';
-  const showStatus=()=>info.scrollIntoView({block:'center'});
+  const reveal=(node,block)=>{
+    // Scrolling is optional in a wallet WebView and must not change the result.
+    try{node.scrollIntoView?.({block});}catch{}
+  };
+  const showStatus=()=>reveal(info,'center');
   let draft,busy=false,generation=0;
-  const record=()=>store.getItem(key);
+  const record=()=>{
+    try{return store.getItem(key);}
+    catch{throw new ReviewNotice('이전 전송 기록을 읽지 못했습니다. 브라우저 저장소와 지갑 거래 내역을 확인하세요.');}
+  };
   const save=value=>{store.setItem(key,value);check(record()===value);};
   function reset(){
     review.textContent=reviewLabel;
@@ -103,9 +120,8 @@ export function mountV2Operator({box,wallet,e}){
       quantity(t.gas)*quantity(t.gasPrice)===r.gasWei && r.gasWei>0n);
     if(action==='deploy')check(t.to==null && same(e.getCreateAddress({from:operator,nonce:t.nonce}),sale));
     else check(same(t.to,sale) && same(t.data,e.id(methods[action]).slice(0,10)));
-    step('wallet');
-    const [network,accounts]=await Promise.all(['eth_chainId','eth_accounts'].map(method=>provider.request({method})));
-    check(authorized() && quantity(network)===137n && same(accounts?.[0],operator));
+    await checkReviewWallet(e,provider,step,'결과 표시 전');
+    check(authorized());
     // Allowlist legacy gas fields. Never forward side effects or overrides.
     const tx={from:operator,data:t.data,value:'0x0',chainId:'0x89',nonce:t.nonce,gas:t.gas,gasPrice:t.gasPrice};
     if(action!=='deploy')tx.to=sale;
@@ -115,16 +131,18 @@ export function mountV2Operator({box,wallet,e}){
   // retried on a timer. A late response cannot populate a newer review.
   async function readQuote(recheck=false){
     const tag=generation,button=recheck?send:review;
-    let active=true,stage='wallet',timer,deadline,expire;
+    let active=true,stage='wallet',point='',timer,deadline,expire;
     const timeout=new Promise((_,reject)=>{
       expire=()=>reject(Error('read-timeout'));
       deadline=setTimeout(expire,45000);
     });
-    function step(next){
+    function step(next,where){
       check(active && generation===tag && authorized());
       clearTimeout(timer);
       timer=setTimeout(expire,15000);
       stage=next;
+      if(where)point=where;
+      if(['block','contract','gas'].includes(next))point='';
       button.textContent=stages[stage][0]+' 중…';
     }
     try{
@@ -135,16 +153,22 @@ export function mountV2Operator({box,wallet,e}){
       check(generation===tag && authorized());
       return result;
     }catch(error){
+      const prefix=point?point+' · ':'';
+      if(error instanceof ReviewReadFailed && Object.hasOwn(readNames,error.message)){
+        const name=error.message==='eth_getTransactionCount'?
+          stages[stage==='latest'?'latest':'pending'][0]:readNames[error.message]+' 조회';
+        throw new ReviewNotice(prefix+name+'에 실패했습니다. 지갑 연결을 확인하고 다시 검토하세요. ('+error.message+')');
+      }
       const message=error?.message==='read-timeout'?
         stages[stage][0]+' 응답이 늦어 중단했습니다. 이번에는 전송하지 않았습니다. 연결을 확인하고 다시 검토하세요.':
         stages[stage][1];
-      throw new ReviewNotice(message);
+      throw new ReviewNotice(prefix+message);
     }finally{
       active=false;clearTimeout(timer);clearTimeout(deadline);
     }
   }
   function display(r){
-    const dl=box.querySelector('dl');dl.replaceChildren();
+    const dl=box.querySelector('dl');dl.textContent='';
     for(const [name,value] of [['단계',names[action]],['운영 지갑',operator],
       [action==='deploy'?'예상 계약 주소':'계약 주소',sale],...(custody?[['유형','금고 전용 · 외부 운용 불가']]:[['DAO',r.dao],['거버너',r.governor]]),
       ...(custody && action==='deploy' && adminPlan.usdr && adminPlan.agr?
@@ -158,14 +182,14 @@ export function mountV2Operator({box,wallet,e}){
     draft=r;send.textContent='지갑에서 '+names[action]+' 검토';el('details').hidden=false;
     review.textContent='계약과 가스비 다시 검토';
     say('검토 완료 · 최대 '+e.formatEther(r.gasWei)+' POL. 아래 내용을 확인하고 동의란을 선택하면 지갑 검토 버튼이 켜집니다.');
-    review.scrollIntoView({block:'start'});
+    reveal(review,'start');
   }
   async function run(fn,recovery=false){
     if(busy)return;
     const tag=generation;
     busy=review.disabled=confirm.disabled=send.disabled=lookup.disabled=true;
     try{
-      check(authorized());
+      if(!authorized())throw new ReviewNotice(stages.wallet[1]);
       await fn();
     }catch(error){
       if(tag!==generation)return;
@@ -173,7 +197,7 @@ export function mountV2Operator({box,wallet,e}){
       if(recovery)say('저장한 요청과 일치하는 거래를 확인하지 못했습니다. 지갑 기록을 확인하고 재전송하지 마세요.');
       else if(!review.hidden){
         review.textContent='계약과 가스비 다시 검토';
-        say(error instanceof ReviewNotice?error.message:'운영 지갑, 계약 상태 또는 가스비를 다시 확인하세요. 전송 조건이 일치하지 않습니다.');
+        say(error instanceof ReviewNotice?error.message:'전송 조건을 확인하지 못했습니다. 지갑에 이미 제출된 거래가 있는지 먼저 확인하세요.');
       }
       showStatus();
     }finally{busy=review.disabled=confirm.disabled=lookup.disabled=false;}
@@ -183,7 +207,8 @@ export function mountV2Operator({box,wallet,e}){
     if(record()!==null)return restore();
     const r=await readQuote();
     if(record()!==null)return restore();
-    display(r);
+    try{display(r);}
+    catch{throw new ReviewNotice('조회가 끝났지만 검토 결과를 표시하지 못했습니다. 운영 화면을 새 탭에서 다시 열어 주세요.');}
   });
   confirm.onchange=()=>{send.disabled=busy||!draft||!confirm.checked;};
   send.onclick=()=>run(async()=>{

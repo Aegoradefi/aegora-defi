@@ -278,7 +278,11 @@ test('admin HTML, scripts and tools require the signed operator on their own net
     }
     for(const name of ['console.mjs','console.css','gas-admin.mjs','polygon-setup.mjs','polygon-ilo.mjs','polygon-v2.mjs','polygon-v2-plan.mjs','polygon-v2-review.mjs']){
       const allowed=allow && !(name.startsWith('polygon-') && chainId!=='137');
-      assert.equal((await t.request('/admin/'+name,{headers})).status,allowed?200:403);
+      for(const suffix of ['','?v=0123456789ab']){
+        const response=await t.request('/admin/'+name+suffix,{headers});
+        assert.equal(response.status,allowed?200:403);
+        assert.match(response.headers.get('Cache-Control'),/private, no-store/);
+      }
     }
     assert.equal((await t.request('/api/admin/overview',{headers,method:'HEAD'})).status,allow?200:403);
     for(const target of ['137','677']){
