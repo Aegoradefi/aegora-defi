@@ -156,7 +156,7 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
-  '/one-touch/','/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
+  '/dashboard/pol-ilo/','/one-touch/','/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
   '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
@@ -265,16 +265,18 @@ async function route(req,env) {
     entry.searchParams.set('lang',locale);
     return new Response(null,{status:303,headers:{...noStore,Location:entry.pathname+entry.search}});
   }
-  const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
+  const polIlo=path==='/dashboard/pol-ilo/' || path==='/dashboard/pol-ilo/index.html';
+  const memberPage=polIlo || (iloPage.test(path) && !['/','/index.html'].includes(path)) ||
     /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
   if(memberPage){
     let session;
     try{
       session=await readSession(req,env);
-      if(!await admitted(env,session)){
+      if((polIlo && session?.chainId!=='137') || !await admitted(env,session)){
         const gate=new URL('/membership/',url);
-        gate.searchParams.set('next',url.pathname+url.search);
-        for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
+        gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
+        if(polIlo)gate.searchParams.set('chain','137');
+        if(!polIlo)for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
         return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
       }
     }catch(error){return verificationUnavailable(req,url,error instanceof SessionUnavailable);}

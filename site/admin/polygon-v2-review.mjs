@@ -1,7 +1,7 @@
 import {createV2Chain} from '../one-touch/v2-chain.mjs';
 import {polygon} from '../one-touch/polygon.mjs';
 import * as plans from './polygon-v2-plan.mjs?v=__REVIEW_BUILD__';
-export const {adminPlan,iloPlan}=plans;
+export const {adminPlan,iloPlan,iloOpening}=plans;
 
 export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
 const registryHash='0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7';
@@ -45,8 +45,8 @@ export async function checkReviewWallet(e,provider,step,point){
 }
 // Only the compiled ILO creation for this release may use the next operator
 // nonce. Its predecessor is a confirmed V2 creation, never an activate call.
-function checkILO(e,plan){
-  ensure(plan===iloPlan && plan.action==='deploy' && plan.nonce==='0x4' &&
+function checkILO(e,plan,action='deploy'){
+  ensure(plan===iloPlan && plan.action===action && plan.nonce==='0x4' &&
     plan.cap==='80000000000' && plan.max==='20000000000' && !('dao' in plan) && !('governor' in plan) &&
     plan.hash==='0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b' &&
     e.keccak256(plan.init)===plan.hash);
@@ -62,8 +62,8 @@ function checkILO(e,plan){
     adminPlan.blockNumber==='0x5f49b94' &&
     adminPlan.blockHash==='0xe8c809870322f3e4566cd2e9f6b1765c0cfb05b45d25332209b86d775cbf7cfc');
 }
-async function checkPredecessor(e,rpc,head,step){
-  const {deploymentTx,blockNumber,blockHash,sale}=adminPlan;
+async function checkPredecessor(e,rpc,head,step,record=adminPlan){
+  const {deploymentTx,blockNumber,blockHash,sale}=record;
   ensure(BigInt(head.number)>=BigInt(blockNumber));
   const receipt=await rpc('eth_getTransactionReceipt',deploymentTx);
   ensure(receipt?.status==='0x1' && receipt.transactionHash===deploymentTx &&
@@ -74,11 +74,51 @@ async function checkPredecessor(e,rpc,head,step){
   ensure(block?.hash===blockHash && block.number===blockNumber && Array.isArray(block.transactions) &&
     block.transactions.includes(deploymentTx));
 }
+// The creation hashes are pinned to distinct blocks. A successful creation never
+// implies a successful start. Check the unopened ledger again before signing.
+async function openingData(e,rpc,head,step,plan,tx){
+  const {sale,usdr,agr,hashes,allocationHash}=iloPlan;
+  ensure(iloPlan.deploymentTx==='0xe2725ba95fdd9629f4453d8602791464d71694f92f301f49218b8330b4b008ee' &&
+    iloPlan.blockNumber==='0x5f4a0cb' && iloPlan.blockHash==='0xa603f7c41c48d72c5c4cd15f9dfa4accaae63d90e5dbdcb4c6e45607275ea330' &&
+    sale===e.getCreateAddress({from:operator,nonce:4}) && usdr===e.getCreateAddress({from:sale,nonce:1}) &&
+    agr===e.getCreateAddress({from:sale,nonce:2}) && plan.sale===sale && plan.allocationHash===allocationHash);
+  await checkPredecessor(e,rpc,head,step);
+  await checkPredecessor(e,rpc,head,step,iloPlan);
+  // Limit concurrency for wallet WebViews and retain a bounded timeout at each step.
+  const pairs=async jobs=>{
+    for(let i=0;i<jobs.length;i+=2){step('contract');await Promise.all(jobs.slice(i,i+2).map(f=>f()));}
+  };
+  const pins=[[polygon.registry,registryHash],[polygon.stable,stableHash],[sale,hashes.sale],
+    [usdr,hashes.usdr],[agr,hashes.agr],...['sale','usdr','agr'].map(k=>[adminPlan[k],adminPlan.hashes[k]])];
+  await pairs(pins.map(([addr,hash])=>async()=>{
+    const code=await rpc('eth_getCode',addr,head.number);
+    ensure(code!=='0x' && e.keccak256(code)===hash);
+  }));
+  const expected=[['startsAt()',0n],['subscriptionReady()',0n],['totalRaised()',0n],['allocationHash()',BigInt(allocationHash)],
+    ['depositsPaused()',0n],['finalized()',0n]];
+  await pairs(expected.map(([sig,value])=>async()=>{
+    const raw=await rpc('eth_call',{to:sale,data:e.id(sig).slice(0,10)},head.number);
+    ensure(e.isHexString(raw,32) && BigInt(raw)===value);
+  }));
+  step('contract');
+  const quote=await rpc('eth_call',{to:sale,data:e.concat([e.id('quote(uint256)').slice(0,10),e.toBeHex(120000000,32)])},head.number);
+  ensure(quote===e.AbiCoder.defaultAbiCoder().encode(['uint256','uint256'],[108000000n,20000000000n]));
+  const data=e.concat([e.id('activate(bytes32)').slice(0,10),allocationHash]);
+  ensure(e.keccak256(data)===plan.hash);
+  step('contract');
+  ensure(await rpc('eth_call',{...tx,to:sale,data},'latest')==='0x');
+  return data;
+}
+
 export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000),step=()=>{}){
   const ilo=plan?.mode==='network-ilo';
   const custody=plan?.mode==='custody-only'||ilo;
   ensure(plan && plan.chainId===137);
-  if(ilo)checkILO(e,plan);
+  const opening=ilo && plan.action==='activate';
+  if(opening){
+    ensure(plan===iloOpening && plan.nonce==='0x5' && plan.hash==='0x1464601fb7c129828bbc1d4403e36a843993ff9366ab010fb73db0aa3b843c74');
+    checkILO(e,iloPlan,'confirmed');
+  }else if(ilo)checkILO(e,plan);
   else ensure(plan.cap==='200000000000' && (plan.mode==='dao'||custody));
   const {sale,action,dao,governor,hashes,cap,hash,nonce}=plan;
   const rpc=(method,...params)=>read(provider,method,...params);
@@ -113,7 +153,10 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   };
   // Construction compares the predicted token addresses and all pinned code identities.
   const chain=createV2Chain(e,provider,ilo?adminPlan:plan,operator,clock);
-  if(action==='deploy'){
+  if(opening){
+    ensure(stamp>=1796428800n && stamp<ends && now<ends);
+    tx.to=sale;tx.data=await openingData(e,rpc,head,step,plan,tx);
+  }else if(action==='deploy'){
     ensure(stamp<ends && now<ends && sale===e.getCreateAddress({from:operator,nonce}));
     ensure(plan.usdr===e.getCreateAddress({from:sale,nonce:1}) && plan.agr===e.getCreateAddress({from:sale,nonce:2}));
     // These independent reads share one finalized block. Also check the

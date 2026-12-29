@@ -1,6 +1,6 @@
 // The authenticated admin console supplies the wallet. The release supplies the
 // only permitted action. This page never advances a release from a receipt.
-import {adminPlan as v2Plan,iloPlan,reviewV2,operator,ReviewReadFailed,checkReviewWallet} from './polygon-v2-review.mjs?v=__REVIEW_BUILD__';
+import {adminPlan as v2Plan,iloPlan,iloOpening,reviewV2,operator,ReviewReadFailed,checkReviewWallet} from './polygon-v2-review.mjs?v=__REVIEW_BUILD__';
 
 const names={deploy:'V2 계약 배포',activate:'일반 납입 개시',pause:'신규 납입 일시 중지',
   resume:'신규 납입 재개',finalize:'모집 정산'};
@@ -12,7 +12,7 @@ const validHash=(e,h)=>e.isHexString(h,32)&&h!==e.ZeroHash;
 class ReviewNotice extends Error {}
 const readNames={
   eth_chainId:'네트워크',eth_accounts:'연결된 지갑',eth_getTransactionCount:'거래 순번',
-  eth_getBlockByNumber:'Polygon 블록',eth_getTransactionReceipt:'V2 배포 영수증',eth_getCode:'계약 코드',eth_call:'계약 상태',
+  eth_getBlockByNumber:'Polygon 블록',eth_getTransactionReceipt:'배포 영수증',eth_getCode:'계약 코드',eth_call:'계약 상태',
   eth_estimateGas:'예상 가스 사용량',eth_gasPrice:'가스 단가',eth_getBalance:'지갑 잔액'
 };
 const nonceFailure={
@@ -182,7 +182,7 @@ export function mountV2Operator({box,wallet,e}){
   const info=box.querySelector('[role=status]');
   const say=value=>{info.textContent=value;};
   const ilo=v2Plan?.action==='confirmed';
-  const adminPlan=ilo?iloPlan:v2Plan;
+  let adminPlan=ilo?iloPlan:v2Plan;
   if(ilo){
     if(!validHash(e,v2Plan.deploymentTx) || !e.isAddress(v2Plan.sale) ||
         !e.isAddress(v2Plan.usdr) || !e.isAddress(v2Plan.agr) || !/^0x[0-9a-f]+$/.test(v2Plan.blockNumber)){
@@ -207,7 +207,7 @@ export function mountV2Operator({box,wallet,e}){
       }
       box.insertAdjacentHTML('beforeend',`
         <h2>Polygon 신규 ILO · 배포 완료</h2>
-        <p><strong>회원 납입 개시 전</strong><br>
+        <p><strong>${iloOpening?'웹 납입 닫힘':'회원 납입 개시 전'}</strong><br>
           <a href="https://polygonscan.com/tx/${p.deploymentTx}" target="_blank" rel="noopener noreferrer">확정 블록 ${BigInt(p.blockNumber).toLocaleString('en-US')} · 거래 확인 ↗</a>
         </p>
         <p>모집 한도 80,000 USDC · 지갑당 20,000 USDC<br>120 USDC 납입 시 108 USDR과 20 AGR을 지급하고 12 USDC를 공동 준비금으로 보관합니다.</p>
@@ -215,13 +215,22 @@ export function mountV2Operator({box,wallet,e}){
           <dt>금고</dt><dd>${p.sale}</dd><dt>USDR</dt><dd>${p.usdr}</dd><dt>AGR</dt><dd>${p.agr}</dd>
         </dl></details>
         <p>신규 ILO 금고와 두 토큰의 배포를 확인했습니다. 다시 배포하거나 금고 주소로 직접 송금하지 마세요. 납입 개시에는 별도 검토와 운영 지갑 서명이 필요합니다.</p>`);
-      info.hidden=true;
-      return;
-    }
-    if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
+      if(!iloOpening){info.hidden=true;return;}
+      if(iloOpening.mode!=='network-ilo'||iloOpening.chainId!==137 || iloOpening.action!=='activate' ||
+        iloOpening.sale!==p.sale || iloOpening.nonce!=='0x5' || iloOpening.max!==p.max ||
+        iloOpening.allocationHash!==p.allocationHash || !validHash(e,p.allocationHash) ||
+        iloOpening.hash!==e.keccak256(e.concat([e.id('activate(bytes32)').slice(0,10),p.allocationHash]))){
+        say('개시 정보를 확인할 수 없어 서명을 차단했습니다.');return;
+      }
+      adminPlan=iloOpening;
+      box.insertAdjacentHTML('beforeend',`
+        <h2>Polygon 신규 ILO 납입 개시</h2>
+        <p><strong>거래가 확정되면 Polygon 회원이 계약을 통해 납입할 수 있습니다.</strong> 웹 납입은 개시 영수증 검증 후 별도로 연결합니다.</p>
+        <p>이번 요청은 신규 금고의 개시 함수만 호출합니다. 전송액은 0 POL이며 가스비가 듭니다. 일반 납입 V2, BOT, BNB는 개시하지 않습니다.</p>`);
+    }else if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
       say('신규 ILO 배포 계획을 기다리고 있습니다.');return;
     }
-    box.insertAdjacentHTML('beforeend',`<h2>Polygon 신규 ILO 배포</h2>
+    else box.insertAdjacentHTML('beforeend',`<h2>Polygon 신규 ILO 배포</h2>
       <p>120 USDC → 108 USDR + 20 AGR<br>12 USDC는 공동 준비금입니다. 개인 상환 기준은 108 USDR입니다.</p>
       <p>모집 한도 80,000 USDC · 지갑당 20,000 USDC<br>이번 서명은 신규 ILO 금고와 두 토큰을 생성합니다. 전송 금액은 0 POL이며 가스비만 사용합니다. 납입 개시는 별도 서명이 필요합니다.</p>`);
   }
@@ -230,7 +239,8 @@ export function mountV2Operator({box,wallet,e}){
   }
   const {action,sale,hash,nonce}=adminPlan;
   const custody=ilo||adminPlan.mode==='custody-only';
-  const label=ilo?'신규 ILO 계약 배포':names[action];
+  const opening=ilo && action==='activate';
+  const label=ilo?(opening?'신규 ILO 납입 개시':'신규 ILO 계약 배포'):names[action];
   const expectedCap=ilo?'80000000000':'200000000000';
   const governanceMatches=(a,b)=>custody? a.dao===undefined && a.governor===undefined && b.dao===undefined && b.governor===undefined :
     same(a.dao,b.dao) && same(a.governor,b.governor);
@@ -251,7 +261,7 @@ export function mountV2Operator({box,wallet,e}){
     <button type="button" class="secondary" data-v="review">계약과 가스비 검토</button>
     <div data-v="details" hidden>
       <dl data-v="summary"></dl>
-      <label><input type="checkbox" data-v="confirm" autocomplete="off">운영 지갑, 실행 단계, 계약 주소와 최대 가스비를 확인했습니다.</label>
+      <label><input type="checkbox" data-v="confirm" autocomplete="off">${opening?'Polygon 신규 ILO 납입 개시와 금고 주소, 한도, 최대 가스비를 확인했습니다.':'운영 지갑, 실행 단계, 계약 주소와 최대 가스비를 확인했습니다.'}</label>
       <div class="actions"><button type="button" data-v="send" disabled></button></div>
     </div>
     <div data-v="recover" hidden>
@@ -285,6 +295,10 @@ export function mountV2Operator({box,wallet,e}){
     if(known){
       scan.href='https://polygonscan.com/tx/'+txHash;scan.textContent='PolygonScan 거래 확인 · '+txHash;
     }
+    if(opening){
+      say('개시 요청을 보관했습니다. 재전송하지 마세요. 지갑의 거래 해시로 개시 여부를 확인한 뒤 웹 납입을 연결합니다.');
+      return;
+    }
     say(label+' 요청을 보관했습니다. 다시 전송하지 마세요. 다음 단계는 운영 거래 영수증을 별도로 검증한 뒤 열립니다.');
   }
   function restore(){
@@ -308,6 +322,7 @@ export function mountV2Operator({box,wallet,e}){
       (t.chainId==null || BigInt(t.chainId)===137n) && same(e.keccak256(t.data),hash) &&
       quantity(t.gas)*quantity(t.gasPrice)===r.gasWei && r.gasWei>0n);
     if(action==='deploy')check(t.to==null && same(e.getCreateAddress({from:operator,nonce:t.nonce}),sale));
+    else if(opening)check(same(t.to,iloPlan.sale) && same(t.data,e.concat([e.id('activate(bytes32)').slice(0,10),iloPlan.allocationHash])));
     else check(same(t.to,sale) && same(t.data,e.id(methods[action]).slice(0,10)));
     await checkReviewWallet(e,reads,step,'결과 표시 전');
     check(authorized());
@@ -449,6 +464,8 @@ export function mountV2Operator({box,wallet,e}){
       ...(custody && action==='deploy' && adminPlan.usdr && adminPlan.agr?
         [['예상 USDR 주소',adminPlan.usdr],['예상 AGR 주소',adminPlan.agr],['납입 기준','정수 USDC · 1회 최소 100 · 지갑 누적 최대 '+(ilo?'20,000':'50,000')],
           ['출금 기준',ilo?'모집 정산 후 일일 발행 USDR의 최대 1% · 수수료 5% · AGR 비례 소각':'모집 정산 전 환불 불가 · 정산 후 주문 원금의 하루 최대 1% · 출금 수수료 5%']]:[]),
+      ...(opening?[['네트워크','Polygon PoS (137)'],['전송액','0 POL'],['함수','activate(bytes32)'],
+        ['최소 납입 · 지갑 누적 한도','100 · 20,000 USDC'],['납입 종료','2027년 2월 5일 00:00 UTC'],['배분표 해시',iloPlan.allocationHash]]:[]),
       ['모집 한도',(BigInt(r.cap)/1000000n).toLocaleString('ko-KR')+' USDC'],
       ['거래 순번',String(BigInt(nonce))],['호출 데이터 해시',hash],['최대 가스비',e.formatEther(r.gasWei)+' POL']]){
       const term=document.createElement('dt'),detail=document.createElement('dd');
@@ -503,7 +520,15 @@ export function mountV2Operator({box,wallet,e}){
       let txHash;
       try{txHash=await provider.request({method:'eth_sendTransaction',params:[r.tx]});}
       catch(err){
-        if(Number(err?.code)===4001 || err?.code==='ACTION_REJECTED'){
+        if(wallet.notDispatched?.(err)===true){
+          store.removeItem(key);restore();say('지갑에 요청하기 전에 인증이 만료됐습니다. 다시 로그인하세요.');return;
+        }
+        const rejected=Number(err?.code)===4001 || err?.code==='ACTION_REJECTED';
+        // A rejection accompanied by any transaction evidence is ambiguous.
+        const ambiguous=err?.data!=null || err?.cause!=null || err?.error!=null ||
+          ['hash','txHash','transactionHash','transaction','receipt','result','response','info'].some(k=>err?.[k]!=null) ||
+          /0x[0-9a-f]{64}/i.test(err?.message||'');
+        if(rejected && !ambiguous){
           store.removeItem(key);restore();say('지갑에서 요청을 거절했습니다. 다시 검토한 후 진행하세요.');showStatus();
         }
         return;

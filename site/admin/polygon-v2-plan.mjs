@@ -44,3 +44,7 @@ export const iloPlan=Object.freeze({
   }
 });
 Object.freeze(iloPlan.hashes);
+
+// Only this exact call may open this Polygon ILO. Neither prior creation can be replayed.
+export const iloOpening=Object.freeze({...iloPlan,action:'activate',nonce:'0x5',init:null,
+  hash:'0x1464601fb7c129828bbc1d4403e36a843993ff9366ab010fb73db0aa3b843c74'});
