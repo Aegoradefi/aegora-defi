@@ -17,7 +17,7 @@ export const siteFiles = [
   'one-touch/connect-v2.mjs','one-touch/deposit-v2.css','one-touch/deposit-v2.mjs','one-touch/v2-chain.mjs','one-touch/v2-release.mjs',
   'one-touch/workspace.mjs','one-touch/workspace.css',
   'one-touch/principal.mjs','one-touch/preflight.mjs','one-touch/bundle.mjs','one-touch/index.html','one-touch/flow.mjs','one-touch/polygon.mjs','one-touch/entry.mjs','one-touch/style.css',
-  'membership/checkout.mjs','membership/fee-review.mjs','membership/fee-review.css','membership/index.html','membership/member.mjs','membership/gas.mjs','membership/gas-api.mjs',
+  'membership/checkout.mjs','membership/fee-review.mjs','membership/fee-review.css','membership/index.html','membership/member.mjs','membership/status.mjs','membership/gas.mjs','membership/gas-api.mjs',
   'settlement/index.html','settlement/cash.mjs','settlement/contract.json',
   'settlement/surplus.mjs','settlement/surplus-form.mjs',
   'whitepapers/terms/index.html','whitepapers/Aegora_Introduction_Deck_KO.pdf'
