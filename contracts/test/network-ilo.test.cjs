@@ -3,7 +3,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {allocation,reviewDeployments,policy}=require('../operator/review-network-ilo.cjs');
+const {allocation,policy}=require('../operator/review-network-ilo.cjs');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
 const e = require('ethers');
 const ganache = require('ganache');
 const solc = require('solc');
@@ -255,18 +257,37 @@ test('independent BNB membership rejects BOT and POL invites and a local member 
   assert.equal(await sale.commonReserve(),12n*unit);
 });
 
+// Run unchanged verification code against a private copy of the policy that
+// pins this Ganache creation. Never replace or relax the mainnet receipt.
+async function simulatedReview(t,txHash){
+  const dir=fs.mkdtempSync(path.join(__dirname,'../.ilo-review-'));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  for(const file of ['compile-network-ilo.cjs','review-network-ilo.cjs','network-ilo-preflight.mjs',
+      'polygon-ilo-order.mjs','v2-plan.mjs','v2-artifacts.cjs'])
+    fs.copyFileSync(path.join(__dirname,'../operator',file),path.join(dir,file));
+  const local={...require('../operator/v2-policy.json'),deploymentTx:txHash};
+  fs.writeFileSync(path.join(dir,'v2-policy.json'),JSON.stringify(local));
+  const load=file=>import(pathToFileURL(path.join(dir,file)));
+  const {inspectSlot}=await load('network-ilo-preflight.mjs');
+  const {verifyPriorV2}=await load('polygon-ilo-order.mjs');
+  const {reviewDeployments}=require(path.join(dir,'review-network-ilo.cjs'));
+  return {inspectSlot,verifyPriorV2,reviewDeployments};
+}
+
 test('three exact creations share one cap table and cannot be substituted for each other',async t=>{
-  const {adminPlan}=await import('../../site/admin/polygon-v2-plan.mjs');
+  const {deployment}=await import('../operator/v2-plan.mjs');
+  const {release,nonce,init}=deployment(require('../operator/v2-policy.json'));
   const {candidate}=await import('../../site/one-touch/preflight.mjs');
-  const {inspectSlot}=await import('../operator/network-ilo-preflight.mjs');
-  assert.equal(adminPlan.action,'deploy');
-  assert.equal(adminPlan.nonce,'0x3');
-  let v2TxHash;
+  assert.equal(nonce,'0x3');
+  let v2TxHash,reviewDeployments;
   async function deployV2First(ops,provider){
-    const receipt=await mined(ops.sendTransaction({data:adminPlan.init,nonce:3}));
-    assert.equal(receipt.contractAddress,adminPlan.sale);
+    const receipt=await mined(ops.sendTransaction({data:init,nonce:3}));
+    assert.equal(receipt.contractAddress,release.sale);
     v2TxHash=receipt.hash;
-    const v2=new e.Contract(adminPlan.sale,['function subscriptionReady() view returns(bool)'],provider);
+    const local=await simulatedReview(t,v2TxHash);
+    const {inspectSlot,verifyPriorV2}=local;
+    reviewDeployments=local.reviewDeployments;
+    const v2=new e.Contract(release.sale,['function subscriptionReady() view returns(bool)'],provider);
     assert.equal(await v2.subscriptionReady(),false);
     const slot=await inspectSlot(137,async(method,params)=>{
       // Only the legacy Polygon ILO is absent from this local chain.
@@ -280,8 +301,7 @@ test('three exact creations share one cap table and cannot be substituted for ea
     assert.equal(slot.pending,'4');
     assert.equal(slot.addresses.sale,e.getCreateAddress({from:operator,nonce:4}));
     assert.deepEqual(slot.blockers,[]);
-    assert.deepEqual(slot.priorV2,{txHash:v2TxHash,sale:adminPlan.sale,block:String(receipt.blockNumber)});
-    const {verifyPriorV2}=await import('../operator/polygon-ilo-order.mjs');
+    assert.deepEqual(slot.priorV2,{txHash:v2TxHash,sale:release.sale,block:String(receipt.blockNumber)});
     const read=(method,params)=>provider.send(method,params);
     await assert.rejects(verifyPriorV2(read,v2TxHash,3,receipt.blockNumber),/finalized Polygon V2/);
     await assert.rejects(verifyPriorV2(read,v2TxHash,4,receipt.blockNumber-1),/later/);
@@ -298,7 +318,7 @@ test('three exact creations share one cap table and cannot be substituted for ea
   for(const chain of networks) {
     // All three simulated ILOs still have the same address. Only Polygon needs V2.
     const pol=chain.id===137;
-    const {provider,sale}=await setup(t,chain,pol?{nonce:adminPlan.nonce,beforeSale:deployV2First}:{nonce:'0x4'});
+    const {provider,sale}=await setup(t,chain,pol?{nonce,beforeSale:deployV2First}:{nonce:'0x4'});
     assert.equal(sale.deploymentTransaction().nonce,4);
     sources.push({chainId:chain.id,provider,txHash:sale.deploymentTransaction().hash,...(pol?{v2TxHash}:{})});
   }

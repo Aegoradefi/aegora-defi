@@ -37,6 +37,14 @@ function fixture(id,opts={}){
   return {read,methods,calls};
 }
 
+test('Polygon rejects an unrelated creation hash before reading any receipt',async()=>{
+  const {verifyPriorV2}=await import('../operator/polygon-ilo-order.mjs');
+  const policy=require('../operator/v2-policy.json');
+  assert.equal(policy.deploymentTx,'0x2199247c22443c8e4a0e8bad0eb47bdc6abd677933b37a14f310971f81099dc0');
+  const read=async()=>assert.fail('unexpected RPC for a different creation');
+  await assert.rejects(verifyPriorV2(read,e.id('unrelated creation'),4,99916692),/differs from recorded policy/);
+});
+
 test('Polygon reserves the ordinary V2 slot before a new ILO can consume its nonce',async()=>{
   const {inspectSlot}=await preflight;
   const {read,calls}=fixture(137);

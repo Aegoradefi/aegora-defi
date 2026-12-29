@@ -11,7 +11,7 @@ let plan;
 export async function verifyPriorV2(read,hash,nextNonce,atBlock) {
   if(BigInt(nextNonce)<=reservedNonce || !e.isHexString(hash,32) || hash===e.ZeroHash)
     throw Error('Expected the finalized Polygon V2 deployment before the new ILO');
-  if(policy.deploymentTx!=null && policy.deploymentTx.toLowerCase()!==hash.toLowerCase())
+  if(!e.isHexString(policy.deploymentTx,32) || policy.deploymentTx.toLowerCase()!==hash.toLowerCase())
     throw Error('V2 receipt differs from recorded policy');
   const dep=plan??=deployment(policy);
   if(dep.nonce!==e.toQuantity(reservedNonce) || e.keccak256(dep.init)!==creationHash)

@@ -2,21 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import e from '../public/evm/ethers.umd.min.js';
-import {operator,ReviewReadFailed,checkReviewWallet} from '../site/admin/polygon-v2-review.mjs';
+import {operator,ReviewReadFailed,checkReviewWallet,adminPlan as verifiedV2,iloPlan as approvedILO} from '../site/admin/polygon-v2-review.mjs';
 
 const src=await readFile(new URL('../site/admin/polygon-v2.mjs',import.meta.url),'utf8');
 const hash=e.id('mock transaction'),other='0x'+'7'.repeat(40),nonce='0x4';
 let serial=0;
 // Substitute the pinned release module in memory. No configurable plan or
 // transaction source is exposed in the shipped admin UI.
-async function fixture(action='activate',patch={}){
+async function fixture(action='activate',patch={},ilo=false){
   const data=action==='deploy'?'0x60016000':e.id(({activate:'activate()',pause:'pauseDeposits()',
     resume:'resumeDeposits()',finalize:'finalize()'})[action]||'forbidden()').slice(0,10);
   const sale=e.getCreateAddress({from:operator,nonce});
-  const plan=action===null?null:Object.freeze({action,chainId:137,mode:'dao',nonce,sale,cap:'200000000000',
+  const plan=ilo?approvedILO:action===null?null:Object.freeze({action,chainId:137,mode:'dao',nonce,sale,cap:'200000000000',
     ...(patch.mode==='custody-only'?{}:{dao:'0x'+'8'.repeat(40),governor:'0x'+'9'.repeat(40)}),hash:e.keccak256(data),...patch});
   const f={sent:[],records:new Map(),calls:0,account:operator,network:'0x89',price:2n,
-    tx:{from:operator,value:'0x0',chainId:'0x89',nonce,gas:'0x10000',data,...(action==='deploy'?{}:{to:sale})}};
+    tx:{from:operator,value:'0x0',chainId:'0x89',nonce,gas:'0x10000',data:ilo?plan.init:data,...(action==='deploy'?{}:{to:sale})}};
   const store={
     getItem:key=>f.records.get(key)??null,setItem:(key,value)=>f.records.set(key,value),
     removeItem:key=>f.records.delete(key)
@@ -33,7 +33,7 @@ async function fixture(action='activate',patch={}){
   const wallet={provider,address:operator,chainId:137n};
   const listeners={};
   const mocks={
-    operator,ReviewReadFailed,checkReviewWallet,adminPlan:plan,
+    operator,ReviewReadFailed,checkReviewWallet,adminPlan:ilo?verifiedV2:plan,iloPlan:ilo?plan:undefined,
     fetch:(...args)=>f.fetch(...args),
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
@@ -48,7 +48,7 @@ async function fixture(action='activate',patch={}){
   };
   const key='__mockOperator'+(++serial);
   const body=src.replace(/^import .*polygon-v2-review\.mjs\?v=__REVIEW_BUILD__';$/m,
-    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
+    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan:v2Plan,iloPlan,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
   globalThis[key]=mocks;
   // Standalone provider tests must not reuse a review after its lifetime ends.
   const {mountV2Operator,readProvider}=await import('data:text/javascript;base64,'+
@@ -258,10 +258,12 @@ test('custody deploy step binds the selected creation to the current policy with
   const {v2Release}=await import('../site/one-touch/v2-release.mjs');
   const {polygonRoute}=await import('../site/one-touch/polygon.mjs');
   const policy=JSON.parse(await readFile(new URL('../contracts/operator/v2-policy.json',import.meta.url),'utf8'));
-  if(policy.mode!=='custody-only' || policy.deploymentTx || !policy.deploymentNonce)return;
+  assert.equal(policy.mode,'custody-only');
+  assert.equal(policy.deploymentTx,'0x2199247c22443c8e4a0e8bad0eb47bdc6abd677933b37a14f310971f81099dc0');
+  assert.equal(plan.deploymentTx,policy.deploymentTx);
   assert.equal(v2Release,null);
   assert.equal(polygonRoute,null);
-  assert.equal(plan.action,'deploy');
+  assert.equal(plan.action,'confirmed');
   assert.equal(plan.mode,policy.mode);
   assert.equal(plan.chainId,137);
   assert.equal(plan.cap,policy.cap);
@@ -316,7 +318,7 @@ test('review separates missing and different wallet, RPC rejection, storage and 
   const get=f.store.getItem;
   f.store.getItem=()=>{f.store.getItem=get;throw Error('private storage');};
   await failed(/전송 기록/);
-  const dl=ui.box.querySelector('dl');
+  const dl=ui.box.querySelector('[data-v="summary"]');
   dl.append=()=>{throw Error('private display');};
   await failed(/표시하지/);
   dl.append=()=>{};
@@ -804,4 +806,58 @@ test('an explicit 4100 refusal wins over Network Error without public or estimat
     assert.ok(ui.details.hidden&&ui.send.disabled);
     assert.equal(f.sent.length,0);
   }
+});
+
+test('confirmed V2 receipt remains separate from the next single, zero-value ILO creation',async()=>{
+  const f=await fixture('deploy',{},true);
+  const prior=['aegora.admin.v2',137,'deploy',verifiedV2.sale.toLowerCase(),verifiedV2.hash,3].join('.');
+  f.records.set(prior,verifiedV2.deploymentTx);
+  const ui=f.mount();
+  await reviewAndAgree(ui);
+  assert.ok(ui.summary);
+  assert.equal(f.sent.length,0);
+  assert.match(ui.send.textContent,/신규 ILO 계약 배포/);
+  await Promise.all([ui.send.onclick(),ui.send.onclick()]);
+  assert.equal(f.sent.length,1);
+  assert.equal(f.calls,2);
+  const [tx]=f.sent;
+  assert.equal(tx.data,approvedILO.init);
+  assert.equal(tx.value,'0x0');
+  assert.equal(tx.nonce,'0x4');
+  assert.equal(tx.chainId,'0x89');
+  assert.ok(!('to' in tx));
+  assert.equal(f.records.get(prior),verifiedV2.deploymentTx);
+  assert.equal(f.records.size,2);
+  assert.ok(f.mount().review.hidden);
+});
+
+test('rechecking an ILO never permits V2 creation bytes, an elevated quote or a changed nonce',async()=>{
+  for(const scenario of ['v2','gas','nonce','value','recipient']){
+    const f=await fixture('deploy',{},true),ui=f.mount();
+    await reviewAndAgree(ui);
+    if(scenario==='gas')f.price++;
+    if(scenario==='v2')f.tx.data=verifiedV2.init;
+    if(scenario==='nonce')f.tx.nonce='0x5';
+    if(scenario==='value')f.tx.value='0x1';
+    if(scenario==='recipient')f.tx.to=other;
+    await ui.send.onclick();
+    assert.equal(f.sent.length,0,scenario);
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.confirm.checked);
+  }
+});
+
+test('ILO long review allows many bounded reads but times out before an unresponsive signature recheck',async t=>{
+  const f=await fixture('deploy',{},true),ui=f.mount();
+  t.mock.timers.enable({apis:['setTimeout','Date']});
+  f.onRead=async step=>{
+    for(let i=0;i<7;i++){step('contract');t.mock.timers.tick(10000);}
+  };
+  await reviewAndAgree(ui);
+  f.onRead=async step=>{
+    for(let i=0;i<10;i++){step('contract');t.mock.timers.tick(10000);}
+    step('contract');t.mock.timers.tick(5001);
+  };
+  await ui.send.onclick();
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
 });
