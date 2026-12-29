@@ -9,7 +9,7 @@ const ensure=ok=>{if(!ok)throw Error('Polygon 배포 정보 또는 운영 지갑
 const names=['activate','pauseDeposits','resumeDeposits','finalize'];
 const functions={activate:names[0],pause:names[1],resume:names[2],finalize:names[3]};
 const ends=1801785600n;
-export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000)){
+export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000),step=()=>{}){
   const custody=plan?.mode==='custody-only';
   ensure(plan && plan.chainId===137 && plan.cap==='200000000000' && (plan.mode==='dao'||custody));
   const {sale,action,dao,governor,hashes,cap,hash,nonce}=plan;
@@ -18,12 +18,19 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   const verifyWallet=async()=>{
     const [id,accounts,pending,latest]=await Promise.all([rpc('eth_chainId'),rpc('eth_accounts'),
       rpc('eth_getTransactionCount',operator,'pending'),rpc('eth_getTransactionCount',operator,'latest')]);
-    ensure(BigInt(id)===137n && e.getAddress(accounts[0])===operator && pending===nonce && latest===nonce);
+    ensure(BigInt(id)===137n && e.getAddress(accounts[0])===operator);
+    step('nonce');
+    ensure(pending===nonce && latest===nonce);
   };
+  step('wallet');
   await verifyWallet();
+  step('block');
   const head=await rpc('eth_getBlockByNumber','finalized',false);
+  ensure(head && e.isHexString(head.hash,32) && /^0x(0|[1-9a-f][0-9a-f]*)$/i.test(head.number));
   const stamp=BigInt(head.timestamp),now=BigInt(clock());
-  ensure(stamp>=now-180n && stamp<=now+30n && e.isHexString(head.hash,32));
+  step('time');
+  ensure(stamp>=now-180n && stamp<=now+30n);
+  step('contract');
   const tx={from:operator,value:'0x0',chainId:'0x89',nonce};
   const abi=new e.Interface(['function governor() view returns(address)','function startsAt() view returns(uint256)',
     ...names.map(n=>'function '+n+'()')]);
@@ -36,11 +43,14 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   if(action==='deploy'){
     ensure(stamp<ends && now<ends && sale===e.getCreateAddress({from:operator,nonce}));
     ensure(plan.usdr===e.getCreateAddress({from:sale,nonce:1}) && plan.agr===e.getCreateAddress({from:sale,nonce:2}));
-    for(const [addr,expected] of [[polygon.registry,registryHash],[polygon.stable,stableHash],...(custody?[]:[[dao,hashes.dao],[governor,hashes.governor]])]){
-      const code=await rpc('eth_getCode',addr,head.number);
-      ensure(code!=='0x' && e.keccak256(code)===expected);
-    }
-    ensure((custody || await get(dao,'governor')===governor) && await rpc('eth_getCode',sale,'latest')==='0x');
+    // These independent reads share one finalized block. Also check the
+    // predicted address at latest, never just at the older finalized block.
+    const pins=[[polygon.registry,registryHash],[polygon.stable,stableHash],
+      ...(custody?[]:[[dao,hashes.dao],[governor,hashes.governor]])];
+    const [existing,...codes]=await Promise.all([rpc('eth_getCode',sale,'latest'),
+      ...pins.map(([addr])=>rpc('eth_getCode',addr,head.number))]);
+    ensure(existing==='0x' && codes.every((code,i)=>code!=='0x' && e.keccak256(code)===pins[i][1]));
+    ensure(custody || await get(dao,'governor')===governor);
     const args=e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao]);
     ensure(e.isHexString(plan.init,true) && plan.init.endsWith(args.slice(2)) && plan.init.length>args.length);
     tx.data=plan.init;
@@ -55,12 +65,18 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
     tx.to=sale;tx.data=abi.encodeFunctionData(functions[action]);
   }
   ensure(e.keccak256(tx.data)===hash);
+  step('gas');
   const [gas,price,balance,canonical]=await Promise.all([rpc('eth_estimateGas',tx),rpc('eth_gasPrice'),
     rpc('eth_getBalance',operator,'latest'),rpc('eth_getBlockByNumber',head.number,false)]);
-  ensure(canonical.hash===head.hash && BigInt(gas)>0n && BigInt(price)>0n);
+  ensure(BigInt(gas)>0n && BigInt(price)>0n);
+  step('block');
+  ensure(canonical.hash===head.hash && canonical.number===head.number);
   tx.gas=q((BigInt(gas)*120n+99n)/100n);tx.gasPrice=q(BigInt(price));
   const gasWei=BigInt(tx.gas)*BigInt(tx.gasPrice);
+  step('balance');
   ensure(gasWei<=BigInt(balance));
+  step('wallet');
   await verifyWallet();
+  step('contract');
   return {tx,action,sale,dao,governor,cap,hash,gasWei,mode:plan.mode};
 }

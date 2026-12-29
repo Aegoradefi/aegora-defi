@@ -37,9 +37,10 @@ async function fixture(action='activate',patch={}){
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
     document:{createElement:()=>({})},
-    async reviewV2(library,p,pinned){
+    async reviewV2(library,p,pinned,clock,step){
       assert.equal(library,e);assert.equal(provider,p);assert.equal(pinned,plan);
       f.calls++;
+      if(f.onRead)await f.onRead(step);
       return {...pinned,tx:{...f.tx,gasPrice:e.toQuantity(f.price)},gasWei:65536n*f.price,...f.review};
     }
   };
@@ -54,7 +55,8 @@ async function fixture(action='activate',patch={}){
       insertAdjacentHTML(_,markup){this.markup=markup;},
       querySelector(selector){
         const name=selector.match(/data-v="(\w+)"/)?.[1]??selector;
-        return nodes[name]??={hidden:false,disabled:false,replaceChildren(){},append(){}};
+        return nodes[name]??={hidden:false,disabled:false,replaceChildren(){},append(){},
+          after(node){this.next=node;},scrollIntoView(options){this.scrolled=options.block;}};
       }
     };
     mountV2Operator({box,wallet,e});
@@ -67,6 +69,95 @@ async function reviewAndAgree(ui){
   assert.equal(ui.details.hidden,false);assert.equal(ui.send.disabled,true);
   ui.confirm.checked=true;ui.confirm.onchange();assert.equal(ui.send.disabled,false);
 }
+
+test('mobile review keeps progress, error and success beside the button and never requests a signature',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  assert.equal(ui.review.next,status);
+  for(const [name,label] of [['wallet',/운영 계정/],['block',/확정 블록/],['nonce',/거래 순번/],
+    ['time',/기기의 시간/],['contract',/계약 코드/],['gas',/가스비/],['balance',/POL 잔액/]]){
+    f.onRead=step=>{step(name);throw Error('untrusted RPC response');};
+    await ui.review.onclick();
+    assert.match(status.textContent,label);
+    assert.doesNotMatch(status.textContent,/untrusted/);
+    assert.equal(status.scrolled,'center');
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled);
+  }
+  f.onRead=null;
+  await ui.review.onclick();
+  assert.match(status.textContent,/검토 완료.*POL/);
+  assert.equal(ui.review.scrolled,'start');
+  assert.equal(f.sent.length,0);
+});
+
+test('stalled reads unlock manual review, ignore late results and keep timed-out rechecks from sending',async t=>{
+  const f=await fixture(),ui=f.mount(),status=ui['[role=status]'];
+  t.mock.timers.enable({apis:['setTimeout']});
+  for(const recheck of [false,true]){
+    if(recheck)await reviewAndAgree(ui);
+    const delayed=Promise.withResolvers();
+    f.onRead=step=>{step('gas');return delayed.promise;};
+    const job=recheck?ui.send.onclick():ui.review.onclick();
+    assert.match((recheck?ui.send:ui.review).textContent,/가스비.*중/);
+    await ui.review.onclick();
+    assert.equal(ui.review.disabled,true);
+    t.mock.timers.tick(15000);
+    await job;
+    assert.match(status.textContent,/가스비.*응답이 늦어/);
+    assert.ok(ui.details.hidden && ui.send.disabled && !ui.review.disabled && !ui.confirm.checked);
+    f.onRead=null;
+    await reviewAndAgree(ui);
+    delayed.resolve();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.ok(ui.confirm.checked && !ui.send.disabled && !ui.details.hidden);
+    assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+  }
+});
+
+test('individual stage limits restart but the total review deadline stays fixed',async t=>{
+  const f=await fixture(),ui=f.mount();
+  t.mock.timers.enable({apis:['setTimeout']});
+  let advance;
+  f.onRead=step=>{advance=step;return new Promise(()=>{});};
+  const job=ui.review.onclick();
+  for(const stage of ['block','contract','gas','wallet']){
+    t.mock.timers.tick(10000);
+    advance(stage);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(ui.review.disabled,true);
+  }
+  t.mock.timers.tick(5000);
+  await job;
+  assert.equal(ui.review.disabled,false);assert.equal(ui.details.hidden,true);
+  assert.match(ui['[role=status]'].textContent,/응답이 늦어/);
+  assert.equal(f.sent.length,0);
+});
+
+test('a refresh while reading cannot restore stale details, and a slow wallet prompt stays pending',async t=>{
+  const f=await fixture(),ui=f.mount();
+  const delayed=Promise.withResolvers();
+  f.onRead=()=>delayed.promise;
+  const reading=ui.review.onclick();
+  f.listeners['aegora:refresh']();
+  delayed.resolve();await reading;
+  assert.equal(ui.details.hidden,true);
+  f.onRead=null;
+  t.mock.timers.enable({apis:['setTimeout']});
+  await reviewAndAgree(ui);
+  const prompt=Promise.withResolvers(),original=f.wallet.provider.request;
+  f.wallet.provider.request=async req=>{
+    const result=await original(req);
+    if(req.method==='eth_sendTransaction')await prompt.promise;
+    return result;
+  };
+  const sending=ui.send.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(90000);
+  assert.equal(f.sent.length,1);
+  assert.equal(ui.review.hidden,true);
+  assert.deepEqual([...f.records.values()],['pending']);
+  prompt.resolve();await sending;
+  assert.equal(f.sent.length,1);assert.equal(ui.scan.hidden,false);
+});
 
 test('no plan, invalid mode, arbitrary operator action or unauthorized wallet exposes a send control',async()=>{
   for(const f of [await fixture(null),await fixture('stake'),await fixture('subscribeAndStake'),
