@@ -314,19 +314,42 @@ test('V2 estimate is pinned, read-only and never returns a transaction or upstre
   // Substitute only the two reference contract bytecodes in this fixture.
   context.mock.method(ethers,'keccak256',code=>code==='0x11'?'0x7dbf0ee7d6d69b563891ceb7056cf0ff0fa09d21a48e5f812d89981c2ef95944':
     code==='0x22'?'0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7':hash(code));
+  const main='https://polygon-bor-rpc.publicnode.com',backup='https://polygon.drpc.org';
+  const identity=['eth_chainId','eth_getTransactionCount','eth_getTransactionCount'];
+  const batches=[identity,['eth_getBlockByNumber','eth_getCode'],['eth_getCode','eth_getCode'],
+    ['eth_estimateGas','eth_gasPrice','eth_getBalance','eth_getBlockByNumber'],identity];
   let mode='ok';
   context.mock.method(globalThis,'fetch',async (endpoint,opts)=>{
-    const {method,params}=JSON.parse(opts.body);
-    calls.push({method,params,endpoint});
-    if(mode==='outage')throw Error('private upstream failure');
-    const result={
-      eth_chainId:mode==='chain'?'0x1':'0x89',
-      eth_getTransactionCount:mode===params[1]?'0xff':adminPlan.nonce,
-      eth_getBlockByNumber:{hash:ethers.id('block'),number:'0x80',timestamp:ethers.toQuantity(now/1000)},
-      eth_getCode:params[0]===polygon.registry?'0x22':params[0]===polygon.stable?'0x11':'0x',
-      eth_estimateGas:'0x64',eth_gasPrice:'0x5',eth_getBalance:'0x1000'
-    }[method];
-    return Response.json({result});
+    const batch=JSON.parse(opts.body);
+    const index=calls.filter(c=>c.endpoint===endpoint).length;
+    calls.push({endpoint,batch,verb:opts.method,redirect:opts.redirect});
+    const second=endpoint===backup,number=second?'0x81':'0x80';
+    // Fail the primary only after the gas read. Its quote must be discarded.
+    const restart=!second && index===4;
+    if(mode==='outage'||(restart && mode==='retry-network'))throw TypeError('private upstream failure');
+    if(mode==='rate'||(restart && mode==='retry-rate'))return new Response('private',{status:429});
+    if(restart && mode==='retry-5xx')return new Response('private',{status:502});
+    if(mode==='redirect')return Response.redirect('https://untrusted.invalid/',307);
+    if(mode==='malformed')return new Response('{');
+    const replies=batch.map(({method,params,id})=>{
+      const tag=params[1];
+      if(mode==='revert' && method==='eth_estimateGas')
+        return {jsonrpc:'2.0',id,error:{code:3,message:'private upstream revert'}};
+      const result={
+        eth_chainId:mode==='chain'?'0x1':'0x89',
+        eth_getTransactionCount:mode===tag || (mode==='late-nonce' && index===4 && tag==='pending')?'0xff':adminPlan.nonce,
+        eth_getBlockByNumber:{hash:ethers.id(number),number,timestamp:ethers.toQuantity(now/1000)},
+        eth_getCode:params[0]===polygon.registry?(mode==='code'?'0x33':'0x22'):params[0]===polygon.stable?'0x11':'0x',
+        eth_estimateGas:'0x64',eth_gasPrice:second?'0x7':'0x5',eth_getBalance:'0x1000'
+      }[method];
+      return {jsonrpc:'2.0',id,result};
+    });
+    if(mode==='missing')replies.pop();
+    if(mode==='duplicate')replies[1].id=replies[0].id;
+    if(mode==='unknown-id')replies[0].id='unexpected';
+    if(mode==='ambiguous')replies[0].error={code:3,message:'private'};
+    // The server may respond out of order, even to adjacent calls of the same method.
+    return Response.json(replies.reverse());
   });
   assert.equal((await request('?chain=137')).status,400);
   assert.equal((await request('?method=eth_sendTransaction')).status,400);
@@ -336,21 +359,67 @@ test('V2 estimate is pinned, read-only and never returns a transaction or upstre
   if(adminPlan?.mode!=='custody-only'||adminPlan.action!=='deploy'){
     assert.equal((await request()).status,503);assert.equal(calls.length,0);return;
   }
-  const response=await request();
-  assert.equal(response.status,200);
-  assert.match(response.headers.get('Cache-Control'),/private, no-store/);
-  assert.deepEqual(await response.json(),{chainId:137,operator,sale:adminPlan.sale,nonce:adminPlan.nonce,
-    hash:adminPlan.hash,gasWei:'600',checkedAt:now});
-  assert.deepEqual(calls.filter(c=>c.method==='eth_getTransactionCount').map(c=>c.params),
-    ['pending','latest','pending','latest'].map(tag=>[operator,tag]));
-  for(const failure of ['chain','outage','pending','latest']){
-    mode=failure;
-    const r=await request(),mismatch=['pending','latest'].includes(mode);
-    assert.equal(r.status,mismatch?409:503);
-    assert.deepEqual(await r.json(),{error:mismatch?'nonce':'unavailable'});
+  async function run(scenario){
+    calls.length=0;mode=scenario;
+    const response=await request();
+    assert.match(response.headers.get('Cache-Control'),/private, no-store/);
+    for(const {endpoint,batch,verb,redirect} of calls){
+      assert.ok([main,backup].includes(endpoint));
+      assert.equal(verb,'POST');
+      // The pinned workerd version supports manual redirects. Never follow one.
+      assert.equal(redirect,'manual');
+      assert.ok(Array.isArray(batch));
+      assert.equal(new Set(batch.map(c=>c.id)).size,batch.length);
+      assert.ok(batch.every(c=>c.jsonrpc==='2.0' && c.id!=null && batches.flat().includes(c.method)));
+    }
+    return {status:response.status,body:await response.json()};
   }
-  assert.ok(calls.every(({method,endpoint})=>endpoint==='https://polygon-bor-rpc.publicnode.com' &&
-    /^eth_(chainId|getTransactionCount|getBlockByNumber|getCode|estimateGas|gasPrice|getBalance)$/.test(method)));
+  await context.test('unordered batches and full restart on transport, rate limit or gateway failure',async()=>{
+    for(const scenario of ['ok','retry-network','retry-rate','retry-5xx']){
+      const {status,body}=await run(scenario);
+      const nodes=scenario==='ok'?[main]:[main,backup];
+      assert.equal(status,200,scenario);
+      assert.deepEqual(body,{chainId:137,operator,sale:adminPlan.sale,nonce:adminPlan.nonce,
+        hash:adminPlan.hash,gasWei:scenario==='ok'?'600':'840',checkedAt:now});
+      assert.deepEqual(calls.map(c=>c.endpoint),nodes.flatMap(node=>batches.map(()=>node)));
+      for(const node of nodes){
+        const requests=calls.filter(c=>c.endpoint===node).map(c=>c.batch);
+        assert.deepEqual(requests.map(batch=>batch.map(c=>c.method).sort()),batches.map(batch=>[...batch].sort()));
+        const all=requests.flat(),params=method=>all.filter(c=>c.method===method).map(c=>c.params);
+        const number=node===main?'0x80':'0x81';
+        assert.deepEqual(params('eth_getTransactionCount'),['pending','latest','pending','latest'].map(tag=>[operator,tag]));
+        assert.deepEqual(params('eth_getBlockByNumber'),[['finalized',false],[number,false]]);
+        assert.deepEqual(params('eth_getCode'),[[adminPlan.sale,'latest'],[polygon.registry,number],[polygon.stable,number]]);
+        const [[tx]]=params('eth_estimateGas');
+        assert.equal(tx.from,operator);assert.equal(tx.data,adminPlan.init);assert.equal(tx.nonce,adminPlan.nonce);
+      }
+    }
+  });
+  await context.test('fail closed on an invalid reply, nonce drift, bad code or execution revert',async()=>{
+    const failures=[
+      ['pending'],['latest'],['late-nonce'],['chain','network','validation'],['code','contract','validation'],
+      ['revert','gas','rpc'],['redirect','wallet','upstream'],['malformed','wallet','invalid'],
+      ...['missing','duplicate','unknown-id','ambiguous'].map(scenario=>[scenario,'wallet','invalid'])
+    ];
+    for(const [scenario,stage,reason] of failures){
+      const {status,body}=await run(scenario);
+      assert.ok(calls.length>0 && calls.every(c=>c.endpoint===main),scenario);
+      if(!stage){
+        assert.equal(status,409,scenario);assert.deepEqual(body,{error:'nonce'});
+      }else{
+        assert.equal(status,503,scenario);
+        assert.deepEqual(body,{error:'unavailable',stage,reason},scenario);
+      }
+    }
+  });
+  await context.test('only one fallback, with bounded diagnostics for both failed nodes',async()=>{
+    for(const [scenario,reason] of [['rate','rate_limit'],['outage','transport']]){
+      const {status,body}=await run(scenario);
+      assert.deepEqual(calls.map(c=>c.endpoint),[main,backup]);
+      assert.equal(status,503);
+      assert.deepEqual(body,{error:'unavailable',stage:'wallet',reason});
+    }
+  });
 });
 
 test('admin overview verifies BOT sale, preserves zero, separates POL and isolates endpoint failures',async()=>{

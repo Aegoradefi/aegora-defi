@@ -380,3 +380,49 @@ test('wrong, stale or late estimates cannot become wallet approval',async()=>{
   assert.ok(ui.details.hidden && ui.send.disabled);
   assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
 });
+
+test('only a first pending transport outage triggers one fresh wallet review, never a send recheck',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let estimates=0;
+  f.fetch=async()=>{estimates++;return Response.json({error:'unavailable',stage:'pending',reason:'rate_limit'},{status:503});};
+  const outage=step=>{
+    step('wallet','조회 시작');step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  f.onRead=step=>{if(f.calls===1)outage(step);};
+  await reviewAndAgree(ui);
+  assert.equal(f.calls,2);
+  f.onRead=outage;
+  await ui.send.onclick();
+  assert.equal(f.calls,3);assert.equal(estimates,0);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  await ui.review.onclick();
+  assert.equal(f.calls,5);assert.equal(estimates,1);
+  assert.match(status.textContent,/서버.*미결 거래 순번.*한도/);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
+});
+
+test('review ignores stale transport failures and only reports fixed server reasons',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let requests=0;
+  f.fetch=async()=>{requests++;return Response.json({error:'unavailable',stage:'constructor',reason:'private text'},{status:503});};
+  f.onRead=step=>{
+    step('wallet','조회 시작');step('pending');
+    f.listeners['aegora:refresh']();
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  await ui.review.onclick();
+  assert.equal(f.calls,1);assert.equal(requests,0);
+  f.onRead=step=>{
+    step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',{code:-32601});
+  };
+  await ui.review.onclick();
+  assert.match(status.textContent,/HTTP 503/);
+  assert.doesNotMatch(status.textContent,/constructor|private/);
+  assert.equal(requests,1);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);
+});
