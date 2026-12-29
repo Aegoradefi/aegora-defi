@@ -1,0 +1,269 @@
+'use strict';
+
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {allocation,reviewDeployments}=require('../operator/review-network-ilo.cjs');
+const e = require('ethers');
+const ganache = require('ganache');
+const solc = require('solc');
+
+const operator = '0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
+const networks = [
+  {id:677,stable:'0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C',registry:'0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2'},
+  {id:56,stable:'0x55d398326f99059fF775485246999027B3197955'},
+  {id:137,stable:'0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359',registry:'0xa102E3fdD64c88765A77F3a6B5DF20eef4a1512d'}
+];
+const root = '0xfba46849FF30982b7cF1747780f4B13669f122Cb';
+const revenue = '0x524b999661CA6b83d39c03c79Cb279aB634f9598';
+const face = 10n**6n, principal = 108n*face, issued = 20n*10n**9n;
+const build = require('../operator/compile-network-ilo.cjs').compileNetworkILO();
+// Local test fixtures only. No deployment allocations.
+const caps = [60000,60000,80000], wallets = [15000,15000,20000];
+const planHash = allocation(caps,wallets);
+const fixtures = `// SPDX-License-Identifier: MIT
+pragma solidity 0.8.24;
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+contract USD is ERC20 {
+    constructor() ERC20("Test USDC", "USDC") {}
+    uint8 public mode;
+    function setMode(uint8 value) external { mode=value; }
+    function decimals() public view override returns(uint8) { return mode==5 ? 8 : block.chainid==56 ? 18 : 6; }
+    function seed(address who,uint n) external { _mint(who,n); }
+    function transferFrom(address from,address to,uint n) public override returns(bool) {
+        super.transferFrom(from,to,n);
+        if (mode==1) _burn(to,1);
+        return mode!=2;
+    }
+    function transfer(address to,uint n) public override returns(bool) {
+        super.transfer(to,n);
+        if (mode==4) _burn(to,1);
+        return mode!=3 || to!=${revenue};
+    }
+}
+contract Members {
+    address public constant rootReferrer=${root};
+    address public excluded;
+    function exclude(address who) external { excluded=who; }
+    function members(address who) external view returns(uint,address) {
+        if (who==excluded) return (0,address(0));
+        return who==rootReferrer ? (uint(1),address(0)) : (uint(2),rootReferrer);
+    }
+}`;
+const compilation = JSON.parse(solc.compile(JSON.stringify({
+  language:'Solidity',sources:{'Fixtures.sol':{content:fixtures},
+    'Invite.sol':{content:fs.readFileSync(require.resolve('./InviteWalletFixture.sol'),'utf8')}},
+  settings:{outputSelection:{'*':{'*':['abi','evm.deployedBytecode.object','evm.bytecode.object']}}}
+}),{import:p=>({contents:fs.readFileSync(require.resolve(p),'utf8')})}));
+assert.deepEqual((compilation.errors||[]).filter(err=>err.severity==='error'),[]);
+const artifacts = compilation.contracts;
+const mined = async tx => (await tx).wait();
+const reverts = tx => assert.rejects(tx,{code:'CALL_EXCEPTION'});
+
+async function setup(t,{id:chainId,stable,registry}) {
+  const node = ganache.provider({
+    chain:{chainId,hardfork:'shanghai',time:new Date('2026-12-30T00:00:00Z')},
+    miner:{timestampIncrement:0},wallet:{deterministic:true,unlockedAccounts:[operator,root]},logging:{quiet:true}
+  });
+  const rpc = (method,...params) => node.request({method,params});
+  const provider = new e.BrowserProvider(node,undefined,{cacheTimeout:-1,pollingInterval:10});
+  t.after(async()=>{provider.destroy();await node.disconnect();});
+  await rpc('evm_setAccountBalance',operator,e.toQuantity(e.parseEther('100')));
+  // Same deployment address on all three simulated chains.
+  await rpc('evm_setAccountNonce',operator,'0x7');
+  await rpc('evm_setAccountBalance',root,e.toQuantity(e.parseEther('100')));
+  const [ops,user,other] = await Promise.all([operator,root,1].map(a=>provider.getSigner(a)));
+  async function fixture(address,name) {
+    const item = artifacts['Fixtures.sol'][name];
+    await rpc('evm_setAccountCode',address,'0x'+item.evm.deployedBytecode.object);
+    return new e.Contract(address,item.abi,user);
+  }
+
+  const usd = await fixture(stable,'USD');
+  if (registry) await fixture(registry,'Members');
+  const factory = new e.ContractFactory(build.abi,build.bytecode,ops);
+  const sale = await factory.deploy(chainId,caps,wallets);
+  await sale.waitForDeployment();
+  const member = sale.connect(user), owner = user.address;
+  const usdr = new e.Contract(await sale.usdr(),build.assetABI,user);
+  const agr = new e.Contract(await sale.agr(),build.assetABI,user);
+  const unit = 10n**BigInt(chainId===56 ? 18 : 6);
+  const fund = async n => {
+    await mined(usd.seed(owner,n));
+    await mined(usd.approve(sale.target,n));
+  };
+  return {rpc,provider,factory,owner,other,sale,member,usd,usdr,agr,unit,fund,id:await sale.nextOrderId(owner)};
+}
+
+for (const [index,chain] of networks.entries()) test('custody '+chain.id+': issue once, settle 100 days and preserve the reserve',async t=>{
+  const {rpc,sale,member,owner,other,usd,usdr,agr,unit,fund,id} = await setup(t,chain);
+  const paid=120n*unit, reserve=12n*unit;
+  assert.equal(await sale.subscriptionReady(),false);
+  assert.equal(await sale.paymentToken(),chain.stable);
+  assert.equal(await sale.paymentScale(),unit/face);
+  assert.equal(await sale.HARD_CAP(),BigInt(caps[index])*unit);
+  assert.equal(await sale.MAX_PER_ADDRESS(),BigInt(wallets[index])*unit);
+  assert.equal(await sale.allocationHash(),e.keccak256(e.AbiCoder.defaultAbiCoder().encode(
+    ['uint256[3]','uint256[3]'],[caps,wallets])));
+  assert.equal(await sale.receiptVersion(),4n);
+  assert.equal(await sale.EXTERNAL_BPS(),0n);
+  const registry=await sale.membershipRegistry();
+  if (chain.registry) assert.equal(registry,chain.registry);
+  else {
+    const members=new e.Contract(registry,build.membershipABI,other);
+    assert.equal(await members.rootReferrer(),root);
+    assert.equal((await members.members(other.address))[0],0n);
+    await reverts(members.join.staticCall(root,'0x'));
+  }
+  const {chainPreview}=await import('../../site/one-touch/ilo-preview.mjs');
+  for(const text of ['100','101','120','10272',String(wallets[index])]) {
+    const preview=chainPreview(chain.id,text);
+    const [out,agrOut]=await sale.quote(preview.paid);
+    assert.equal(preview.usdr,out);
+    assert.equal(preview.agr,agrOut);
+    assert.equal(preview.reserve,preview.paid/10n);
+  }
+  assert.deepEqual([...(await sale.quote(paid))],[principal,issued]);
+  assert.deepEqual([...(await sale.quote(100n*unit))],[90n*face,16_666_666_666n]);
+  for (const amount of [99n*unit,paid+1n,BigInt(wallets[index]+1)*unit]) await reverts(sale.quote(amount));
+  if (chain.id===56) await reverts(sale.quote(120n*face));
+  await fund(paid*2n);
+  await reverts(member.subscribe.staticCall(id,paid));
+  await reverts(member.activate.staticCall(planHash));
+  await reverts(sale.activate.staticCall(e.ZeroHash));
+  await mined(sale.activate(planHash));
+  await reverts(sale.activate.staticCall(planHash));
+  await mined(sale.pauseDeposits());
+  await reverts(member.subscribe.staticCall(id,paid));
+  await mined(sale.resumeDeposits());
+  const otherId=await sale.nextOrderId(other.address);
+  if (chain.id===56) {
+    await mined(usd.seed(other.address,paid));
+    await mined(usd.connect(other).approve(sale.target,paid));
+    await reverts(sale.connect(other).subscribe.staticCall(otherId,paid));
+  }
+  for (const {id:network} of networks) {
+    const key=e.keccak256(e.AbiCoder.defaultAbiCoder().encode(
+      ['uint256','address','address','uint256'],[network,sale.target,owner,0]));
+    if(network===chain.id) assert.equal(key,id);
+    else await reverts(member.subscribe.staticCall(key,paid));
+  }
+  for (const mode of [1,2]) {
+    await mined(usd.setMode(mode));
+    await reverts(mined(member.subscribe(id,paid,{gasLimit:1000000})));
+    assert.equal(await sale.usedOrder(owner,id),false);
+    assert.equal(await usd.balanceOf(sale.target),0n);
+    assert.equal(await sale.commonReserve(),0n);
+    assert.equal(await usd.allowance(owner,sale.target),paid*2n);
+    assert.equal(await usdr.totalSupply(),0n);
+    assert.equal(await agr.totalSupply(),0n);
+  }
+  await mined(usd.setMode(0));
+  await mined(member.subscribe(id,paid));
+  await reverts(member.subscribe.staticCall(id,paid));
+  await reverts(member.subscribe.staticCall(id,100n*unit));
+  await reverts(member.subscribe.staticCall(await sale.nextOrderId(owner),BigInt(wallets[index])*unit));
+  assert.equal(await sale.usedOrder(owner,id),true);
+  assert.equal(await sale.totalRaised(),paid);
+  assert.equal(await sale.commonReserve(),reserve);
+  assert.equal(await sale.reserveOf(owner,id),reserve);
+  assert.equal(await usd.balanceOf(sale.target),paid);
+  assert.equal(await sale.outstandingPrincipal(),principal);
+  assert.equal(await usdr.balanceOf(owner),principal);
+  assert.equal(await agr.balanceOf(owner),issued);
+  assert.equal(await agr.issuer(),sale.target);
+  await reverts(agr.transfer.staticCall(other.address,1n));
+  await reverts(usdr.mint.staticCall(owner,1n));
+  await reverts(member.withdraw.staticCall(id,face,0));
+  await reverts(sale.finalize.staticCall());
+  await rpc('evm_setTime',Date.parse('2027-02-05T00:00:00Z'));
+  await rpc('evm_mine');
+  await reverts(member.subscribe.staticCall(await sale.nextOrderId(owner),paid));
+  await mined(sale.connect(other).finalize());
+  const daily=principal/100n, net=daily*95n/100n*(unit/face);
+  assert.equal(await sale.orderGrossLimit(owner,id),daily);
+  await reverts(member.withdraw.staticCall(id,daily+1n,0));
+  await reverts(member.withdraw.staticCall(id,daily,net+1n));
+  await reverts(sale.connect(other).withdraw.staticCall(id,daily,net));
+  for (const mode of [3,4]) {
+    await mined(usd.setMode(mode));
+    await reverts(mined(member.withdraw(id,daily,net,{gasLimit:600000})));
+    assert.equal(await sale.orderGrossLimit(owner,id),daily);
+    assert.equal(await usdr.balanceOf(owner),principal);
+    assert.equal(await usd.balanceOf(owner),paid);
+  }
+  await mined(usd.setMode(0));
+  const data=sale.interface.encodeFunctionData('withdraw',[id,daily,net]);
+  // All RPCs here go to this isolated Ganache instance.
+  for (let day=0;day<100;day++) {
+    if (day) { await rpc('evm_increaseTime',86400); await rpc('evm_mine'); }
+    const hash=await rpc('eth_sendTransaction',{from:owner,to:sale.target,data,gas:'0x927c0'});
+    assert.equal((await rpc('eth_getTransactionReceipt',hash)).status,'0x1');
+    if (!day) await reverts(member.withdraw.staticCall(id,daily,net));
+  }
+  assert.equal(await usdr.totalSupply(),0n);
+  assert.equal(await agr.totalSupply(),0n);
+  assert.equal(await sale.outstandingPrincipal(),0n);
+  assert.equal(await usd.balanceOf(owner)-paid,1026n*unit/10n);
+  assert.equal(await usd.balanceOf(revenue),54n*unit/10n);
+  assert.equal(await usd.balanceOf(sale.target),reserve);
+  await reverts(member.withdraw.staticCall(id,1n,0));
+});
+
+test('reject chain, operator, allocation and token precision mismatches before deployment',async t=>{
+  const {factory,provider,other,usd}=await setup(t,networks[1]);
+  const deploy=async (id=56,c=caps,w=wallets,from=operator)=>
+    provider.call({...await factory.getDeployTransaction(id,c,w),from});
+  await reverts(deploy(137));
+  await reverts(deploy(56,caps,wallets,other.address));
+  await reverts(deploy(56,[60000,60001,80000]));
+  await reverts(deploy(56,caps,[15001,15000,20000]));
+  await reverts(deploy(56,caps,[15000,99,20000]));
+  await reverts(deploy(56,[14999,60000,80000]));
+  await mined(usd.setMode(5));
+  await reverts(deploy());
+});
+
+test('independent BNB membership rejects BOT and POL invites and a local member can subscribe once',async t=>{
+  const {rpc,provider,other,sale,usd,usdr,agr,unit} = await setup(t,networks[1]);
+  const addr=await sale.membershipRegistry();
+  const registry=new e.Contract(addr,build.membershipABI,other);
+  const local=e.Wallet.createRandom();
+  const fixture=artifacts['Invite.sol'].InviteWalletFixture;
+  const mock=await new e.ContractFactory(fixture.abi,fixture.evm.bytecode.object,other).deploy(local.address);
+  await mock.waitForDeployment();
+  await rpc('evm_setAccountCode',root,await provider.getCode(mock.target));
+  const invite=chainId=>local.signTypedData({name:'Aegora ILO',version:'1',chainId,verifyingContract:addr},
+    {ReferralInvite:[{name:'referrer',type:'address'}]},{referrer:root});
+  for (const chainId of [677,137]) await reverts(registry.join.staticCall(root,await invite(chainId)));
+  const id=await sale.nextOrderId(other.address), paid=120n*unit, buyer=sale.connect(other);
+  await mined(sale.activate(planHash));
+  await mined(usd.seed(other.address,paid));
+  await mined(usd.connect(other).approve(sale.target,paid));
+  await reverts(buyer.subscribe.staticCall(id,paid));
+  const signature=await invite(56);
+  await mined(registry.join(root,signature));
+  await reverts(registry.join.staticCall(root,signature));
+  assert.deepEqual([...(await registry.members(other.address))],[2n,root]);
+  await mined(buyer.subscribe(id,paid));
+  assert.equal(await usdr.balanceOf(other.address),principal);
+  assert.equal(await agr.balanceOf(other.address),issued);
+  assert.equal(await sale.commonReserve(),12n*unit);
+});
+
+test('three exact creations share one cap table and cannot be substituted for each other',async t=>{
+  const sources=[];
+  for(const chain of networks) {
+    const {provider,sale}=await setup(t,chain);
+    sources.push({chainId:chain.id,provider,txHash:sale.deploymentTransaction().hash});
+  }
+  const reviewed=await reviewDeployments({sources,caps,walletCaps:wallets});
+  assert.deepEqual(reviewed.map(x=>x.chainId),[677,56,137]);
+  assert.ok(reviewed.every(x=>x.allocationHash===allocation(caps,wallets)));
+  assert.equal(new Set(reviewed.map(x=>x.sale)).size,1); // Same address, different networks.
+  for(const invalid of [[200000,200000,200000],[100,200],['60000',60000,80000]])
+    assert.throws(()=>allocation(invalid,wallets));
+  await assert.rejects(reviewDeployments({sources,caps:[50000,70000,80000],walletCaps:wallets}),/allocation mismatch/);
+  const swapped=sources.map((s,i)=>({...s,provider:sources[(i+1)%3].provider}));
+  await assert.rejects(reviewDeployments({sources:swapped,caps,walletCaps:wallets}),/chain or finality/);
+});
