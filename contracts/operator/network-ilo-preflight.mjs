@@ -56,12 +56,13 @@ export async function inspectSlot(chainId,read,v2TxHash){
   if (gas===0n) blockers.push('no-native-gas');
   let priorV2;
   if(chainId===137){
-    if(adminPlan?.action==='deploy')check(count(adminPlan.nonce)===reservedNonce &&
+    const creation=adminPlan?.action==='deploy'||adminPlan?.action==='confirmed';
+    if(creation)check(count(adminPlan.nonce)===reservedNonce &&
       e.getCreateAddress({from:operator,nonce:reservedNonce})===adminPlan.sale,'inconsistent V2 plan');
     if(confirmed<=reservedNonce)blockers.push('polygon-v2-reserved');
     else if(!v2TxHash)blockers.push('reconcile-polygon-v2');
     else priorV2=await verifyPriorV2(read,v2TxHash,confirmed,height);
-    if(adminPlan && adminPlan.action!=='deploy' && count(adminPlan.nonce)===confirmed)
+    if(adminPlan && !creation && count(adminPlan.nonce)===confirmed)
       blockers.push('polygon-v2-operation-reserved');
   }
   if (created.some(a=>protectedList.includes(a))) blockers.push('existing-or-reserved-address');

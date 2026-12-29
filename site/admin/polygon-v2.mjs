@@ -1,6 +1,6 @@
 // The authenticated admin console supplies the wallet. The release supplies the
 // only permitted action. This page never advances a release from a receipt.
-import {adminPlan,reviewV2,operator,ReviewReadFailed,checkReviewWallet} from './polygon-v2-review.mjs?v=__REVIEW_BUILD__';
+import {adminPlan as v2Plan,iloPlan,reviewV2,operator,ReviewReadFailed,checkReviewWallet} from './polygon-v2-review.mjs?v=__REVIEW_BUILD__';
 
 const names={deploy:'V2 계약 배포',activate:'일반 납입 개시',pause:'신규 납입 일시 중지',
   resume:'신규 납입 재개',finalize:'모집 정산'};
@@ -12,7 +12,7 @@ const validHash=(e,h)=>e.isHexString(h,32)&&h!==e.ZeroHash;
 class ReviewNotice extends Error {}
 const readNames={
   eth_chainId:'네트워크',eth_accounts:'연결된 지갑',eth_getTransactionCount:'거래 순번',
-  eth_getBlockByNumber:'Polygon 블록',eth_getCode:'계약 코드',eth_call:'계약 상태',
+  eth_getBlockByNumber:'Polygon 블록',eth_getTransactionReceipt:'V2 배포 영수증',eth_getCode:'계약 코드',eth_call:'계약 상태',
   eth_estimateGas:'예상 가스 사용량',eth_gasPrice:'가스 단가',eth_getBalance:'지갑 잔액'
 };
 const nonceFailure={
@@ -181,30 +181,53 @@ export function mountV2Operator({box,wallet,e}){
   box.hidden=false;
   const info=box.querySelector('[role=status]');
   const say=value=>{info.textContent=value;};
+  const ilo=v2Plan?.action==='confirmed';
+  const adminPlan=ilo?iloPlan:v2Plan;
+  if(ilo){
+    if(!validHash(e,v2Plan.deploymentTx) || !e.isAddress(v2Plan.sale) ||
+        !e.isAddress(v2Plan.usdr) || !e.isAddress(v2Plan.agr) || !/^0x[0-9a-f]+$/.test(v2Plan.blockNumber)){
+      say('V2 배포 기록을 확인할 수 없습니다. 새 거래를 보내지 마세요.');return;
+    }
+    box.insertAdjacentHTML('beforeend',`
+      <p><strong>V2 배포 완료 · 일반 납입 닫힘</strong><br>
+        <a href="https://polygonscan.com/tx/${v2Plan.deploymentTx}" target="_blank" rel="noopener noreferrer">확정 블록 ${BigInt(v2Plan.blockNumber).toLocaleString('en-US')} · 거래 확인 ↗</a>
+      </p>
+      <details><summary>검증된 V2 주소 보기</summary><dl>
+        <dt>금고</dt><dd>${v2Plan.sale}</dd><dt>USDR</dt><dd>${v2Plan.usdr}</dd><dt>AGR</dt><dd>${v2Plan.agr}</dd>
+      </dl></details>`);
+    if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
+      say('신규 ILO 배포 계획을 기다리고 있습니다.');return;
+    }
+    box.insertAdjacentHTML('beforeend',`<h2>Polygon 신규 ILO 배포</h2>
+      <p>120 USDC → 108 USDR + 20 AGR<br>12 USDC는 공동 준비금입니다. 개인 상환 기준은 108 USDR입니다.</p>
+      <p>모집 한도 80,000 USDC · 지갑당 20,000 USDC<br>이번 서명은 신규 ILO 금고와 두 토큰을 생성합니다. 전송 금액은 0 POL이며 가스비만 사용합니다. 납입 개시는 별도 서명이 필요합니다.</p>`);
+  }
   if(!adminPlan){
     say('검증된 금고 전용 또는 DAO 배포 설정을 기다리고 있습니다. V1을 활성화하지 마세요.');return;
   }
   const {action,sale,hash,nonce}=adminPlan;
-  const custody=adminPlan.mode==='custody-only';
+  const custody=ilo||adminPlan.mode==='custody-only';
+  const label=ilo?'신규 ILO 계약 배포':names[action];
+  const expectedCap=ilo?'80000000000':'200000000000';
   const governanceMatches=(a,b)=>custody? a.dao===undefined && a.governor===undefined && b.dao===undefined && b.governor===undefined :
     same(a.dao,b.dao) && same(a.governor,b.governor);
   let key,store;
   try{
     check(adminPlan.chainId===137 && (adminPlan.mode==='dao'||custody) &&
-      (!custody || (!Object.hasOwn(adminPlan,'dao')&&!Object.hasOwn(adminPlan,'governor'))) && adminPlan.cap==='200000000000' &&
+      (!custody || (!Object.hasOwn(adminPlan,'dao')&&!Object.hasOwn(adminPlan,'governor'))) && adminPlan.cap===expectedCap &&
       Object.hasOwn(names,action) && e.isAddress(sale) && sale!==e.ZeroAddress &&
       validHash(e,hash) && quantity(nonce)>=0n);
-    key=['aegora.admin.v2',137,action,sale.toLowerCase(),hash.toLowerCase(),BigInt(nonce)].join('.');
+    key=[ilo?'aegora.admin.ilo4':'aegora.admin.v2',137,action,sale.toLowerCase(),hash.toLowerCase(),BigInt(nonce)].join('.');
     store=window.localStorage;
     check(navigator.locks?.request);
   }catch{say('운영 설정, 브라우저 저장소 또는 탭 잠금을 확인할 수 없어 전송을 차단했습니다.');return;}
   box.insertAdjacentHTML('beforeend',`
     <p>납입액은 전액 금고에 보관합니다. ${custody?'금고 전용 계약은 외부 운용과 스테이킹이 영구적으로 불가능합니다.':'외부 운용과 자동 스테이킹은 이 화면에서 실행할 수 없습니다.'}</p>
-    ${custody && action==='deploy'?'<p>이번 서명은 금고와 두 토큰을 배포합니다. 지갑에서 POL 가스비만 사용하며 고객 납입은 닫혀 있습니다. 거래 확정 후 실행 코드 검증과 별도 개시 서명이 필요합니다.</p>':''}
+    ${!ilo && custody && action==='deploy'?'<p>이번 서명은 금고와 두 토큰을 배포합니다. 지갑에서 POL 가스비만 사용하며 고객 납입은 닫혀 있습니다. 거래 확정 후 실행 코드 검증과 별도 개시 서명이 필요합니다.</p>':''}
     <p>지갑 조회가 끊기면 PublicNode 또는 dRPC에서 Polygon 정보를 확인합니다. 이때 접속 IP와 조회에 필요한 운영 주소, 계약 생성 데이터 또는 거래 해시가 해당 노드에 전달될 수 있습니다. 서명과 전송은 지갑에서만 진행합니다.</p>
     <button type="button" class="secondary" data-v="review">계약과 가스비 검토</button>
     <div data-v="details" hidden>
-      <dl></dl>
+      <dl data-v="summary"></dl>
       <label><input type="checkbox" data-v="confirm" autocomplete="off">운영 지갑, 실행 단계, 계약 주소와 최대 가스비를 확인했습니다.</label>
       <div class="actions"><button type="button" data-v="send" disabled></button></div>
     </div>
@@ -239,7 +262,7 @@ export function mountV2Operator({box,wallet,e}){
     if(known){
       scan.href='https://polygonscan.com/tx/'+txHash;scan.textContent='PolygonScan 거래 확인 · '+txHash;
     }
-    say(names[action]+' 요청을 보관했습니다. 다시 전송하지 마세요. 다음 단계는 운영 거래 영수증을 별도로 검증한 뒤 열립니다.');
+    say(label+' 요청을 보관했습니다. 다시 전송하지 마세요. 다음 단계는 운영 거래 영수증을 별도로 검증한 뒤 열립니다.');
   }
   function restore(){
     generation++;
@@ -249,13 +272,13 @@ export function mountV2Operator({box,wallet,e}){
       const saved=record();
       if(saved!==null)return hold(saved);
       review.hidden=false;scan.hidden=el('recover').hidden=true;
-      say('검토할 단계 · '+names[action]);
+      say('검토할 단계 · '+label);
     }catch{review.hidden=true;say('저장된 전송 요청을 확인할 수 없어 새 전송을 차단했습니다.');}
   }
   async function inspect(step,reads){
     check(authorized());
     const r=await reviewV2(e,reads,adminPlan,undefined,step),t=r.tx;
-    check(r.action===action && same(r.sale,sale) && same(r.hash,hash) && r.cap==='200000000000' &&
+    check(r.action===action && same(r.sale,sale) && same(r.hash,hash) && r.cap===expectedCap &&
       r.mode===adminPlan.mode && (custody || [r.dao,r.governor].every(a=>e.isAddress(a)&&a!==e.ZeroAddress)) &&
       governanceMatches(r,adminPlan) &&
       same(t.from,operator) && quantity(t.nonce)===BigInt(nonce) && quantity(t.value??'0x0')===0n &&
@@ -306,7 +329,9 @@ export function mountV2Operator({box,wallet,e}){
   // retried on a timer. A late response cannot populate a newer review.
   async function readQuote(recheck=false){
     const tag=generation,button=recheck?send:review;
-    const lifetime=recheck?45000:75000,until=Date.now()+lifetime;
+    // ILO also verifies the predecessor, its tokens and all three new slots.
+    // Bound the complete pass independently of the unchanged per-step timer.
+    const lifetime=ilo?(recheck?105000:120000):(recheck?45000:75000),until=Date.now()+lifetime;
     let active=true,stage='wallet',point='',timer,stageUntil,deadline,expire,blocked=false;
     // A delayed wallet failure belongs only to the review that requested it.
     const scope={pending:new Set(),remaining:()=>active && generation===tag && authorized()?stageUntil-Date.now():0};
@@ -346,7 +371,7 @@ export function mountV2Operator({box,wallet,e}){
     }
     try{
       step('wallet');
-      say(recheck?'서명 요청 전 조건을 다시 확인하고 있습니다.':'최대 75초 동안 조회합니다. 지갑 서명이나 전송은 요청하지 않습니다.');
+      say(recheck?'서명 요청 전 조건을 다시 확인하고 있습니다.':'최대 '+lifetime/1000+'초 동안 조회합니다. 지갑 서명이나 전송은 요청하지 않습니다.');
       if(!recheck)showStatus();
       const reading=inspect(step,reads).catch(async error=>{
         // Only one initial, failed transport read can be retried. Run all wallet
@@ -360,12 +385,13 @@ export function mountV2Operator({box,wallet,e}){
         check(active && generation===tag && authorized() && record()===null);
         return inspect(step,reads);
       }).catch(async error=>{
-        if(!(error instanceof ReviewReadFailed) || error.message!=='eth_getTransactionCount')throw error;
+        if(!(error instanceof ReviewReadFailed) || error.message!=='eth_getTransactionCount' ||
+            !['pending','latest'].includes(stage))throw error;
         const reason=error.reason==='transport' && blocked?
           '지갑의 외부 요청이 웹 화면 연결 정책에 차단되고 보조 Polygon 노드 조회도 실패했습니다.':
           nonceFailure[error.reason];
         const failure=point+' · '+stages[stage][0]+' 실패. '+reason+' (eth_getTransactionCount)';
-        if(recheck || !custody || action!=='deploy' || !['unsupported','params','transport','rpc'].includes(error.reason))
+        if(ilo || recheck || !custody || action!=='deploy' || !['unsupported','params','transport','rpc'].includes(error.reason))
           throw new ReviewNotice(failure);
         const notice=await estimateNotice(step,reads,scope);
         const help=error.reason==='transport' && !blocked?' TokenPocket에서 Polygon 노드 연결을 확인하세요.':'';
@@ -394,18 +420,18 @@ export function mountV2Operator({box,wallet,e}){
     }
   }
   function display(r){
-    const dl=box.querySelector('dl');dl.textContent='';
-    for(const [name,value] of [['단계',names[action]],['운영 지갑',operator],
+    const dl=el('summary');dl.textContent='';
+    for(const [name,value] of [['단계',label],['운영 지갑',operator],
       [action==='deploy'?'예상 계약 주소':'계약 주소',sale],...(custody?[['유형','금고 전용 · 외부 운용 불가']]:[['DAO',r.dao],['거버너',r.governor]]),
       ...(custody && action==='deploy' && adminPlan.usdr && adminPlan.agr?
-        [['예상 USDR 주소',adminPlan.usdr],['예상 AGR 주소',adminPlan.agr],['납입 기준','정수 USDC · 1회 최소 100 · 지갑 누적 최대 50,000'],
-          ['출금 기준','모집 정산 전 환불 불가 · 정산 후 주문 원금의 하루 최대 1% · 출금 수수료 5%']]:[]),
+        [['예상 USDR 주소',adminPlan.usdr],['예상 AGR 주소',adminPlan.agr],['납입 기준','정수 USDC · 1회 최소 100 · 지갑 누적 최대 '+(ilo?'20,000':'50,000')],
+          ['출금 기준',ilo?'모집 정산 후 일일 발행 USDR의 최대 1% · 수수료 5% · AGR 비례 소각':'모집 정산 전 환불 불가 · 정산 후 주문 원금의 하루 최대 1% · 출금 수수료 5%']]:[]),
       ['모집 한도',(BigInt(r.cap)/1000000n).toLocaleString('ko-KR')+' USDC'],
       ['거래 순번',String(BigInt(nonce))],['호출 데이터 해시',hash],['최대 가스비',e.formatEther(r.gasWei)+' POL']]){
       const term=document.createElement('dt'),detail=document.createElement('dd');
       term.textContent=name;detail.textContent=value;dl.append(term,detail);
     }
-    draft=r;send.textContent='지갑에서 '+names[action]+' 검토';el('details').hidden=false;
+    draft=r;send.textContent='지갑에서 '+label+' 검토';el('details').hidden=false;
     review.textContent='계약과 가스비 다시 검토';
     say('검토 완료 · 최대 '+e.formatEther(r.gasWei)+' POL. '+
       (r.publicRead?'공개 노드에서 일부 정보를 조회했습니다. 지갑에 미결 거래가 있으면 진행하지 마세요. ':'')+

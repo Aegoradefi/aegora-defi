@@ -1,6 +1,7 @@
 import {createV2Chain} from '../one-touch/v2-chain.mjs';
 import {polygon} from '../one-touch/polygon.mjs';
-export {adminPlan} from './polygon-v2-plan.mjs?v=__REVIEW_BUILD__';
+import * as plans from './polygon-v2-plan.mjs?v=__REVIEW_BUILD__';
+export const {adminPlan,iloPlan}=plans;
 
 export const operator='0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C';
 const registryHash='0xe50bcdfc687268a61230b0adc7db730a1165b175b093b2c49dd8141bd02778e7';
@@ -42,9 +43,43 @@ export async function checkReviewWallet(e,provider,step,point){
   step('account');
   ensure(e.getAddress(accounts[0])===operator);
 }
+// Only the compiled ILO creation for this release may use the next operator
+// nonce. Its predecessor is a confirmed V2 creation, never an activate call.
+function checkILO(e,plan){
+  ensure(plan===iloPlan && plan.action==='deploy' && plan.nonce==='0x4' &&
+    plan.cap==='80000000000' && plan.max==='20000000000' && !('dao' in plan) && !('governor' in plan) &&
+    plan.hash==='0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b' &&
+    e.keccak256(plan.init)===plan.hash);
+  const quotas=e.AbiCoder.defaultAbiCoder().encode(['uint256[3]','uint256[3]'],
+    [[60000,60000,80000],[15000,15000,20000]]);
+  ensure(plan.allocationHash===e.keccak256(quotas) &&
+    plan.init.endsWith(e.concat([e.toBeHex(137,32),quotas]).slice(2)));
+  ensure(adminPlan?.action==='confirmed' && adminPlan.chainId===137 && adminPlan.mode==='custody-only' &&
+    adminPlan.nonce==='0x3' && adminPlan.sale===e.getCreateAddress({from:operator,nonce:3}) &&
+    adminPlan.usdr===e.getCreateAddress({from:adminPlan.sale,nonce:1}) &&
+    adminPlan.agr===e.getCreateAddress({from:adminPlan.sale,nonce:2}) &&
+    adminPlan.deploymentTx==='0x2199247c22443c8e4a0e8bad0eb47bdc6abd677933b37a14f310971f81099dc0' &&
+    adminPlan.blockNumber==='0x5f49b94' &&
+    adminPlan.blockHash==='0xe8c809870322f3e4566cd2e9f6b1765c0cfb05b45d25332209b86d775cbf7cfc');
+}
+async function checkPredecessor(e,rpc,head,step){
+  const {deploymentTx,blockNumber,blockHash,sale}=adminPlan;
+  ensure(BigInt(head.number)>=BigInt(blockNumber));
+  const receipt=await rpc('eth_getTransactionReceipt',deploymentTx);
+  ensure(receipt?.status==='0x1' && receipt.transactionHash===deploymentTx &&
+    receipt.blockNumber===blockNumber && receipt.blockHash===blockHash &&
+    e.getAddress(receipt.contractAddress)===sale && e.getAddress(receipt.from)===operator && receipt.to===null);
+  step('contract');
+  const block=await rpc('eth_getBlockByNumber',blockNumber,false);
+  ensure(block?.hash===blockHash && block.number===blockNumber && Array.isArray(block.transactions) &&
+    block.transactions.includes(deploymentTx));
+}
 export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1000),step=()=>{}){
-  const custody=plan?.mode==='custody-only';
-  ensure(plan && plan.chainId===137 && plan.cap==='200000000000' && (plan.mode==='dao'||custody));
+  const ilo=plan?.mode==='network-ilo';
+  const custody=plan?.mode==='custody-only'||ilo;
+  ensure(plan && plan.chainId===137);
+  if(ilo)checkILO(e,plan);
+  else ensure(plan.cap==='200000000000' && (plan.mode==='dao'||custody));
   const {sale,action,dao,governor,hashes,cap,hash,nonce}=plan;
   const rpc=(method,...params)=>read(provider,method,...params);
   const q=e.toQuantity;
@@ -77,7 +112,7 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
     return abi.decodeFunctionResult(fn,raw)[0];
   };
   // Construction compares the predicted token addresses and all pinned code identities.
-  const chain=createV2Chain(e,provider,plan,operator,clock);
+  const chain=createV2Chain(e,provider,ilo?adminPlan:plan,operator,clock);
   if(action==='deploy'){
     ensure(stamp<ends && now<ends && sale===e.getCreateAddress({from:operator,nonce}));
     ensure(plan.usdr===e.getCreateAddress({from:sale,nonce:1}) && plan.agr===e.getCreateAddress({from:sale,nonce:2}));
@@ -85,15 +120,26 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
     // predicted address at latest, never just at the older finalized block.
     const pins=[[polygon.registry,registryHash],[polygon.stable,stableHash],
       ...(custody?[]:[[dao,hashes.dao],[governor,hashes.governor]])];
-    ensure(await rpc('eth_getCode',sale,'latest')==='0x');
+    if(ilo){
+      await checkPredecessor(e,rpc,head,step);
+      for(const key of ['sale','usdr','agr']){
+        step('contract');
+        pins.push([adminPlan[key],adminPlan.hashes[key]]);
+        const [code,count]=await Promise.all([rpc('eth_getCode',plan[key],'latest'),
+          rpc('eth_getTransactionCount',plan[key],'latest')]);
+        ensure(code==='0x' && count==='0x0');
+      }
+    }else ensure(await rpc('eth_getCode',sale,'latest')==='0x');
     for(const [addr,expected] of pins){
       step('contract');
       const code=await rpc('eth_getCode',addr,head.number);
       ensure(code!=='0x' && e.keccak256(code)===expected);
     }
     ensure(custody || await get(dao,'governor')===governor);
-    const args=e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao]);
-    ensure(e.isHexString(plan.init,true) && plan.init.endsWith(args.slice(2)) && plan.init.length>args.length);
+    if(!ilo){
+      const args=e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao]);
+      ensure(e.isHexString(plan.init,true) && plan.init.endsWith(args.slice(2)) && plan.init.length>args.length);
+    }
     tx.data=plan.init;
   }else{
     ensure(Object.hasOwn(functions,action));
@@ -119,6 +165,7 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   step('balance');
   ensure(gasWei<=BigInt(balance));
   await verifyWallet('가스비 계산 후');
+  if(ilo)ensure(BigInt(clock())<ends && BigInt(clock())<=stamp+180n);
   step('contract');
   return {tx,action,sale,dao,governor,cap,hash,gasWei,mode:plan.mode};
 }
