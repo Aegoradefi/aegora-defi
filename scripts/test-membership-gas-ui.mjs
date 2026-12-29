@@ -123,6 +123,58 @@ test('explicit payment rejection remains retryable without an uncertain transact
   assert.equal(rejected.el('gas-pay').textContent,'같은 결제 다시 열기');
 });
 
+test('ambiguous gas payment errors with nested rejection keep the payment locked',async()=>{
+  for(const failure of [
+    ...['WALLET_TIMEOUT','TIMEOUT','NETWORK_ERROR',-32002].map(code=>
+      Object.assign(Error('provider response uncertain'),{code,info:{error:{code:4001}}})),
+    Object.assign(Error('conflicting nested errors'),{code:'UNKNOWN_ERROR',info:{error:{code:4001}},error:{code:-32002}})
+  ]){
+    const code=failure.code;
+    const result=await mount(new Map(),failure);
+    await result.el('gas-pay').onclick();
+    assert.equal(result.storage.get('aegora.gas.payment.uncertain.order-1'),'1',String(code));
+    assert.match(result.el('gas-status').textContent,/전송 여부가 미확정/);
+    assert.equal(result.el('gas-pay').textContent,'결제 전송 여부 확인');
+    await result.el('gas-pay').onclick();
+    assert.equal(result.sent.length,1);
+    assert.equal(result.calls.filter(call=>call.action==='checkout').length,1);
+  }
+});
+
+test('wallet rejection wrapped by a code-less or unknown error is still retryable',async()=>{
+  for(const code of [undefined,'UNKNOWN_ERROR']){
+    for(const nested of [4001,'ACTION_REJECTED']){
+      const failure=Object.assign(Error('wallet rejected'),{code,data:{originalError:{code:nested}}});
+      const result=await mount(new Map(),failure);
+      await result.el('gas-pay').onclick();
+      assert.equal(result.storage.has('aegora.gas.payment.uncertain.order-1'),false);
+      assert.match(result.el('gas-status').textContent,/취소.*전송되지 않았습니다/);
+      assert.equal(result.el('gas-pay').textContent,'같은 결제 다시 열기');
+    }
+  }
+});
+
+test('a pending wallet request keeps the lock and points to the existing approval',async()=>{
+  for(const failure of [
+    Object.assign(Error('pending'),{code:-32002}),
+    Object.assign(Error('pending'),{code:'UNKNOWN_ERROR',error:{code:-32002}})
+  ]){
+    const result=await mount(new Map(),failure);
+    await result.el('gas-pay').onclick();
+    assert.equal(result.storage.get('aegora.gas.payment.uncertain.order-1'),'1');
+    assert.match(result.el('gas-status').textContent,/대기 중.*기존 승인창.*전송 여부가 미확정/);
+    const restored=await mount(result.storage,failure);
+    restored.window.confirm=message=>{
+      assert.match(message,/대기 중인 승인 요청이 없고.*제출된 결제가 없는/);
+      return false;
+    };
+    await restored.el('gas-pay').onclick();
+    assert.equal(restored.sent.length,0);
+    assert.equal(restored.storage.get('aegora.gas.payment.uncertain.order-1'),'1');
+    assert.match(restored.el('gas-status').textContent,/승인창과 거래내역/);
+  }
+});
+
 test('receipt lookup exhaustion preserves the payment hash and offers manual verification',async()=>{
   const result=await mount(new Map(),null);
   result.waitForPayment(true);
