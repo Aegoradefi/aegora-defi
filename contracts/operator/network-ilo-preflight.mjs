@@ -6,6 +6,7 @@ import {route as bot} from '../../site/one-touch/flow.mjs';
 import {candidate as polygon,collector} from '../../site/one-touch/preflight.mjs';
 import review from './review-network-ilo.cjs';
 import compiler from './compile-network-ilo.cjs';
+import {reservedNonce,verifyPriorV2} from './polygon-ilo-order.mjs';
 
 const legacySale=new e.Interface([
   'function subscriptionReady() view returns (bool)',
@@ -32,7 +33,7 @@ function protectedAddresses(id){
 
 // A clean result only describes address separation at this block. It does not
 // certify sufficient gas, an approved allocation, or permission to deploy.
-export async function inspectSlot(chainId,read){
+export async function inspectSlot(chainId,read,v2TxHash){
   const {operator,asset,registry}=review.networkIdentity(chainId);
   const verifyChain=async()=>check(count(await read('eth_chainId',[]))===BigInt(chainId),'wrong chain');
   await verifyChain();
@@ -53,11 +54,15 @@ export async function inspectSlot(chainId,read){
   const blockers=[];
   if (pending!==confirmed) blockers.push('pending-nonce');
   if (gas===0n) blockers.push('no-native-gas');
-  if (chainId===137 && adminPlan?.action==='deploy'){
-    const planned=count(adminPlan.nonce);
-    check(e.getCreateAddress({from:operator,nonce:planned})===adminPlan.sale,'inconsistent V2 plan');
-    if (confirmed===planned) blockers.push('polygon-v2-reserved');
-    if (confirmed>planned) blockers.push('reconcile-polygon-v2');
+  let priorV2;
+  if(chainId===137){
+    if(adminPlan?.action==='deploy')check(count(adminPlan.nonce)===reservedNonce &&
+      e.getCreateAddress({from:operator,nonce:reservedNonce})===adminPlan.sale,'inconsistent V2 plan');
+    if(confirmed<=reservedNonce)blockers.push('polygon-v2-reserved');
+    else if(!v2TxHash)blockers.push('reconcile-polygon-v2');
+    else priorV2=await verifyPriorV2(read,v2TxHash,confirmed,height);
+    if(adminPlan && adminPlan.action!=='deploy' && count(adminPlan.nonce)===confirmed)
+      blockers.push('polygon-v2-operation-reserved');
   }
   if (created.some(a=>protectedList.includes(a))) blockers.push('existing-or-reserved-address');
   const occupied=await Promise.all(created.map(async address=>{
@@ -88,7 +93,8 @@ export async function inspectSlot(chainId,read){
   check(again?.hash===head.hash && count(again.number)===height,'block changed');
   check(latest===confirmed && lastPending===pending,'nonce changed');
   return {chainId,operator,block:height.toString(),blockHash:head.hash,confirmed:String(confirmed),
-    pending:String(pending),gasBalance:e.formatEther(gas),asset,addresses,legacy,blockers};
+    pending:String(pending),gasBalance:e.formatEther(gas),asset,addresses,legacy,blockers,
+    ...(priorV2?{priorV2}:{})};
 }
 
 // These hashes cover the release bytecode AND the network and both quota arrays.
@@ -99,7 +105,7 @@ const initHashes=new Map([
   [137,'0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b']
 ]);
 let compiled;
-export async function inspectDeployment(chainId,read){
+export async function inspectDeployment(chainId,read,v2TxHash){
   const {operator}=review.networkIdentity(chainId);
   const {caps,walletCaps,hash}=review.policy;
   check(review.allocation(caps,walletCaps)===hash,'unapproved allocation');
@@ -108,7 +114,7 @@ export async function inspectDeployment(chainId,read){
   const {data}=await factory.getDeployTransaction(chainId,caps,walletCaps);
   const initHash=e.keccak256(data);
   check(initHash===initHashes.get(chainId),'unreviewed creation');
-  const report=await inspectSlot(chainId,read);
+  const report=await inspectSlot(chainId,read,v2TxHash);
   // A simulation may still provide cost information when the reserved address
   // or a zero gas balance prevents deployment. Never clear those blockers.
   const [gas,price]=await Promise.all([
@@ -141,7 +147,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   check(endpoints.has(chainId),'expected 677, 56 or 137');
   const provider=new e.JsonRpcProvider(endpoints.get(chainId),chainId,{staticNetwork:true});
   try {
-    const report=await inspectDeployment(chainId,(method,params)=>provider.send(method,params));
+    const report=await inspectDeployment(chainId,(method,params)=>provider.send(method,params),process.argv[3]);
     console.log(JSON.stringify(report,null,2));
     if(report.blockers.length)process.exitCode=2;
   } finally {provider.destroy();}
