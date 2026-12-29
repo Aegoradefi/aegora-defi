@@ -44,7 +44,7 @@ const plan={mode:'dao',chainId:137,action:'deploy',init,cap,dao,governor,nonce,s
 function review(changes={},overrides={}){
   const code={[polygon.stable]:'0x11',[polygon.registry]:'0x22',[dao]:'0x33',[governor]:'0x44',[sale]:'0x'};
   const provider={async request({method,params}){
-    if(method in overrides)return overrides[method];
+    if(method in overrides)return typeof overrides[method]==='function'?overrides[method](params):overrides[method];
     switch(method){
     case 'eth_chainId':return '0x89';
     case 'eth_accounts':return [operator];
@@ -61,6 +61,36 @@ function review(changes={},overrides={}){
   const chosen=changes.mode==='custody-only'?changes:{...plan,...changes};
   return reviewV2(e,provider,chosen,()=>now);
 }
+test('operator review never overlaps nonce or code requests, checks both nonce tags twice and pins every code',async()=>{
+  const tags=[],codes=[],busy=new Set();
+  const once=(method,load)=>async params=>{
+    assert.ok(!busy.has(method),'overlapping '+method);
+    busy.add(method);
+    await new Promise(resolve=>setImmediate(resolve));
+    busy.delete(method);
+    return load(params);
+  };
+  const expected={[polygon.stable]:'0x11',[polygon.registry]:'0x22',[dao]:'0x33',[governor]:'0x44',[sale]:'0x'};
+  const result=await review({},{
+    eth_chainId:137,
+    eth_getTransactionCount:once('nonce',([owner,tag])=>{
+      assert.equal(owner,operator);tags.push(tag);return nonce;
+    }),
+    eth_getCode:once('code',([address,tag])=>{
+      codes.push([address,tag]);return expected[address];
+    })
+  });
+  assert.equal(result.tx.chainId,'0x89');
+  assert.deepEqual(tags,['pending','latest','pending','latest']);
+  assert.deepEqual(codes,[[sale,'latest'],...[polygon.registry,polygon.stable,dao,governor].map(address=>[address,'0x80'])]);
+  for(const tag of ['latest','pending']){
+    await assert.rejects(review({},{eth_getTransactionCount:([,which])=>which===tag?'0x4':nonce}));
+    await assert.rejects(review({},{eth_getTransactionCount:([,which])=>{
+      if(which===tag)throw Error('sensitive provider response');
+      return nonce;
+    }}),{message:'eth_getTransactionCount'});
+  }
+});
 test('operator review returns only a bound, zero-value deployment and gas estimate',async()=>{
   const result=await review();
   assert.equal(result.gasWei,600n);
