@@ -239,5 +239,8 @@
     if(!Number.isInteger(next))return;
     event.preventDefault();tab.closest('#swap-preview')?.querySelector('#swap-network-'+ids[next])?.click();
   });
+  window.addEventListener('aegora:member-resumed',()=>{
+    void check(document.getElementById('swap-preview'));
+  });
   window.AegoraSwapPreview=Object.freeze({render,check,walletState,requestNetwork,previewAmount});
 })();

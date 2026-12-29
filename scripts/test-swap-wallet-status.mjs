@@ -45,7 +45,7 @@ function preview(wallet){
     return nodes.get(selector);
   };
   const root={querySelector:node,isConnected:true};
-  const window={ethereum:wallet};
+  const window=Object.assign(new EventTarget(),{ethereum:wallet});
   const document={addEventListener(name,fn){events.set(name,fn);},getElementById:id=>id==='swap-preview'?root:null};
   const context=vm.createContext({window,document});
   vm.runInContext(source,context);
@@ -71,6 +71,25 @@ test('account change immediately clears the previous read-only wallet address wh
   assert.ok(t.status.textContent.includes(addressLabel(b)));
   assert.equal(JSON.stringify(t.swap.previewAmount('100')),oldQuote,'the reference quote is not a wallet balance');
   assert.match(t.swap.render(),/disabled>스왑 준비 중/);
+  assert.ok(wallet.calls.every(method=>['eth_chainId','eth_accounts'].includes(method)));
+});
+
+test('a verified mobile return refreshes the wallet without provider events',async()=>{
+  const wallet=provider(),t=preview(wallet);
+  await t.swap.check(t.root);
+  assert.ok(t.status.textContent.includes(addressLabel(a)));
+
+  const delay=deferred();
+  wallet.accounts=[b];wallet.nextChain=delay;
+  t.window.dispatchEvent(new Event('aegora:member-resumed'));
+  assert.equal(t.status.textContent,pendingText);
+  delay.resolve(wallet.chain);await tick();
+  assert.ok(t.status.textContent.includes(addressLabel(b)));
+
+  wallet.chain='0x38';
+  t.window.dispatchEvent(new Event('aegora:member-resumed'));await tick();
+  assert.equal(t.status.textContent,'지갑 네트워크를 Polygon로 바꿔 주세요.');
+  assert.equal(t.dialog.open,false);
   assert.ok(wallet.calls.every(method=>['eth_chainId','eth_accounts'].includes(method)));
 });
 

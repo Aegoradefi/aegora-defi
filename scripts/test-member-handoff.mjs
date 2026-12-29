@@ -32,7 +32,7 @@ function fixture(location=defaultLocation,AbortSignal){
     }
     return Response.json(true);
   };
-  vm.runInNewContext(script,{window,document,fetch,URLSearchParams,AbortSignal,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
+  vm.runInNewContext(script,{window,document,fetch,URLSearchParams,AbortSignal,Event,location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms;},clearTimeout:id=>timers.delete(id)});
   const access=window.AegoraAccess;
   window.AegoraAccount={resumeAccess:async()=>access.ready(proof)};
