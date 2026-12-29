@@ -95,3 +95,56 @@ test('never accept ambiguous results, missing state or late network changes',asy
   await assert.rejects(inspectSlot(56,fixture(137).read),/wrong chain/);
   await assert.rejects(inspectSlot(1,fixture(1).read),/unsupported chain/);
 });
+
+
+test('pinned simulations include the exact allocation, refuse shortfalls and never sign or send',async()=>{
+  const {inspectDeployment}=await preflight;
+  for(const id of [677,56,137]){
+    const f=fixture(id);
+    let estimated=false;
+    const result=await inspectDeployment(id,async(method,params)=>{
+      if(method==='eth_estimateGas'){
+        estimated=true;
+        assert.equal(params.length,1);
+        assert.deepEqual(Object.keys(params[0]).sort(),['data','from']);
+        assert.equal(params[0].from,operator);
+        const args=e.AbiCoder.defaultAbiCoder().decode(['uint256','uint256[3]','uint256[3]'],
+          '0x'+params[0].data.slice(-7*64));
+        assert.equal(args[0],BigInt(id));
+        assert.deepEqual([...args[1]],[60000n,60000n,80000n]);
+        assert.deepEqual([...args[2]],[15000n,15000n,20000n]);
+        return e.toQuantity(3600000);
+      }
+      if(method==='eth_gasPrice')return e.toQuantity(20000000000n);
+      if(method==='eth_getBalance' && id===677)return e.toQuantity(e.parseEther('0.021'));
+      return f.read(method,params);
+    });
+    assert.ok(estimated);
+    assert.equal(result.estimate.deploymentOnly,'0.072');
+    assert.equal(result.estimate.shortfall,id===677?'0.051':id===56?'0.072':'0.0');
+    assert.ok(result.blockers.includes(id===677?'insufficient-deployment-gas':
+      id===56?'no-native-gas':'polygon-v2-reserved'));
+  }
+});
+
+test('a failed or stale estimate cannot be used as a deployment review',async()=>{
+  const {inspectDeployment}=await preflight;
+  for(const scenario of ['failure','zero','nonce','balance','network']){
+    const f=fixture(677);
+    let estimated=false;
+    await assert.rejects(inspectDeployment(677,async(method,params)=>{
+      if(method==='eth_estimateGas'){
+        estimated=true;
+        if(scenario==='failure')throw Error('read failed');
+        return scenario==='zero'?'0x0':'0x36ee80';
+      }
+      if(method==='eth_gasPrice')return '0x1';
+      if(estimated){
+        if(scenario==='nonce' && method==='eth_getTransactionCount')return '0x5';
+        if(scenario==='balance' && method==='eth_getBalance')return '0x1';
+        if(scenario==='network' && method==='eth_chainId')return '0x38';
+      }
+      return f.read(method,params);
+    }),/read failed|invalid gas quote|nonce changed during estimate|balance changed|network or block changed/);
+  }
+});

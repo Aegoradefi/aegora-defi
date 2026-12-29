@@ -1,10 +1,11 @@
-// Inspect the next deployment slot only. No init code, signing or RPC writes.
+// Inspect the deployment slot and simulate the pinned creation. No signing or RPC writes.
 import {ethers as e} from 'ethers';
 import {pathToFileURL} from 'node:url';
 import {adminPlan} from '../../site/admin/polygon-v2-plan.mjs';
 import {route as bot} from '../../site/one-touch/flow.mjs';
 import {candidate as polygon,collector} from '../../site/one-touch/preflight.mjs';
 import review from './review-network-ilo.cjs';
+import compiler from './compile-network-ilo.cjs';
 
 const legacySale=new e.Interface([
   'function subscriptionReady() view returns (bool)',
@@ -90,6 +91,49 @@ export async function inspectSlot(chainId,read){
     pending:String(pending),gasBalance:e.formatEther(gas),asset,addresses,legacy,blockers};
 }
 
+// These hashes cover the release bytecode AND the network and both quota arrays.
+// A build change needs a new review before even producing a fee report.
+const initHashes=new Map([
+  [677,'0xd096d6629bea5a141e0d789b1f5a56de40118fd91d29536901f0b1fecb094037'],
+  [56,'0x8c61228f79421e27cdd3789231b1170a81123fd9d4efa55b43d842758acea725'],
+  [137,'0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b']
+]);
+let compiled;
+export async function inspectDeployment(chainId,read){
+  const {operator}=review.networkIdentity(chainId);
+  const {caps,walletCaps,hash}=review.policy;
+  check(review.allocation(caps,walletCaps)===hash,'unapproved allocation');
+  const build=compiled??=compiler.compileNetworkILO();
+  const factory=new e.ContractFactory(build.abi,build.bytecode);
+  const {data}=await factory.getDeployTransaction(chainId,caps,walletCaps);
+  const initHash=e.keccak256(data);
+  check(initHash===initHashes.get(chainId),'unreviewed creation');
+  const report=await inspectSlot(chainId,read);
+  // A simulation may still provide cost information when the reserved address
+  // or a zero gas balance prevents deployment. Never clear those blockers.
+  const [gas,price]=await Promise.all([
+    read('eth_estimateGas',[{from:operator,data}]).then(count),
+    read('eth_gasPrice',[]).then(count)
+  ]);
+  check(gas>0n && price>0n,'invalid gas quote');
+  const [network,confirmed,pending,balance,block]=await Promise.all([
+    read('eth_chainId',[]),read('eth_getTransactionCount',[operator,'latest']),
+    read('eth_getTransactionCount',[operator,'pending']),read('eth_getBalance',[operator,'latest']),
+    read('eth_getBlockByNumber',[e.toQuantity(BigInt(report.block)),false])
+  ]);
+  check(count(network)===BigInt(chainId) && block?.hash===report.blockHash &&
+    count(block?.number)===BigInt(report.block),'network or block changed');
+  check(count(confirmed)===BigInt(report.confirmed) && count(pending)===BigInt(report.pending),
+    'nonce changed during estimate');
+  const current=count(balance);
+  check(current===e.parseEther(report.gasBalance),'balance changed during estimate');
+  const fee=gas*price, missing=fee>current?fee-current:0n;
+  if(missing>0n && current>0n)report.blockers.push('insufficient-deployment-gas');
+  return {...report,allocationHash:hash,initHash,
+    estimate:{gasUnits:String(gas),gasPriceWei:String(price),deploymentOnly:e.formatEther(fee),
+      shortfall:e.formatEther(missing)}};
+}
+
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   const chainId=Number(process.argv[2]);
   const endpoints=new Map([[677,'https://rpc.botchain.ai'],[56,'https://bsc-rpc.publicnode.com'],
@@ -97,7 +141,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
   check(endpoints.has(chainId),'expected 677, 56 or 137');
   const provider=new e.JsonRpcProvider(endpoints.get(chainId),chainId,{staticNetwork:true});
   try {
-    const report=await inspectSlot(chainId,(method,params)=>provider.send(method,params));
+    const report=await inspectDeployment(chainId,(method,params)=>provider.send(method,params));
     console.log(JSON.stringify(report,null,2));
     if(report.blockers.length)process.exitCode=2;
   } finally {provider.destroy();}

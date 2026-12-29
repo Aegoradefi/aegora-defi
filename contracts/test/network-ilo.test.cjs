@@ -3,7 +3,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const {allocation,reviewDeployments}=require('../operator/review-network-ilo.cjs');
+const {allocation,reviewDeployments,policy}=require('../operator/review-network-ilo.cjs');
 const e = require('ethers');
 const ganache = require('ganache');
 const solc = require('solc');
@@ -18,7 +18,7 @@ const root = '0xfba46849FF30982b7cF1747780f4B13669f122Cb';
 const revenue = '0x524b999661CA6b83d39c03c79Cb279aB634f9598';
 const face = 10n**6n, principal = 108n*face, issued = 20n*10n**9n;
 const build = require('../operator/compile-network-ilo.cjs').compileNetworkILO();
-// Local test fixtures only. No deployment allocations.
+// Independently assert the operator-approved order BOT, BNB, POL.
 const caps = [60000,60000,80000], wallets = [15000,15000,20000];
 const planHash = allocation(caps,wallets);
 const fixtures = `// SPDX-License-Identifier: MIT
@@ -217,6 +217,10 @@ test('reject chain, operator, allocation and token precision mismatches before d
   await reverts(deploy(137));
   await reverts(deploy(56,caps,wallets,other.address));
   await reverts(deploy(56,[60000,60001,80000]));
+  // Same totals with a different split must not create a deployable alternative.
+  await reverts(deploy(56,[50000,70000,80000]));
+  await reverts(deploy(56,caps,[14000,16000,20000]));
+  await reverts(deploy(56,[60000,60000,79999]));
   await reverts(deploy(56,caps,[15001,15000,20000]));
   await reverts(deploy(56,caps,[15000,99,20000]));
   await reverts(deploy(56,[14999,60000,80000]));
@@ -266,4 +270,18 @@ test('three exact creations share one cap table and cannot be substituted for ea
   await assert.rejects(reviewDeployments({sources,caps:[50000,70000,80000],walletCaps:wallets}),/allocation mismatch/);
   const swapped=sources.map((s,i)=>({...s,provider:sources[(i+1)%3].provider}));
   await assert.rejects(reviewDeployments({sources:swapped,caps,walletCaps:wallets}),/chain or finality/);
+});
+
+test('the approved split has one hash and matches the new ILO calculator only',async()=>{
+  const {iloLimits,chainPreview}=await import('../../site/one-touch/ilo-preview.mjs');
+  assert.equal(planHash,policy.hash);
+  assert.deepEqual(policy.caps,caps);
+  assert.deepEqual(policy.walletCaps,wallets);
+  for(const [index,{id}] of networks.entries()) {
+    assert.deepEqual(iloLimits[id],{cap:caps[index],wallet:wallets[index]});
+    assert.equal(chainPreview(id,String(wallets[index])).paid,BigInt(wallets[index])*10n**(id===56?18n:6n));
+    assert.throws(()=>chainPreview(id,String(wallets[index]+1)),/amount/);
+  }
+  assert.throws(()=>allocation([60000,80000,60000],wallets),/mismatch/);
+  assert.throws(()=>allocation(caps,[14000,16000,20000]),/mismatch/);
 });
