@@ -6,7 +6,7 @@ import {rpc,finalized} from './operating-settlement.mjs';
 import {deployment,polygonRPC,checkContract,rootReferrer} from './polygon-launch.mjs';
 import {joinReceipts} from './join-receipts.mjs';
 import {enrollmentInvite} from './referrals.mjs';
-import {adminPlan,reviewV2} from '../site/admin/polygon-v2-review.mjs';
+import {estimateV2} from './admin-estimate.mjs';
 
 const noCache={'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
 const redirect=path=>new Response(null,{status:303,headers:{...noCache,Location:path}});
@@ -54,27 +54,6 @@ export async function overview(env,bot=rpc,pol=polygonRPC){
   const [botStateNow,polStateNow]=await Promise.all([botState(bot).catch(()=>null),polygonState(env,pol).catch(()=>null)]);
   return {bot:botStateNow,polygon:polStateNow};
 }
-// Diagnostic only. The server's pending view cannot stand in for the
-// operator wallet's own nonce checks. Never return a signable transaction.
-const estimateReads=new Set(['eth_chainId','eth_getTransactionCount','eth_getBlockByNumber',
-  'eth_getCode','eth_estimateGas','eth_gasPrice','eth_getBalance']);
-async function estimateV2(session){
-  if(adminPlan?.mode!=='custody-only' || adminPlan.action!=='deploy')return json({error:'unavailable'},503);
-  const provider={async request({method,params}){
-    if(method==='eth_accounts')return [session.address];
-    if(!estimateReads.has(method))throw Error('Unsupported estimate request');
-    return polygonRPC(method,params);
-  }};
-  let stage;
-  try{
-    const {sale,hash,gasWei}=await reviewV2(ethers,provider,adminPlan,undefined,next=>{stage=next;});
-    const checkedAt=Date.now();
-    if(checkedAt>=session.expiry)return json(null,403);
-    return json({chainId:137,operator,sale,nonce:adminPlan.nonce,hash,gasWei:gasWei.toString(),checkedAt});
-  }catch{
-    return stage==='nonce'?json({error:'nonce'},409):json({error:'unavailable'},503);
-  }
-}
 export async function adminRoute(req,env,readSession){
   const url=new URL(req.url),path=url.pathname,doc=pages.has(path);
   const estimate=path==='/api/admin/v2-estimate';
@@ -91,7 +70,8 @@ export async function adminRoute(req,env,readSession){
   if(estimate){
     if(url.search || req.body!==null)return json(null,400);
     if(req.method==='HEAD')return new Response(null,{headers:noCache});
-    return estimateV2(session);
+    const {body,status}=await estimateV2(session);
+    return json(body,status);
   }
   if(path==='/api/admin/joins'){
     if(requested!==session.chainId)return json(null,403);

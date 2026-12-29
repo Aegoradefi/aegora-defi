@@ -32,7 +32,7 @@ const stages={
   account:['운영 계정 확인','연결된 계정이 지정된 운영 지갑과 일치하지 않습니다. 운영 계정을 확인하세요.'],
   pending:['미결 거래 순번 조회','미결 거래 순번을 조회하지 못했습니다.'],
   latest:['최신 거래 순번 조회','최신 거래 순번을 조회하지 못했습니다.'],
-  estimate:['서버에서 예상 가스비 조회','서버에서도 예상 가스비를 확인할 수 없습니다. 전송을 차단했습니다.'],
+  estimate:['서버에서 예상 가스비 조회','서버의 예상액을 확인하지 못했습니다. 전송을 차단했습니다.'],
   nonce:['거래 순번 확인','거래 순번이 맞지 않습니다. 지갑의 미결·완료 거래를 확인하고 재전송하지 마세요.'],
   block:['Polygon 확정 블록 조회','확정 블록을 확인하지 못했습니다. Polygon 연결을 확인하고 다시 검토하세요.'],
   time:['블록 시각 확인','블록과 기기의 시간이 맞지 않습니다. 자동 날짜 및 시간과 Polygon 연결을 확인하세요.'],
@@ -41,6 +41,28 @@ const stages={
   balance:['가스비 한도 확인','운영 지갑의 POL 잔액이 최대 가스비보다 적습니다.'],
   price:['가스비 변경 확인','최대 가스비가 올랐습니다. 변경된 금액을 다시 검토하세요.']
 };
+
+function estimateFailure(status,data){
+  if(status===403 || status===401)return '운영 인증을 다시 확인하세요. 전송을 차단했습니다.';
+  if(status===409)return stages.nonce[1];
+  if(status===429)return '서버 조회 요청이 너무 많습니다. 잠시 후 다시 검토하세요.';
+  if(status===404)return '조회 경로를 찾지 못했습니다. 운영 화면을 새 탭에서 열어 주세요.';
+  const reasons={
+    rate_limit:'Polygon 노드의 요청 한도에 도달했습니다.',
+    timeout:'Polygon 노드가 제시간에 응답하지 않았습니다.',
+    transport:'서버에서 Polygon 노드에 연결하지 못했습니다.',
+    upstream:'Polygon 노드가 요청을 처리할 수 없습니다.',
+    rpc:'Polygon 노드가 조회 오류를 반환했습니다.',
+    invalid:'Polygon 응답 형식을 확인할 수 없습니다.'
+  };
+  const stage=data?.stage,reason=data?.reason;
+  if(status===503 && data?.error==='unavailable' && typeof stage==='string' && Object.hasOwn(stages,stage)){
+    const label='서버 · '+(stage==='wallet'?'Polygon 네트워크·순번 조회':stages[stage][0])+' 실패. ';
+    if(reason==='validation')return label+stages[stage][1];
+    if(typeof reason==='string' && Object.hasOwn(reasons,reason))return label+reasons[reason];
+  }
+  return '예상액 조회 서버 오류 (HTTP '+status+'). 전송을 차단했습니다.';
+}
 
 export function mountV2Operator({box,wallet,e}){
   box.hidden=true;
@@ -143,20 +165,30 @@ export function mountV2Operator({box,wallet,e}){
   async function estimateNotice(step){
     step('estimate');
     say('지갑에서 거래 순번을 읽지 못해 서버에서 예상 가스비만 조회합니다. 전송은 차단됩니다.');
-    let quote;
+    let response,quote;
     try{
-      const response=await fetch('/api/admin/v2-estimate',{credentials:'same-origin',cache:'no-store',
-        redirect:'error',signal:AbortSignal.timeout(65000)});
-      if(response.status===403)return '운영 인증을 다시 확인하세요. 전송을 차단했습니다.';
-      if(response.status===409)return stages.nonce[1];
-      check(response.ok);
-      quote=await response.json();
-      check(quote.chainId===137 && quote.operator===operator && quote.sale===sale && quote.hash===hash &&
-        quote.nonce===nonce && typeof quote.gasWei==='string' && /^[1-9][0-9]{0,77}$/.test(quote.gasWei));
-    }catch{return stages.estimate[1];}
+      // readQuote also enforces a deadline in WebViews without AbortSignal.timeout.
+      response=await fetch('/api/admin/v2-estimate',{credentials:'same-origin',cache:'no-store',
+        redirect:'error',signal:globalThis.AbortSignal?.timeout?.(63000)});
+      if(!response.ok && response.status!==503)return estimateFailure(response.status);
+      try{quote=await response.json();}
+      catch(error){
+        if(error?.name!=='SyntaxError')throw error;
+        return '서버의 예상액 응답 형식을 읽을 수 없습니다. 전송을 차단했습니다.';
+      }
+    }catch(error){
+      return ['TimeoutError','AbortError'].includes(error?.name)?
+        '예상액 조회 시간이 초과됐습니다. 전송을 차단했습니다.':
+        '운영 화면에서 예상액 조회 서버에 연결하지 못했습니다. 전송을 차단했습니다.';
+    }
+    if(!response.ok)return estimateFailure(response.status,quote);
+    if(quote?.chainId!==137 || quote.operator!==operator || quote.sale!==sale || quote.hash!==hash ||
+      quote.nonce!==nonce || typeof quote.gasWei!=='string' || !/^[1-9][0-9]{0,77}$/.test(quote.gasWei))
+      return '서버의 예상액과 배포 설정을 대조하지 못했습니다. 전송을 차단했습니다.';
     await checkReviewWallet(e,provider,step,'서버 조회 후');
     const age=Date.now()-quote.checkedAt;
-    if(!Number.isSafeInteger(quote.checkedAt) || age < -30000 || age>30000)return stages.estimate[1];
+    if(!Number.isSafeInteger(quote.checkedAt) || age < -30000 || age>30000)
+      return '서버 응답 시각과 기기 시각을 대조하지 못했습니다. 자동 날짜 및 시간을 확인하세요.';
     return '조회 전용 · 서버 예상 최대 가스비 '+e.formatEther(BigInt(quote.gasWei))+
       ' POL. 지갑의 거래 순번을 확인할 때까지 전송할 수 없습니다.';
   }
@@ -164,7 +196,14 @@ export function mountV2Operator({box,wallet,e}){
   // retried on a timer. A late response cannot populate a newer review.
   async function readQuote(recheck=false){
     const tag=generation,button=recheck?send:review;
-    let active=true,stage='wallet',point='',timer,deadline,expire;
+    let active=true,stage='wallet',point='',timer,deadline,expire,blocked=false;
+    // An injected wallet may perform its RPC fetch in the page's context.
+    // Observe only the directive, never the target URI or request data.
+    const onPolicy=event=>{
+      if(event.effectiveDirective==='connect-src' && event.disposition==='enforce' &&
+        (stage==='pending' || stage==='latest'))blocked=true;
+    };
+    document.addEventListener?.('securitypolicyviolation',onPolicy);
     const timeout=new Promise((_,reject)=>{
       expire=()=>reject(Error('read-timeout'));
       // The first, read-only pass may also wait for a diagnostic estimate.
@@ -185,12 +224,26 @@ export function mountV2Operator({box,wallet,e}){
       say(recheck?'서명 요청 전 조건을 다시 확인하고 있습니다.':'최대 75초 동안 조회합니다. 지갑 서명이나 전송은 요청하지 않습니다.');
       if(!recheck)showStatus();
       const reading=inspect(step).catch(async error=>{
+        // Only one initial, failed transport read can be retried. Run all wallet
+        // checks again and never repeat consent, signing, or a pre-send recheck.
+        if(recheck || !custody || action!=='deploy' || !(error instanceof ReviewReadFailed) ||
+          error.message!=='eth_getTransactionCount' || error.reason!=='transport' ||
+          stage!=='pending' || point!=='조회 시작')throw error;
+        step('pending');
+        say('지갑 응답이 끊겨 계정과 미결 거래 순번을 한 번 더 확인합니다.');
+        await new Promise(resolve=>setTimeout(resolve,450));
+        check(active && generation===tag && authorized() && record()===null);
+        return inspect(step);
+      }).catch(async error=>{
         if(!(error instanceof ReviewReadFailed) || error.message!=='eth_getTransactionCount')throw error;
-        const failure=point+' · '+stages[stage][0]+' 실패. '+nonceFailure[error.reason]+' (eth_getTransactionCount)';
+        const reason=error.reason==='transport' && blocked?
+          '조회 중 웹 화면의 연결 정책이 외부 요청을 차단했습니다.':nonceFailure[error.reason];
+        const failure=point+' · '+stages[stage][0]+' 실패. '+reason+' (eth_getTransactionCount)';
         if(recheck || !custody || action!=='deploy' || !['unsupported','params','transport','rpc'].includes(error.reason))
           throw new ReviewNotice(failure);
         const notice=await estimateNotice(step);
-        throw new ReviewNotice(failure+' '+notice);
+        const help=error.reason==='transport' && !blocked?' TokenPocket에서 Polygon 노드 연결을 확인하세요.':'';
+        throw new ReviewNotice(failure+' '+notice+help);
       });
       const result=await Promise.race([reading,timeout]);
       check(generation===tag && authorized());
@@ -208,6 +261,7 @@ export function mountV2Operator({box,wallet,e}){
       throw new ReviewNotice(prefix+message);
     }finally{
       active=false;clearTimeout(timer);clearTimeout(deadline);
+      document.removeEventListener?.('securitypolicyviolation',onPolicy);
     }
   }
   function display(r){
