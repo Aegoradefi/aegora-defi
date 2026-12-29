@@ -2,7 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {polygon} from '../site/one-touch/polygon.mjs';
-import {adminPlan,iloPlan,iloOpening,operator,reviewV2} from '../site/admin/polygon-v2-review.mjs';
+import {readFile} from 'node:fs/promises';
+import * as live from '../site/admin/polygon-v2-review.mjs';
+import {polIloRelease} from '../site/one-touch/pol-ilo-chain.mjs';
+const {adminPlan,iloPlan,operator}=live;
+// Keep pre-opening regressions in a historical fixture only.
+const old={...iloPlan,action:'activate',nonce:'0x5',init:null,
+  hash:'0x1464601fb7c129828bbc1d4403e36a843993ff9366ab010fb73db0aa3b843c74'};
+const source=new URL('../site/admin/polygon-v2-review.mjs',import.meta.url);
+const body=(await readFile(source,'utf8'))
+  .replace(/from '(\.\.\/one-touch\/[^']+)'/g,(_,path)=>"from '"+new URL(path,source).href+"'")
+  .replace(/^import \* as plans .*$/m,'const plans='+JSON.stringify({adminPlan,iloPlan,iloOpening:old})+';');
+const {reviewV2,iloOpening}=await import('data:text/javascript;base64,'+Buffer.from(body).toString('base64'));
+test('production admin and member pin one opening and reject any replay before wallet reads',async()=>{
+  assert.equal(live.iloOpening.action,'opened');
+  for(const k of ['activationTx','activationBlock','activationBlockHash','startsAt','sale','chainId'])
+    assert.equal(live.iloOpening[k],polIloRelease[k]);
+  const calls=[];
+  for(const plan of [old,live.iloOpening,iloPlan,{...live.iloOpening,action:'activate'}])
+    await assert.rejects(live.reviewV2(ethers,{request:x=>calls.push(x)},plan));
+  assert.equal(calls.length,0);
+});
 
 const {toQuantity:q,id,ZeroHash:zero}=ethers;
 const abi=ethers.AbiCoder.defaultAbiCoder();

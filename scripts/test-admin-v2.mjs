@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import e from '../public/evm/ethers.umd.min.js';
-import {operator,ReviewReadFailed,checkReviewWallet,adminPlan as verifiedV2,iloPlan as approvedILO} from '../site/admin/polygon-v2-review.mjs';
+import {operator,ReviewReadFailed,checkReviewWallet,adminPlan as verifiedV2,iloPlan as approvedILO,iloOpening as confirmedOpening} from '../site/admin/polygon-v2-review.mjs';
 
 const src=await readFile(new URL('../site/admin/polygon-v2.mjs',import.meta.url),'utf8');
 const hash=e.id('mock transaction'),other='0x'+'7'.repeat(40),nonce='0x4';
@@ -34,7 +34,7 @@ async function fixture(action='activate',patch={},ilo=false){
   const wallet={provider,address:operator,chainId:137n};
   const listeners={};
   const mocks={
-    operator,ReviewReadFailed,checkReviewWallet,adminPlan:ilo?verifiedV2:plan,iloPlan:ilo?plan:undefined,
+    operator,ReviewReadFailed,checkReviewWallet,adminPlan:ilo?verifiedV2:plan,iloPlan:ilo?plan:undefined,iloOpening:confirmedOpening,
     fetch:(...args)=>f.fetch(...args),
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
@@ -866,8 +866,10 @@ test('ILO long review allows many bounded reads but times out before an unrespon
 test('both Polygon receipts survive a fresh browser and never present repeat creation or opening',async()=>{
   const f=await fixture('confirmed',{},true);
   const ui=f.mount();
-  assert.match(ui.box.markup,/Polygon 신규 ILO · 배포 완료/);
-  assert.match(ui.box.markup,/회원 납입 개시 전/);
+  assert.match(ui.box.markup,/Polygon 신규 ILO · 개시 확정/);
+  assert.match(ui.box.markup,/개시 블록 99,919,360/);
+  assert.ok(ui.box.markup.includes(confirmedOpening.activationTx));
+  assert.doesNotMatch(ui.box.markup,/개시 전|웹 납입 닫힘|별도 검토와 운영 지갑 서명/);
   assert.ok(ui.box.markup.includes(approvedILO.deploymentTx));
   for(const k of ['sale','agr','usdr'])assert.ok(ui.box.markup.includes(approvedILO[k]));
   assert.doesNotMatch(ui.box.markup,/<button|data-v="send"|data-v="review"/);

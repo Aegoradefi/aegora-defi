@@ -45,6 +45,10 @@ export const iloPlan=Object.freeze({
 });
 Object.freeze(iloPlan.hashes);
 
-// Only this exact call may open this Polygon ILO. Neither prior creation can be replayed.
-export const iloOpening=Object.freeze({...iloPlan,action:'activate',nonce:'0x5',init:null,
-  hash:'0x1464601fb7c129828bbc1d4403e36a843993ff9366ab010fb73db0aa3b843c74'});
+// Finalized proof only. There is no next transaction for the operator.
+export const iloOpening=Object.freeze({action:'opened',chainId:137,sale:iloPlan.sale,
+  activationTx:'0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7',
+  activationBlock:'0x5f4a600',
+  activationBlockHash:'0xd0dc1246acdba0725444869842fc5531d96692b9b0511cfe88b04de410b20211',
+  startsAt:'1798584576'
+});

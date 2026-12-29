@@ -3,6 +3,7 @@
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
 import {capabilities,preflight} from './preflight.mjs';
 import {chainPreview,iloLimits} from './ilo-preview.mjs';
+import {polIloRelease} from './pol-ilo-chain.mjs?v=99919360';
 import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
@@ -145,7 +146,7 @@ export async function mount(panel){
     const custody=next===137 && !polygonRoute && v2Release?.chainId===137 && v2Release.mode==='custody-only' && !!v2Release.sale;
     el('network-note').textContent=text(held?botHold:custody?
       'POL 가입 후 회원 화면에서 일반 납입 가능 여부를 확인하세요. 지갑에서 USDC 승인과 납입을 별도로 확인합니다.':next===137&&!polygonRoute?
-      'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
+      'POL 가입 후 회원 화면에서 신규 ILO에 참여하세요.':
       next===137?'가입과 납입을 지갑에 한 번에 요청합니다.':'가입과 납입은 지갑에서 각각 승인합니다.');
   }
   el('pol').onclick=()=>choose(137);el('bot').onclick=()=>choose(677);
@@ -185,7 +186,9 @@ export async function mount(panel){
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
   try{
-    const current=memberRoute(await participationStatus(wallet,id),owner,id,polygonRoute,lang);
+    const status=await participationStatus(wallet,id);
+    const current=memberRoute(status,owner,id,polygonRoute,lang);
+    const direct=id===137 && current.local && status.registry===polygon.registry && polIloRelease?.chainId===137;
     if(!live())return;
     el('state').textContent=text('지갑 확인 완료');
     el('share').hidden=false;
@@ -198,10 +201,13 @@ export async function mount(panel){
     if(normal)current.url='/one-touch/?mode=member&chain=137';
     const note=id===56?'BNB의 USDT 납입은 준비 중입니다.':
       !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
-      id===677?botHold:!current.url?'POL 납입 개시 후 기존 추천인으로 바로 참여할 수 있습니다.':
+      id===677?botHold:!current.url?'Polygon 회원 등록과 지갑 연결을 확인하세요.':
       '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
     el('availability').textContent=text(normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
-    if(current.url){
+    if(direct){
+      link.href='/dashboard/pol-ilo/?chain=137';
+      link.textContent=text('POL 회원 납입·상환');
+    }else if(current.url){
       link.href=current.url;link.textContent=text(normal?'V2 일반 납입 · 주문 조회 · 출금':'원터치 ILO 참여');
     }else if(id===677 && current.local){
       link.href='#activity';link.textContent=text('활동 내역');
@@ -214,7 +220,7 @@ export async function mount(panel){
     const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
     check.hidden=id!==137 || !current.local || !polygonRoute;
     if(id===137 && !polygonRoute && !normal){
-      if(current.local)el('availability').textContent=text('ILO 개시 전 · 공동 준비금 10%는 개인 상환 대상에서 제외됩니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다.');
+      if(direct)el('availability').textContent=text('공동 준비금 10%는 개인 상환 대상에서 제외됩니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다.');
       const detail=document.createElement('a');
       detail.href='/one-touch/?chain=137'+(['zh','ja','fr','ru'].includes(lang)?'&lang='+lang:'')+'#ilo-preview';
       detail.textContent=text('ILO 상환 조건 · 120 USDC 예시');
@@ -290,7 +296,7 @@ export async function mount(panel){
     // network, sale and allowance. Never initiate a signing request here.
     link.onclick=event=>{
       if(!live()){event.preventDefault();return;}
-      if(normal || !current.url)return;
+      if(direct || normal || !current.url)return;
       let value;
       try{value=estimate(amount.value,id).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}

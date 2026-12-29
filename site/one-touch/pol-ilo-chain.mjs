@@ -3,8 +3,6 @@
 import {polygon} from './polygon.mjs';
 
 // Keep the web gate independent of deployment and the V1/V2 release switches.
-// A reviewed release must include the exact record below and its activationTx.
-export const polIloRelease=null;
 const record=Object.freeze({
   mode:'network-ilo',chainId:137,cap:'80000000000',max:'20000000000',
   sale:'0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1',
@@ -12,6 +10,14 @@ const record=Object.freeze({
   agr:'0xF6Ae52fE57bD6628f18b7B666b52dA10e7987e95',
   deploymentTx:'0xe2725ba95fdd9629f4453d8602791464d71694f92f301f49218b8330b4b008ee',
   allocationHash:'0xe7db9bd5e0c85b203374f298921298f130ad440a6cdd39d016264f49a101a11d'
+});
+// PublicNode and Tenderly agreed on the canonical Opened event. Recheck it
+// against this exact block and the current finalized state on every review.
+export const polIloRelease=Object.freeze({...record,
+  activationTx:'0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7',
+  activationBlock:'0x5f4a600',
+  activationBlockHash:'0xd0dc1246acdba0725444869842fc5531d96692b9b0511cfe88b04de410b20211',
+  startsAt:'1798584576'
 });
 const hashes=Object.freeze({
   sale:'0x653bd2f41caac6413f88a72c28fd7ccee34e6d71d6e6f05abfdfec70e5937d77',
@@ -84,7 +90,7 @@ export function polIloExitQuote({principal,issued,redeemed,remaining,feeCredit},
 
 export function createPolIloChain(e,provider,release,account,clock=()=>Math.floor(Date.now()/1000)){
   const validId=x=>e.isHexString(x,32) && x!==e.ZeroHash;
-  check(release && Object.entries(record).every(([key,value])=>release[key]===value) &&
+  check(release && Object.entries(polIloRelease).every(([key,value])=>release[key]===value) &&
     validId(release.activationTx) && !same(release.activationTx,record.deploymentTx),'release');
   const activationTx=release.activationTx;
   check(e.isAddress(account) && account!==e.ZeroAddress,'wallet');
@@ -133,7 +139,24 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     check(cash===q.usdr && units===q.agr);
     return q;
   }
-  async function identity(at){
+  // Limit parallel wallet requests. Each receipt check may briefly use two
+  // RPCs (transaction + canonical block). No signatures or automatic retries.
+  async function checkedReads(jobs){
+    const results=[],until=Date.now()+90000;
+    let next=0,stopped=false;
+    async function worker(){
+      try{
+        while(!stopped && next<jobs.length){
+          check(Date.now()<until,'network');
+          const index=next++;
+          results[index]=await jobs[index]();
+        }
+      }catch(error){stopped=true;throw error;}
+    }
+    await Promise.all(Array.from({length:4},worker));
+    return results;
+  }
+  function identityReads(at){
     const expected=[
       [sale,'receiptVersion',4n],[sale,'custodyOnly',true],[sale,'EXTERNAL_BPS',0n],
       [sale,'allocationHash',allocationHash],[sale,'paymentScale',1n],[sale,'paymentToken',stable],
@@ -143,15 +166,18 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
       [stable,'decimals',6n],[usdr,'issuer',sale],[usdr,'decimals',6n],[usdr,'restricted',false],
       [agr,'issuer',sale],[agr,'decimals',9n],[agr,'restricted',true]
     ];
-    const [[level,parent]]=await Promise.all([
-      read(at,registry,'members',root),quoteAt(at,120n*unit),
-      ...Object.entries(contracts).map(async ([key,address])=>{
+    return [
+      async()=>{
+        const [level,parent]=await read(at,registry,'members',root);
+        check(level===1n && parent===e.ZeroAddress);
+      },
+      ()=>quoteAt(at,120n*unit),
+      ...Object.entries(contracts).map(([key,address])=>async()=>{
         const code=await rpc('eth_getCode',address,at);
         check(e.isHexString(code,true) && code!=='0x' && same(e.keccak256(code),hashes[key]));
       }),
-      ...expected.map(async ([to,name,value])=>check(await read(at,to,name)===value))
-    ]);
-    check(level===1n && parent===e.ZeroAddress);
+      ...expected.map(([to,name,value])=>async()=>check(await read(at,to,name)===value))
+    ];
   }
 
   const event=(address,name,...args)=>({address,...abi.encodeEventLog(abi.getEvent(name),args)});
@@ -204,6 +230,8 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     const data=e.id('activate(bytes32)').slice(0,10)+allocationHash.slice(2);
     const {receipt,block,status}=await inclusion(head,activationTx,deploymentBlock,{from:operator,to:sale,data});
     const start=quantity(block.timestamp);
+    check(block.number===polIloRelease.activationBlock && same(block.hash,polIloRelease.activationBlockHash) &&
+      start===BigInt(polIloRelease.startsAt),'release');
     check(status===1n && start>=1796428800n && start<=BigInt(head.timestamp) && start<endsAt,'release');
     matchLogs(receipt,[event(sale,'Opened',start,endsAt,cap)]);
     check(await read(head.number,sale,'startsAt')===start,'release');
@@ -233,12 +261,12 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     check(id===undefined || validId(id),'order');
     const block=await finalizedBlock(),at=block.number,stamp=BigInt(block.timestamp);
     const [{start},[level,parent],open,paused,finalized,raised,contributed,nextOrderId,commonReserve,
-      outstandingPrincipal,cash,balance,allowance,usdrBalance,agrBalance]=await Promise.all([
-      opening(block),read(at,registry,'members',owner),read(at,sale,'subscriptionReady'),
-      read(at,sale,'depositsPaused'),read(at,sale,'finalized'),read(at,sale,'totalRaised'),
-      read(at,sale,'contributed',owner),read(at,sale,'nextOrderId',owner),read(at,sale,'commonReserve'),
-      read(at,sale,'outstandingPrincipal'),read(at,stable,'balanceOf',sale),read(at,stable,'balanceOf',owner),
-      read(at,stable,'allowance',owner,sale),read(at,usdr,'balanceOf',owner),read(at,agr,'balanceOf',owner),identity(at)
+      outstandingPrincipal,cash,balance,allowance,usdrBalance,agrBalance]=await checkedReads([
+      ()=>opening(block),()=>read(at,registry,'members',owner),()=>read(at,sale,'subscriptionReady'),
+      ()=>read(at,sale,'depositsPaused'),()=>read(at,sale,'finalized'),()=>read(at,sale,'totalRaised'),
+      ()=>read(at,sale,'contributed',owner),()=>read(at,sale,'nextOrderId',owner),()=>read(at,sale,'commonReserve'),
+      ()=>read(at,sale,'outstandingPrincipal'),()=>read(at,stable,'balanceOf',sale),()=>read(at,stable,'balanceOf',owner),
+      ()=>read(at,stable,'allowance',owner,sale),()=>read(at,usdr,'balanceOf',owner),()=>read(at,agr,'balanceOf',owner),...identityReads(at)
     ]);
     const member=level>0n;
     check(owner===root?level===1n && parent===e.ZeroAddress:
@@ -344,8 +372,8 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     check(validId(hash) && (intent.hash==null || same(hash,intent.hash)) &&
       typeof after==='bigint' && after>deploymentBlock,'mismatch');
     const head=await finalizedBlock();
-    const [{receipt,status},opened]=await Promise.all([
-      inclusion(head,hash,after,expected),opening(head),identity(head.number)
+    const [{receipt,status},opened]=await checkedReads([
+      ()=>inclusion(head,hash,after,expected),()=>opening(head),...identityReads(head.number)
     ]);
     check(after>=opened.number,'mismatch');
     if(status===0n)matchLogs(receipt,[]);

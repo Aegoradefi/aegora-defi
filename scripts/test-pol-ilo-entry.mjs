@@ -19,6 +19,18 @@ test('member document and explicit index require admission and ignore unsigned p
   assert.doesNotMatch(html,/gsAGR|connect-v2|fee-review|one-touch\/entry\.mjs/);
 });
 
+test('the member consent and public terms distinguish this vault, redemption and V2 fees',async()=>{
+  const get=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
+  for(const file of ['dashboard/pol-ilo/index.html','one-touch/pol-ilo-member.mjs'])
+    assert.ok((await get(file)).includes('href="/whitepapers/terms/#polygon-ilo"'));
+  const terms=await get('whitepapers/terms/index.html');
+  const panel=terms.split('<section id="polygon-ilo">')[1].split('</section>')[0];
+  for(const value of ['80,000 USDC','20,000 USDC','100 USDC','108 USDR','20 AGR','12 USDC','1%','5%',
+    '상환','가스비','별도 서비스 수수료를 요청하지 않습니다',polIloRelease.activationTx])
+    assert.ok(panel.includes(value),value);
+  assert.ok(terms.includes('일반 납입 V2 · 배포 완료 · 납입 닫힘'));
+});
+
 function frame(){
   const data={chain:'137',account:'0x'+'a'.repeat(40),walletReady:'true',expires:String(Date.now()+60000)};
   const auth={address:data.account,chainId:data.chain,expiry:+data.expires};
@@ -35,10 +47,17 @@ function frame(){
 
 test('deployment cannot release member payments, including on an explicit link',()=>{
   const f=frame();
-  assert.equal(polIloRelease,null);
-  connectPolIlo(f.win,f.doc,undefined,()=>assert.fail());
+  connectPolIlo(f.win,f.doc,null,()=>assert.fail());
   assert.equal(f.box.hidden,true);
   assert.match(f.state.textContent,/개시 영수증/);
+});
+
+test('the live member link ignores user-supplied activation evidence and uses the pinned release',async()=>{
+  const f=frame();let used;
+  await connectPolIlo(f.win,f.doc,undefined,(_e,_p,release)=>{used=release;return {};},()=>({dispose(){}}));
+  assert.deepEqual(used,polIloRelease);
+  assert.equal(used.activationTx,'0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7');
+  assert.equal(used.chainId,137);
 });
 
 test('session and wallet must agree before mount and on every user operation',async()=>{

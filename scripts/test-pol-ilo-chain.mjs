@@ -15,10 +15,16 @@ const cap=80000000000n,max=20000000000n,min=100000000n,paid=120000000n;
 const principal=108000000n,issued=20000000000n,reserve=12000000n,endsAt=1801785600n;
 const allocationHash=ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
   ['uint256[3]','uint256[3]'],[[60000,60000,80000],[15000,15000,20000]]));
-const activationTx=hash('mock activation'),memberTx=hash('mock member');
+const proof={
+  activationTx:'0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7',
+  activationBlock:'0x5f4a600',
+  activationBlockHash:'0xd0dc1246acdba0725444869842fc5531d96692b9b0511cfe88b04de410b20211',
+  startsAt:'1798584576'
+};
+const {activationTx}=proof,memberTx=hash('mock member');
 const release={mode:'network-ilo',chainId:137,cap:String(cap),max:String(max),
-  sale,agr,usdr,allocationHash,deploymentTx,activationTx};
-const at=BigInt(deployment.blockNumber)+500n,after=at-20n;
+  sale,agr,usdr,allocationHash,deploymentTx,...proof};
+const at=BigInt(proof.activationBlock)+100n,after=at-20n;
 const next=contributed=>ethers.keccak256(ethers.AbiCoder.defaultAbiCoder().encode(
   ['uint256','address','address','uint256'],[137,sale,owner,contributed]));
 const id=next(0n);
@@ -44,9 +50,10 @@ function include(block,transactionHash,from,to,data,events){
 }
 
 function fixture(){
-  const now=1798660800n,start=now-200n;
+  const now=1798660800n,start=BigInt(proof.startsAt);
   const block=(n,stamp,transactions)=>({number:hex(n),timestamp:hex(stamp),hash:hash('block '+n),transactions});
   const head=block(at,now,[]),open=block(at-100n,start,[activationTx]),prior=block(at-10n,now-20n,[memberTx]);
+  open.hash=proof.activationBlockHash;
   const opening=include(open,activationTx,operator,sale,hash('activate(bytes32)').slice(0,10)+allocationHash.slice(2),
     [event(sale,'Opened',start,endsAt,cap)]);
   const ledger={receiptVersion:4n,custodyOnly:true,EXTERNAL_BPS:0n,allocationHash,paymentScale:1n,
@@ -78,6 +85,7 @@ function fixture(){
   f.include=(tx,logs)=>{f.payment=include(prior,memberTx,owner,tx.to,tx.data,logs);};
   const provider={async request({method,params:[first,tag]}){
     f.calls.push(method);
+    if(f.beforeRead)await f.beforeRead(method);
     if(method===f.fail)throw Error('reverted');
     switch(method){
     case 'eth_chainId':return f.chainId;
@@ -120,16 +128,35 @@ function fixture(){
   return f;
 }
 
-test('No release by default. V1, V2 and unreviewed addresses never select a spender',()=>{
-  assert.equal(polIloRelease,null);
+test('Only the finalized Polygon ILO release may select a spender',()=>{
+  assert.deepEqual(polIloRelease,release);assert.ok(Object.isFrozen(polIloRelease));
   const f=fixture();
   for(const record of [null,{},...Object.keys(release).map(k=>({...release,[k]:null})),
     {...release,mode:'custody-only'},{...release,chainId:56},{...release,sale:root},
-    {...release,activationTx:empty},{...release,activationTx:deploymentTx}]){
+    {...release,activationTx:hash('other')},{...release,activationBlockHash:empty},{...release,activationTx:empty},{...release,activationTx:deploymentTx}]){
     assert.throws(()=>f.make(record),{code:'release'});
   }
   assert.deepEqual(f.calls,[]);
 });
+test('A limited mobile provider can complete review and a rejected check stops the queue',async()=>{
+  const f=fixture();
+  let active=0,peak=0;
+  f.beforeRead=async()=>{
+    peak=Math.max(peak,++active);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    if(peak>=8)throw Error('provider overloaded');
+  };
+  assert.equal((await f.api.snapshot()).ready,true);
+  assert.ok(peak<=6 && peak>=2);
+  const blocked=fixture();
+  blocked.fail='eth_getTransactionReceipt';
+  await assert.rejects(blocked.api.prepare(subscribe),{code:'network'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(blocked.calls.length<16);
+  assert.deepEqual(blocked.sims,[]);
+});
+
 test('Whole USDC only, 108 USDR and 20 AGR for 120 USDC, no rounding up AGR',()=>{
   assert.deepEqual(polIloQuote(paid),{paid,usdr:principal,agr:issued,reserve});
   assert.equal(polIloQuote(min).agr,16666666666n);
