@@ -18,7 +18,7 @@ async function mount({local=[],remote=[],reply,provider}={}){
   const details={after:el=>walletLinks.add(el),close(){}};
   const element=tag=>{
     const nodes=new Map();
-    return {tag,open:false,closest:()=>details,append(){},replaceChildren(){},
+    return {tag,open:false,closest:()=>details,append(){},replaceChildren(){},focus(){},
       get isConnected(){return body.has(this)||walletLinks.has(this);},
       remove(){body.delete(this);walletLinks.delete(this);},
       showModal(){this.open=true;},close(){this.open=false;this.onclose?.();},
@@ -30,12 +30,12 @@ async function mount({local=[],remote=[],reply,provider}={}){
   const document={createElement:element,body:{append:(...els)=>els.forEach(el=>body.add(el))},
     querySelector:s=>s==='.tp-dialog [data-tp-detail]'?details:null};
   const api=async(action,data)=>{
-    if(action==='fee-pending')return remote.filter(x=>x.target===data.targetChainId);
+    if(action==='fee-pending')return typeof remote==='function'?remote(data,{address:wallet.address,chainId:Number(wallet.chainId)}):remote.filter(x=>x.target===data.targetChainId);
     calls.push([action,data.hash]);
     if(reply)return reply(action,data);
     throw Error('pending');
   };
-  vm.runInNewContext(code,{document,window,localStorage,ethers,api,AegoraRevenueWallet:revenueVault,
+  vm.runInNewContext(code,{document,window,localStorage,ethers,api,CustomEvent,AegoraRevenueWallet:revenueVault,
     symbol:id=>({56:'BNB',677:'BOT',137:'POL'})[id],units:String});
   await tick();
   return {calls,dialog:[...body].find(el=>el.id==='fee-review'),walletLinks,storage:localStorage,
@@ -74,6 +74,72 @@ test('only BOT and BNB keep their existing floating control when switching chain
     assert.equal(ui.walletLinks.size,1);
   }
   assert.deepEqual(ui.calls,[]);
+});
+
+for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137],[56,677]]){
+  test('a late pending snapshot cannot restore a fee already confirmed on '+chainId+'→'+target,async()=>{
+    const item=record(chainId,target),paymentHash=ethers.id('already received');
+    const other={...item,hash:ethers.id('another pending fee')};
+    const anotherWallet=ethers.getAddress(ethers.toBeHex(3,20));
+    let resolveOld;
+    const pendingReply=({targetChainId},session)=>{
+      if(targetChainId===target && session.chainId===chainId && session.address===payer && !resolveOld)
+        return new Promise(resolve=>{resolveOld=resolve;});
+      return [];
+    };
+    const reply=(action,data)=>{
+      if(action==='fee-confirm' && data.hash===item.hash)return {stage:'paid',paymentHash};
+      throw Error('still pending');
+    };
+    const ui=await mount({local:[{...item,paymentHash}],remote:pendingReply,reply});
+    if(chainId!==137)await ui.change(chainId);
+    assert.equal(typeof resolveOld,'function');
+    const open=async()=>{
+      if(chainId===137)await [...ui.walletLinks][0].onclick({preventDefault(){}});
+      else await ui.floating().onclick();
+      await tick();
+    };
+    const itemKey='aegora.fee.v1.'+chainId+'.'+payer+'.'+item.hash;
+    const otherKey='aegora.fee.v1.'+chainId+'.'+payer+'.'+other.hash;
+    await open();
+    assert.match(ui.dialog.querySelector('[data-info]').textContent,/수수료 납부가 확인됐습니다/);
+    assert.equal(ui.storage[itemKey],undefined);
+    ui.dialog.close();
+    assert.equal(ui.walletLinks.size,0);
+    assert.equal(ui.floating(),undefined);
+
+    // The server read was taken before confirmation, but comes back after a wallet context change.
+    if(chainId===137 && target===677 || chainId===677)await ui.change(chainId===677?137:677);
+    else await ui.change(chainId,anotherWallet);
+    resolveOld([item,other]);
+    await tick();
+    assert.equal(ui.walletLinks.size,0,'no fee entry for the other account');
+    assert.equal(ui.floating(),undefined);
+    assert.equal(ui.storage[itemKey],undefined,'confirmed fee must not return to local pending storage');
+    assert.deepEqual(JSON.parse(ui.storage[otherKey]),other,'unrelated pending record is preserved');
+    await ui.change(chainId);
+    await open();
+    assert.deepEqual(ui.calls,[['fee-confirm',item.hash],['fee-review',other.hash]]);
+  });
+}
+
+test('overlapping delayed lists leave no fee entry after the only fee was confirmed',async()=>{
+  const item=record(137),paymentHash=ethers.id('only confirmed fee');
+  const old=[];
+  const pendingReply=({targetChainId})=>targetChainId===137?new Promise(resolve=>old.push(resolve)):[];
+  const ui=await mount({local:[{...item,paymentHash}],remote:pendingReply,
+    reply:action=>{assert.equal(action,'fee-confirm');return {stage:'paid',paymentHash};}});
+  await ui.change(137);
+  assert.equal(old.length,2);
+  await [...ui.walletLinks][0].onclick({preventDefault(){}});await tick();
+  ui.dialog.close();
+  // Same account refreshes may overlap, and the oldest request can finish last.
+  old[1]([item]);await tick();
+  old[0]([item]);await tick();
+  assert.equal(ui.walletLinks.size,0);
+  assert.equal(ui.floating(),undefined);
+  assert.equal(ui.storage['aegora.fee.v1.137.'+payer+'.'+item.hash],undefined);
+  assert.deepEqual(ui.calls,[['fee-confirm',item.hash]]);
 });
 
 test('rejecting only the fee transfer preserves the original transaction and offers a fee retry',async()=>{
