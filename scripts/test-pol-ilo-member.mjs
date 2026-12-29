@@ -176,7 +176,9 @@ test('a second tab and duplicate clicks cannot submit a pending or stale order',
 
 test('lost or contradictory wallet results remain locked across reload, manual hash must verify',async()=>{
   for(const answer of [()=>null,()=>e.ZeroHash,()=>{throw Object.assign(Error('timeout'),{code:'NETWORK_ERROR',info:{error:{code:4001}}});},
-    ()=>{throw Object.assign(Error('conflict'),{code:4001,transactionHash:hash});},
+    ...[{txHash:hash},{transaction:{hash}},{message:'Broadcast transaction '+hash},{response:{hash}},
+        {cause:{txHash:hash}},{info:{error:{txHash:hash}}},{data:hash},{shortMessage:hash},{transactionHash:hash}]
+      .map(evidence=>()=>{throw Object.assign(Error('conflict'),{code:4001},evidence);}),
     ()=>{throw Object.assign(Error('conflict'),{code:4001,data:{receipt:{transactionHash:hash}}});}]){
     const f=fixture(),v=await load(f);f.ack=answer;await choose(v).send.onclick();
     assert.equal(f.read().pending.hash,null);v.dispose();

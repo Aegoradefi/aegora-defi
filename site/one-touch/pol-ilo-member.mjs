@@ -35,9 +35,12 @@ function fmt(n,d=6){
 const serialize=record=>JSON.stringify(record,(_,v)=>typeof v==='bigint'?String(v):v);
 const asError=err=>Object.hasOwn(messages,err?.message)?messages[err.message]:
   Object.hasOwn(messages,err?.code)?messages[err.code]:messages.network;
+// Release the pending entry only on a clean refusal. Some wallets return
+// rejection codes alongside evidence that a transaction was already sent.
 const rejected=err=>[4001,'4001','ACTION_REJECTED'].includes(err?.code) &&
-  ![err,err.data,err.error,err.info?.error,err.cause,err.data?.originalError].some(x=>
-    x?.transactionHash || x?.hash || x?.result || x?.receipt || validId(x));
+  !['data','error','cause','info','response','transactionHash','txHash','hash','transaction','result','receipt']
+    .some(k=>err[k]!=null) &&
+  ![err.message,err.shortMessage,err.reason].some(text=>/0x[0-9a-f]{64}/i.test(text||''));
 function bounded(promise,reason='network'){
   let timer;
   return Promise.race([promise,new Promise((_,reject)=>{
