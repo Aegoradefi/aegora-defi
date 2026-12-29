@@ -288,3 +288,25 @@ test('returning from the staking panel restores focus to the ILO tab without a w
   assert.equal(iloTab.tabIndex,0);
   assert.equal(focused,iloTab);
 });
+
+test('one-touch status retries only a recognized read-only 503 and never an authorization failure',async()=>{
+  for(const id of [677,137,56]){
+    const wallet={address:owner,chainId:BigInt(id)};
+    let calls=0;
+    const result=await participationStatus(wallet,id,(path,options)=>{
+      assert.equal(path,'/api/referrals/status');
+      assert.equal(options.body,'{}');
+      return ++calls===1?Response.json({error:'verification_unavailable'},{status:503}):
+        Response.json({...status,chainId:String(id),joined:true});
+    });
+    assert.equal(calls,2);
+    assert.equal(result.joined,true);
+  }
+  for(const code of [401,403,503]){
+    let calls=0;
+    await assert.rejects(participationStatus({address:owner,chainId:137n},137,()=>{
+      calls++;return Response.json({error:'unexpected'},{status:code});
+    }),code===401?/signin/:/unavailable/);
+    assert.equal(calls,1);
+  }
+});
