@@ -39,6 +39,10 @@
     const status=root?.querySelector('[data-swap-wallet-status]');
     if(!status)return;
     const id=selected,current=++revision,wallet=window.ethereum;
+    // A pending lookup is not evidence that the previous wallet is still connected.
+    status.textContent='지갑 연결을 확인하고 있습니다.';
+    const dialog=root.querySelector('#swap-wallet-dialog');
+    if(prompt==='none'&&dialog?.open)dialog.close();
     if(wallet!==observed&&wallet?.on){
       observed=wallet;
       for(const event of ['accountsChanged','chainChanged']) wallet.on(event,()=>{
@@ -54,7 +58,7 @@
       if((kind==='wrong'&&prompt!=='none')||(prompt==='all'&&kind!=='ready')) offer(root,state);
       if(kind==='ready')root.querySelector('#swap-wallet-dialog')?.close();
     } catch {
-      if(current!==revision||selected!==id||!root.isConnected)return;
+      if(current!==revision||selected!==id||!root.isConnected||window.ethereum!==wallet)return;
       status.textContent='지갑 확인이 완료되지 않았어요.';
       if(prompt==='all')offer(root,{kind:'disconnected',target:networks[id]},'지갑 앱에서 연결을 승인하거나 직접 지갑을 선택해 주세요.');
     }
@@ -160,7 +164,7 @@
       +'<p id="swap-fee-info" class="note">'+(reverse
         ?'지갑의 USDR을 상환하는 견적입니다. 1 USDR = 1 USD로 가정해 상환액 전액과 같은 가치의 AGR을 별도로 소각합니다. 사용자 지갑 수령량은 1:1 기준입니다. 소각 수량은 일반 풀 기준가로 계산합니다.'
         :'1:1 기준으로 보내는 수량의 10%를 차감합니다. 예: 100 '+asset+' → 수수료 10 '+asset+' → 수령 90 USDR. 네트워크 가스비는 포함하지 않습니다.')+'</p>'
-      +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 확인 중</p></div>'
+      +'<div class="swap-wallet-tools"><button class="secondary" type="button" data-swap-wallet>지갑 확인·연결</button><p class="note" role="status" data-swap-wallet-status>지갑 연결을 확인하고 있습니다.</p></div>'
       +'<p class="note">'+label+' 네트워크의 계산 미리보기입니다. 실제 스왑은 아직 연결되지 않았습니다.</p>'
       +'<button class="primary" type="button" disabled>스왑 준비 중</button>'
       +'<dialog id="swap-wallet-dialog" class="tp-dialog" aria-labelledby="swap-wallet-title"><h2 id="swap-wallet-title">지갑 연결</h2>'
@@ -189,7 +193,7 @@
       if(control.hasAttribute('data-swap-close')){control.closest('dialog')?.close();return;}
       if(busy)return;
       busy=true;
-      const id=selected,wallet=window.ethereum;
+      const id=selected,wallet=window.ethereum,started=revision;
       try{
         if(control.hasAttribute('data-swap-switch')){
           await requestNetwork(id,wallet);
@@ -201,7 +205,7 @@
           await check(root,{prompt:'all',interactive:true});
         }
       } catch(error){
-        if(selected===id&&root.isConnected)offer(root,{kind:'wrong',target:networks[id]},
+        if(selected===id&&root.isConnected&&window.ethereum===wallet&&revision===started)offer(root,{kind:'wrong',target:networks[id]},
           Number(error?.code)===4902?'지갑에 '+networks[id].label+' 네트워크가 없어요. 공식 설정으로 직접 추가한 뒤 다시 확인해 주세요.':'네트워크가 바뀌지 않았어요. 지갑에서 직접 '+networks[id].label+'를 선택할 수도 있어요.');
       } finally{busy=false;}
       return;
@@ -234,6 +238,9 @@
     const next={ArrowLeft:(index+ids.length-1)%ids.length,ArrowRight:(index+1)%ids.length,Home:0,End:ids.length-1}[event.key];
     if(!Number.isInteger(next))return;
     event.preventDefault();tab.closest('#swap-preview')?.querySelector('#swap-network-'+ids[next])?.click();
+  });
+  window.addEventListener('aegora:member-resumed',()=>{
+    void check(document.getElementById('swap-preview'));
   });
   window.AegoraSwapPreview=Object.freeze({render,check,walletState,requestNetwork,previewAmount});
 })();

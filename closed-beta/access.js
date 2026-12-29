@@ -146,7 +146,12 @@ window.AegoraAccess = (() => {
       waitingForServer=false;
       if(memberPage){serverPhase=null;connectionPrompt(true);}
       await window.AegoraAccount?.resumeAccess();
-      if(!stale())walletRetryDelay=500;
+      if(!stale()){
+        walletRetryDelay=500;
+        if(memberPage && root.dataset.walletReady==='true'){
+          window.dispatchEvent(new Event('aegora:member-resumed'));
+        }
+      }
     }catch(error){
       if(stale())return;
       if(!memberPage || error.status===401 || error.status===403){void lock();return;}

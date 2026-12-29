@@ -19,7 +19,8 @@ function fixture({path='/dashboard/?lang=ko#reward',lang='ko',expected='ko',prev
   const prompt={querySelector:s=>s==='a'?link:s.includes('status')?status:null};
   const root={lang,dataset:{account:proof.address,chain:proof.chainId,expires:String(Date.now()+180000)},
     hasAttribute:k=>['data-access','data-member'].includes(k)};
-  const state={reply:()=>Response.json(proof),redirect:null,resumes:0};
+  const state={reply:()=>Response.json(proof),redirect:null,resumes:0,memberReturns:0};
+  window.addEventListener('aegora:member-resumed',()=>{state.memberReturns++;});
   Object.assign(document,{documentElement:root,readyState:'complete',hidden:false,
     getElementById:id=>id==='member-content'?content:prompt});
   if(preview)window.AegoraPreviewLocale={translate:s=>s};
@@ -29,7 +30,7 @@ function fixture({path='/dashboard/?lang=ko#reward',lang='ko',expected='ko',prev
     assert.equal(path,'/auth/logout','no challenge, verify or transaction request');
     return Response.json(true);
   };
-  vm.runInNewContext(script,{window,document,fetch,URLSearchParams,
+  vm.runInNewContext(script,{window,document,fetch,URLSearchParams,Event,
     location:{pathname:location.pathname,search:location.search,hash:location.hash,replace:url=>state.redirect=url},
     setTimeout:(fn,ms)=>{timers.set(ms,fn);return ms;},clearTimeout:id=>timers.delete(id)});
   const access=window.AegoraAccess;
@@ -70,11 +71,13 @@ test('mobile return: status outage explains automatic recheck without offering a
   assertPassive(t);assert.match(t.status.textContent,/지연/);
   t.access.ready(proof);assert.equal(t.content.hidden,true);
   assert.equal(t.state.resumes,0);
+  assert.equal(t.state.memberReturns,0);
   assert.equal(t.state.redirect,null);
   t.state.reply=()=>Response.json(proof);
   await t.timers.get(3000)();
   assertWallet(t);assert.equal(t.prompt.hidden,true);assert.deepEqual(t.content,{hidden:false,inert:false});
   assert.equal(t.state.redirect,null);
+  assert.equal(t.state.memberReturns,1);
   assert.deepEqual(t.calls,['/auth/status','/auth/status']);
 });
 
@@ -123,6 +126,7 @@ test('authorization denial, changed identity and expiry retain the membership ga
     if(reply){t.state.reply=reply;visibility(t,false);await settle();}
     else {const expiry=[...t.timers.values()][0];await expiry();}
     assertWallet(t);assert.equal(t.content.inert,true);assert.equal(t.state.redirect,t.link.href);
+    assert.equal(t.state.memberReturns,0);
     assert.deepEqual(t.calls,reply?['/auth/status','/auth/logout']:['/auth/logout']);
   }
 });
