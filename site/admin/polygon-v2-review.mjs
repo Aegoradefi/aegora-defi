@@ -11,10 +11,25 @@ const functions={activate:names[0],pause:names[1],resume:names[2],finalize:names
 const ends=1801785600n;
 // Keep the failing method when several reads run in parallel, never the
 // provider's text, transaction parameters or account data.
-export class ReviewReadFailed extends Error {}
+export class ReviewReadFailed extends Error {
+  constructor(method,error){
+    super(method);
+    // Surface only a bounded category. Do not treat a refusal as a network outage.
+    const code=error?.code;
+    this.reason='unknown';
+    if([4001,'4001',4100,'4100','ACTION_REJECTED'].includes(code))this.reason='denied';
+    else if(code===-32002 || code==='-32002')this.reason='busy';
+    else if(code===4900 || code===4901)this.reason='disconnected';
+    else if([-32601,'-32601',4200,'4200','UNSUPPORTED_OPERATION'].includes(code))this.reason='unsupported';
+    else if(code===-32602 || code==='-32602')this.reason='params';
+    else if([-32000,-32005,-32603].includes(code))this.reason='rpc';
+    else if(code==='WALLET_TIMEOUT' || code==='NETWORK_ERROR' || error?.name==='TimeoutError' ||
+      /failed to fetch|network ?error|network request failed|load failed|timed? ?out/i.test(error?.message))this.reason='transport';
+  }
+}
 async function read(provider,method,...params){
   try{return await provider.request({method,params});}
-  catch{throw new ReviewReadFailed(method);}
+  catch(error){throw new ReviewReadFailed(method,error);}
 }
 export async function checkReviewWallet(e,provider,step,point){
   step('wallet',point);
@@ -34,16 +49,17 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   const rpc=(method,...params)=>read(provider,method,...params);
   const q=e.toQuantity;
   const verifyWallet=async point=>{
-    // Some mobile providers reject overlapping calls to the same method.
-    // Overlap only independent methods to stay within the review deadline.
-    const [,pending]=await Promise.all([
-      checkReviewWallet(e,provider,step,point).then(()=>step('pending')),
-      rpc('eth_getTransactionCount',operator,'pending')
-    ]);
+    // A wallet may still be serving both identity reads. Do not start a
+    // third request until it has confirmed this account and chain.
+    await checkReviewWallet(e,provider,step,point);
+    step('pending');
+    const pending=await rpc('eth_getTransactionCount',operator,'pending');
+    step('nonce');
+    ensure(pending===nonce);
     step('latest');
     const latest=await rpc('eth_getTransactionCount',operator,'latest');
     step('nonce');
-    ensure(pending===nonce && latest===nonce);
+    ensure(latest===nonce);
   };
   await verifyWallet('조회 시작');
   step('block');
@@ -91,9 +107,11 @@ export async function reviewV2(e,provider,plan,clock=()=>Math.floor(Date.now()/1
   }
   ensure(e.keccak256(tx.data)===hash);
   step('gas');
-  const [gas,price,balance,canonical]=await Promise.all([rpc('eth_estimateGas',tx),rpc('eth_gasPrice'),
-    rpc('eth_getBalance',operator,'latest'),rpc('eth_getBlockByNumber',head.number,false)]);
+  const [gas,price]=await Promise.all([rpc('eth_estimateGas',tx),rpc('eth_gasPrice')]);
   ensure(BigInt(gas)>0n && BigInt(price)>0n);
+  step('gas');
+  const [balance,canonical]=await Promise.all([
+    rpc('eth_getBalance',operator,'latest'),rpc('eth_getBlockByNumber',head.number,false)]);
   step('block');
   ensure(canonical.hash===head.hash && canonical.number===head.number);
   tx.gas=q((BigInt(gas)*120n+99n)/100n);tx.gasPrice=q(BigInt(price));

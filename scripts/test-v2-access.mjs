@@ -137,3 +137,32 @@ test('custody deploy review uses only the one-argument constructor and no govern
   await assert.rejects(review({...custody,governor:unusedGov}));
   await assert.rejects(review({...custody,init,hash:e.keccak256(init)}));
 });
+
+test('wallet concurrency stays within two and both nonce checks run in isolation',async()=>{
+  let active=0,peak=0;
+  const order=[];
+  const limited=(method,value)=>async params=>{
+    if(method==='nonce')assert.equal(active,0);
+    active++;peak=Math.max(peak,active);
+    order.push(method==='nonce'?params[1]:method);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    return value;
+  };
+  await review({},{
+    eth_chainId:limited('chain','0x89'),eth_accounts:limited('accounts',[operator]),
+    eth_getTransactionCount:limited('nonce',nonce),eth_estimateGas:limited('gas','0x64'),
+    eth_gasPrice:limited('price','0x5'),eth_getBalance:limited('balance','0x1000'),
+    eth_getBlockByNumber:limited('block',{number:'0x80',hash:e.id('block'),timestamp:e.toQuantity(now)})
+  });
+  assert.equal(peak,2);
+  assert.deepEqual(order.slice(0,4),['chain','accounts','pending','latest']);
+  assert.deepEqual(order.slice(-4),order.slice(0,4));
+  const tags=[];
+  await assert.rejects(review({},{eth_getTransactionCount:([,tag])=>{
+    tags.push(tag);
+    if(tag==='latest')throw Error('latest not supported');
+    return '0x4';
+  }}),/배포 정보/);
+  assert.deepEqual(tags,['pending']);
+});

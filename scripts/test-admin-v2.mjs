@@ -34,6 +34,7 @@ async function fixture(action='activate',patch={}){
   const listeners={};
   const mocks={
     operator,ReviewReadFailed,checkReviewWallet,adminPlan:plan,
+    fetch:(...args)=>f.fetch(...args),
     window:{localStorage:store,addEventListener:(name,fn)=>{listeners[name]=fn;}},
     navigator:{locks:{request:async(key,opts,fn)=>fn(f.locked?null:{name:key})}},
     document:{createElement:()=>({})},
@@ -46,7 +47,7 @@ async function fixture(action='activate',patch={}){
   };
   const key='__mockOperator'+(++serial);
   const body=src.replace(/^import .*polygon-v2-review\.mjs\?v=__REVIEW_BUILD__';$/m,
-    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan,reviewV2,window,navigator,document}=globalThis.'+key+';');
+    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
   globalThis[key]=mocks;
   const {mountV2Operator}=await import('data:text/javascript;base64,'+Buffer.from(body).toString('base64'));
   delete globalThis[key];
@@ -113,23 +114,27 @@ test('stalled reads unlock manual review, ignore late results and keep timed-out
   }
 });
 
-test('individual stage limits restart but the total review deadline stays fixed',async t=>{
+test('initial review is bounded at 75s, pre-signature review still at 45s',async t=>{
   const f=await fixture(),ui=f.mount();
   t.mock.timers.enable({apis:['setTimeout']});
   let advance;
-  f.onRead=step=>{advance=step;return new Promise(()=>{});};
-  const job=ui.review.onclick();
-  for(const stage of ['block','contract','gas','wallet']){
-    t.mock.timers.tick(10000);
-    advance(stage);
-    await new Promise(resolve=>setImmediate(resolve));
-    assert.equal(ui.review.disabled,true);
+  for(const recheck of [false,true]){
+    if(recheck)await reviewAndAgree(ui);
+    f.onRead=step=>{advance=step;return new Promise(()=>{});};
+    const job=recheck?ui.send.onclick():ui.review.onclick();
+    for(let i=0;i<(recheck?4:7);i++){
+      t.mock.timers.tick(10000);
+      advance('contract');
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(ui.review.disabled,true);
+    }
+    t.mock.timers.tick(5000);
+    await job;
+    assert.equal(ui.review.disabled,false);assert.equal(ui.details.hidden,true);
+    assert.match(ui['[role=status]'].textContent,/응답이 늦어/);
+    assert.equal(f.sent.length,0);
+    f.onRead=null;
   }
-  t.mock.timers.tick(5000);
-  await job;
-  assert.equal(ui.review.disabled,false);assert.equal(ui.details.hidden,true);
-  assert.match(ui['[role=status]'].textContent,/응답이 늦어/);
-  assert.equal(f.sent.length,0);
 });
 
 test('a refresh while reading cannot restore stale details, and a slow wallet prompt stays pending',async t=>{
@@ -314,4 +319,64 @@ test('review separates missing and different wallet, RPC rejection, storage and 
   status.scrollIntoView=ui.review.scrollIntoView=()=>{throw Error('not supported');};
   await ui.review.onclick();assert.match(status.textContent,/검토 완료/);
   assert.equal(f.sent.length,0);
+});
+
+test('only an isolated nonce read failure can show a non-actionable estimate, never on recheck',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  let fetches=0;
+  f.fetch=async (url,options)=>{
+    fetches++;
+    assert.equal(url,'/api/admin/v2-estimate');
+    assert.equal(options.cache,'no-store');
+    assert.equal(options.redirect,'error');
+    return Response.json({chainId:137,operator,sale:f.plan.sale,hash:f.plan.hash,nonce,gasWei:'1200000000000000000',checkedAt:Date.now()});
+  };
+  const fail=(code,stage='pending')=>step=>{
+    step('wallet','조회 시작');step(stage);
+    throw new ReviewReadFailed('eth_getTransactionCount',{code,message:'private message'});
+  };
+  for(const [code,reason] of [[4001,/거절/],[4100,/거절/],[-32002,/다른 요청/],[4900,/끊겼/]]){
+    f.onRead=fail(code);
+    await ui.review.onclick();
+    assert.match(status.textContent,reason);
+    assert.doesNotMatch(status.textContent,/private|조회 전용/);
+    assert.equal(fetches,0);
+  }
+  f.onRead=fail(-32601);
+  await ui.review.onclick();
+  assert.match(status.textContent,/미결 거래 순번.*조회 전용.*1.2 POL/);
+  assert.equal(fetches,1);
+  assert.ok(ui.details.hidden && ui.send.disabled && !ui.confirm.checked);
+  ui.confirm.checked=true;ui.confirm.onchange();assert.ok(ui.send.disabled);
+  f.onRead=null;await reviewAndAgree(ui);
+  f.onRead=fail(4200,'latest');
+  await ui.send.onclick();
+  assert.equal(fetches,1);
+  assert.match(status.textContent,/최신 거래 순번/);
+  assert.ok(ui.details.hidden && ui.send.disabled && !ui.confirm.checked);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
+});
+
+test('wrong, stale or late estimates cannot become wallet approval',async()=>{
+  const f=await fixture('deploy',{mode:'custody-only'}),ui=f.mount(),status=ui['[role=status]'];
+  f.onRead=step=>{
+    step('pending');
+    throw new ReviewReadFailed('eth_getTransactionCount',new TypeError('Failed to fetch'));
+  };
+  const quote={chainId:137,operator,sale:f.plan.sale,hash:f.plan.hash,nonce,gasWei:'100',checkedAt:Date.now()};
+  for(const patch of [{chainId:1},{operator:other},{hash:e.ZeroHash},{nonce:'0x5'},{sale:other},
+    {gasWei:'0'},{checkedAt:Date.now()-61000},{checkedAt:Date.now()+61000}]){
+    f.fetch=async()=>Response.json({...quote,...patch});
+    await ui.review.onclick();
+    assert.doesNotMatch(status.textContent,/조회 전용|검토 완료/);
+    assert.ok(ui.details.hidden && ui.send.disabled);
+  }
+  const late=Promise.withResolvers(),started=Promise.withResolvers();
+  f.fetch=()=>{started.resolve();return late.promise;};
+  const job=ui.review.onclick();await started.promise;
+  f.listeners['aegora:refresh']();
+  late.resolve(Response.json(quote));await job;
+  assert.doesNotMatch(status.textContent,/조회 전용|검토 완료/);
+  assert.ok(ui.details.hidden && ui.send.disabled);
+  assert.equal(f.sent.length,0);assert.equal(f.records.size,0);
 });
