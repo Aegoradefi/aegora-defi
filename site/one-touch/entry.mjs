@@ -26,6 +26,9 @@ const messages={
   rate:'POL 환산 시세가 만료됐습니다. 다시 확인하세요.',
   unsupported:'지갑의 Polygon 합산 결제 지원을 확인할 수 없습니다. 거래를 중단했습니다.',
   cancel:'결제를 취소했습니다. 이미 완료된 거래는 유지됩니다.',
+  connectionCancelled:'지갑 연결 요청을 취소했습니다. 준비되면 지갑을 다시 연결해 주세요.',
+  connectionPending:'지갑에 대기 중인 연결 요청이 있습니다. 새 요청 대신 기존 승인창을 확인해 주세요.',
+  connectionUnavailable:'지갑 연결 상태를 확인하지 못했습니다. 지갑의 네트워크와 기존 요청을 확인한 뒤 다시 시도해 주세요.',
   local:'이 네트워크에서 회원 등록을 확인하지 못했습니다. 가입한 네트워크를 선택해 주세요.',
   paused:botHold,
   invalid_ref:'추천인의 지갑 주소 또는 아고라 초대 링크를 확인해 주세요.',
@@ -345,11 +348,33 @@ function handle(error){
   status(messages[error.message] || (cancelled?'지갑 요청을 취소했습니다. 완료된 거래는 유지됩니다.':
     '진행을 멈췄습니다. 지갑의 거래 내역과 '+gasName()+' 가스비 잔액을 확인한 뒤 다시 시도하세요.'),true);
 }
+function connectionOutcome(code){
+  if(code===4001 || code==='4001' || code==='ACTION_REJECTED')return 'connectionCancelled';
+  if(code===-32002 || code==='-32002')return 'connectionPending';
+  return null;
+}
+async function switchForEntry(chainId){
+  try {
+    await wallet.switchNetwork(chainId);
+  } catch(error) {
+    const direct=error?.code;
+    if(direct!=null && direct!=='UNKNOWN_ERROR'){
+      const outcome=connectionOutcome(direct);
+      if(outcome)throw Error(outcome);
+    } else {
+      const codes=[error?.error?.code,error?.info?.error?.code,error?.data?.originalError?.code]
+        .filter(code=>code!=null);
+      const outcome=connectionOutcome(codes[0]);
+      if(outcome && codes.every(code=>connectionOutcome(code)===outcome))throw Error(outcome);
+    }
+    throw Error('connectionUnavailable');
+  }
+}
 async function startMember(){
   if(busy || !member || selected!==137 || !polygonRoute)return;
   lock(true);let failure;
   try{
-    await wallet.switchNetwork(137n);
+    await switchForEntry(137n);
     if(!wallet.address || wallet.chainId!==137n)throw Error('signin');
     current={owner:wallet.address,chainId:137,route:polygonRoute};
     await run(current,'review');
@@ -362,7 +387,7 @@ $('signup').onsubmit=async ev=>{
   try{
     status('지갑과 가입 상태를 확인하고 있습니다.');
     const id=selected;
-    await wallet.switchNetwork(BigInt(id));
+    await switchForEntry(BigInt(id));
     const state=await participationStatus(wallet,id);
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
