@@ -46,16 +46,20 @@ const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   return result;
 };
 const params=new URL(location.href).searchParams;
-const language=['ko','zh','ja','fr','ru'].includes(params.get('lang'))?params.get('lang'):null;
+const supportedLanguage=value=>['ko','zh','ja','fr','ru'].includes(value)?value:null;
+let dest;
+try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
+const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
+// Reconnect links keep the original locale inside next rather than on the
+// membership URL. Preserve it on alternate entry links too; never rewrite next.
+const returnLanguage=local?(supportedLanguage(dest.pathname.split('/')[1]) || supportedLanguage(dest.searchParams.get('lang'))):null;
+const language=supportedLanguage(params.get('lang')) || returnLanguage;
 const oneTouchDashboard=()=>{
   const next=new URL('/dashboard/',location.origin);
   if(language)next.searchParams.set('lang',language);
   next.hash='one-touch';
   return next.pathname+next.search+next.hash;
 };
-let dest;
-try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
-const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
 if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
