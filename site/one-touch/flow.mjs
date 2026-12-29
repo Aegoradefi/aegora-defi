@@ -1,3 +1,5 @@
+import {readMembershipStatus} from '../membership/status.mjs?v=status-recovery-1';
+
 // Shared by the wallet, the verification service and the contract integration test.
 // Never treat a visually similar or invisible field name as a missing referral.
 export function plainFieldNames(names){
@@ -40,14 +42,12 @@ export const botPaused=()=>true;
 export async function participationStatus(wallet,id,lookup=fetch){
   const owner=wallet.address;
   if(!owner || ![137,677,56].includes(id) || wallet.chainId!==BigInt(id))throw Error('signin');
-  const options={method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000),
-    headers:{'Content-Type':'application/json'},body:'{}'};
+  const active=()=>wallet.address===owner && wallet.chainId===BigInt(id);
   let response,data;
   try{
-    response=await lookup('/api/referrals/status',options);
-    if(response.ok)data=await response.json();
-  }catch{throw Error('unavailable');}
-  if(response.status===401 || wallet.address!==owner || wallet.chainId!==BigInt(id))throw Error('signin');
+    ({response,data}=await readMembershipStatus(lookup,active,AbortSignal.timeout(15000)));
+  }catch{throw Error(active()?'unavailable':'signin');}
+  if(response.status===401 || !active())throw Error('signin');
   if(!response.ok || typeof data?.joined!=='boolean')throw Error('unavailable');
   if(data.address!==owner || data.chainId!==String(id))throw Error('signin');
   return data;
