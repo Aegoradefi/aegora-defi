@@ -52,16 +52,21 @@ const polygonReads=new Set(['eth_getCode','eth_call','eth_estimateGas','eth_bloc
   'eth_feeHistory','eth_getBlockByNumber','eth_getBlockByHash','eth_getTransactionByHash',
   'eth_getTransactionReceipt','eth_getTransactionCount','eth_getBalance']);
 let polygonNode=0;
+const polygonAttemptMs=5000,polygonBudgetMs=11000;
 const upstreamError=message=>Object.assign(Error(message),{code:-32000});
+const timeoutError=()=>Object.assign(Error('Polygon 조회 시간이 초과됐습니다.'),{name:'TimeoutError'});
 function transportFailure(error){
   const code=Number(error?.code);
   if(code===4001 || code===-32002 || code===3 || error?.revert || error?.data?.startsWith?.('0x'))return false;
   return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
     .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
 }
-async function endpointRead(endpoint,method,params){
+async function endpointRead(endpoint,method,params,deadline){
+  const remaining=deadline-Date.now();
+  if(remaining<=0)throw timeoutError();
   const response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
-    headers:{'Content-Type':'application/json'},signal:globalThis.AbortSignal?.timeout?.(12000),
+    headers:{'Content-Type':'application/json'},
+    signal:globalThis.AbortSignal?.timeout?.(Math.min(polygonAttemptMs,remaining)),
     body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
   if(!response.ok)throw upstreamError('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');
   let reply;
@@ -75,22 +80,23 @@ async function endpointRead(endpoint,method,params){
 }
 async function pinnedRead(method,params){
   let failure;
-  const start=polygonNode;
+  const start=polygonNode,deadline=Date.now()+polygonBudgetMs;
   for(let attempt=0;attempt<polygonNodes.length;attempt++){
     const index=(start+attempt)%polygonNodes.length;
     const endpoint=polygonNodes[index];
     try{
-      const chain=await endpointRead(endpoint,'eth_chainId',[]);
+      const chain=await endpointRead(endpoint,'eth_chainId',[],deadline);
       if(BigInt(chain)!==137n)throw Object.assign(Error('Polygon 조회 노드의 체인 ID가 137과 다릅니다.'),{chain:true});
-      const result=method==='eth_chainId'?chain:await endpointRead(endpoint,method,params);
+      const result=method==='eth_chainId'?chain:await endpointRead(endpoint,method,params,deadline);
       polygonNode=index;
       return result;
     }catch(error){
       if(error?.rpc)throw error;
       failure=error;
+      if(deadline-Date.now()<=0)break;
     }
   }
-  throw failure;
+  throw failure||timeoutError();
 }
 function readProvider(selected){
   return {async request(input){

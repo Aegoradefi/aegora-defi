@@ -533,7 +533,7 @@ test('concurrent failovers keep their own starting node instead of re-trying the
     if(url.includes('publicnode')){
       if(method==='eth_chainId')return Response.json({jsonrpc:'2.0',id,result:'0x89'});
       if(method==='eth_getTransactionCount'){
-        slowStarted();await slow;throw new TypeError('Failed to fetch');
+        slowStarted();await slow.promise;throw new TypeError('Failed to fetch');
       }
       throw new TypeError('Failed to fetch');
     }
