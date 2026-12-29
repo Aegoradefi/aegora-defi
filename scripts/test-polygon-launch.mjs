@@ -14,7 +14,7 @@ const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.
 const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origin+'/api/polygon/'+path,
   {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
 
-test('POL admin separates unlaunched direct ILO from the legacy V1 review',async()=>{
+test('POL admin separates activated direct ILO from the legacy V1 review',async()=>{
   const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
   assert.match(html,/신규 ILO 배포 완료/);
   assert.doesNotMatch(html,/신규 ILO 배포 전|별도 계약이 필요합니다/);
@@ -223,13 +223,14 @@ const unopened={
   chainId:137,sale:'0x997FA9744DCdA60B45D6286fc0b220802e170ac3',block:'99911129',timestamp:'1798572400',
   ready:false,finalized:false,startsAt:'0',raised:'0',usdr:'108000000',gsAgr:'20000000000'
 };
-test('POL ILO shows V1 receipts and web hold separately, with no wallet calls on review or double tap',async()=>{
+test('POL ILO shows V1 receipts and direct ILO opening separately, with no wallet calls on review or double tap',async()=>{
   const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
   const panel=html.match(/<section id="pol-ilo"[^>]* hidden[^>]*>[\s\S]*?<\/section>/)?.[0];
   assert.ok(panel);
   for(const id of ['check','result','snapshot','quote','raised','explorer'])assert.ok(panel.includes('id="ilo137-'+id+'"'));
   assert.equal(panel.match(/<button\b/g)?.length,1);
-  assert.match(panel,/웹 납입 닫힘/);
+  assert.match(panel,/개시 확정/);
+  assert.doesNotMatch(panel,/웹 납입 닫힘/);
   const {at,actions,requests,state}=await iloScreen();
   let finish;
   state.snapshot=()=>new Promise(resolve=>{finish=resolve;});

@@ -1,12 +1,12 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=99919360';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
 const steps={approve:'USDC 승인',reset:'기존 승인 취소',subscribe:'ILO 납입',withdraw:'상환'};
 const messages={
-  member:'Polygon 회원 계정으로 다시 연결하세요.',
+  member:'Polygon에 가입한 지갑으로 다시 연결하세요. 다른 체인에만 가입한 경우에는 Polygon 회원 등록이 필요합니다.',
   wallet:'연결한 계정과 Polygon PoS 네트워크를 확인하세요.',
   contract:'Polygon 금고 또는 토큰 계약 검증을 마치지 못했습니다. 거래를 중단했습니다.',
   release:'검증된 Polygon ILO 개시 정보를 확인할 수 없습니다.',
@@ -41,10 +41,13 @@ const rejected=err=>[4001,'4001','ACTION_REJECTED'].includes(err?.code) &&
   !['data','error','cause','info','response','transactionHash','txHash','hash','transaction','result','receipt']
     .some(k=>err[k]!=null) &&
   ![err.message,err.shortMessage,err.reason].some(text=>/0x[0-9a-f]{64}/i.test(text||''));
-function bounded(promise,reason='network'){
+// Full contract reads use a bounded work queue on mobile. Keep wallet prompts
+// and session checks on their original deadline.
+const readTimeout=120000;
+function bounded(promise,reason='network',timeout=60000){
   let timer;
   return Promise.race([promise,new Promise((_,reject)=>{
-    timer=setTimeout(()=>reject(Error(reason)),60000);
+    timer=setTimeout(()=>reject(Error(reason)),timeout);
   })]).finally(()=>clearTimeout(timer));
 }
 function preview(s,raw,exit){
@@ -157,7 +160,7 @@ const markup=`
         <p data-ilo="quote"></p><p data-ilo="terms"></p>
         <p>승인 취소, 금액 승인, 납입과 상환은 각각 별도 거래로 POL 가스비가 필요합니다. 납입을 중단해도 승인액은 남을 수 있습니다.</p>
         <label class="pi-agree"><input type="checkbox" data-ilo="accept" autocomplete="off">
-          <span><a href="/whitepapers/terms/" target="_blank" rel="noopener noreferrer">참여 약관</a>과 이번 거래의 수량, 금고 주소, 비용과 상환 조건을 확인하고 동의합니다.</span></label>
+          <span><a href="/whitepapers/terms/#polygon-ilo" target="_blank" rel="noopener noreferrer">참여 약관</a>과 이번 거래의 수량, 금고 주소, 비용과 상환 조건을 확인하고 동의합니다.</span></label>
         <button type="button" data-ilo="send" disabled></button>
       </section>
     </div>
@@ -306,7 +309,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     return log.lock(approved.record,async r=>{
       check(!r.pending && current());
       await auth(tag);
-      const tx=checkedTx(q,await bounded(chain.prepare({...q})));
+      const tx=checkedTx(q,await bounded(chain.prepare({...q}),'network',readTimeout));
       await auth(tag);
       const [network,users,block]=await bounded(Promise.all(['eth_chainId','eth_accounts','eth_blockNumber']
         .map(method=>provider.request({method,params:[]}))));
@@ -338,7 +341,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       const intent={step:p.step,id:p.id,amount:BigInt(p.amount),after:BigInt(p.after),
         burn:BigInt(p.burn??'0'),net:BigInt(p.net??'0'),hash:p.hash};
       try{
-        check(await bounded(chain.verify(intent,entered),'pending')===true,'pending');
+        check(await bounded(chain.verify(intent,entered),'pending',readTimeout)===true,'pending');
       }catch(err){
         if(alive(tag) && err?.code==='reverted' && err?.message==='reverted'){
           log.save(r,{pending:null});throw Error('reverted');
@@ -356,7 +359,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   async function load(tag){
     clear();state=record=null;show('body',false);
     await auth(tag);
-    const s=await bounded(chain.snapshot(exit&&selected?selected:undefined));
+    const s=await bounded(chain.snapshot(exit&&selected?selected:undefined),'network',readTimeout);
     await auth(tag);
     check(s?.member===true,'member');
     check(same(s.owner,owner) && same(s.sale,sale) && same(s.stable,stable) && s.custody===true &&
@@ -379,7 +382,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       do{
         if(disposed)return;
         queued=false;
-        tell((result?result+' ':'')+'확정 블록과 회원 상태 조회 중…');
+        tell((result?result+' ':'')+'확정 블록과 회원 상태 조회 중… 연결이 느리면 최대 2분 걸립니다.');
         try{
           const notice=await load(generation);
           if(!queued && !disposed)tell(result||notice||'확정 블록 기준입니다.');

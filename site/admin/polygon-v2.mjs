@@ -205,28 +205,26 @@ export function mountV2Operator({box,wallet,e}){
         !['sale','agr','usdr'].every(k=>validHash(e,p.hashes?.[k]))){
         say('신규 ILO 배포 기록을 확인할 수 없습니다. 재전송하지 마세요.');return;
       }
+      const opened=iloOpening;
+      if(opened?.action!=='opened' || opened.chainId!==137 || opened.sale!==p.sale ||
+         opened.activationTx!=='0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7' ||
+         opened.activationBlock!=='0x5f4a600' || opened.startsAt!=='1798584576' ||
+         opened.activationBlockHash!=='0xd0dc1246acdba0725444869842fc5531d96692b9b0511cfe88b04de410b20211'){
+        say('개시 기록을 확인할 수 없습니다. 재전송하지 마세요.');return;
+      }
+      info.hidden=true;
       box.insertAdjacentHTML('beforeend',`
-        <h2>Polygon 신규 ILO · 배포 완료</h2>
-        <p><strong>${iloOpening?'웹 납입 닫힘':'회원 납입 개시 전'}</strong><br>
-          <a href="https://polygonscan.com/tx/${p.deploymentTx}" target="_blank" rel="noopener noreferrer">확정 블록 ${BigInt(p.blockNumber).toLocaleString('en-US')} · 거래 확인 ↗</a>
+        <h2>Polygon 신규 ILO · 개시 확정</h2>
+        <p><a href="https://polygonscan.com/tx/${p.deploymentTx}" target="_blank" rel="noopener noreferrer">배포 블록 ${BigInt(p.blockNumber).toLocaleString('en-US')} ↗</a><br>
+          <a href="https://polygonscan.com/tx/${opened.activationTx}" target="_blank" rel="noopener noreferrer">개시 블록 ${BigInt(opened.activationBlock).toLocaleString('en-US')} ↗</a>
         </p>
         <p>모집 한도 80,000 USDC · 지갑당 20,000 USDC<br>120 USDC 납입 시 108 USDR과 20 AGR을 지급하고 12 USDC를 공동 준비금으로 보관합니다.</p>
         <details><summary>검증된 신규 ILO 주소 보기</summary><dl>
           <dt>금고</dt><dd>${p.sale}</dd><dt>USDR</dt><dd>${p.usdr}</dd><dt>AGR</dt><dd>${p.agr}</dd>
         </dl></details>
-        <p>신규 ILO 금고와 두 토큰의 배포를 확인했습니다. 다시 배포하거나 금고 주소로 직접 송금하지 마세요. 납입 개시에는 별도 검토와 운영 지갑 서명이 필요합니다.</p>`);
-      if(!iloOpening){info.hidden=true;return;}
-      if(iloOpening.mode!=='network-ilo'||iloOpening.chainId!==137 || iloOpening.action!=='activate' ||
-        iloOpening.sale!==p.sale || iloOpening.nonce!=='0x5' || iloOpening.max!==p.max ||
-        iloOpening.allocationHash!==p.allocationHash || !validHash(e,p.allocationHash) ||
-        iloOpening.hash!==e.keccak256(e.concat([e.id('activate(bytes32)').slice(0,10),p.allocationHash]))){
-        say('개시 정보를 확인할 수 없어 서명을 차단했습니다.');return;
-      }
-      adminPlan=iloOpening;
-      box.insertAdjacentHTML('beforeend',`
-        <h2>Polygon 신규 ILO 납입 개시</h2>
-        <p><strong>거래가 확정되면 Polygon 회원이 계약을 통해 납입할 수 있습니다.</strong> 웹 납입은 개시 영수증 검증 후 별도로 연결합니다.</p>
-        <p>이번 요청은 신규 금고의 개시 함수만 호출합니다. 전송액은 0 POL이며 가스비가 듭니다. 일반 납입 V2, BOT, BNB는 개시하지 않습니다.</p>`);
+        <p>운영 서명이 끝났습니다. 다시 전송하거나 금고로 직접 송금하지 마세요. 현재 납입 가능 여부는 회원 화면에서 확인하세요.</p>
+        <a href="/dashboard/pol-ilo/?chain=137">Polygon 회원 납입·상환 화면 ↗</a>`);
+      return;
     }else if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
       say('신규 ILO 배포 계획을 기다리고 있습니다.');return;
     }
