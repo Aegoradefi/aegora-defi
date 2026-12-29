@@ -152,3 +152,27 @@ test('custody admin renders an explicit no-governance plan, requires fresh confi
   changed.review={dao:other};await v.send.onclick();
   assert.equal(changed.sent.length,0);
 });
+
+test('custody deploy step binds the selected creation to the current policy with both payment routes still closed',async()=>{
+  const {adminPlan:plan}=await import('../site/admin/polygon-v2-plan.mjs');
+  const {v2Release}=await import('../site/one-touch/v2-release.mjs');
+  const {polygonRoute}=await import('../site/one-touch/polygon.mjs');
+  const policy=JSON.parse(await readFile(new URL('../contracts/operator/v2-policy.json',import.meta.url),'utf8'));
+  if(policy.mode!=='custody-only' || policy.deploymentTx || !policy.deploymentNonce)return;
+  assert.equal(v2Release,null);
+  assert.equal(polygonRoute,null);
+  assert.equal(plan.action,'deploy');
+  assert.equal(plan.mode,policy.mode);
+  assert.equal(plan.chainId,137);
+  assert.equal(plan.cap,policy.cap);
+  assert.equal(plan.nonce,policy.deploymentNonce);
+  assert.equal(plan.sale,e.getCreateAddress({from:operator,nonce:plan.nonce}));
+  for(const [key,n] of [['usdr',1],['agr',2]])assert.equal(plan[key],e.getCreateAddress({from:plan.sale,nonce:n}));
+  assert.equal(e.keccak256(plan.init),plan.hash);
+  assert.equal(plan.hash,'0x03d0a6c81806a84bae3f2dab8288436462e39f677a3d40f6b19b20c905e86161');
+  assert.deepEqual(Object.keys(plan.hashes).sort(),['agr','sale','usdr']);
+  assert.ok(!('dao' in plan) && !('governor' in plan));
+  const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
+  assert.match(html,/스테이킹, 외부 운용과 자동 이관은 불가능합니다/);
+  assert.doesNotMatch(html,/참여자가 동의한 금액만 금고 30%/);
+});
