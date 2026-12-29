@@ -52,30 +52,43 @@ const polygonReads=new Set(['eth_getCode','eth_call','eth_estimateGas','eth_bloc
   'eth_feeHistory','eth_getBlockByNumber','eth_getBlockByHash','eth_getTransactionByHash',
   'eth_getTransactionReceipt','eth_getTransactionCount','eth_getBalance']);
 let polygonNode=0;
+const upstreamError=message=>Object.assign(Error(message),{code:-32000});
 function transportFailure(error){
   const code=Number(error?.code);
   if(code===4001 || code===-32002 || code===3 || error?.revert || error?.data?.startsWith?.('0x'))return false;
   return [error?.message,error?.error?.message,error?.info?.error?.message,error?.shortMessage]
     .some(text=>typeof text==='string' && /failed to fetch|networkerror|network request failed|load failed|network error|timed? ?out/i.test(text));
 }
+async function endpointRead(endpoint,method,params){
+  const response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
+    headers:{'Content-Type':'application/json'},signal:globalThis.AbortSignal?.timeout?.(12000),
+    body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+  if(!response.ok)throw upstreamError('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');
+  let reply;
+  try{reply=await response.json();}
+  catch{throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');}
+  if(reply?.jsonrpc!=='2.0' || reply.id!==1)throw upstreamError('Polygon 조회 응답을 확인할 수 없습니다.');
+  if(reply.error)throw Object.assign(Error(reply.error.message || 'Polygon 조회가 실패했습니다.'),
+    {code:reply.error.code,data:reply.error.data,rpc:true});
+  if(!Object.hasOwn(reply,'result'))throw upstreamError('Polygon 조회 결과를 확인할 수 없습니다.');
+  return reply.result;
+}
 async function pinnedRead(method,params){
   let failure;
+  const start=polygonNode;
   for(let attempt=0;attempt<polygonNodes.length;attempt++){
-    const endpoint=polygonNodes[(polygonNode+attempt)%polygonNodes.length];
-    let response,reply;
+    const index=(start+attempt)%polygonNodes.length;
+    const endpoint=polygonNodes[index];
     try{
-      response=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',
-        headers:{'Content-Type':'application/json'},signal:globalThis.AbortSignal?.timeout?.(12000),
-        body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-    }catch(error){failure=error;continue;}
-    if(!response.ok){failure=Error('Polygon 조회 노드가 응답하지 않았습니다 (HTTP '+response.status+').');continue;}
-    try{reply=await response.json();}
-    catch{failure=Error('Polygon 조회 응답을 확인할 수 없습니다.');continue;}
-    if(reply?.jsonrpc!=='2.0' || reply.id!==1){failure=Error('Polygon 조회 응답을 확인할 수 없습니다.');continue;}
-    if(reply.error)throw Object.assign(Error(reply.error.message || 'Polygon 조회가 실패했습니다.'),{code:reply.error.code,data:reply.error.data});
-    if(!Object.hasOwn(reply,'result')){failure=Error('Polygon 조회 결과를 확인할 수 없습니다.');continue;}
-    polygonNode=(polygonNode+attempt)%polygonNodes.length;
-    return reply.result;
+      const chain=await endpointRead(endpoint,'eth_chainId',[]);
+      if(BigInt(chain)!==137n)throw Object.assign(Error('Polygon 조회 노드의 체인 ID가 137과 다릅니다.'),{chain:true});
+      const result=method==='eth_chainId'?chain:await endpointRead(endpoint,method,params);
+      polygonNode=index;
+      return result;
+    }catch(error){
+      if(error?.rpc)throw error;
+      failure=error;
+    }
   }
   throw failure;
 }
@@ -84,8 +97,6 @@ function readProvider(selected){
     try{return await selected.request(input);}
     catch(error){
       if(!polygonReads.has(input?.method) || !transportFailure(error))throw error;
-      if(BigInt(await pinnedRead('eth_chainId',[]))!==137n)
-        throw Error('Polygon 조회 노드의 체인 ID가 137과 다릅니다.');
       return pinnedRead(input.method,input.params??[]);
     }
   }};
