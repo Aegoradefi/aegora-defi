@@ -59,7 +59,18 @@ test('public introduction, signup and gated member entry points',async()=>{
     assert.equal(dest.searchParams.get('ref'),'bad');
     assert.match(response.headers.get('Cache-Control'),/no-store/);
   }
-  assert.match(await (await t.request('/membership/')).text(),/id="join"/);
+  const signup=await t.request('/membership/');
+  assert.equal(signup.status,200);
+  assert.equal(signup.headers.get('Cache-Control'),'no-store');
+  const html=await signup.text();
+  assert.match(html,/id="join"/);
+  const memberScript=html.match(/src="(\/membership\/member\.mjs(?:\?[^"]*)?)"/)?.[1];
+  assert.ok(memberScript);
+  // The deployed module is always fresh, even when its URL version is unchanged.
+  const script=await t.request(memberScript);
+  assert.equal(script.status,200);
+  assert.equal(script.headers.get('Cache-Control'),'no-store');
+  assert.equal(await script.text(),await file('membership/member.mjs'));
   const before=t.calls.length;
   for(const path of ['/ko/signin/','/core','/staking','/operator/','/ru/operator/','/contract.html',
     '/l/ko/app.js','/lab.js','/scenarios.js','/operator/deploy-artifacts.json','/l/fr/developer.js','/nonexistent','/ko/ilo/private/']){

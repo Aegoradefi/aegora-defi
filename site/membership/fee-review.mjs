@@ -22,6 +22,17 @@ const key=item=>prefix+item.chainId+'.'+item.payer+'.'+item.hash;
 // close() clears open immediately; its close event may run after an API response.
 const current=(item,tag)=>dialog.open && active===item && live(item) && tag===version;
 const stage=(item,action)=>api(action,{targetChainId:item.target,hash:item.hash,key:item.orderKey,paymentHash:item.paymentHash});
+// A wallet wrapper can report a rejection alongside a transport or pending error.
+// Only consistent, explicit rejection evidence permits forgetting an uncertain send.
+function explicitWalletRejection(error){
+  const nested=[error?.info?.error,error?.error,error?.data?.originalError];
+  const errors=[error,...nested];
+  if(errors.some(e=>e?.name==='TimeoutError' || e?.name==='AbortError'))return false;
+  const outer=error?.code;
+  const codes=[...(outer==null || outer==='UNKNOWN_ERROR'?[]:[outer]),...nested.map(e=>e?.code)]
+    .filter(code=>code!=null);
+  return codes.length>0 && codes.every(code=>code===4001 || code==='4001' || code==='ACTION_REJECTED');
+}
 function save(item){
   items.set(key(item),item);
   try{localStorage.setItem(key(item),JSON.stringify(item));}catch{}
@@ -137,14 +148,14 @@ pay.onclick=async()=>{
     item.paymentHash=hash;
     save(item);
   }catch(e){
-    const cancelled=Number(e.code)===4001 || e.code==='ACTION_REJECTED';
+    const cancelled=requested && explicitWalletRejection(e);
     if(cancelled && requested){delete item.paymentUncertain;save(item);}
     else if(requested){item.paymentUncertain=true;save(item);}
     if(current(item,tag)){
       if(cancelled)info.textContent='수수료 이체를 취소했습니다. 원거래는 유지됩니다. 수수료 이체만 다시 시도할 수 있습니다.';
       else if(requested){
         draft=null;pay.hidden=true;retry.hidden=false;
-        info.textContent='지갑 요청 결과를 확인할 수 없습니다. 원거래와 수수료 이체를 다시 제출하지 말고, 지갑의 최근 거래를 확인한 뒤 거래 상태 확인을 누르세요.';
+        info.textContent='지갑 요청 결과를 확인할 수 없습니다. 원거래와 수수료 이체를 다시 제출하지 말고, 지갑의 기존 승인창과 최근 거래를 확인한 뒤 거래 상태 확인을 누르세요.';
       }else info.textContent=e.shortMessage||e.message;
     }
     return;
