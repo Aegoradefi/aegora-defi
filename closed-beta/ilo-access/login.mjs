@@ -22,7 +22,8 @@ connect.onclick=async()=>{
     const proof=await authorize(attempt,chosen);
     try{sessionStorage.setItem('aegora.admin.session',JSON.stringify(proof));}
     catch{await AegoraAccess.logout().catch(()=>{});throw Error('이 탭에서 세션을 저장할 수 없습니다. 브라우저 저장소를 허용해 주세요.');}
-    location.replace('/admin/?chain='+chosen+(chosen===137n?'&v=__REVIEW_BUILD__':''));
+    const ilo=chosen===137n && new URL(location.href).searchParams.get('view')==='ilo';
+    location.replace('/admin/?chain='+chosen+(chosen===137n?'&v=__REVIEW_BUILD__':'')+(ilo?'#pol-ilo':''));
   }catch(error){
     connectionError(error);
     connect.disabled=el('choose-bot').disabled=el('choose-pol').disabled=false;

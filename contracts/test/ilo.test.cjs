@@ -148,7 +148,10 @@ test('BOT subscriptions, ten referral tiers, actual-receipts settlement and clai
   const binding = await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1));
   await mined(admin.sendTransaction(binding.tx));
   assert.equal(await ilo.subscriptionReady(),true);
-  assert.ok((await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1))).done);
+  const linked=await ops.fundingPlan(admin.address,provider,gate,ilo.target,BigInt(start-1));
+  assert.match(linked.done,/BOT ILO와 정산 계약 연결 완료 · 누적 납입 0 USDT/);
+  assert.match(linked.done,/웹 신규 납입은 중단/);
+  assert.equal(linked.tx,undefined);
   assert.equal(await ilo.sponsor(),ethers.ZeroAddress);
   assert.equal(await agr.totalSupply(),0n);
   assert.equal(await usdr.totalSupply(),0n);

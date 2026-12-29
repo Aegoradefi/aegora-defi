@@ -26,7 +26,7 @@ try {
   const reviewFiles=['ilo-access/index.html','ilo-access/login.mjs','admin/index.html',
     'admin/console.mjs','admin/polygon-v2.mjs','admin/polygon-v2-review.mjs'];
   const reviewHash=createHash('sha256');
-  for(const name of [...reviewFiles,'admin/console.css','admin/polygon-v2-plan.mjs']){
+  for(const name of [...reviewFiles,'admin/console.css','admin/polygon-v2-plan.mjs','admin/polygon-ilo.mjs']){
     reviewHash.update(name).update(await readFile(join(stage,name)));
   }
   const reviewVersion=reviewHash.digest('hex').slice(0,12);

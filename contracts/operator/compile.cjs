@@ -12,6 +12,14 @@ function compile(polygon = false, usdr = false) {
   } : entries;
   return compileEntries(selected);
 }
+// Independent build only. Do not overwrite the V1 artifacts or V2 operator plan.
+function compilePolygonCustodyILO() {
+  if (!solc.version().startsWith('0.8.24+commit.e11b9ed9.') ||
+      require('@openzeppelin/contracts/package.json').version !== '4.9.6')
+    throw Error('Polygon ILO requires solc 0.8.24 and OpenZeppelin Contracts 4.9.6');
+  return compileEntries({PolygonCustodyILO:'contracts/polygon/PolygonCustodyILO.sol',
+    PrincipalAssetV2:'contracts/polygon/PolygonPrincipalV2.sol'});
+}
 function compilePolygonReceipts() {
   return compileEntries({
     PolygonReceiptILO:'contracts/polygon/PolygonReceiptILO.sol',
@@ -38,12 +46,13 @@ function compileEntries(selected) {
 }
 if (require.main === module) {
   const flags=process.argv.slice(2);
-  if (flags.length && (flags.length!==1 || !['--polygon-receipts','--polygon-membership','--usdr','--polygon'].includes(flags[0])))
+  if (flags.length && (flags.length!==1 || !['--polygon-custody-ilo','--polygon-receipts','--polygon-membership','--usdr','--polygon'].includes(flags[0])))
     throw Error('Unexpected compiler option');
-  if (process.argv.includes('--polygon-receipts')) process.stdout.write(JSON.stringify(compilePolygonReceipts())+'\n');
+  if (process.argv.includes('--polygon-custody-ilo')) process.stdout.write(JSON.stringify(compilePolygonCustodyILO())+'\n');
+  else if (process.argv.includes('--polygon-receipts')) process.stdout.write(JSON.stringify(compilePolygonReceipts())+'\n');
   else if (process.argv.includes('--polygon-membership')) process.stdout.write(JSON.stringify(compileMembership())+'\n');
   else if (process.argv.includes('--usdr')) process.stdout.write(JSON.stringify(compile(false,true))+'\n');
   else if (process.argv.includes('--polygon')) process.stdout.write(JSON.stringify(compile(true))+'\n');
   else fs.writeFileSync(path.join(root,'closed-beta/operator/deploy-artifacts.json'),JSON.stringify(compile())+'\n');
 }
-module.exports={compile,compileMembership,compilePolygonReceipts};
+module.exports={compile,compileMembership,compilePolygonReceipts,compilePolygonCustodyILO};
