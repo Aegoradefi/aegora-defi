@@ -56,6 +56,9 @@ export async function inspectSlot(chainId,read,v2TxHash){
   if (gas===0n) blockers.push('no-native-gas');
   let priorV2;
   if(chainId===137){
+    // Slot diagnostics may still be needed for prior transactions. A free
+    // subsequent nonce never authorizes another Polygon ILO.
+    blockers.push('polygon-ilo-already-deployed');
     const creation=adminPlan?.action==='deploy'||adminPlan?.action==='confirmed';
     if(creation)check(count(adminPlan.nonce)===reservedNonce &&
       e.getCreateAddress({from:operator,nonce:reservedNonce})===adminPlan.sale,'inconsistent V2 plan');
@@ -102,12 +105,15 @@ export async function inspectSlot(chainId,read,v2TxHash){
 // A build change needs a new review before even producing a fee report.
 const initHashes=new Map([
   [677,'0xd096d6629bea5a141e0d789b1f5a56de40118fd91d29536901f0b1fecb094037'],
-  [56,'0x8c61228f79421e27cdd3789231b1170a81123fd9d4efa55b43d842758acea725'],
-  [137,'0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b']
+  [56,'0x8c61228f79421e27cdd3789231b1170a81123fd9d4efa55b43d842758acea725']
 ]);
 let compiled;
 export async function inspectDeployment(chainId,read,v2TxHash){
   const {operator}=review.networkIdentity(chainId);
+  if(chainId===137){
+    const {record}=await import('./polygon-ilo-receipt.cjs');
+    return {chainId,operator,record,blockers:['polygon-ilo-already-deployed']};
+  }
   const {caps,walletCaps,hash}=review.policy;
   check(review.allocation(caps,walletCaps)===hash,'unapproved allocation');
   const build=compiled??=compiler.compileNetworkILO();

@@ -50,11 +50,11 @@ test('Polygon reserves the ordinary V2 slot before a new ILO can consume its non
   const {read,calls}=fixture(137);
   const p=await inspectSlot(137,read);
   assert.equal(p.addresses.sale,reserved);
-  assert.deepEqual(p.blockers,['polygon-v2-reserved','existing-or-reserved-address']);
+  assert.deepEqual(p.blockers,['polygon-ilo-already-deployed','polygon-v2-reserved','existing-or-reserved-address']);
   assert.equal(p.legacy.subscriptionReady,false);
   assert.deepEqual(calls,[p.legacy.sale,p.legacy.sale]);
   const later=await inspectSlot(137,fixture(137,{confirmed:4}).read);
-  assert.deepEqual(later.blockers,['reconcile-polygon-v2']);
+  assert.deepEqual(later.blockers,['polygon-ilo-already-deployed','reconcile-polygon-v2']);
   assert.equal(later.priorV2,undefined);
   const earlier=await inspectSlot(137,fixture(137,{confirmed:1}).read);
   assert.ok(earlier.blockers.includes('polygon-v2-reserved'));
@@ -109,9 +109,21 @@ test('never accept ambiguous results, missing state or late network changes',asy
 });
 
 
+test('recorded Polygon ILO prevents re-creation even at a new nonce, without RPC or gas simulation',async()=>{
+  const {inspectDeployment,inspectSlot}=await preflight;
+  const report=await inspectDeployment(137,()=>assert.fail('unexpected RPC'));
+  assert.deepEqual(report.blockers,['polygon-ilo-already-deployed']);
+  assert.equal(report.record.deploymentTx,'0xe2725ba95fdd9629f4453d8602791464d71694f92f301f49218b8330b4b008ee');
+  assert.equal(report.record.nonce,'0x4');
+  assert.equal(report.estimate,undefined);
+  assert.ok(Object.isFrozen(report.record) && Object.isFrozen(report.record.hashes));
+  const slot=await inspectSlot(137,fixture(137,{confirmed:5}).read);
+  assert.ok(slot.blockers.includes('polygon-ilo-already-deployed'));
+});
+
 test('pinned simulations include the exact allocation, refuse shortfalls and never sign or send',async()=>{
   const {inspectDeployment}=await preflight;
-  for(const id of [677,56,137]){
+  for(const id of [677,56]){
     const f=fixture(id);
     let estimated=false;
     const result=await inspectDeployment(id,async(method,params)=>{
@@ -133,9 +145,8 @@ test('pinned simulations include the exact allocation, refuse shortfalls and nev
     });
     assert.ok(estimated);
     assert.equal(result.estimate.deploymentOnly,'0.072');
-    assert.equal(result.estimate.shortfall,id===677?'0.051':id===56?'0.072':'0.0');
-    assert.ok(result.blockers.includes(id===677?'insufficient-deployment-gas':
-      id===56?'no-native-gas':'polygon-v2-reserved'));
+    assert.equal(result.estimate.shortfall,id===677?'0.051':'0.072');
+    assert.ok(result.blockers.includes(id===677?'insufficient-deployment-gas':'no-native-gas'));
   }
 });
 

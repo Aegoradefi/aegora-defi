@@ -55,7 +55,12 @@ async function reviewDeployments({sources,caps,walletCaps}) {
       receipt.contractAddress===sale,'creation or allocation mismatch');
     if(chainId===137){
       const {verifyPriorV2}=await import('./polygon-ilo-order.mjs');
-      await verifyPriorV2((method,params)=>provider.send(method,params),source.v2TxHash,tx.nonce,receipt.blockNumber);
+      const {verifyPolygonReceipt}=require('./polygon-ilo-receipt.cjs');
+      const read=(method,params)=>provider.send(method,params);
+      await verifyPriorV2(read,source.v2TxHash,tx.nonce,receipt.blockNumber);
+      const recorded=await verifyPolygonReceipt(read,txHash,build);
+      check(recorded.blockHash===receipt.blockHash && BigInt(recorded.blockNumber)===BigInt(receipt.blockNumber),
+        'conflicting Polygon ILO blocks');
     }
     const child=nonce=>e.getCreateAddress({from:sale,nonce});
     const registry=existing || child(1), usdr=child(existing?1:2), agr=child(existing?2:3);

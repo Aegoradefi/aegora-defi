@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {isV2View,connectV2} from '../site/one-touch/connect-v2.mjs';
@@ -168,7 +169,13 @@ test('wallet concurrency stays within two and both nonce checks run in isolation
 });
 
 test('new Polygon ILO is a different creation and requires canonical V2 proof and all five code identities',async()=>{
-  const {adminPlan:v,iloPlan:p}=await import('../site/admin/polygon-v2-review.mjs');
+  // Only the old in-memory release exercises deployment. The real plan must reject it.
+  const {adminPlan:v,iloPlan:closed}=await import('../site/admin/polygon-v2-review.mjs');
+  const p=Object.freeze({...closed,action:'deploy'});
+  const src=await readFile(new URL('../site/admin/polygon-v2-review.mjs',import.meta.url),'utf8');
+  const body=src.replace(/from '(\.\.\/one-touch\/[^']+)'/g,(_,path)=>"from '"+new URL(path,new URL('../site/admin/',import.meta.url)).href+"'")
+    .replace(/^import \* as plans .*$/m,'const plans='+JSON.stringify({adminPlan:v,iloPlan:p})+';');
+  const historical=await import('data:text/javascript;base64,'+Buffer.from(body).toString('base64'));
   const f={number:'0x5f49d7a',hash:ethers.id('canonical'),timestamp:ethers.toQuantity(1798580900)};
   const clock=()=>Number(BigInt(f.timestamp));
   const receipt={blockNumber:v.blockNumber,blockHash:v.blockHash,transactionHash:v.deploymentTx,
@@ -197,7 +204,7 @@ test('new Polygon ILO is a different creation and requires canonical V2 proof an
         default:assert.fail(method);
       }
     }};
-    return reviewV2(library,provider,plan,clock);
+    return historical.reviewV2(library,provider,plan===p?historical.iloPlan:plan,clock);
   };
   const result=await run();
   assert.equal(result.cap,'80000000000');
@@ -212,4 +219,18 @@ test('new Polygon ILO is a different creation and requires canonical V2 proof an
   for(const occupied of [p.sale,p.agr,p.usdr])await assert.rejects(run({occupied}));
   for(const change of [{action:'activate'},{init:v.init},{nonce:'0x3'},{cap:v.cap}])
     await assert.rejects(run({},{...p,...change}));
+});
+
+test('the live ILO proof pins the recorded creation and rejects every replay before RPC',async()=>{
+  const {iloPlan:p}=await import('../site/admin/polygon-v2-review.mjs');
+  const record=JSON.parse(await readFile(new URL('../contracts/operator/polygon-ilo-receipt.json',import.meta.url)));
+  assert.equal(p.action,'confirmed');
+  for(const [k,v] of Object.entries(record))assert.deepEqual(p[k==='initHash'?'hash':k],v);
+  assert.equal(ethers.keccak256(p.init),p.hash);
+  assert.ok(Object.isFrozen(p.hashes));
+  const calls=[];
+  for(const plan of [p,{...p,action:'deploy'},{...p,action:'activate'}]){
+    await assert.rejects(reviewV2(ethers,{request:x=>calls.push(x)},plan));
+  }
+  assert.equal(calls.length,0);
 });

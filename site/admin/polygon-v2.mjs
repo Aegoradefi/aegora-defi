@@ -195,6 +195,29 @@ export function mountV2Operator({box,wallet,e}){
       <details><summary>검증된 V2 주소 보기</summary><dl>
         <dt>금고</dt><dd>${v2Plan.sale}</dd><dt>USDR</dt><dd>${v2Plan.usdr}</dd><dt>AGR</dt><dd>${v2Plan.agr}</dd>
       </dl></details>`);
+    if(adminPlan?.action==='confirmed'){
+      const p=adminPlan;
+      if(p.mode!=='network-ilo' || p.chainId!==137 || p.cap!=='80000000000' || p.max!=='20000000000' ||
+        p.nonce!=='0x4' || p.blockNumber!=='0x5f4a0cb' ||
+        p.deploymentTx!=='0xe2725ba95fdd9629f4453d8602791464d71694f92f301f49218b8330b4b008ee' || p.blockHash!=='0xa603f7c41c48d72c5c4cd15f9dfa4accaae63d90e5dbdcb4c6e45607275ea330' ||
+        p.sale!==e.getCreateAddress({from:operator,nonce:4}) ||
+        p.usdr!==e.getCreateAddress({from:p.sale,nonce:1}) || p.agr!==e.getCreateAddress({from:p.sale,nonce:2}) ||
+        !['sale','agr','usdr'].every(k=>validHash(e,p.hashes?.[k]))){
+        say('신규 ILO 배포 기록을 확인할 수 없습니다. 재전송하지 마세요.');return;
+      }
+      box.insertAdjacentHTML('beforeend',`
+        <h2>Polygon 신규 ILO · 배포 완료</h2>
+        <p><strong>회원 납입 개시 전</strong><br>
+          <a href="https://polygonscan.com/tx/${p.deploymentTx}" target="_blank" rel="noopener noreferrer">확정 블록 ${BigInt(p.blockNumber).toLocaleString('en-US')} · 거래 확인 ↗</a>
+        </p>
+        <p>모집 한도 80,000 USDC · 지갑당 20,000 USDC<br>120 USDC 납입 시 108 USDR과 20 AGR을 지급하고 12 USDC를 공동 준비금으로 보관합니다.</p>
+        <details><summary>검증된 신규 ILO 주소 보기</summary><dl>
+          <dt>금고</dt><dd>${p.sale}</dd><dt>USDR</dt><dd>${p.usdr}</dd><dt>AGR</dt><dd>${p.agr}</dd>
+        </dl></details>
+        <p>신규 ILO 금고와 두 토큰의 배포를 확인했습니다. 다시 배포하거나 금고 주소로 직접 송금하지 마세요. 납입 개시에는 별도 검토와 운영 지갑 서명이 필요합니다.</p>`);
+      info.hidden=true;
+      return;
+    }
     if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
       say('신규 ILO 배포 계획을 기다리고 있습니다.');return;
     }
