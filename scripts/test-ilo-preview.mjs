@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {iloPreview,chainPreview,bindIloPreview} from '../site/one-touch/ilo-preview.mjs';
+import {iloPreview,chainPreview,bindIloPreview,iloLimits} from '../site/one-touch/ilo-preview.mjs';
 
 test('Polygon ILO preview matches direct issuance without allocating the reserve to personal USDR',()=>{
   assert.deepEqual(iloPreview('120'),{paid:120000000n,usdr:108000000n,agr:20000000000n,reserve:12000000n});
@@ -14,12 +14,13 @@ test('Polygon ILO preview matches direct issuance without allocating the reserve
 test('BOT and POL use six decimals and BNB uses eighteen only for the underlying payment and reserve',()=>{
   for(const id of [677,56,137]){
     const unit=id===56?10n**18n:1000000n;
-    for(const value of ['100','101','120','49999','50000']){
+    const limit=id===137?20000:15000;
+    for(const value of ['100','101','120',String(limit-1),String(limit)]){
       const whole=BigInt(value);
       assert.deepEqual(chainPreview(id,value),{paid:whole*unit,reserve:whole*unit/10n,
         usdr:whole*900000n,agr:whole*20000000000n/120n});
     }
-    for(const bad of ['99','50001','120.5','1e3','-120','120 ','0120','',120,null])
+    for(const bad of ['99',String(limit+1),'50000','50001','120.5','1e3','-120','120 ','0120','',120,null])
       assert.throws(()=>chainPreview(id,bad),/amount/);
   }
   for(const bad of [0,1,97,80002,'56','137',null,NaN,undefined])
@@ -42,12 +43,12 @@ test('editing, invalid input and network reset cannot leave an obsolete direct I
   assert.equal(fields.error.hidden,false);
   assert.equal(fields.paid['aria-invalid'],'true');
   for(const key of ['usdr','agr','reserve','daily'])assert.equal(fields[key].textContent,'');
-  fields.paid.value='50000';
+  fields.paid.value='20000';
   fields.paid.onchange();
   assert.equal(fields.figures.hidden,false);
   assert.equal(fields.error.hidden,true);
   assert.equal(fields.paid['aria-invalid'],'false');
-  assert.equal(fields.agr.textContent,'8,333.333333333 AGR');
+  assert.equal(fields.agr.textContent,'3,333.333333333 AGR');
   show(false);
   assert.equal(panel.hidden,true);
   show(true);
@@ -99,4 +100,45 @@ test('preview lives outside payment forms inside ILO and stays independent of wa
   assert.ok(html.indexOf(panel)>html.lastIndexOf('</form>'));
   assert.ok(html.indexOf(panel)<html.indexOf('id="staking"'));
   assert.doesNotMatch(await read('ilo-preview.mjs'),/\bimport\b|fetch\(|provider|eth_send|personal_sign|\bstorage\b/i);
+});
+
+
+test('published caps match the immutable allocation and its combined maximum',async()=>{
+  assert.deepEqual(iloLimits,{677:{cap:60000,wallet:15000},56:{cap:60000,wallet:15000},137:{cap:80000,wallet:20000}});
+  assert.ok(Object.isFrozen(iloLimits));
+  const html=await readFile(new URL('../site/one-touch/index.html',import.meta.url),'utf8');
+  const fmt=n=>n.toLocaleString('en-US');
+  let all=0,perAddress=0;
+  for(const [id,label] of [[677,'BOT · USDT'],[56,'BNB · USDT'],[137,'POL · USDC']]){
+    assert.ok(Object.isFrozen(iloLimits[id]));
+    const {cap,wallet}=iloLimits[id];
+    all+=cap;perAddress+=wallet;
+    assert.ok(html.includes(label+'</th><td>'+fmt(cap)+'</td><td>'+fmt(wallet)+'</td>'));
+  }
+  assert.deepEqual([all,perAddress],[200000,50000]);
+  assert.ok(html.includes('세 체인 합계</th><td>'+fmt(all)+'</td><td>'+fmt(perAddress)+'</td>'));
+});
+
+test('switching to a lower cap clears prior amounts and switching back clears the alert',()=>{
+  const fields=Object.fromEntries(['usdr','agr','reserve','daily','symbol','figures','error','range'].map(key=>[key,{}]));
+  fields.paid={value:'20000',setAttribute(name,v){this[name]=v;}};
+  fields.network={value:'137',disabled:true};
+  const show=bindIloPreview({querySelector:q=>fields[q.split('"')[1]]});
+  show(true);
+  for(const id of ['677','56']){
+    assert.equal(fields.usdr.textContent,'18,000 USDR');
+    assert.match(fields.range.textContent,/20,000 USDC/);
+    fields.network.value=id;fields.network.onchange();
+    assert.equal(fields.paid.value,'20000');
+    assert.equal(fields.paid['aria-invalid'],'true');
+    assert.equal(fields.figures.hidden,true);
+    assert.match(fields.error.textContent,/15,000 USDT/);
+    assert.match(fields.range.textContent,/15,000 USDT/);
+    for(const key of ['usdr','agr','reserve','daily'])assert.equal(fields[key].textContent,'');
+    fields.network.value='137';fields.network.onchange();
+    assert.equal(fields.error.hidden,true);
+    assert.equal(fields.error.textContent,'');
+    assert.equal(fields.figures.hidden,false);
+    assert.equal(fields.paid['aria-invalid'],'false');
+  }
 });

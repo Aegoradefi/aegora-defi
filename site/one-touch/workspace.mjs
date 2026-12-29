@@ -2,7 +2,7 @@
 // a signup proof, or silently use that wallet as the next member's referrer.
 import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
 import {capabilities,preflight} from './preflight.mjs';
-import {iloPreview} from './ilo-preview.mjs';
+import {chainPreview,iloLimits} from './ilo-preview.mjs';
 import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
@@ -27,7 +27,7 @@ export function estimate(raw,id){
   if(!/^\d+$/.test(value))throw Error('amount');
   const amount=readAmount(value);
   // This is the ILO tab. The V2 principal quote belongs only to the separate ordinary deposit panel.
-  const result=id===137 && !polygonRoute?iloPreview(value):outputs(amount,{chainId:id});
+  const result=id===137 && !polygonRoute?chainPreview(id,value):outputs(amount,{chainId:id});
   return {value,usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
 }
 
@@ -61,6 +61,11 @@ export async function mount(panel){
   const lang=document.documentElement.lang.split('-')[0];
   const display=(raw,decimals)=>ethers.formatUnits(raw,decimals).replace(/\.0$/,'').replace('.',['fr','ru'].includes(lang)?',':'.');
   const directPreview=id===137 && !polygonRoute;
+  const [saleLabel,walletLabel]=({
+    zh:['POL 募集上限','每个钱包累计上限'],ja:['POL 募集上限','ウォレットごとの累計上限'],
+    fr:['Plafond POL','Cumul par portefeuille'],ru:['Лимит POL','Всего на кошелёк']
+  })[lang]??['POL 모집 한도','지갑별 누적 한도'];
+  const max=iloLimits[137].wallet.toLocaleString('en-US');
   const live=()=>panel.isConnected && owner===wallet.address && id===Number(wallet.chainId);
   const el=key=>panel.querySelector('[data-ot="'+key+'"]');
   panel.innerHTML=`
@@ -71,6 +76,7 @@ export async function mount(panel){
       <div data-ot="body" hidden>
         <div data-ot="legacy-quote">
         <div class="ot-head"><h2>ILO 참여 금액</h2><span data-ot="asset"></span></div>
+        ${directPreview?'<p data-ot="new-ilo-limits">'+saleLabel+' '+iloLimits[137].cap.toLocaleString('en-US')+' USDC · '+walletLabel+' '+max+' USDC</p>':''}
         <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="numeric" maxlength="22" placeholder="0"><b data-ot="unit"></b></label>
         <div class="ot-values">${[100,120,300,500].map(n=>'<button type="button" data-value="'+n+'" aria-pressed="false">'+n+'</button>').join('')}</div>
         <p data-ot="error" class="ot-error" role="alert" hidden>${text(wholeAmount)}</p>
@@ -275,8 +281,8 @@ export async function mount(panel){
       el('usdr').textContent=q?display(q.usdr,6):'—';
       el('reward').textContent=q?display(q.reward,9):'—';
       if(directPreview){
-        el('reserve').textContent=q?display(iloPreview(q.value).reserve,6):'—';
-        el('error').textContent=text(wholeAmount)+' '+text('100~50,000 USDC 사이의 금액을 선택하세요.');
+        el('reserve').textContent=q?display(chainPreview(id,q.value).reserve,6):'—';
+        el('error').textContent=text(wholeAmount)+' (100–'+max+' USDC)';
       }
       el('error').hidden=!raw || !!q;amount.setAttribute('aria-invalid',String(!el('error').hidden));
     };

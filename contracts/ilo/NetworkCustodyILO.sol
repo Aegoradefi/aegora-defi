@@ -52,7 +52,12 @@ contract NetworkCustodyILO is ReentrancyGuard {
     uint256 public immutable MAX_PER_ADDRESS;
     uint256 public immutable HARD_CAP;
     uint256 public immutable paymentScale;
-    bytes32 public immutable allocationHash;
+    // Approved whole-token quotas, always in the order BOT / BNB / Polygon.
+    // Both fixed-size arrays have the same ABI encoding as their six uint256 entries.
+    bytes32 public constant allocationHash = keccak256(abi.encode(
+        uint256(60_000), uint256(60_000), uint256(80_000),
+        uint256(15_000), uint256(15_000), uint256(20_000)
+    ));
     uint256 public constant endsAt = DecemberOffering.END;
     address public constant operator = 0x4697F6d7f01E04D2Ae066C3f8183415cAFe10D0C;
     address public constant revenueVault = PrincipalExitFee.REVENUE_WALLET;
@@ -98,6 +103,7 @@ contract NetworkCustodyILO is ReentrancyGuard {
     constructor(uint256 network, uint256[3] memory caps, uint256[3] memory walletCaps) {
         if (msg.sender != operator || network != block.chainid || block.timestamp >= endsAt)
             revert InvalidConfiguration();
+        if (keccak256(abi.encode(caps, walletCaps)) != allocationHash) revert InvalidConfiguration();
         uint256 index;
         if (network == BotNetwork.CHAIN_ID) {
             paymentToken = IERC20(BotNetwork.USDT);
@@ -120,15 +126,6 @@ contract NetworkCustodyILO is ReentrancyGuard {
         (uint256 level, address parent) = membershipRegistry.members(membershipRegistry.rootReferrer());
         if (level != 1 || parent != address(0)) revert InvalidConfiguration();
 
-        uint256 total;
-        uint256 walletTotal;
-        for (uint256 i; i < 3; ++i) {
-            if (walletCaps[i] < 100 || walletCaps[i] > caps[i]) revert InvalidConfiguration();
-            total += caps[i];
-            walletTotal += walletCaps[i];
-        }
-        if (total > 200_000 || walletTotal > 50_000) revert InvalidConfiguration();
-        allocationHash = keccak256(abi.encode(caps, walletCaps));
         uint256 unit = 10 ** uint256(precision);
         paymentScale = unit / 1e6;
         MIN_PER_CALL = 100 * unit;

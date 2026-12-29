@@ -1,8 +1,13 @@
 'use strict';
-// Read-only validation of three proposed deployments. No provider, cap or live sale defaults.
+// Read-only validation of the three new ILOs. No provider or live sale defaults.
 const e = require('ethers');
 const {compileNetworkILO} = require('./compile-network-ilo.cjs');
 let compiled;
+const policy=Object.freeze({
+  caps:Object.freeze([60000,60000,80000]),
+  walletCaps:Object.freeze([15000,15000,20000]),
+  hash:'0xe7db9bd5e0c85b203374f298921298f130ad440a6cdd39d016264f49a101a11d'
+});
 const chains = [
   [677,'0xaBabc7Ddc03e501d190C676BF3d92ef0e6e87a3C','0x34b7b11AD27DDb2d0d0913838B6CBC974Ef65DF2'],
   [56,'0x55d398326f99059fF775485246999027B3197955',null],
@@ -20,7 +25,9 @@ function allocation(caps,walletCaps) {
       values.reduce((a,b)=>a+b,0)<=limit,'allocation');
   }
   check(walletCaps.every((x,i)=>x<=caps[i]),'wallet allocation');
-  return e.keccak256(e.AbiCoder.defaultAbiCoder().encode(['uint256[3]','uint256[3]'],[caps,walletCaps]));
+  const hash=e.keccak256(e.AbiCoder.defaultAbiCoder().encode(['uint256[3]','uint256[3]'],[caps,walletCaps]));
+  check(hash===policy.hash,'allocation mismatch');
+  return hash;
 }
 
 // Use one reviewed, finalized creation hash per chain. This checks the selected deployments,
@@ -83,4 +90,4 @@ function networkIdentity(chainId) {
   check(row,'unsupported chain');
   return {operator,asset:row[1],registry:row[2]};
 }
-module.exports={allocation,reviewDeployments,networkIdentity};
+module.exports={allocation,reviewDeployments,networkIdentity,policy};

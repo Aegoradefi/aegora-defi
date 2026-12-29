@@ -62,7 +62,8 @@ test('new preview amounts must be whole payments in every locale, without roundi
     for(const bad of ['', '0','-1','1.5','120.0','100.000001','1,003','120,0','1e3','010','１２１'])
       assert.throws(()=>estimate(bad,id),/amount/);
   }
-  for(const n of ['99','50001'])assert.throws(()=>estimate(n,137),/amount/);
+  assert.equal(estimate('20000',137).usdr,'18000000000');
+  for(const n of ['99','20001','50000','50001'])assert.throws(()=>estimate(n,137),/amount/);
   assert.throws(()=>estimate('120',1),/network/);
 });
 
@@ -119,7 +120,18 @@ test('dashboard mock renders localized whole-number input and clears stale estim
       assert.equal(error.hidden,true);
       assert.equal(elements.get('usdr').textContent,'108');
       assert.equal(elements.get('reward').textContent,'20');
-      if(id===137)assert.equal(elements.get('reserve').textContent,'12');
+      assert.equal(elements.has('new-ilo-limits'),id===137);
+      if(id===137){
+        assert.match(panel.html,/data-ot="new-ilo-limits">[^<]*80,000 USDC[^<]*20,000 USDC/);
+        assert.equal(elements.get('reserve').textContent,'12');
+        amount.value='20001';amount.oninput();
+        assert.equal(error.hidden,false);
+        assert.match(error.textContent,/100–20,000 USDC/);
+        for(const key of ['usdr','reward','reserve'])assert.equal(elements.get(key).textContent,'—');
+        amount.value='20000';amount.oninput();
+        assert.equal(error.hidden,true);
+        assert.equal(elements.get('reserve').textContent,'2000');
+      }
       for(const invalid of ['120.5','120,5','120.0','1e2']){
         amount.value=invalid;amount.oninput();
         assert.equal(amount.value,invalid); // no silent truncation
