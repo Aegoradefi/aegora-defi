@@ -1,8 +1,8 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=2';
+import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
 import {capabilities,preflight} from './preflight.mjs';
-import {principal} from './principal.mjs';
+import {chainPreview,iloLimits} from './ilo-preview.mjs';
 import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
@@ -26,7 +26,8 @@ export function estimate(raw,id){
   const value=String(raw).trim();
   if(!/^\d+$/.test(value))throw Error('amount');
   const amount=readAmount(value);
-  const result=id===137 && !polygonRoute?principal(amount):outputs(amount,{chainId:id});
+  // This is the ILO tab. The V2 principal quote belongs only to the separate ordinary deposit panel.
+  const result=id===137 && !polygonRoute?chainPreview(id,value):outputs(amount,{chainId:id});
   return {value,usdr:String(result.usdr),reward:String(result.gsAgr??result.agr)};
 }
 
@@ -59,6 +60,12 @@ export async function mount(panel){
   const wallet=window.AegoraAccount,owner=wallet.address,id=Number(wallet.chainId);
   const lang=document.documentElement.lang.split('-')[0];
   const display=(raw,decimals)=>ethers.formatUnits(raw,decimals).replace(/\.0$/,'').replace('.',['fr','ru'].includes(lang)?',':'.');
+  const directPreview=id===137 && !polygonRoute;
+  const [saleLabel,walletLabel]=({
+    zh:['POL 募集上限','每个钱包累计上限'],ja:['POL 募集上限','ウォレットごとの累計上限'],
+    fr:['Plafond POL','Cumul par portefeuille'],ru:['Лимит POL','Всего на кошелёк']
+  })[lang]??['POL 모집 한도','지갑별 누적 한도'];
+  const max=iloLimits[137].wallet.toLocaleString('en-US');
   const live=()=>panel.isConnected && owner===wallet.address && id===Number(wallet.chainId);
   const el=key=>panel.querySelector('[data-ot="'+key+'"]');
   panel.innerHTML=`
@@ -69,12 +76,14 @@ export async function mount(panel){
       <div data-ot="body" hidden>
         <div data-ot="legacy-quote">
         <div class="ot-head"><h2>ILO 참여 금액</h2><span data-ot="asset"></span></div>
+        ${directPreview?'<p data-ot="new-ilo-limits">'+saleLabel+' '+iloLimits[137].cap.toLocaleString('en-US')+' USDC · '+walletLabel+' '+max+' USDC</p>':''}
         <label class="ot-input"><input aria-label="참여 금액" data-ot="amount" autocomplete="off" inputmode="numeric" maxlength="22" placeholder="0"><b data-ot="unit"></b></label>
         <div class="ot-values">${[100,120,300,500].map(n=>'<button type="button" data-value="'+n+'" aria-pressed="false">'+n+'</button>').join('')}</div>
         <p data-ot="error" class="ot-error" role="alert" hidden>${text(wholeAmount)}</p>
         <div class="ot-estimate" aria-live="polite"><h3>예상 수령량</h3>
           <div><span>USDR</span><strong data-ot="usdr">—</strong></div>
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
+          ${directPreview?'<div><span>'+text('공동 준비금')+' · USDC</span><strong data-ot="reserve">—</strong></div>':''}
         </div>
         </div>
         <p data-ot="availability"></p>
@@ -133,7 +142,9 @@ export async function mount(panel){
     el('bot').setAttribute('aria-pressed',String(network===677));
     const held=next===677 && botPaused();
     el('fields').hidden=held;
-    el('network-note').textContent=text(held?botHold:next===137&&!polygonRoute?
+    const custody=next===137 && !polygonRoute && v2Release?.chainId===137 && v2Release.mode==='custody-only' && !!v2Release.sale;
+    el('network-note').textContent=text(held?botHold:custody?
+      'POL 가입 후 회원 화면에서 일반 납입 가능 여부를 확인하세요. 지갑에서 USDC 승인과 납입을 별도로 확인합니다.':next===137&&!polygonRoute?
       'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
       next===137?'가입과 납입을 지갑에 한 번에 요청합니다.':'가입과 납입은 지갑에서 각각 승인합니다.');
   }
@@ -203,10 +214,10 @@ export async function mount(panel){
     const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
     check.hidden=id!==137 || !current.local || !polygonRoute;
     if(id===137 && !polygonRoute && !normal){
-      if(current.local)el('availability').textContent=text('신규 기준 미리보기 · 납입 준비 중입니다. AGR는 회원 간 전송할 수 없으며 원금 출금 비율만큼 소각됩니다.');
+      if(current.local)el('availability').textContent=text('ILO 개시 전 · 공동 준비금 10%는 개인 상환 대상에서 제외됩니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다.');
       const detail=document.createElement('a');
-      detail.href='/one-touch/?chain=137#principal-plan';
-      detail.textContent=text('출금과 수당 계산하기');
+      detail.href='/one-touch/?chain=137'+(['zh','ja','fr','ru'].includes(lang)?'&lang='+lang:'')+'#ilo-preview';
+      detail.textContent=text('ILO 상환 조건 · 120 USDC 예시');
       detail.className='ot-secondary';
       el('availability').after(detail);
     }
@@ -269,6 +280,10 @@ export async function mount(panel){
       for(const button of buttons)button.setAttribute('aria-pressed',String(raw===button.dataset.value));
       el('usdr').textContent=q?display(q.usdr,6):'—';
       el('reward').textContent=q?display(q.reward,9):'—';
+      if(directPreview){
+        el('reserve').textContent=q?display(chainPreview(id,q.value).reserve,6):'—';
+        el('error').textContent=text(wholeAmount)+' (100–'+max+' USDC)';
+      }
       el('error').hidden=!raw || !!q;amount.setAttribute('aria-invalid',String(!el('error').hidden));
     };
     // Carry a quote only. The destination independently verifies the wallet,

@@ -1,7 +1,8 @@
+import {bindIloPreview} from './ilo-preview.mjs';
 import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
-import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
+import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=status-recovery-1';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
@@ -76,10 +77,12 @@ document.querySelector('.tabs').onkeydown=ev=>{
   }
 };
 let clearPreview;
+const showIloPreview=$('ilo-preview')?.querySelector && bindIloPreview($('ilo-preview'));
 function network(chain){
   if(selected!==chain)clearPreview?.();
   selected=chain;
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
+  showIloPreview?.(chain===137 && !polygonRoute);
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
@@ -108,7 +111,7 @@ function network(chain){
     progress(ask?2:1);
   }
   if(member){
-    $('intro').textContent='등록된 추천인으로 ILO에 참여하세요.';
+    $('intro').textContent=signup?'Polygon ILO 개시 전입니다. 아래에서 지급 기준을 확인하세요.':'등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();

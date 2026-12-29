@@ -44,7 +44,7 @@ const plan={mode:'dao',chainId:137,action:'deploy',init,cap,dao,governor,nonce,s
 function review(changes={},overrides={}){
   const code={[polygon.stable]:'0x11',[polygon.registry]:'0x22',[dao]:'0x33',[governor]:'0x44',[sale]:'0x'};
   const provider={async request({method,params}){
-    if(method in overrides)return overrides[method];
+    if(method in overrides)return typeof overrides[method]==='function'?overrides[method](params):overrides[method];
     switch(method){
     case 'eth_chainId':return '0x89';
     case 'eth_accounts':return [operator];
@@ -61,6 +61,36 @@ function review(changes={},overrides={}){
   const chosen=changes.mode==='custody-only'?changes:{...plan,...changes};
   return reviewV2(e,provider,chosen,()=>now);
 }
+test('operator review never overlaps nonce or code requests, checks both nonce tags twice and pins every code',async()=>{
+  const tags=[],codes=[],busy=new Set();
+  const once=(method,load)=>async params=>{
+    assert.ok(!busy.has(method),'overlapping '+method);
+    busy.add(method);
+    await new Promise(resolve=>setImmediate(resolve));
+    busy.delete(method);
+    return load(params);
+  };
+  const expected={[polygon.stable]:'0x11',[polygon.registry]:'0x22',[dao]:'0x33',[governor]:'0x44',[sale]:'0x'};
+  const result=await review({},{
+    eth_chainId:137,
+    eth_getTransactionCount:once('nonce',([owner,tag])=>{
+      assert.equal(owner,operator);tags.push(tag);return nonce;
+    }),
+    eth_getCode:once('code',([address,tag])=>{
+      codes.push([address,tag]);return expected[address];
+    })
+  });
+  assert.equal(result.tx.chainId,'0x89');
+  assert.deepEqual(tags,['pending','latest','pending','latest']);
+  assert.deepEqual(codes,[[sale,'latest'],...[polygon.registry,polygon.stable,dao,governor].map(address=>[address,'0x80'])]);
+  for(const tag of ['latest','pending']){
+    await assert.rejects(review({},{eth_getTransactionCount:([,which])=>which===tag?'0x4':nonce}));
+    await assert.rejects(review({},{eth_getTransactionCount:([,which])=>{
+      if(which===tag)throw Error('sensitive provider response');
+      return nonce;
+    }}),{message:'eth_getTransactionCount'});
+  }
+});
 test('operator review returns only a bound, zero-value deployment and gas estimate',async()=>{
   const result=await review();
   assert.equal(result.gasWei,600n);
@@ -106,4 +136,33 @@ test('custody deploy review uses only the one-argument constructor and no govern
   await assert.rejects(review({...custody,dao:unusedDao}));
   await assert.rejects(review({...custody,governor:unusedGov}));
   await assert.rejects(review({...custody,init,hash:e.keccak256(init)}));
+});
+
+test('wallet concurrency stays within two and both nonce checks run in isolation',async()=>{
+  let active=0,peak=0;
+  const order=[];
+  const limited=(method,value)=>async params=>{
+    if(method==='nonce')assert.equal(active,0);
+    active++;peak=Math.max(peak,active);
+    order.push(method==='nonce'?params[1]:method);
+    await new Promise(resolve=>setImmediate(resolve));
+    active--;
+    return value;
+  };
+  await review({},{
+    eth_chainId:limited('chain','0x89'),eth_accounts:limited('accounts',[operator]),
+    eth_getTransactionCount:limited('nonce',nonce),eth_estimateGas:limited('gas','0x64'),
+    eth_gasPrice:limited('price','0x5'),eth_getBalance:limited('balance','0x1000'),
+    eth_getBlockByNumber:limited('block',{number:'0x80',hash:e.id('block'),timestamp:e.toQuantity(now)})
+  });
+  assert.equal(peak,2);
+  assert.deepEqual(order.slice(0,4),['chain','accounts','pending','latest']);
+  assert.deepEqual(order.slice(-4),order.slice(0,4));
+  const tags=[];
+  await assert.rejects(review({},{eth_getTransactionCount:([,tag])=>{
+    tags.push(tag);
+    if(tag==='latest')throw Error('latest not supported');
+    return '0x4';
+  }}),/배포 정보/);
+  assert.deepEqual(tags,['pending']);
 });

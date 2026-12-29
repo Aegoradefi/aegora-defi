@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const access=await file('access.js');
-const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/,'');
+const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
 const origin='https://example.test';
 const owner='0x'+'1'.repeat(40),ref='0x'+'2'.repeat(40);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -39,7 +40,7 @@ async function mount(location,{joined=true}={}){
   location.replace=url=>{replaced=url;};
   const storage={getItem:()=>null,setItem(){},removeItem(){}};
   vm.runInNewContext(member,{window,document:{getElementById:el},location,URL,ethers,AbortSignal,
-    localStorage:storage,sessionStorage:storage,refreshGas:async()=>null,setGasInvite(){},
+    localStorage:storage,sessionStorage:storage,readMembershipStatus,refreshGas:async()=>null,setGasInvite(){},
     fetch:async path=>{
       calls.push(path);
       assert.equal(path,'/api/referrals/status');

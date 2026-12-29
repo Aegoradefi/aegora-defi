@@ -2,12 +2,12 @@
 <html lang="ko"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://rpc.botchain.ai https://polygon-bor-rpc.publicnode.com https://polygon.drpc.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Aegora · 운영 대시보드</title>
-<link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/admin/console.css?v=paired-1">
+<link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/admin/console.css?v=__REVIEW_BUILD__">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
 <script defer src="/l/ko/evm/wallet-session.js?v=pol-proof-2"></script><script defer src="/access.js"></script>
-<script type="module" src="/admin/console.mjs?v=pol-gas-2"></script>
+<script type="module" src="/admin/console.mjs?v=__REVIEW_BUILD__"></script>
 </head>
 <body>
 <div id="waiting"><span id="wallet-help" hidden></span><p id="reason" role="status">운영 지갑을 확인하고 있습니다.</p><a href="/ilo-access/">운영 지갑 다시 연결</a></div>
@@ -70,6 +70,29 @@
   <button id="pol-register" disabled>거래 확정 확인 후 계약 연결</button>
 </section>
 <section id="v2-operator" hidden></section>
+<section id="pol-ilo" hidden aria-labelledby="pol-ilo-title">
+  <div class="line"><h2 id="pol-ilo-title">Polygon ILO · AGR 직접 지급</h2><span class="label">웹 납입 닫힘</span></div>
+  <p>신규 ILO 배포 전 · 일반 납입 V2와 별개입니다.</p>
+  <div class="ilo-terms">
+    <strong>120 USDC → 108 USDR + 20 AGR</strong>
+    <p>120 USDC 전액을 보관합니다. 개인 상환 기준은 108 USDR이고 12 USDC는 공동 준비금으로 남습니다. 추천금 지급이나 외부 운용은 없습니다.</p>
+    <p>모집 정산 후 하루 상환 한도는 발행된 USDR의 1%이며 수수료는 상환액의 5%입니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다. 공동 준비금은 출금할 수 없습니다.</p>
+    <a href="/one-touch/?chain=137#ilo-preview" target="_blank" rel="noopener noreferrer">신규 ILO 수량 미리보기 ↗</a>
+  </div>
+  <h3>기존 V1 · gsAGR 지급</h3>
+  <p>기존 V1은 모집과 정산이 하나의 계약에 있습니다. 신규 ILO에 이 계약을 사용하지 마세요.</p>
+  <button type="button" class="secondary" id="ilo137-check">기존 V1 계약과 지급 기준 확인</button>
+  <p role="status" id="ilo137-result">확정 블록을 조회합니다. 서명과 가스비가 필요 없습니다.</p>
+  <div id="ilo137-snapshot" hidden>
+    <dl>
+      <dt>누적 납입액</dt><dd id="ilo137-raised"></dd>
+      <dt>120 USDC 기준</dt><dd id="ilo137-quote"></dd>
+    </dl>
+    <p>V1은 gsAGR을 지급하고 AGR은 gsAGR 계약에 보관합니다. BOT ILO의 AGR 직접 지급과 다릅니다.</p>
+    <p>V1은 마감 정산 때 운용 63% · 준비금 27% · 추천 재원 10%로 배분합니다. 전액 금고 보관 조건과 다릅니다.</p>
+    <a id="ilo137-explorer" target="_blank" rel="noopener noreferrer">PolygonScan에서 V1 확인 ↗</a>
+  </div>
+</section>
 <section id="ilo137" aria-labelledby="ilo137-title" hidden>
   <h2 id="ilo137-title">POL 원터치 ILO · V1 배포 관리</h2>
   <p id="ilo137-stage"></p>
@@ -79,9 +102,9 @@
   <p>Polygon PoS · 네이티브 USDC</p>
   <p>모집 한도 200,000 USDC · 1회 최소 100 USDC · 지갑당 최대 50,000 USDC</p>
   <p>2027년 2월 5일 00시 UTC 종료</p>
-  <p>Polygon AGR 지급 수량은 검토 중입니다. 이 화면은 기존 V1용입니다. V2 납입은 열리지 않았습니다.</p>
-  <p>기존 V1은 마감 정산 시 운용 63%, 준비금 27%, 추천 재원 10%로 나눕니다. 추천인에게 배정된 금액은 청구 전까지 보관하고 미배정액만 마감 시 자동 이체합니다.</p>
-  <p>V2 검토안은 추천금 공제 없이 100% 금고에 보관합니다. 모집 정산과 DAO 의결 집행을 확인한 뒤 참여자가 동의한 금액만 금고 30%·외부 운용 70%로 나눕니다.</p>
+  <p>기존 V1은 gsAGR을 지급합니다. 신규 ILO의 AGR 직접 지급은 별도 계약이 필요합니다.</p>
+  <p>마감 정산 시 V1은 운용 63%, 준비금 27%, 추천 재원 10%로 나눕니다. 추천인에게 배정된 금액은 청구 전까지 보관하고 미배정액만 마감 시 자동 이체합니다.</p>
+  <p>금고 전용 V2는 추천금 공제 없이 납입금 전액을 보관합니다. 스테이킹, 외부 운용과 자동 이관은 불가능합니다. DAO 운용안은 향후 별도의 상품에서만 검토합니다.</p>
   </div>
   <p>배포 시 네트워크 가스비가 듭니다. USDC는 이동하지 않으며 판매는 별도 개시 전까지 닫혀 있습니다.</p>
   <p id="ilo137-status" role="status"></p>
@@ -102,7 +125,7 @@
   <a id="ilo137-tx" target="_blank" rel="noopener noreferrer" hidden>PolygonScan에서 배포 거래 보기</a>
   <dl id="ilo137-assets" hidden></dl>
 </section>
-    <aside><h3>네이티브 USDC 금고</h3><p>입금 준비 중입니다. 회원 계약에 POL이나 USDC를 보내지 마세요.</p></aside>
+    <aside><h3>네이티브 USDC 금고</h3><p>회원 계약이나 금고 주소로 POL 또는 USDC를 직접 보내지 마세요. 납입은 개시 후 회원 화면에서만 진행하세요.</p></aside>
   </div>
   <div class="view" id="view-fees" hidden>
     <section id="fee-summary">

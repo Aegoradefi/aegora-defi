@@ -7,12 +7,12 @@
 <title>원터치 참여 · Aegora</title>
 <link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/account.css">
 <link rel="stylesheet" href="/introduction/brand.css"><link rel="stylesheet" href="/membership/fee-review.css?v=1">
-<link rel="stylesheet" href="/one-touch/style.css?v=3">
+<link rel="stylesheet" href="/one-touch/style.css?v=ilo-preview-3">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
 <script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
-<script type="module" src="/one-touch/entry.mjs?v=4"></script>
+<script type="module" src="/one-touch/entry.mjs?v=ilo-preview-1"></script>
 <link rel="stylesheet" href="/one-touch/deposit-v2.css">
 <script type="module" src="/one-touch/connect-v2.mjs?v=whole-deposit"></script>
 <script defer src="/whole-input.js?v=1"></script></head>
@@ -92,8 +92,44 @@
 <a class="primary" id="dashboard" href="/dashboard/" hidden>대시보드로 이동</a>
 <button type="button" id="back" hidden>처음으로</button>
 </div>
+<section class="card" id="ilo-preview" aria-labelledby="ilo-preview-title" hidden>
+  <div class="between"><h2 id="ilo-preview-title">신규 ILO 미리보기</h2><span class="tag">납입 개시 전</span></div>
+  <p id="ilo-preview-note">이 기기에서 예상 지급량만 계산합니다. 아래에서 네트워크를 바꿔도 지갑과 가입 설정은 그대로이며 서명이나 납입은 진행되지 않습니다.</p>
+  <label for="ilo-preview-network">계산할 네트워크와 자산</label>
+  <select id="ilo-preview-network" data-ilo="network" aria-describedby="ilo-preview-note" autocomplete="off" disabled>
+    <option value="137" selected>POL · USDC</option>
+    <option value="677">BOT · USDT</option>
+    <option value="56">BNB · Binance-Peg USDT</option>
+  </select>
+  <label for="ilo-preview-paid">계산할 금액</label>
+  <div class="field"><input id="ilo-preview-paid" data-ilo="paid" data-ot="amount" inputmode="numeric" autocomplete="off" aria-describedby="ilo-preview-range" value="120"><b data-ilo="symbol">USDC</b></div>
+  <p id="ilo-preview-range" data-ilo="range">100~20,000 USDC · 정수만 입력</p>
+  <p role="alert" data-ilo="error" hidden></p>
+  <dl data-ilo="figures" aria-live="polite" aria-atomic="true" hidden>
+    <dt>개인 상환 기준</dt><dd data-ilo="usdr"></dd>
+    <dt>지갑 직접 지급</dt><dd data-ilo="agr"></dd>
+    <dt>공동 준비금</dt><dd data-ilo="reserve"></dd>
+    <dt>하루 상환 한도</dt><dd data-ilo="daily"></dd>
+  </dl>
+  <table aria-describedby="ilo-limit-note">
+    <caption>신규 ILO 납입 한도</caption>
+    <thead><tr><th scope="col">체인 · 자산</th><th scope="col">모집 한도</th><th scope="col">지갑별 누적</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">BOT · USDT</th><td>60,000</td><td>15,000</td></tr>
+      <tr><th scope="row">BNB · USDT</th><td>60,000</td><td>15,000</td></tr>
+      <tr><th scope="row">POL · USDC</th><td>80,000</td><td>20,000</td></tr>
+    </tbody>
+    <tfoot><tr><th scope="row">세 체인 합계</th><td>200,000</td><td>50,000</td></tr></tfoot>
+  </table>
+  <p id="ilo-limit-note">한도는 체인별로 고정됩니다. 남은 한도를 다른 체인으로 옮길 수 없습니다. 계산 예시에는 이전 납입액이 반영되지 않습니다.</p>
+  <p>납입액 전액을 해당 네트워크의 금고에 보관합니다. 120 USDT 또는 120 USDC를 납입하면 지갑에 108 USDR과 20 AGR을 직접 지급합니다. 납입액의 10%는 공동 준비금으로, 개인이 상환받을 수 없습니다.</p>
+  <details><summary>상환 및 보관 조건</summary>
+    <p>모집 정산 후 발행된 USDR의 하루 1%까지 상환할 수 있습니다. 상환액에서 수수료 5%를 차감하고, 상환 비율만큼 AGR을 소각합니다. 이 AGR은 다른 지갑으로 보낼 수 없습니다.</p>
+    <p>추천금 지급, 스테이킹, 외부 운용은 없습니다. 이 계약에는 공동 준비금을 인출하거나 다른 곳으로 이체하는 기능이 없습니다.</p>
+  </details>
+</section>
 <details id="principal-plan" hidden>
-<summary>납입·소각 미리보기 <small>Polygon · 납입 전</small></summary>
+<summary>일반 납입·소각 미리보기 <small>Polygon V2 · 납입 전</small></summary>
 <div class="plan-body">
 <p>새 계약의 계산 예시입니다. 지갑 연결이나 자금 이동 없이 확인할 수 있습니다.</p>
 <label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="numeric" maxlength="12" autocomplete="off"></label>

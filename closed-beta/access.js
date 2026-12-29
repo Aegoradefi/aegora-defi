@@ -16,11 +16,40 @@ window.AegoraAccess = (() => {
       query.push('chain='+root.dataset.chain);
     return '/membership/?'+query.join('&');
   }
+  // A passive server lookup needs no new wallet signature. Keep the wallet
+  // reconnect action available only when the server check is no longer pending.
+  let serverPhase=null, originalWalletNotice;
+  const serverNotices={
+    ko:['서버 인증 상태를 확인하고 있습니다. 새 서명 없이 자동으로 확인합니다.','서버 인증 상태 확인이 지연되고 있습니다. 새 서명 없이 자동으로 다시 확인합니다. 필요하면 새로고침하세요.'],
+    fr:['Vérification de la session sur le serveur, automatiquement et sans nouvelle signature.','La vérification sur le serveur prend du temps. Nouvelle tentative automatique sans nouvelle signature. Actualisez la page si nécessaire.'],
+    ja:['サーバーの認証状態を新しい署名なしで自動確認しています。','サーバーの認証確認が遅れています。新しい署名なしで自動的に再確認します。必要に応じてページを再読み込みしてください。'],
+    ru:['Проверяем сеанс на сервере автоматически, без новой подписи.','Проверка на сервере задерживается. Повторим автоматически, без новой подписи. При необходимости обновите страницу.'],
+    zh:['正在自动确认服务器认证状态，无需重新签名。','服务器认证确认延迟。系统将自动重试，无需重新签名。如有需要，请刷新页面。']
+  };
+  function updatePromptPhase(prompt){
+    const link=prompt.querySelector('a');
+    link.hidden=link.inert=Boolean(serverPhase);
+    const status=prompt.querySelector('[role="status"]');
+    if(typeof status?.textContent!=='string')return;
+    if(serverPhase){
+      if(originalWalletNotice===undefined)originalWalletNotice=status.textContent;
+      const prefix=location.pathname.split('/')[1], requested=new URLSearchParams(location.search).get('lang');
+      const pageLanguage=root.lang?.split('-')[0];
+      const locale=Object.hasOwn(serverNotices,prefix)?prefix:
+        !window.AegoraPreviewLocale&&Object.hasOwn(serverNotices,requested)?requested:pageLanguage;
+      const notices=Object.hasOwn(serverNotices,locale)?serverNotices[locale]:serverNotices.ko;
+      status.textContent=notices[serverPhase==='retry'?1:0];
+    }else if(originalWalletNotice!==undefined){
+      status.textContent=window.AegoraPreviewLocale?.translate(originalWalletNotice)??originalWalletNotice;
+      originalWalletNotice=undefined;
+    }
+  }
   function connectionPrompt(visible){
     const prompt=document.getElementById('member-connection');
     if(!prompt)return;
     prompt.hidden=!visible;
     prompt.querySelector('a').href=memberGate();
+    updatePromptPhase(prompt);
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
   let lifecycle=0, checkingLifecycle=0, repeatRecheck=false, suspended=false;
@@ -71,13 +100,13 @@ window.AegoraAccess = (() => {
       lifecycle++;
       suspended=true;repeatRecheck=false;
       clearTimeout(retryTimer);
-      waitingForServer=true;
+      waitingForServer=true;serverPhase='checking';
     }
     hide();
   }
   async function lock() {
     if(!protectedPage||leaving)return;
-    leaving=true;hide();
+    leaving=true;serverPhase=null;hide();
     try{await api('logout');}catch{}
     // Always show the login page, including when a connection to the edge fails.
     if(memberPage){location.replace(memberGate());return;}
@@ -108,19 +137,21 @@ window.AegoraAccess = (() => {
     clearTimeout(retryTimer);
     rechecking=true;
     const revision=checkingLifecycle=lifecycle;
-    const stale=()=>memberPage&&revision!==lifecycle;
-    if(memberPage){waitingForServer=true;hide();}
+    const stale=()=>leaving||(memberPage&&revision!==lifecycle);
+    if(memberPage){waitingForServer=true;serverPhase='checking';hide();}
     try{
       const s=await api('status');
       if(stale())return;
       if(!s || s.address!==root.dataset.account || s.chainId!==root.dataset.chain){void lock();return;}
       waitingForServer=false;
+      if(memberPage){serverPhase=null;connectionPrompt(true);}
       await window.AegoraAccount?.resumeAccess();
       if(!stale())walletRetryDelay=500;
     }catch(error){
       if(stale())return;
       if(!memberPage || error.status===401 || error.status===403){void lock();return;}
       waitingForServer=true;
+      if(serverPhase)serverPhase='retry';
       hide();
       const delay=error.code==='WALLET_NOT_READY'?walletRetryDelay:3000;
       walletRetryDelay=Math.min(4000,walletRetryDelay*2);
