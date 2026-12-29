@@ -78,4 +78,9 @@ async function reviewDeployments({sources,caps,walletCaps}) {
     return {chainId,block:block.number,blockHash:block.hash,sale,registry,asset,usdr,agr,allocationHash:hash};
   }));
 }
-module.exports={allocation,reviewDeployments};
+function networkIdentity(chainId) {
+  const row=chains.find(([id])=>id===chainId);
+  check(row,'unsupported chain');
+  return {operator,asset:row[1],registry:row[2]};
+}
+module.exports={allocation,reviewDeployments,networkIdentity};
