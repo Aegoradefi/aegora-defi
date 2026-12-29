@@ -590,3 +590,29 @@ test('admin CSP allows only the pinned Polygon read nodes that the V2 fallback u
   for(const endpoint of ['https://polygon-bor-rpc.publicnode.com','https://polygon.drpc.org'])
     assert.ok(src.includes("'"+endpoint+"'"),endpoint);
 });
+
+
+test('recovery lookup falls back to pinned Polygon nodes when the wallet read is blocked',async()=>{
+  const f=await fixture(),ui=f.mount();await reviewAndAgree(ui);
+  f.error=Error('timeout');await ui.send.onclick();
+  const reopened=f.mount();
+  reopened.box.querySelector('[data-v="receipt"]').value=hash;
+  const recovery={...f.tx,input:f.tx.data,hash,from:operator};
+  const original=f.wallet.provider.request;
+  f.wallet.provider.request=async req=>{
+    if(req.method==='eth_getTransactionByHash')throw new TypeError('Failed to fetch');
+    return original(req);
+  };
+  const seen=[];
+  f.fetch=async(url,options)=>{
+    const {id,method}=JSON.parse(options.body);seen.push(method);
+    if(method==='eth_chainId')return Response.json({jsonrpc:'2.0',id,result:'0x89'});
+    assert.equal(method,'eth_getTransactionByHash');
+    return Response.json({jsonrpc:'2.0',id,result:recovery});
+  };
+  await reopened.lookup.onclick();
+  assert.deepEqual(seen,['eth_chainId','eth_getTransactionByHash']);
+  assert.equal(reopened.scan.hidden,false);
+  assert.equal(reopened.scan.href,'https://polygonscan.com/tx/'+hash);
+  assert.equal(f.sent.length,1);
+});

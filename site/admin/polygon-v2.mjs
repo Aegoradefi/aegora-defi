@@ -400,7 +400,7 @@ export function mountV2Operator({box,wallet,e}){
   lookup.onclick=()=>run(async()=>{
     const h=el('receipt').value.trim();
     check(record()==='pending' && validHash(e,h));
-    const tx=await provider.request({method:'eth_getTransactionByHash',params:[h]});
+    const tx=await reads.request({method:'eth_getTransactionByHash',params:[h]});
     check(authorized() && same(tx?.hash,h) && same(tx.from,operator) && quantity(tx.chainId)===137n &&
       quantity(tx.nonce)===BigInt(nonce) && quantity(tx.value)===0n &&
       (action==='deploy'?tx.to===null:same(tx.to,sale)) && same(e.keccak256(tx.input),hash));
