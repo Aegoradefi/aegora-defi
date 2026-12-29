@@ -114,6 +114,7 @@ h1{font-size:25px}
 #ilo-preview{margin-top:16px}
 #ilo-preview p{margin-top:10px;line-height:1.65}
 #ilo-preview label{margin-top:16px;color:#27203f;font-weight:650}
+#ilo-preview select{display:block;width:100%;min-height:52px;margin-top:6px;padding:0 10px;border:1px solid #cecfde;border-radius:13px;font:inherit;font-size:16px;color:#27203f;background:white}
 #ilo-preview .field{margin-top:6px}
 #ilo-preview .field input{width:100%;font-weight:650}
 #ilo-preview-range{font-size:13px}

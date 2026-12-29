@@ -7,6 +7,21 @@ export function iloPreview(value){
   return {paid,usdr:paid-reserve,agr:paid*20000000000n/120000000n,reserve};
 }
 
+// Only the payment and reserve use the underlying token's precision.
+// The receipt tokens always have 6 (USDR) and 9 (AGR) decimal places.
+const assets=new Map([
+  [137,{symbol:'USDC',decimals:6}],
+  [677,{symbol:'USDT',decimals:6}],
+  [56,{symbol:'USDT',decimals:18}]
+]);
+export function chainPreview(id,value){
+  const asset=assets.get(id);
+  if(!asset)throw Error('network');
+  const {paid,usdr,agr,reserve}=iloPreview(value);
+  const scale=10n**BigInt(asset.decimals-6);
+  return {paid:paid*scale,usdr,agr,reserve:reserve*scale};
+}
+
 function units(n,decimals=6){
   const base=10n**BigInt(decimals);
   const part=String(n%base).padStart(decimals,'0').replace(/0+$/,'');
@@ -16,10 +31,15 @@ function units(n,decimals=6){
 export function bindIloPreview(box){
   const field=key=>box.querySelector('[data-ilo="'+key+'"]');
   const input=field('paid'),figures=field('figures'),error=field('error');
+  const network=field('network'),symbol=field('symbol');
   const fields=['usdr','agr','reserve','daily'];
   function draw(){
     let amount;
-    try{amount=iloPreview(input.value);}catch{
+    // Retain the original Polygon-only behavior for cached markup.
+    const id=network?Number(network.value):137;
+    const asset=assets.get(id);
+    if(symbol)symbol.textContent=asset?.symbol||'';
+    try{amount=chainPreview(id,input.value);}catch{
       figures.hidden=true;
       for(const key of fields)field(key).textContent='';
       input.setAttribute('aria-invalid','true');
@@ -30,14 +50,21 @@ export function bindIloPreview(box){
     error.hidden=true;
     field('usdr').textContent=units(amount.usdr)+' USDR';
     field('agr').textContent=units(amount.agr,9)+' AGR';
-    field('reserve').textContent=units(amount.reserve)+' USDC';
+    field('reserve').textContent=units(amount.reserve,asset.decimals)+' '+asset.symbol;
     field('daily').textContent=units(amount.usdr/100n)+' USDR';
     figures.hidden=false;
   }
   input.oninput=input.onchange=draw;
+  if(network){
+    network.onchange=draw;
+    network.disabled=false;
+  }
   return visible=>{
     box.hidden=!visible;
-    if(!visible)input.value='120';
+    if(!visible){
+      input.value='120';
+      if(network)network.value='137';
+    }
     draw();
   };
 }
