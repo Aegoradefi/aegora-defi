@@ -49,7 +49,7 @@ async function fixture(action='activate',patch={},ilo=false){
   };
   const key='__mockOperator'+(++serial);
   const body=src.replace(/^import .*polygon-v2-review\.mjs\?v=__REVIEW_BUILD__';$/m,
-    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan:v2Plan,iloPlan,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
+    'const {operator,ReviewReadFailed,checkReviewWallet,adminPlan:v2Plan,iloPlan,iloOpening,reviewV2,window,navigator,document,fetch}=globalThis.'+key+';');
   globalThis[key]=mocks;
   // Standalone provider tests must not reuse a review after its lifetime ends.
   const {mountV2Operator,readProvider}=await import('data:text/javascript;base64,'+
@@ -878,4 +878,22 @@ test('both Polygon receipts survive a fresh browser and never present repeat cre
     assert.match(state['[role=status]'].textContent,/재전송하지 마세요/);
     assert.equal(state.send,undefined);assert.equal(bad.calls,0);
   }
+});
+
+test('ambiguous refusal retains the lock, only a known pre-dispatch failure can clear it',async()=>{
+  for(const details of [{transactionHash:hash},{data:{hash}},{receipt:{transactionHash:hash}},{message:hash},{info:{transactionHash:hash}}]){
+    const f=await fixture(),ui=f.mount();
+    await reviewAndAgree(ui);
+    f.error=Object.assign(Error('cancelled'),{code:4001},details);
+    await ui.send.onclick();assert.deepEqual([...f.records.values()],['pending']);
+    assert.equal(f.mount().review.hidden,true);
+  }
+  const f=await fixture(),ui=f.mount();
+  await reviewAndAgree(ui);
+  const local=Error('expired');
+  f.wallet.notDispatched=err=>err===local;
+  f.error=local;
+  await ui.send.onclick();
+  assert.equal(f.records.size,0);
+  assert.match(ui['[role=status]'].textContent,/인증이 만료/);
 });
