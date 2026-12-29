@@ -1,7 +1,11 @@
 'use strict';
 (() => {
+  const commaLocale=()=>['fr','ru'].includes(document.documentElement.lang);
+  const amountError='0보다 큰 수량을 입력하세요. 자리 구분 기호 없이 정수부 15자리, 소수부 9자리까지 입력할 수 있습니다.';
   function conversionQuote(value){
-    const parts=/^([0-9]{1,15})(?:\.([0-9]{1,9}))?$/.exec(String(value).trim());
+    const text=String(value).trim();
+    const normalized=commaLocale()?text.replace(',','.'):text;
+    const parts=/^([0-9]{1,15})(?:\.([0-9]{1,9}))?$/.exec(normalized);
     if(!parts)return '—';
     const integer=parts[1].replace(/^0+(?=\d)/,'');
     const fraction=(parts[2]||'').replace(/0+$/,'');
@@ -13,7 +17,8 @@
       +'<h3>sAGR → gsAGR 전환</h3><div class="flowform">'
       +'<div class="summary"><div class="sumrow"><span>전환 가능한 sAGR</span><b>— sAGR</b></div>'
       +'<div class="sumrow"><span>전환 비율</span><b>1 sAGR = 1 gsAGR</b></div></div>'
-      +'<label for="rate-conversion-amount">전환할 수량</label><div class="field"><input id="rate-conversion-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="25" placeholder="0.00"><span>sAGR</span></div>'
+      +'<label for="rate-conversion-amount">전환할 수량</label><div class="field"><input id="rate-conversion-amount" type="text" inputmode="decimal" autocomplete="off" maxlength="25" placeholder="'+(commaLocale()?'0,00':'0.00')+'" aria-describedby="rate-conversion-error" aria-invalid="false"><span>sAGR</span></div>'
+      +'<div class="message" id="rate-conversion-error" role="alert"></div>'
       +'<div class="summary"><div class="sumrow"><span>예상 수령량</span><b><output id="rate-conversion-quote" for="rate-conversion-amount">—</output> gsAGR</b></div></div>'
       +'<button class="primary" type="button" disabled>gsAGR로 전환</button>'
       +'<p class="detailp">견적만 확인할 수 있습니다. 전환 계약과 투표 안건은 아직 연결되지 않았습니다.</p></div></section>'
@@ -25,7 +30,12 @@
   document.addEventListener('input',event=>{
     if(event.target.id!=='rate-conversion-amount')return;
     const output=document.getElementById('rate-conversion-quote');
-    if(output)output.textContent=conversionQuote(event.target.value);
+    const quote=conversionQuote(event.target.value);
+    if(output)output.textContent=quote;
+    const invalid=String(event.target.value).trim()!==''&&quote==='—';
+    document.getElementById('rate-conversion-amount')?.setAttribute('aria-invalid',String(invalid));
+    const error=document.getElementById('rate-conversion-error');
+    if(error)error.textContent=invalid?(window.AegoraPreviewLocale?.translate(amountError)??amountError):'';
   });
   window.AegoraRateGovernance=Object.freeze({render,conversionQuote});
 })();
