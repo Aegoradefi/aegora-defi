@@ -13,7 +13,8 @@ async function fixture(action='activate',patch={},ilo=false){
   const data=action==='deploy'?'0x60016000':e.id(({activate:'activate()',pause:'pauseDeposits()',
     resume:'resumeDeposits()',finalize:'finalize()'})[action]||'forbidden()').slice(0,10);
   const sale=e.getCreateAddress({from:operator,nonce});
-  const plan=ilo?approvedILO:action===null?null:Object.freeze({action,chainId:137,mode:'dao',nonce,sale,cap:'200000000000',
+  // Keep the old creation regression cases isolated from the confirmed release.
+  const plan=ilo?(action==='confirmed'?{...approvedILO,...patch}:{...approvedILO,action:'deploy'}):action===null?null:Object.freeze({action,chainId:137,mode:'dao',nonce,sale,cap:'200000000000',
     ...(patch.mode==='custody-only'?{}:{dao:'0x'+'8'.repeat(40),governor:'0x'+'9'.repeat(40)}),hash:e.keccak256(data),...patch});
   const f={sent:[],records:new Map(),calls:0,account:operator,network:'0x89',price:2n,
     tx:{from:operator,value:'0x0',chainId:'0x89',nonce,gas:'0x10000',data:ilo?plan.init:data,...(action==='deploy'?{}:{to:sale})}};
@@ -860,4 +861,21 @@ test('ILO long review allows many bounded reads but times out before an unrespon
   await ui.send.onclick();
   assert.ok(ui.details.hidden && ui.send.disabled);
   assert.equal(f.sent.length,0);
+});
+
+test('both Polygon receipts survive a fresh browser and never present repeat creation or opening',async()=>{
+  const f=await fixture('confirmed',{},true);
+  const ui=f.mount();
+  assert.match(ui.box.markup,/Polygon 신규 ILO · 배포 완료/);
+  assert.match(ui.box.markup,/회원 납입 개시 전/);
+  assert.ok(ui.box.markup.includes(approvedILO.deploymentTx));
+  for(const k of ['sale','agr','usdr'])assert.ok(ui.box.markup.includes(approvedILO[k]));
+  assert.doesNotMatch(ui.box.markup,/<button|data-v="send"|data-v="review"/);
+  assert.equal(f.calls,0);assert.deepEqual(f.sent,[]);
+  for(const patch of [{chainId:56},{sale:verifiedV2.sale},{nonce:'0x5'},{deploymentTx:verifiedV2.deploymentTx},
+    {max:'50000000000'},{usdr:verifiedV2.usdr},{agr:verifiedV2.agr},{hashes:null},{blockHash:e.ZeroHash}]){
+    const bad=await fixture('confirmed',patch,true),state=bad.mount();
+    assert.match(state['[role=status]'].textContent,/재전송하지 마세요/);
+    assert.equal(state.send,undefined);assert.equal(bad.calls,0);
+  }
 });

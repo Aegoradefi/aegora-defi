@@ -12,7 +12,8 @@ function compileNetworkILO() {
   const out = JSON.parse(solc.compile(JSON.stringify({
     language:'Solidity',sources:{[file]:{content:read(file)}},
     settings:{optimizer:{enabled:true,runs:200},evmVersion:'shanghai',
-      outputSelection:{[file]:{'*':['abi','evm.bytecode.object','evm.deployedBytecode.object']},
+      outputSelection:{[file]:{'':['ast'],'*':['abi','evm.bytecode.object','evm.deployedBytecode.object',
+            'evm.deployedBytecode.immutableReferences']},
         'contracts/ILOMembership.sol':{ILOMembership:['abi','evm.deployedBytecode.object']}}}
   }),{import:p=>({contents:read(p)})}));
   const errors = (out.errors || []).filter(e=>e.severity==='error');
@@ -22,7 +23,16 @@ function compileNetworkILO() {
   if (sale.evm.bytecode.object.length/2+7*32>49152 ||
       [sale,asset,membership].some(x=>x.evm.deployedBytecode.object.length/2>24576))
     throw Error('Contract exceeds EVM deployment size limit');
+  function runtime(name,contract){
+    const node=out.sources[file].ast.nodes.find(d=>d.nodeType==='ContractDefinition' && d.name===name);
+    const fields=node.nodes.filter(d=>d.nodeType==='VariableDeclaration' && d.mutability==='immutable');
+    const code=contract.evm.deployedBytecode,refs=code.immutableReferences;
+    if(fields.length!==Object.keys(refs).length || fields.some(d=>!refs[d.id]?.length))
+      throw Error('Unexpected ILO immutable references');
+    return {template:'0x'+code.object,refs:Object.fromEntries(fields.map(d=>[d.name,refs[d.id]]))};
+  }
   return {abi:sale.abi,bytecode:'0x'+sale.evm.bytecode.object,
+    saleRuntime:runtime('NetworkCustodyILO',sale),assetRuntime:runtime('CustodyILOAsset',asset),
     assetABI:asset.abi,membershipABI:membership.abi};
 }
 module.exports = {compileNetworkILO};

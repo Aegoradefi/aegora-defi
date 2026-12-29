@@ -263,7 +263,7 @@ async function simulatedReview(t,txHash){
   const dir=fs.mkdtempSync(path.join(__dirname,'../.ilo-review-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   for(const file of ['compile-network-ilo.cjs','review-network-ilo.cjs','network-ilo-preflight.mjs',
-      'polygon-ilo-order.mjs','v2-plan.mjs','v2-artifacts.cjs'])
+      'polygon-ilo-order.mjs','polygon-ilo-receipt.cjs','v2-plan.mjs','v2-artifacts.cjs'])
     fs.copyFileSync(path.join(__dirname,'../operator',file),path.join(dir,file));
   const local={...require('../operator/v2-policy.json'),deploymentTx:txHash};
   fs.writeFileSync(path.join(dir,'v2-policy.json'),JSON.stringify(local));
@@ -271,7 +271,12 @@ async function simulatedReview(t,txHash){
   const {inspectSlot}=await load('network-ilo-preflight.mjs');
   const {verifyPriorV2}=await load('polygon-ilo-order.mjs');
   const {reviewDeployments}=require(path.join(dir,'review-network-ilo.cjs'));
-  return {inspectSlot,verifyPriorV2,reviewDeployments};
+  function pinILO(receipt){
+    const recorded={...require('../operator/polygon-ilo-receipt.json'),deploymentTx:receipt.hash,
+      blockHash:receipt.blockHash,blockNumber:e.toQuantity(receipt.blockNumber)};
+    fs.writeFileSync(path.join(dir,'polygon-ilo-receipt.json'),JSON.stringify(recorded));
+  }
+  return {inspectSlot,verifyPriorV2,reviewDeployments,pinILO};
 }
 
 test('three exact creations share one cap table and cannot be substituted for each other',async t=>{
@@ -279,14 +284,13 @@ test('three exact creations share one cap table and cannot be substituted for ea
   const {release,nonce,init}=deployment(require('../operator/v2-policy.json'));
   const {candidate}=await import('../../site/one-touch/preflight.mjs');
   assert.equal(nonce,'0x3');
-  let v2TxHash,reviewDeployments;
+  let v2TxHash,local;
   async function deployV2First(ops,provider){
     const receipt=await mined(ops.sendTransaction({data:init,nonce:3}));
     assert.equal(receipt.contractAddress,release.sale);
     v2TxHash=receipt.hash;
-    const local=await simulatedReview(t,v2TxHash);
+    local=await simulatedReview(t,v2TxHash);
     const {inspectSlot,verifyPriorV2}=local;
-    reviewDeployments=local.reviewDeployments;
     const v2=new e.Contract(release.sale,['function subscriptionReady() view returns(bool)'],provider);
     assert.equal(await v2.subscriptionReady(),false);
     const slot=await inspectSlot(137,async(method,params)=>{
@@ -300,7 +304,7 @@ test('three exact creations share one cap table and cannot be substituted for ea
     assert.equal(slot.confirmed,'4');
     assert.equal(slot.pending,'4');
     assert.equal(slot.addresses.sale,e.getCreateAddress({from:operator,nonce:4}));
-    assert.deepEqual(slot.blockers,[]);
+    assert.deepEqual(slot.blockers,['polygon-ilo-already-deployed']);
     assert.deepEqual(slot.priorV2,{txHash:v2TxHash,sale:release.sale,block:String(receipt.blockNumber)});
     const read=(method,params)=>provider.send(method,params);
     await assert.rejects(verifyPriorV2(read,v2TxHash,3,receipt.blockNumber),/finalized Polygon V2/);
@@ -320,8 +324,10 @@ test('three exact creations share one cap table and cannot be substituted for ea
     const pol=chain.id===137;
     const {provider,sale}=await setup(t,chain,pol?{nonce,beforeSale:deployV2First}:{nonce:'0x4'});
     assert.equal(sale.deploymentTransaction().nonce,4);
+    if(pol)local.pinILO(await sale.deploymentTransaction().wait());
     sources.push({chainId:chain.id,provider,txHash:sale.deploymentTransaction().hash,...(pol?{v2TxHash}:{})});
   }
+  const {reviewDeployments}=local;
   const reviewed=await reviewDeployments({sources,caps,walletCaps:wallets});
   assert.deepEqual(reviewed.map(x=>x.chainId),[677,56,137]);
   assert.ok(reviewed.every(x=>x.allocationHash===allocation(caps,wallets)));
@@ -336,6 +342,48 @@ test('three exact creations share one cap table and cannot be substituted for ea
   await assert.rejects(reviewDeployments({sources,caps:[50000,70000,80000],walletCaps:wallets}),/allocation mismatch/);
   const swapped=sources.map((s,i)=>({...s,provider:sources[(i+1)%3].provider}));
   await assert.rejects(reviewDeployments({sources:swapped,caps,walletCaps:wallets}),/chain or finality/);
+});
+
+test('pinned Polygon ILO requires its own finalized creation and all three exact runtimes',async()=>{
+  const {record,expectedPolygonCode,verifyPolygonReceipt}=require('../operator/polygon-ilo-receipt.cjs');
+  const {init,code}=expectedPolygonCode(build);
+  const {deploymentTx:hash,nonce,blockHash,blockNumber}=record;
+  const tx={chainId:'0x89',from:operator,to:null,value:'0x0',nonce,hash,input:init,blockNumber,blockHash};
+  const receipt={transactionHash:hash,status:'0x1',from:operator,to:null,contractAddress:record.sale,blockHash,blockNumber};
+  const block={number:blockNumber,hash:blockHash,transactions:[hash]};
+  const head={number:e.toQuantity(BigInt(blockNumber)+1n),hash:e.id('final')};
+  async function read(method,[arg,tag]){
+    if(method==='eth_chainId')return '0x89';
+    if(method==='eth_getBlockByNumber')return arg===blockNumber?block:head;
+    if(method==='eth_getCode'){
+      assert.equal(tag,head.number);
+      const key=Object.keys(code).find(key=>record[key]===arg);
+      assert.ok(key);
+      return code[key];
+    }
+    assert.equal(arg,hash);
+    if(method==='eth_getTransactionByHash')return tx;
+    if(method==='eth_getTransactionReceipt')return receipt;
+    assert.fail('unexpected method '+method);
+  }
+  assert.equal(await verifyPolygonReceipt(read,hash,build),record);
+  await assert.rejects(verifyPolygonReceipt(()=>assert.fail('unrelated receipt'),e.id('other'),build),/wrong Polygon ILO receipt/);
+  for(const [method,replacement,reason] of [
+    ['eth_chainId','0x38',/noncanonical/],
+    ['eth_getTransactionReceipt',{...receipt,status:'0x0'},/inconsistent/],
+    ['eth_getTransactionReceipt',{...receipt,contractAddress:record.agr},/inconsistent/],
+    ['eth_getTransactionByHash',{...tx,input:init+'00'},/inconsistent/],
+    ['eth_getTransactionByHash',{...tx,nonce:'0x5'},/inconsistent/],
+    ['eth_getBlockByNumber',{...block,transactions:[]},/noncanonical/],
+    ['eth_getBlockByNumber',{...block,number:'0x1'},/unfinalized/]
+  ]){
+    const changed=(m,p)=>m===method?replacement:read(m,p);
+    await assert.rejects(verifyPolygonReceipt(changed,hash,build),reason);
+  }
+  for(const key of ['sale','usdr','agr']){
+    const changed=(m,p)=>m==='eth_getCode' && p[0]===record[key]?'0x6000':read(m,p);
+    await assert.rejects(verifyPolygonReceipt(changed,hash,build),new RegExp('bytecode '+key));
+  }
 });
 
 test('the approved split has one hash and matches the new ILO calculator only',async()=>{

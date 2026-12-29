@@ -16,7 +16,8 @@ const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origi
 
 test('POL admin separates unlaunched direct ILO from the legacy V1 review',async()=>{
   const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
-  assert.match(html,/신규 ILO 배포 전/);
+  assert.match(html,/신규 ILO 배포 완료/);
+  assert.doesNotMatch(html,/신규 ILO 배포 전|별도 계약이 필요합니다/);
   assert.match(html,/120 USDC → 108 USDR \+ 20 AGR/);
   assert.match(html,/12 USDC는 공동 준비금/);
   assert.match(html,/기존 V1 · gsAGR 지급/);
