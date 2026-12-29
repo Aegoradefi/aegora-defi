@@ -45,6 +45,10 @@ p,.caption,small,footer,.block,dt{color:var(--muted)}
 .badge,.label{font-size:13px;font-weight:600;padding:4px 9px;border-radius:8px;background:#edf0f6;color:var(--muted)}
 .badge[data-state=ok]{background:#e0f6ee;color:var(--green)}
 .badge[data-state=wait]{background:#fff2d9;color:#925604}
+#polygon-notice{background:#fff8e9;padding:14px 16px;margin:-8px 0 18px;border-radius:12px;font-size:14px}
+#polygon-reason{color:#754b0f}
+#polygon-wallet{display:inline-block;margin-top:6px;font-weight:600}
+#polygon-gas[data-missing=true]{font-size:17px;color:#925604}
 nav{display:flex;border-bottom:1px solid var(--line);gap:21px;padding:0 26px}
 nav button{background:transparent;color:var(--muted);border:0;border-bottom:3px solid transparent;padding:19px 5px 16px;border-radius:0}
 nav button[aria-pressed=true]{color:var(--violet);border-color:currentColor}

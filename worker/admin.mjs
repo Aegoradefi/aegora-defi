@@ -39,18 +39,52 @@ async function botState(query){
   ]);
   return {...result,gas,memberVerified:!!code && code!=='0x',info};
 }
-async function polygonState(env,query){
-  const [record,block]=await Promise.all([deployment(env),finalized(query,137n)]);
-  const gas=await balance(query,block.number).catch(()=>null);
-  if(!record)return {gas,block:block.number,stage:'unconfigured'};
-  const address=ethers.getAddress(record.address);
-  if(!await checkContract('membership',address,block.number,query))throw Error('Registry mismatch');
-  const signed=await enrollmentInvite(env,rootReferrer,'default',{chainId:137,registry:address});
-  return {gas,block:block.number,registry:address,stage:signed?'ready':'root_setup'};
+// Keep the whole overview below the console's 30s timeout, even on failover.
+// Each read is independent. In particular a missing record (null) is distinct
+// from an unreachable store (undefined), and a real zero balance stays "0".
+async function optional(read,ms=6000){
+  let timer;
+  try{
+    return await Promise.race([read,new Promise(resolve=>{timer=setTimeout(resolve,ms);})]);
+  }catch{return undefined;}
+  finally{clearTimeout(timer);}
+}
+const backupPolygon=(method,params)=>rpc(method,params,'https://polygon.drpc.org');
+async function polygonSnapshot(query,address){
+  const block=await optional(finalized(query,137n));
+  if(!block)return null;
+  const [gas,verified]=await Promise.all([
+    optional(balance(query,block.number)),
+    address?optional(checkContract('membership',address,block.number,query)):undefined
+  ]);
+  return {gas:gas??null,block:block.number,verified};
+}
+async function polygonState(env,query,backup){
+  const record=await optional(deployment(env),1500);
+  const address=ethers.isAddress(record?.address)?ethers.getAddress(record.address):null;
+  const valid=address!==null && address!==ethers.ZeroAddress;
+  let state=await polygonSnapshot(query,valid?address:null);
+  let mismatch=state?.verified===false;
+  if(backup && (state?.gas==null || (valid && state.verified===undefined))){
+    // Repeat the entire chain check. Never mix a gas reading from one block
+    // with a registry verification from another or mask a contract mismatch.
+    const other=await polygonSnapshot(backup,valid?address:null);
+    mismatch ||= other?.verified===false;
+    if(!state || (other?.gas!=null && (state.gas==null || other.verified===true)))state=other;
+  }
+  if(!state)return null;
+  const result={gas:state.gas,block:state.block};
+  if(mismatch)return {...result,stage:'mismatch'};
+  if(record===null)return {...result,stage:'unconfigured'};
+  if(!state.verified)return {...result,stage:'registry_error'};
+  const signed=await optional(enrollmentInvite(env,rootReferrer,'default',{chainId:137,registry:address}),1500);
+  return {...result,registry:address,stage:signed===undefined?'invite_error':signed?'ready':'root_setup'};
 }
 // Only fixed contracts and the designated signer can be queried. No user-controlled RPC targets.
-export async function overview(env,bot=rpc,pol=polygonRPC){
-  const [botStateNow,polStateNow]=await Promise.all([botState(bot).catch(()=>null),polygonState(env,pol).catch(()=>null)]);
+export async function overview(env,bot=rpc,pol=polygonRPC,backup=pol===polygonRPC?backupPolygon:null){
+  const [botStateNow,polStateNow]=await Promise.all([
+    optional(botState(bot),24000).then(value=>value??null),polygonState(env,pol,backup).catch(()=>null)
+  ]);
   return {bot:botStateNow,polygon:polStateNow};
 }
 export async function adminRoute(req,env,readSession){

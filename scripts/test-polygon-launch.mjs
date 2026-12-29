@@ -98,6 +98,7 @@ test('mobile approval is explicit, the plan is pinned and the same transaction r
   const c=screen({cancel:true});await tick();await c.id('prepare').onclick();await c.id('deploy').onclick();
   assert.equal(c.sent.length,0);assert.equal(c.storage.size,0);
   const t=screen();await tick();
+  assert.equal(t.id('actions').hidden,false);
   await t.id('prepare').onclick();
   assert.equal(t.sent.length,0);
   assert.equal(t.id('deploy').disabled,false);
@@ -112,6 +113,8 @@ test('mobile approval is explicit, the plan is pinned and the same transaction r
   assert.equal(reload.id('tx').href,'https://polygonscan.com/tx/'+record.txHash);
   await reload.id('register').onclick();await tick();
   assert.equal(reload.id('contract').textContent,'Polygon PoS · '+record.address);
+  assert.equal(reload.id('actions').hidden,true);
+  assert.match(reload.id('message').textContent,/다시 배포할 필요가 없습니다/);
   assert.equal(reload.sent.length,0);assert.equal(reload.storage.size,0);
 });
 
