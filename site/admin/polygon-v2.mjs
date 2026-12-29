@@ -38,6 +38,7 @@ export function mountV2Operator({box,wallet,e}){
   }catch{say('운영 설정, 브라우저 저장소 또는 탭 잠금을 확인할 수 없어 전송을 차단했습니다.');return;}
   box.insertAdjacentHTML('beforeend',`
     <p>납입액은 전액 금고에 보관합니다. ${custody?'금고 전용 계약은 외부 운용과 스테이킹이 영구적으로 불가능합니다.':'외부 운용과 자동 스테이킹은 이 화면에서 실행할 수 없습니다.'}</p>
+    ${custody && action==='deploy'?'<p>이번 서명은 금고와 두 토큰을 배포합니다. 지갑에서 POL 가스비만 사용하며 고객 납입은 닫혀 있습니다. 거래 확정 후 실행 코드 검증과 별도 개시 서명이 필요합니다.</p>':''}
     <button type="button" class="secondary" data-v="review">계약과 가스비 검토</button>
     <div data-v="details" hidden>
       <dl></dl>
@@ -97,6 +98,9 @@ export function mountV2Operator({box,wallet,e}){
     const dl=box.querySelector('dl');dl.replaceChildren();
     for(const [name,value] of [['단계',names[action]],['운영 지갑',operator],
       [action==='deploy'?'예상 계약 주소':'계약 주소',sale],...(custody?[['유형','금고 전용 · 외부 운용 불가']]:[['DAO',r.dao],['거버너',r.governor]]),
+      ...(custody && action==='deploy' && adminPlan.usdr && adminPlan.agr?
+        [['예상 USDR 주소',adminPlan.usdr],['예상 AGR 주소',adminPlan.agr],['납입 기준','정수 USDC · 1회 최소 100 · 지갑 누적 최대 50,000'],
+          ['출금 기준','모집 정산 전 환불 불가 · 정산 후 주문 원금의 하루 최대 1% · 출금 수수료 5%']]:[]),
       ['모집 한도',(BigInt(r.cap)/1000000n).toLocaleString('ko-KR')+' USDC'],
       ['거래 순번',String(BigInt(nonce))],['호출 데이터 해시',hash],['최대 가스비',e.formatEther(r.gasWei)+' POL']]){
       const term=document.createElement('dt'),detail=document.createElement('dd');

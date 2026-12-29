@@ -5,6 +5,6 @@
   "dao": null,
   "governor": null,
   "governorHash": null,
-  "deploymentNonce": null,
+  "deploymentNonce": "0x3",
   "deploymentTx": null
 }

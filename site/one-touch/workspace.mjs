@@ -133,7 +133,9 @@ export async function mount(panel){
     el('bot').setAttribute('aria-pressed',String(network===677));
     const held=next===677 && botPaused();
     el('fields').hidden=held;
-    el('network-note').textContent=text(held?botHold:next===137&&!polygonRoute?
+    const custody=next===137 && !polygonRoute && v2Release?.chainId===137 && v2Release.mode==='custody-only' && !!v2Release.sale;
+    el('network-note').textContent=text(held?botHold:custody?
+      'POL 가입 후 회원 화면에서 일반 납입 가능 여부를 확인하세요. 지갑에서 USDC 승인과 납입을 별도로 확인합니다.':next===137&&!polygonRoute?
       'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':
       next===137?'가입과 납입을 지갑에 한 번에 요청합니다.':'가입과 납입은 지갑에서 각각 승인합니다.');
   }
