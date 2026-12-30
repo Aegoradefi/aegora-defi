@@ -8,6 +8,7 @@ import {rootReferrer} from '../worker/referrals.mjs';
 import {registry as botRegistry} from '../contracts/operator/membership-gas.mjs';
 import {participationStatus} from '../site/one-touch/flow.mjs';
 import {memberRoute} from '../site/one-touch/workspace.mjs';
+import {readMembershipStatus} from '../site/membership/status.mjs';
 
 const origin='https://example.test';
 const member='0x'+'1'.repeat(40), stranger='0x'+'2'.repeat(40), polMember='0x'+'3'.repeat(40);
@@ -118,6 +119,24 @@ test('verified legacy BOT owner reconnects on POL even when POL registry storage
   assert.ok(f.rpcReads.every(r=>r.id===677),'unavailable POL registry must not be replaced with a guessed address');
 });
 
+test('registry discovery outage keeps the dedicated Polygon ILO at its existing retry screen',async t=>{
+  const f=fixture(t),path='/dashboard/pol-ilo/?chain=137';
+  const blocked=await f.request(path);
+  assert.equal(blocked.status,503);
+  assert.equal(blocked.headers.get('Location'),null);
+  assert.doesNotMatch(await blocked.text(),/id="member-content"/);
+  assert.deepEqual(f.rpcReads,[]);
+  assert.deepEqual(f.assets,[]);
+
+  f.live.registry='normal';
+  f.live.polMember=true;
+  f.session.address=polMember;
+  const recovered=await f.request(path);
+  assert.equal(recovered.status,200);
+  assert.match(await recovered.text(),/<div id="member-content" hidden inert>/);
+  assert.deepEqual(f.assets,[path]);
+});
+
 test('registry outage cannot admit an ERC-1271 POL session or an unverified owner',async t=>{
   const f=fixture(t);
   f.session.ownerKey=false;
@@ -183,10 +202,10 @@ test('mock membership screen returns to the original URL and never enables POL r
   };
   const window=new EventTarget(),calls=[];
   window.AegoraAccount={address:member,chainId:137n,signReferral:assert.fail,provider:{request:assert.fail}};
-  const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+  const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
   vm.runInNewContext(source,{document:{getElementById:el},window,location:url,URL,ethers,AbortSignal,
     fetch:async path=>{calls.push(path);assert.equal(path,'/api/referrals/status');return f.api('status');},
-    refreshGas:async()=>null,setGasInvite(){}});
+    readMembershipStatus,refreshGas:async()=>null,setGasInvite(){}});
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(el('enter').hidden,false);
   assert.equal(el('enter').href,origin+next);
