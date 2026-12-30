@@ -14,9 +14,13 @@ const env={WALLET_ACCESS:{idFromName:key=>key,get:()=>({fetch:async()=>Response.
 const req=(path='plan',site=origin,input={kind:'membership'})=>new Request(origin+'/api/polygon/'+path,
   {method:'POST',headers:{'Content-Type':'application/json',Origin:site},body:JSON.stringify(input)});
 
-test('POL admin does not promise an AGR amount before the launch terms are approved',async()=>{
+test('POL admin separates activated direct ILO from the legacy V1 review',async()=>{
   const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
-  assert.match(html,/Polygon AGR 지급 수량은 검토 중입니다/);
+  assert.match(html,/신규 ILO 배포 완료/);
+  assert.doesNotMatch(html,/신규 ILO 배포 전|별도 계약이 필요합니다/);
+  assert.match(html,/120 USDC → 108 USDR \+ 20 AGR/);
+  assert.match(html,/12 USDC는 공동 준비금/);
+  assert.match(html,/기존 V1 · gsAGR 지급/);
   assert.doesNotMatch(html,/108 USDR과 20 gsAGR/);
 });
 
@@ -174,7 +178,7 @@ test('a POL gas transport error uses a read-only fallback, but cancellation or w
 const iloSource=(await readFile(new URL('../dist/admin/polygon-ilo.mjs',import.meta.url),'utf8')).replace(/^import .*;\n/m,'');
 async function iloScreen({overrides={},planError,estimate,register,fastTimeout=false}={}){
   const dom=new Map(),sent=[],storage=new Map();
-  const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false});return dom.get(k);};
+  const el=k=>{if(!dom.has(k))dom.set(k,{value:'',checked:false,removeAttribute(name){delete this[name];}});return dom.get(k);};
   const at=n=>el('ilo137-'+n);
   const actions=[],requests=[];
   const wallet={chainId:137n,address:operator,provider:{request:async({method,params})=>{
@@ -189,10 +193,14 @@ async function iloScreen({overrides={},planError,estimate,register,fastTimeout=f
     sent.push(params[0]);return record.txHash;
   }}};
   const state={corrupt:false};
-  const fetch=async(path,{body})=>{
+  const fetch=async(path,{body,method,credentials,cache})=>{
     const {kind}=JSON.parse(body);
     const action=path.split('/').pop();
     actions.push(action);
+    if(action==='ilo-review'){
+      state.review={path,body,method,credentials,cache};
+      return state.snapshot();
+    }
     assert.equal(kind,'checkout');
     const plan={...release.checkout,kind,operator,chainId:137};
     if(action==='status')return Response.json({current:null});
@@ -210,6 +218,69 @@ async function iloScreen({overrides={},planError,estimate,register,fastTimeout=f
   assert.deepEqual(actions,['status']);
   return {at,sent,wallet,state,actions,requests};
 }
+
+const unopened={
+  chainId:137,sale:'0x997FA9744DCdA60B45D6286fc0b220802e170ac3',block:'99911129',timestamp:'1798572400',
+  ready:false,finalized:false,startsAt:'0',raised:'0',usdr:'108000000',gsAgr:'20000000000'
+};
+test('POL ILO shows V1 receipts and direct ILO opening separately, with no wallet calls on review or double tap',async()=>{
+  const html=await readFile(new URL('../dist/admin/index.html',import.meta.url),'utf8');
+  const panel=html.match(/<section id="pol-ilo"[^>]* hidden[^>]*>[\s\S]*?<\/section>/)?.[0];
+  assert.ok(panel);
+  for(const id of ['check','result','snapshot','quote','raised','explorer'])assert.ok(panel.includes('id="ilo137-'+id+'"'));
+  assert.equal(panel.match(/<button\b/g)?.length,1);
+  assert.match(panel,/개시 확정/);
+  assert.doesNotMatch(panel,/웹 납입 닫힘/);
+  const {at,actions,requests,state}=await iloScreen();
+  let finish;
+  state.snapshot=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=at('check').onclick();
+  assert.equal(at('check').disabled,true);
+  assert.equal(at('snapshot').hidden,true);
+  await at('check').onclick();
+  assert.deepEqual(actions,['status','ilo-review']);
+  assert.deepEqual(state.review,{path:'/api/polygon/ilo-review',body:'{}',method:'POST',credentials:'same-origin',cache:'no-store'});
+  finish(Response.json(unopened));
+  await pending;
+  assert.equal(at('check').disabled,false);
+  assert.equal(at('snapshot').hidden,false);
+  assert.match(at('result').textContent,/개시 전.*99911129/);
+  assert.equal(at('raised').textContent,'0 USDC');
+  assert.equal(at('quote').textContent,'108 USDR + 20 gsAGR');
+  assert.equal(at('explorer').href,'https://polygonscan.com/address/'+unopened.sale);
+  state.snapshot=()=>Response.json({...unopened,raised:'120000000',startsAt:'1798500000',ready:true});
+  await at('check').onclick();
+  assert.equal(at('raised').textContent,'120 USDC');
+  assert.match(at('result').textContent,/온체인 납입 가능.*웹 납입 차단/);
+  assert.equal(at('send').disabled,true);
+  assert.deepEqual(requests,[]);
+});
+
+test('POL ILO clears the previous quote on empty, failed, unauthorized or mismatched reads and allows retry',async()=>{
+  const {at,requests,state,wallet}=await iloScreen();
+  for(const response of [
+    ()=>Response.json(null),()=>{throw TypeError('offline');},
+    ...[401,403,503].map(status=>()=>new Response(null,{status})),
+    ...[{chainId:677},{sale:record.address},{gsAgr:'10000000000'},{usdr:'120000000'},
+      {block:'0'},{ready:true},{raised:'1'}].map(change=>()=>Response.json({...unopened,...change})),
+    ()=>{wallet.chainId=677n;return Response.json(unopened);}
+  ]){
+    state.snapshot=()=>Response.json(unopened);
+    await at('check').onclick();
+    assert.equal(at('snapshot').hidden,false);
+    let status;
+    state.snapshot=()=>{const r=response();status=r.status;return r;};
+    await at('check').onclick();
+    assert.match(at('result').textContent,[401,403].includes(status)?/다시 인증/:/다시 조회/);
+    assert.equal(at('snapshot').hidden,true);
+    assert.equal(at('raised').textContent,'');
+    assert.equal(at('quote').textContent,'');
+    assert.equal(at('explorer').href,undefined);
+    assert.equal(at('check').disabled,false);
+    assert.equal(at('send').disabled,true);
+  }
+  assert.deepEqual(requests,[]);
+});
 
 test('POL admin can review the exact deployment when the server estimate is unavailable',async()=>{
   const page=await iloScreen({estimate:()=>Response.json({error:'verification_unavailable'},{status:503})});
