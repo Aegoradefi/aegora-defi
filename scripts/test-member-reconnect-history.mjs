@@ -3,10 +3,11 @@ import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
+import {readMembershipStatus} from '../dist/membership/status.mjs';
 
 const origin='https://example.test';
 const source=await readFile(new URL('../dist/access.js',import.meta.url),'utf8');
-const memberSource=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const memberSource=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
 const address=ethers.getAddress('0x'+'1'.repeat(40));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){
@@ -61,7 +62,7 @@ async function memberReturn(gate,chain){
   const location=new URL(gate),window=new EventTarget(),nodes=new Map(),switches=[],calls=[];
   const choices=[137,677,56].map(id=>({dataset:{signupChain:String(id)},setAttribute(k,v){this[k]=v;}}));
   const el=id=>{
-    if(!nodes.has(id))nodes.set(id,{querySelectorAll:()=>id==='gas-networks'?choices:[]});
+    if(!nodes.has(id))nodes.set(id,{querySelectorAll:()=>id==='gas-networks'?choices:[],replaceChildren(){}});
     return nodes.get(id);
   };
   const account=window.AegoraAccount={address:null,chainId:null,async switchNetwork(id){
@@ -73,7 +74,7 @@ async function memberReturn(gate,chain){
   const storage={getItem:()=>null,setItem(){},removeItem(){}};
   vm.runInNewContext(memberSource,{
     window,document:{getElementById:el},URL,location,ethers,AbortSignal,localStorage:storage,sessionStorage:storage,
-    refreshGas:async()=>null,setGasInvite(){},fetch:async path=>{
+    readMembershipStatus,refreshGas:async()=>null,setGasInvite(){},fetch:async path=>{
       calls.push(path);
       assert.equal(path,'/api/referrals/status');
       return Response.json({address,chainId:chain,joined:true,localMember:true,compare:false,root:address,registry:null});
@@ -105,6 +106,8 @@ test('locked dashboard reconnect follows back and forward across staking and rew
     m.window.dispatchEvent(new Event('hashchange'));
     assertRoute(m,root+'#reward',chain);
     assertLocked(m);
+    assert.equal(m.link.hidden,true);
+    assert.equal(m.link.inert,true);
     assert.deepEqual(m.calls,['/auth/status']);
     assert.equal(await memberReturn(m.gate().href,chain),origin+root+'#reward');
 
@@ -116,6 +119,7 @@ test('locked dashboard reconnect follows back and forward across staking and rew
     await tick();
     assertLocked(m);
     assertRoute(m,root+'#stake',chain);
+    assert.equal(m.link.hidden,true);
     assert.deepEqual(m.calls,['/auth/status']);
   }
 });
