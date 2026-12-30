@@ -1,4 +1,4 @@
-import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=bot-deposit-hold-1';
+import {readSale, phase, decision, inviteFrom} from './sale.mjs?v=bot-deposit-hold-1-refund-status';
 
 const el = id => document.getElementById(id);
 const tabs = Array.from(document.querySelectorAll('.asset-tabs [role="tab"]'));

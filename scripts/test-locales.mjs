@@ -14,6 +14,13 @@ const wholeAmountMessages={
   fr:'Saisissez un montant entier supérieur à 0, sans décimales.',
   ru:'Введите целую сумму больше 0, без дробной части.'
 };
+const refundLabels={
+  ko:['이 지갑은 이미 환급받았습니다.','이 지갑에 환급할 납입금이 없습니다.'],
+  zh:['此钱包已收到退款。','此钱包没有可退还的缴款。'],
+  ja:['このウォレットはすでに返金を受け取っています。','このウォレットに返金対象の払込金はありません。'],
+  fr:['Ce portefeuille a déjà reçu le remboursement.','Ce portefeuille n’a aucun versement remboursable.'],
+  ru:['Этот кошелёк уже получил возврат.','У этого кошелька нет взносов к возврату.']
+};
 for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
@@ -175,6 +182,25 @@ for(const [lang,tag] of Object.entries(languages)){
       assert.equal(element('action').disabled,false);
       assert.equal(input.disabled,true);
     }
+    const refundWindow={...openSale,depositPaused:true,regularOpen:false,endsAt:3n,settleBy:4n,now:4n,
+      symbol:'USDT',contributed:120000000n,refunded:false};
+    const view=sale=>{
+      context.mockSale=sale;
+      vm.runInContext('loaded=mockSale; paint()',context);
+    };
+    view(refundWindow);
+    const refundPhase=element('phase').textContent;
+    const refundAction=element('action').textContent;
+    assert.equal(element('action').disabled,false);
+    for(const [index,change] of [{refunded:true},{contributed:0n}].entries()){
+      view({...refundWindow,...change});
+      assert.equal(element('phase').textContent,refundPhase);
+      assert.equal(element('action').disabled,true);
+      assert.equal(element('action').textContent,refundLabels[lang][index]);
+    }
+    view(refundWindow);
+    assert.equal(element('action').textContent,refundAction);
+    assert.equal(element('action').disabled,false);
   });
 }
 test('the language switch preserves referral and selected payment asset',async()=>{
