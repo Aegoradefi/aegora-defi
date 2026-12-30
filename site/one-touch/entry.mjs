@@ -78,6 +78,8 @@ document.querySelector('.tabs').onkeydown=ev=>{
 };
 let clearPreview;
 const showIloPreview=$('ilo-preview')?.querySelector && bindIloPreview($('ilo-preview'));
+const previewDashboard=$('ilo-preview-dashboard');
+if(previewDashboard)previewDashboard.href=dashboardRoute;
 function network(chain){
   if(selected!==chain)clearPreview?.();
   selected=chain;

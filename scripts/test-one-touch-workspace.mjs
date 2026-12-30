@@ -254,7 +254,7 @@ test('failed lookups and changes to wallet or network cannot trigger signup',asy
   }
 });
 
-async function entryFixture(t,wallet){
+async function entryFixture(t,wallet,href=origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root){
   const html=await file('one-touch/index.html');
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
     children:[],setAttribute(){},removeAttribute(){},classList:{toggle(){}}
@@ -264,7 +264,7 @@ async function entryFixture(t,wallet){
   const globals={
     ethers,window:{AegoraAccount:wallet,addEventListener(){}},
     document:{getElementById:id=>elements[id],querySelector:()=>({})},
-    location:{origin,href:origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root,replace:path=>jumps.push(path)},
+    location:{origin,href,replace:path=>jumps.push(path)},
     fetch:async()=>new Response(null,{status:503})
   };
   for(const [key,value] of Object.entries(globals)){
@@ -274,6 +274,22 @@ async function entryFixture(t,wallet){
   }
   return {elements,jumps};
 }
+
+test('the published ILO preview links back to the requested member language without payment parameters',async t=>{
+  for(const lang of ['ko','zh','ja','fr','ru','f\u200br','ｆｒ','en']){
+    await t.test(lang,async caseTest=>{
+      const wallet={switchNetwork(){assert.fail('Preview navigation must not request a wallet connection');}};
+      const query=new URLSearchParams({chain:'137',lang,amount:'120',ref:polygon.root,sig:'0x1234'});
+      const {elements,jumps}=await entryFixture(caseTest,wallet,origin+'/one-touch/?'+query+'#ilo-preview');
+      await import('../site/one-touch/entry.mjs?preview-dashboard='+encodeURIComponent(lang));
+      assert.ok(elements['ilo-preview-dashboard'],'missing dashboard return link');
+      const expected=new URL('/dashboard/#one-touch',origin);
+      if(['ko','zh','ja','fr','ru'].includes(lang))expected.searchParams.set('lang',lang);
+      assert.equal(new URL(elements['ilo-preview-dashboard'].href,origin).href,expected.href);
+      assert.deepEqual(jumps,[]);
+    });
+  }
+});
 
 test('an invitation cannot route a signed member to enrollment or open signup during an outage',async t=>{
   const wallet={address:owner,chainId:137n,async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
