@@ -10,6 +10,11 @@
   const explicit=url.searchParams.get('lang');
   const locale=supported(explicit)?explicit:supported(saved)?saved:'ko';
   const catalogMessages={
+    "공동 준비금":["共同储备金","共同準備金","Réserve commune","Общий резерв"],
+    "ILO 상환 조건 · 120 USDC 예시":["ILO 赎回条件 · 以 120 USDC 为例","ILO 償還条件 · 120 USDC の例","Rachat ILO · exemple de 120 USDC","Погашение ILO · пример на 120 USDC"],
+    "공동 준비금 10%는 개인 상환 대상에서 제외됩니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다.":["10% 共同储备金不可由个人赎回。AGR 不可转让，赎回时按比例销毁。","10%の共同準備金は個人の償還対象外です。AGRは譲渡できず、償還時に比例して焼却されます。","La réserve commune de 10 % est exclue des rachats individuels. Les AGR sont non transférables et brûlés au prorata du rachat.","Общий резерв 10% не подлежит личному погашению. AGR нельзя передать, при погашении они сжигаются пропорционально."],
+    "POL 회원 납입·상환":["POL 会员认购与赎回","POL 会員の申込・償還","Souscription et rachat POL","Участие и погашение POL"],
+    "POL 가입 후 회원 화면에서 신규 ILO에 참여하세요.":["注册 POL 后可在会员页面参与新 ILO。","POL に登録後、会員画面から新 ILO に参加してください。","Après inscription sur POL, accédez à la nouvelle ILO depuis votre espace membre.","После регистрации в POL откройте новое ILO в личном кабинете."],
     "이 거래는 준비 중입니다. 현재는 견적만 확인할 수 있으며 지갑 승인이나 서명을 요청하지 않습니다.":["此交易尚在准备中。目前仅可查看估算，不会请求钱包授权或签名。", "この取引は準備中です。現在は見積もりのみ確認でき、ウォレットの承認や署名は求めません。", "Cette opération est en préparation. Seule l’estimation est disponible ; aucune autorisation ni signature du portefeuille n’est demandée.", "Эта операция ещё готовится. Сейчас доступен только расчёт; разрешение или подпись кошелька не запрашиваются."],
     '입력한 수량을 계산할 수 없습니다. 숫자 형식과 자릿수를 확인하세요.':['无法计算输入的数量。请检查数字格式和位数。','入力した数量を計算できません。数値の形式と桁数を確認してください。','Impossible de calculer la quantité saisie. Vérifiez le format numérique et le nombre de chiffres.','Не удалось рассчитать введённое количество. Проверьте формат числа и количество цифр.'],
     '수량을 확인하세요. 소수점 없이 정수만 입력할 수 있습니다.':['请检查数量，只能输入整数。','数量を確認してください。整数のみ入力できます。','Vérifiez la quantité. Seuls les nombres entiers sont autorisés.','Проверьте количество. Допускаются только целые числа.'],
