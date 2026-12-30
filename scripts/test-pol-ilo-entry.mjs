@@ -52,6 +52,21 @@ test('deployment cannot release member payments, including on an explicit link',
   assert.match(f.state.textContent,/개시 영수증/);
 });
 
+test('the member dashboard return carries only a single supported language',()=>{
+  for(const [query,lang] of [
+    ['?lang=fr&ref=bad&amount=100','fr'],['?lang=ja','ja'],['?lang=ko','ko'],
+    ['?lang=ja&lang=fr',null],['?lang=ja%E2%80%8B',null],['?lang=%EF%BD%8A%EF%BD%81',null],['?lang=en',null],['',null]
+  ]){
+    const f=frame();
+    const back={href:'/dashboard/#one-touch'}, lookup=f.doc.getElementById;
+    f.doc.getElementById=id=>id==='pol-ilo-back'?back:lookup(id);
+    f.win.location.search=query;
+    connectPolIlo(f.win,f.doc,null,()=>assert.fail());
+    assert.equal(back.href,lang?'/dashboard/?lang='+lang+'#one-touch':'/dashboard/#one-touch');
+    assert.equal(f.box.hidden,true);
+  }
+});
+
 test('the live member link ignores user-supplied activation evidence and uses the pinned release',async()=>{
   const f=frame();let used;
   await connectPolIlo(f.win,f.doc,undefined,(_e,_p,release)=>{used=release;return {};},()=>({dispose(){}}));

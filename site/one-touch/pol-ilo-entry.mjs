@@ -6,6 +6,10 @@ import {mountPolIloMember} from './pol-ilo-member.mjs?v=99919360';
 export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloChain,mount=mountPolIloMember){
   const root=doc.documentElement,box=doc.getElementById('pol-ilo-member'),status=doc.getElementById('pol-ilo-state');
   if(!box || !status || !root.hasAttribute('data-member'))return;
+  const back=doc.getElementById('pol-ilo-back');
+  const languages=new URLSearchParams(win.location.search).getAll('lang');
+  if(back && languages.length===1 && ['ko','zh','ja','fr','ru'].includes(languages[0]))
+    back.href='/dashboard/?lang='+languages[0]+'#one-touch';
   if(!release){
     status.textContent='신규 ILO 금고 배포 완료 · 웹 납입은 개시 영수증 확인 후 연결됩니다.';
     return;

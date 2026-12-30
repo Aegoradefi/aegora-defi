@@ -15,6 +15,9 @@ const localPath=(path,hash)=>{
   return next.pathname+next.search+next.hash;
 };
 const dashboardRoute=localPath('/dashboard/','one-touch');
+const polIloLink=$('pol-ilo-member-link');
+if(polIloLink && url.searchParams.getAll('lang').length===1)
+  polIloLink.href=localPath('/dashboard/pol-ilo/?chain=137');
 const member=url.searchParams.get('mode')==='member';
 const paymentNetwork=id=>id===137?polygonRoute:route;
 const token=()=>selected===137?'USDC':'USDT';

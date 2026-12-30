@@ -205,7 +205,7 @@ export async function mount(panel){
       '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
     el('availability').textContent=text(normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
     if(direct){
-      link.href='/dashboard/pol-ilo/?chain=137';
+      link.href='/dashboard/pol-ilo/?chain=137'+(['ko','zh','ja','fr','ru'].includes(lang)?'&lang='+lang:'');
       link.textContent=text('POL 회원 납입·상환');
     }else if(current.url){
       link.href=current.url;link.textContent=text(normal?'V2 일반 납입 · 주문 조회 · 출금':'원터치 ILO 참여');
