@@ -151,10 +151,14 @@ async function start(){
   proof=await session.restore(candidate);
   await check();
   wallet.address=operator;wallet.chainId=network;
+  // Only local pre-dispatch failures can release a pending lock. Never trust a flag from the wallet.
+  const blocked=new WeakSet();
+  wallet.notDispatched=error=>blocked.has(error);
+  const beforeWallet=()=>{const error=Error('운영 지갑을 다시 인증하세요.');blocked.add(error);return error;};
   wallet.provider={request:async req=>{
-    if(locked)throw Error('운영 계정이 잠겼습니다.');
+    if(locked)throw beforeWallet();
     if(req.method==='eth_sendTransaction'){
-      try{await check();}catch{void lock();throw Error('운영 지갑을 다시 인증하세요.');}
+      try{await check();}catch{void lock();throw beforeWallet();}
     }
     return session.request(req);
   }};
@@ -193,8 +197,8 @@ async function start(){
   el('join-hash').oninput=()=>{requestId++;el('join-result').textContent='';el('join-rows').replaceChildren();};
   if(pol){
     await import('./polygon-setup.mjs?v=pol-proof-2');
-    await import('./polygon-ilo.mjs?v=2');
-    const {mountV2Operator}=await import('./polygon-v2.mjs');
+    await import('./polygon-ilo.mjs?v=__REVIEW_BUILD__');
+    const {mountV2Operator}=await import('./polygon-v2.mjs?v=__REVIEW_BUILD__');
     mountV2Operator({box:el('v2-operator'),wallet,e:ethers});
   }
   await import('./gas-admin.mjs?v=paired-1');
@@ -203,6 +207,8 @@ async function start(){
   window.addEventListener('aegora:account',refresh);
   el('waiting').hidden=true;
   el('app').hidden=document.hidden;
+  if(pol && location.hash==='#v2-operator')el('v2-operator').scrollIntoView({block:'start'});
+  if(pol && location.hash==='#pol-ilo')el('pol-ilo').scrollIntoView({block:'start'});
   void refresh();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)el('app').hidden=true;else void resume();});

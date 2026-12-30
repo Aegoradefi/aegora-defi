@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {admitted,referralsRoute,rootReferrer as root} from '../worker/referrals.mjs';
+import {readMembershipStatus} from '../dist/membership/status.mjs';
 import {participationStatus} from '../site/one-touch/flow.mjs';
 import {registry as bot} from '../contracts/operator/membership-gas.mjs';
 
@@ -110,7 +111,7 @@ test('optional staking eligibility outage cannot replace confirmed membership wi
   assert.equal(state.canIssue,false);
 });
 
-const memberSource=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const memberSource=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
 test('membership return keeps original locale, asset and anchor while optional invite status is unavailable',async()=>{
   for(const [id,who,next] of [
     [677,root,'/fr/ilo/?asset=bot-usdt&lang=fr#terms'],
@@ -118,7 +119,7 @@ test('membership return keeps original locale, asset and anchor while optional i
   ]){
     const url=new URL('/membership/?chain='+id+'&next='+encodeURIComponent(next),origin);
     const nodes=new Map(),window=new EventTarget(),calls=[];
-    const el=k=>{if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[]});return nodes.get(k);};
+    const el=k=>{if(!nodes.has(k))nodes.set(k,{querySelectorAll:()=>[],replaceChildren(){}});return nodes.get(k);};
     let replaced;
     url.replace=value=>{replaced=value;};
     window.AegoraAccount={address:who,chainId:BigInt(id),signReferral:assert.fail,
@@ -128,7 +129,7 @@ test('membership return keeps original locale, asset and anchor while optional i
     f.unavailable.add(key(who===root?'default':'invite',id,who));
     const fetch=async path=>{calls.push(path);assert.equal(path,'/api/referrals/status');return f.status(login);};
     vm.runInNewContext(memberSource,{document:{getElementById:el},window,location:url,URL,ethers,AbortSignal,fetch,
-      refreshGas:async()=>null,setGasInvite(){}});
+      readMembershipStatus,refreshGas:async()=>null,setGasInvite(){}});
     await tick();
     assert.equal(el('enter').hidden,false);
     assert.equal(el('enter').href,origin+next);
