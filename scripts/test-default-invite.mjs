@@ -1,10 +1,11 @@
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 
-const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/,'');
+const source=(await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8')).replace(/^import [^;]+;/gm,'');
 const root=ethers.getAddress('0x'+'1'.repeat(40)), registry=ethers.getAddress('0x'+'2'.repeat(40));
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function mount(id=137){
@@ -37,7 +38,7 @@ async function mount(id=137){
     return Response.json({...saved,chainId:id});
   };
   vm.runInNewContext(source,{window,document:{getElementById:el},location:new URL('https://example.test/membership/?chain='+id),
-    fetch,URL,AbortSignal,ethers,refreshGas:async()=>null,setGasInvite(){}});
+    fetch,URL,AbortSignal,ethers,readMembershipStatus,refreshGas:async()=>null,setGasInvite(){}});
   await tick();
   return {el,live,window,saved};
 }
