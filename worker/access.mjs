@@ -198,17 +198,17 @@ function verificationUnavailable(req, url, sessionFailure) {
 <script>const button=document.querySelector('button');button.onclick=()=>location.reload();button.hidden=false;</script>
 </body></html>`, options);
 }
+const memberWalletCopy={
+  ko:['지갑 연결을 확인하고 있습니다.','지갑 다시 연결'],
+  fr:['Vérification du portefeuille…','Reconnecter le portefeuille'],
+  ja:['ウォレットの接続を確認しています。','ウォレットを再接続'],
+  ru:['Проверяем подключение кошелька…','Подключить кошелёк снова'],
+  zh:['正在确认钱包连接…','重新连接钱包']
+};
 function memberDocument(html,session,url){
-  const labels={
-    ko:['지갑 연결을 확인하고 있습니다.','지갑 다시 연결'],
-    fr:['Vérification du portefeuille…','Reconnecter le portefeuille'],
-    ja:['ウォレットの接続を確認しています。','ウォレットを再接続'],
-    ru:['Проверяем подключение кошелька…','Подключить кошелёк снова'],
-    zh:['正在确认钱包连接…','重新连接钱包']
-  };
   const language=url.pathname.split('/')[1];
-  const code=Object.hasOwn(labels,language)?language:url.searchParams.get('lang');
-  const [waiting,reconnect]=Object.hasOwn(labels,code)?labels[code]:labels.ko;
+  const code=Object.hasOwn(memberWalletCopy,language)?language:url.searchParams.get('lang');
+  const [waiting,reconnect]=Object.hasOwn(memberWalletCopy,code)?memberWalletCopy[code]:memberWalletCopy.ko;
   const next=encodeURIComponent(url.pathname+url.search);
   const chainHint=['677','137'].includes(session.chainId) && !['chain','asset','ref','recommId','sig'].some(name=>url.searchParams.has(name))
     ?'&amp;chain='+session.chainId:'';
@@ -274,9 +274,19 @@ async function route(req,env) {
       session=await readSession(req,env);
       if((polIlo && session?.chainId!=='137') || !await admitted(env,session)){
         const gate=new URL('/membership/',url);
-        gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
-        if(polIlo)gate.searchParams.set('chain','137');
-        if(!polIlo)for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
+        if(polIlo){
+          const next=new URL('/dashboard/pol-ilo/?chain=137',url);
+          gate.searchParams.set('chain','137');
+          const languages=url.searchParams.getAll('lang');
+          if(languages.length===1 && Object.hasOwn(memberWalletCopy,languages[0])){
+            next.searchParams.set('lang',languages[0]);
+            gate.searchParams.set('lang',languages[0]);
+          }
+          gate.searchParams.set('next',next.pathname+next.search);
+        }else{
+          gate.searchParams.set('next',url.pathname+url.search);
+          for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
+        }
         return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
       }
     }catch(error){return verificationUnavailable(req,url,error instanceof SessionUnavailable);}

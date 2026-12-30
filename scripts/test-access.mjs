@@ -78,6 +78,34 @@ test('public introduction, signup and gated member entry points',async()=>{
   }
   assert.equal(t.calls.length,before);
 });
+test('Polygon ILO member redirect retains one supported language and the fixed Polygon route',async()=>{
+  const t=fixture();
+  for(const [path,language,method='GET'] of [
+    ['/dashboard/pol-ilo/?lang=fr&chain=677&ref=bad&sig=123','fr'],
+    ['/dashboard/pol-ilo/index.html?lang=ja&asset=bot-usdt','ja','HEAD'],
+    ['/dashboard/pol-ilo/?lang=ko&m=amount','ko'],
+    ['/dashboard/pol-ilo/?lang=zh','zh'],
+    ['/dashboard/pol-ilo/?lang=ru','ru'],
+    ['/dashboard/pol-ilo/?lang=ja%E2%80%8B',null],
+    ['/dashboard/pol-ilo/?lang=%EF%BD%8A%EF%BD%81',null],
+    ['/dashboard/pol-ilo/?lang=ja&lang=fr',null],
+    ['/dashboard/pol-ilo/?lang=x',null],
+    ['/dashboard/pol-ilo/',null]
+  ]){
+    const response=await t.request(path,{method});
+    assert.equal(response.status,303,path);
+    assert.equal(await response.text(),'');
+    const gate=new URL(response.headers.get('Location'),origin);
+    assert.equal(gate.pathname,'/membership/');
+    assert.equal(gate.searchParams.get('chain'),'137');
+    const next=new URL(gate.searchParams.get('next'),origin);
+    assert.equal(next.pathname,'/dashboard/pol-ilo/');
+    const expected={chain:'137',...(language?{lang:language}:{})};
+    assert.deepEqual(Object.fromEntries(next.searchParams),expected);
+    assert.deepEqual(Object.fromEntries(gate.searchParams),{next:next.pathname+next.search,...expected});
+  }
+  assert.deepEqual(t.calls,[],'no protected document before authentication');
+});
 test('localized entries open the introduction, keep invitation parameters and preserve asset deep links',async()=>{
   const t=fixture();
   for(const lang of ['ko','fr','ja','ru','zh']){
