@@ -46,6 +46,7 @@ const messages={
   unavailable:'계약 조회가 지연되고 있습니다. 잠시 뒤 같은 지갑으로 다시 확인하세요.'
 };
 let selected=137,current,busy=false,receipt,needsReferral;
+let referralEdit=0;
 const matchesWallet=state=>state && state.address===wallet.address && state.chainId===String(selected) && wallet.chainId===BigInt(selected);
 function status(message='',problem=false){
   $('status').hidden=!message;$('status').textContent=message;$('status').classList.toggle('problem',problem);
@@ -125,6 +126,7 @@ function network(chain){
 }
 function selectNetwork(id){
   if(selected===id)return;
+  referralEdit++;
   status();
   // A manual switch cannot carry an invite or signature to a different chain.
   const next=new URL(url);
@@ -148,10 +150,25 @@ function reset(){
 }
 $('back').onclick=()=>{reset();wallet.forgetConnection();};
 $('paste').onclick=async()=>{
-  try{$('ref').value=await navigator.clipboard.readText();$('ref').dispatchEvent(new Event('input'));}
-  catch{$('ref').focus();status('입력칸을 길게 눌러 붙여넣어 주세요.');}
+  const input=$('ref'),checkedWallet=needsReferral;
+  const canPaste=()=>!busy && !$('ilo').hidden && !input.disabled &&
+    needsReferral===checkedWallet && matchesWallet(checkedWallet);
+  if(!canPaste())return;
+
+  const revision=++referralEdit;
+  const currentPaste=()=>revision===referralEdit && canPaste();
+  try{
+    const value=await navigator.clipboard.readText();
+    if(!currentPaste())return;
+    input.value=value;
+    input.dispatchEvent(new Event('input'));
+  }catch{
+    if(!currentPaste())return;
+    input.focus();
+    status('입력칸을 길게 눌러 붙여넣어 주세요.');
+  }
 };
-$('ref').oninput=()=>{status();receipt=null;};
+$('ref').oninput=()=>{referralEdit++;status();receipt=null;};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
   clearPreview=bindPlan($('principal-plan'));
