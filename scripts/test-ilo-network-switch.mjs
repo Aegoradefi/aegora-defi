@@ -51,7 +51,7 @@ const messages={
 for(const [lang,[tag,message]] of Object.entries(messages)){
   test(lang+' same-tab network rejection retains the invite, selection and retry',async()=>{
     const s=await screen(lang,tag);
-    assert.ok((await file(lang+'/ilo/index.html')).includes('/ilo.mjs?v=release-20261227-ilo-whole'));
+    assert.ok((await file(lang+'/ilo/index.html')).includes('/ilo.mjs?v=release-20261228-ilo-recovery'));
     const before=s.location.href;
     const request=s.element('action').onclick();
     s.reject();await request;

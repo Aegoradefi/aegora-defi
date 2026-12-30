@@ -40,12 +40,12 @@ test('invited wallet confirms its parent and joins without loading the removed g
     return nodes.get(id);
   }
   const calls=[];
-  let registered=false,allowQuote=false,waitFailure='timeout',quotes=0;
+  let registered=false,allowQuote=false,waitFailure='timeout',quotes=0,confirmedReceipt=null;
   const signJoin=async (ref,sig,options)=>{
     assert.equal(sig,signature);
     assert.equal(options.chainId,677n);
     calls.push(ref);
-    return {hash:ethers.ZeroHash,wait:async()=>{
+    return {hash:"0x"+"ab".repeat(32),wait:async()=>{
       if(waitFailure==='timeout')throw Error('provider receipt timeout');
       if(waitFailure==='revert')throw Object.assign(Error('transaction execution reverted'),{code:'CALL_EXCEPTION',receipt:{status:0}});
       registered=true;return {status:1};
@@ -68,7 +68,10 @@ test('invited wallet confirms its parent and joins without loading the removed g
     document:{documentElement:{lang:'ko'},getElementById:element,querySelectorAll:q=>q.startsWith('.asset-tabs')?tabs:[],
       createElement:tag=>({tag,append(...items){this.items=items;}})},
     setInterval(){},
-    ethers:{...ethers,JsonRpcProvider:class {},BrowserProvider:class {
+    ethers:{...ethers,JsonRpcProvider:class {
+      async getNetwork(){return {chainId:677n};}
+      async getTransactionReceipt(){return confirmedReceipt;}
+    },BrowserProvider:class {
       async getSigner(){return {signTypedData:async(domain,types,value)=>{
         assert.equal(domain.verifyingContract,other);assert.equal(domain.chainId,677n);assert.equal(value.referrer,owner);return signature;
       }};} async send(method){return method==='eth_chainId'?'0x2a5':[owner];}
@@ -96,6 +99,13 @@ test('invited wallet confirms its parent and joins without loading the removed g
   assert.deepEqual(calls,[parent]);
   assert.equal(element('status').textContent,'거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.');
   assert.equal(element('tx').hidden,false);
+  assert.equal(element('action').textContent,'거래 상태 확인');
+  await element('action').onclick();
+  assert.deepEqual(calls,[parent]);
+  confirmedReceipt={status:0};
+  await element('action').onclick();
+  assert.deepEqual(calls,[parent]);
+  assert.equal(element('status').textContent,'거래가 완료되지 않았습니다.');
   waitFailure='revert';
   await element('action').onclick();
   assert.deepEqual(calls,[parent,parent]);
