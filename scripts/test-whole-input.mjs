@@ -7,9 +7,10 @@ const script=await file('whole-input.js');
 function mount(){
   const events=new Map();
   const document={addEventListener(type,fn,capture){assert.equal(capture,true);events.set(type,fn);}};
-  vm.runInNewContext(script,{document});
+  vm.runInNewContext(script,{document,CustomEvent});
   function field({id='amount',mode='numeric',attr='',value='120'}={}){
     return {tagName:'INPUT',id,mode,attr,value,selectionStart:1,selectionEnd:2,selectionDirection:'forward',
+      dispatchEvent(){},
       getAttribute(name){return name==='inputmode'?this.mode:null;},
       matches(selectors){return !!this.attr&&selectors.includes(this.attr);},
       setSelectionRange(start,end,direction){Object.assign(this,{selectionStart:start,selectionEnd:end,selectionDirection:direction});}};
@@ -67,8 +68,12 @@ test('decimal withdrawal and income, unrelated numeric controls and fractional o
 });
 test('the three surfaces and all built localized ILOs load the shared guard',async()=>{
   for(const p of ['dashboard/index.html','one-touch/index.html','ilo/index.html','ko/ilo/index.html','zh/ilo/index.html','ja/ilo/index.html','fr/ilo/index.html','ru/ilo/index.html']){
-    assert.match(await file(p),/src="\/whole-input\.js\?v=1"/,p);
+    const html=await file(p);
+    const version=p==='dashboard/index.html'?'stake-input-feedback':'1';
+    assert.ok(html.includes('src="/whole-input.js?v='+version+'"'),p);
   }
+  const dashboard=await file('dashboard/index.html');
+  for(const path of ['app.js','aegora-preview-language.js'])assert.ok(dashboard.includes('src="/'+path+'?v=direct-ilo-stake-input-feedback"'),path);
   assert.match(await file('app.js'),/whole\?'numeric':'decimal'/);
   assert.match(await file('one-touch/deposit-v2.mjs'),/setAttribute\('inputmode',exit\?'decimal':'numeric'\)/);
 });
