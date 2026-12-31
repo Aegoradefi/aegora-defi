@@ -73,7 +73,7 @@ test('the three surfaces and all built localized ILOs load the shared guard',asy
     assert.ok(html.includes('src="/whole-input.js?v='+version+'"'),p);
   }
   const dashboard=await file('dashboard/index.html');
-  for(const path of ['app.js','aegora-preview-language.js'])assert.ok(dashboard.includes('src="/'+path+'?v=stake-input-feedback"'),path);
+  for(const path of ['app.js','aegora-preview-language.js'])assert.ok(dashboard.includes('src="/'+path+'?v=direct-ilo-stake-input-feedback"'),path);
   assert.match(await file('app.js'),/whole\?'numeric':'decimal'/);
   assert.match(await file('one-touch/deposit-v2.mjs'),/setAttribute\('inputmode',exit\?'decimal':'numeric'\)/);
 });
