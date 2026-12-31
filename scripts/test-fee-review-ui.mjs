@@ -266,6 +266,10 @@ test('conflicting fee wallet responses preserve uncertainty across chains and bl
     {code:4001,name:'TimeoutError'},
     {code:'UNKNOWN_ERROR',info:{error:{code:4001}},error:{code:-32002}},
     {code:4001,data:{originalError:{name:'AbortError'}}},
+    {code:4001,transactionHash:ethers.id('submitted fee')},
+    {code:'ACTION_REJECTED',info:{error:{hash:ethers.id('nested submitted fee')}}},
+    {code:4001,error:{transaction:{hash:ethers.id('wallet transaction')}}},
+    {code:'UNKNOWN_ERROR',data:{originalError:{code:4001,receipt:{status:0}}}},
     null
   ];
   for(const [chainId,target] of [[137,137],[137,677],[677,677],[56,137],[56,677]]){
@@ -291,7 +295,8 @@ test('consistent nested fee rejection allows fee-only retry without automaticall
   for(const failure of [
     {code:'UNKNOWN_ERROR',info:{error:{code:4001}},data:{originalError:{code:'ACTION_REJECTED'}}},
     {error:{code:'4001'}},
-    {code:4001,error:{code:'ACTION_REJECTED'}}
+    {code:4001,error:{code:'ACTION_REJECTED'}},
+    {code:4001,transactionHash:ethers.ZeroHash}
   ]){
     const {ui,item,methods,pay,info,saved}=await feeErrorFixture(137,137,failure);
     await pay.onclick();

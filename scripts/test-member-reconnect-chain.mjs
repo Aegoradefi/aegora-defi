@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
+import {readMembershipStatus} from '../site/membership/status.mjs';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 import worker from '../worker/access.mjs';
@@ -41,7 +42,7 @@ async function membership(source,href,joined=true){
   const storage={getItem:()=>null,setItem(){},removeItem(){}};
   vm.runInNewContext(source,{
     window,document:{getElementById:el},URL,location,ethers,AbortSignal,localStorage:storage,sessionStorage:storage,
-    refreshGas:async()=>null,setGasInvite(){},fetch:async path=>{
+    readMembershipStatus,refreshGas:async()=>null,setGasInvite(){},fetch:async path=>{
       calls.push(path);
       assert.equal(path,'/api/referrals/status');
       return Response.json({address:rootReferrer,chainId:String(account.chainId),joined,localMember:joined,compare:false,root:rootReferrer,registry:null});
@@ -54,7 +55,7 @@ async function membership(source,href,joined=true){
 
 test('member reconnect keeps BOT or POL as the default network without replacing an explicit route',async t=>{
   const access=await file('access.js');
-  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/,'');
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
   const key='a'.repeat(64), session={kind:'session',origin,address:rootReferrer,ownerKey:true,chainId:'677',expiry:Date.now()+60000};
   const iface=new ethers.Interface(['function members(address) view returns(uint256,address)']);
   t.mock.method(globalThis,'fetch',async(endpoint,options)=>{

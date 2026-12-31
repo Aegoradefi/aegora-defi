@@ -1,7 +1,8 @@
+import {bindIloPreview} from './ilo-preview.mjs';
 import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
-import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=2';
+import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=status-recovery-1';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
@@ -76,15 +77,18 @@ document.querySelector('.tabs').onkeydown=ev=>{
   }
 };
 let clearPreview;
+const showIloPreview=$('ilo-preview')?.querySelector && bindIloPreview($('ilo-preview'));
 function network(chain){
   if(selected!==chain)clearPreview?.();
   selected=chain;
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
+  showIloPreview?.(chain===137 && !polygonRoute);
+  $('pol-ilo-link').hidden=chain!==137;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
-  const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  const notice=chain===677 && botPaused()?botHold:signup && !ask?'신규 회원은 지갑을 확인해 가입을 진행하세요.':'';
   const signupLink=$('bot-signup');
   signupLink.hidden=chain!==677 || member;
   if(!signupLink.hidden){
@@ -108,7 +112,7 @@ function network(chain){
     progress(ask?2:1);
   }
   if(member){
-    $('intro').textContent='등록된 추천인으로 ILO에 참여하세요.';
+    $('intro').textContent=signup?'Polygon 신규 ILO는 POL 회원 납입·상환을 선택하세요.':'등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();
@@ -163,7 +167,8 @@ if(member){
     !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
     $('member-start').disabled=true;
-    status(selected===677?messages.paused:!valid?messages.signin:'POL 네이티브 USDC 납입을 준비 중입니다.');
+    if(valid && !polygonRoute)$('member-entry').hidden=true;
+    status(selected===677?messages.paused:!valid?messages.signin:'신규 ILO는 위의 회원 납입·상환 화면에서 진행하세요.');
   }else $('member-start').onclick=startMember;
 }else if(url.searchParams.has('ref')||url.searchParams.has('recommId')){
   try{

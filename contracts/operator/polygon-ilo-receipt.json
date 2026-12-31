@@ -1,0 +1,16 @@
+{
+  "chainId": 137,
+  "deploymentTx": "0xe2725ba95fdd9629f4453d8602791464d71694f92f301f49218b8330b4b008ee",
+  "blockNumber": "0x5f4a0cb",
+  "blockHash": "0xa603f7c41c48d72c5c4cd15f9dfa4accaae63d90e5dbdcb4c6e45607275ea330",
+  "nonce": "0x4",
+  "sale": "0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1",
+  "usdr": "0x2B432706A756eA5fEF48d57FCA4a168Fd048bF31",
+  "agr": "0xF6Ae52fE57bD6628f18b7B666b52dA10e7987e95",
+  "initHash": "0x7be2bd57732eb6b6776f29f37270172d11784c9a1e1524e4284d924fa14d1a6b",
+  "hashes": {
+    "sale": "0x653bd2f41caac6413f88a72c28fd7ccee34e6d71d6e6f05abfdfec70e5937d77",
+    "usdr": "0x5dd118e31b7fcf011abc81bd626862a9a69ae99e6b82e9f53c149c22e380c029",
+    "agr": "0xc1d08268dc4e6c04dda6b970149dab9d0fbd7bae61bbc3dcead50aedc4a57b4d"
+  }
+}

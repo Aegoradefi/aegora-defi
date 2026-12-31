@@ -6,6 +6,7 @@ import {rpc,finalized} from './operating-settlement.mjs';
 import {deployment,polygonRPC,checkContract,rootReferrer} from './polygon-launch.mjs';
 import {joinReceipts} from './join-receipts.mjs';
 import {enrollmentInvite} from './referrals.mjs';
+import {estimateV2} from './admin-estimate.mjs';
 
 const noCache={'Cache-Control':'private, no-store',Vary:'Cookie','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY'};
 const redirect=path=>new Response(null,{status:303,headers:{...noCache,Location:path}});
@@ -55,7 +56,8 @@ export async function overview(env,bot=rpc,pol=polygonRPC){
 }
 export async function adminRoute(req,env,readSession){
   const url=new URL(req.url),path=url.pathname,doc=pages.has(path);
-  if(!doc && !assets.has(path) && path!=='/api/admin/overview' && path!=='/api/admin/joins')return json(null,404);
+  const estimate=path==='/api/admin/v2-estimate';
+  if(!doc && !assets.has(path) && path!=='/api/admin/overview' && path!=='/api/admin/joins' && !estimate)return json(null,404);
   if(!['GET','HEAD'].includes(req.method))return json(null,405);
   const session=await readSession(req,env);
   const requested=url.searchParams.get('chain');
@@ -64,7 +66,13 @@ export async function adminRoute(req,env,readSession){
   const authorized=session?.address===operator && (session.chainId==='677' || (session.chainId==='137' && session.ownerKey===true));
   if(!authorized || (doc && target && session.chainId!==target))
     return doc?redirect('/ilo-access/'+(target?'?chain='+target:'')):json(null,403);
-  if(path.startsWith('/admin/polygon-') && session.chainId!=='137')return json(null,403);
+  if((path.startsWith('/admin/polygon-') || estimate) && session.chainId!=='137')return json(null,403);
+  if(estimate){
+    if(url.search || req.body!==null)return json(null,400);
+    if(req.method==='HEAD')return new Response(null,{headers:noCache});
+    const {body,status}=await estimateV2(session);
+    return json(body,status);
+  }
   if(path==='/api/admin/joins'){
     if(requested!==session.chainId)return json(null,403);
     if(req.method==='HEAD')return new Response(null,{headers:noCache});

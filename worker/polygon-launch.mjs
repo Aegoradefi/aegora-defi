@@ -2,6 +2,7 @@ import ethers from '../public/evm/ethers.umd.min.js';
 import {operator,treasury,operatingWallet,exitReserveWallet,saleEnd} from '../closed-beta/operator/transactions.mjs';
 import {revenueVault} from './ai-deployment.mjs';
 import {polygon} from '../site/one-touch/polygon.mjs';
+import {reviewILO} from './ilo-review.mjs';
 import artifacts from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {rpc,finalized} from './operating-settlement.mjs';
 
@@ -122,6 +123,15 @@ export async function launchRoute(req,env,readSession,query=polygonRPC){
   if(raw.length>300)return reply(null,413);
   let input;
   try{input=JSON.parse(raw);}catch{return reply(null,400);}
+  if(url.pathname==='/api/polygon/ilo-review'){
+    if(url.search || !input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length)
+      return reply(null,400);
+    if(session.ownerKey!==true || !(session.expiry>Date.now()))return reply(null,403);
+    try{
+      const snapshot=await reviewILO();
+      return session.expiry>Date.now()?reply(snapshot):reply(null,403);
+    }catch{return reply({error:'verification_unavailable'},503);}
+  }
   const {kind,txHash}=input??{};
   if(typeof kind!=='string' || !Object.hasOwn(artifacts,kind))return reply(null,400);
   try{

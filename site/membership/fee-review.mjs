@@ -26,7 +26,9 @@ const stage=(item,action)=>api(action,{targetChainId:item.target,hash:item.hash,
 function explicitWalletRejection(error){
   const nested=[error?.info?.error,error?.error,error?.data?.originalError];
   const errors=[error,...nested];
-  if(errors.some(e=>e?.name==='TimeoutError' || e?.name==='AbortError'))return false;
+  if(errors.some(e=>e?.name==='TimeoutError' || e?.name==='AbortError' || e?.receipt ||
+     [e?.hash,e?.transactionHash,e?.transaction?.hash].some(hash=>
+       ethers.isHexString(hash,32) && hash.toLowerCase()!==ethers.ZeroHash)))return false;
   const outer=error?.code;
   const codes=[...(outer==null || outer==='UNKNOWN_ERROR'?[]:[outer]),...nested.map(e=>e?.code)]
     .filter(code=>code!=null);
