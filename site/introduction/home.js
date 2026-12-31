@@ -390,12 +390,12 @@ const translations = {
     "Livre blanc technique d’Aegora",
     "Техническая белая книга Aegora"
   ],
-  "소개 덱으로 전체 흐름을 살펴보고, 백서에서 기존 BOT 정산 기준과 Polygon V2의 운용·출금 조건, 수수료와 위험을 확인하세요.": [
-    "Start with the deck for an overview. The whitepaper covers the original BOT settlement rules, proposed Polygon V2 investment and withdrawal terms, fees and risks.",
-    "先通过介绍材料了解整体流程，再查阅白皮书，了解原 BOT 结算规则及 Polygon V2 拟议的资金运用与提现条件、费用和风险。",
-    "紹介資料で全体像をつかみ、白書で従来のBOT精算ルールとPolygon V2案の運用・出金条件、手数料、リスクをご確認ください。",
-    "La présentation donne une vue d’ensemble. Le livre blanc détaille le règlement initial sur BOT, les conditions d’investissement et de retrait proposées pour Polygon V2, les frais et les risques.",
-    "Начните с обзорной презентации. В техническом документе приведены прежние правила расчётов в BOT, предлагаемые условия инвестирования и вывода в Polygon V2, комиссии и риски."
+  "소개 덱의 스테이킹·외부 운용은 향후 DAO 상품 검토안입니다. 금고 전용 일반 V2의 현재 상태와 납입·출금 조건은 백서에서 확인하세요.": [
+    "The deck’s staking and external investment examples describe a future DAO product proposal. See the whitepaper for the current status and deposit and withdrawal terms of standard, custody-only V2.",
+    "介绍材料中的质押与外部资金运用示例属于未来 DAO 产品的提案。仅托管的普通 V2 的当前状态及存入和提取条件，请查阅白皮书。",
+    "紹介資料のステーキングと外部運用の例は、将来の DAO 商品の検討案です。保管専用の一般 V2 の現状と入出金条件は、ホワイトペーパーをご確認ください。",
+    "Les exemples de staking et de gestion externe de la présentation concernent un futur produit DAO à l’étude. Consultez le livre blanc pour connaître l’état actuel de la V2 standard en conservation seule et ses conditions de dépôt et de retrait.",
+    "Примеры стейкинга и внешнего управления в презентации относятся к проекту будущего продукта DAO. Текущий статус стандартной V2 с хранением средств, а также условия внесения и вывода описаны в белой книге."
   ],
   "2026.12 · 한국어 · 웹 문서": [
     "2026.12 · Korean · Web document",
