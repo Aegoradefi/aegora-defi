@@ -14,15 +14,24 @@ export function clearProof(owner,hash){
 }
 
 export function walletFailure(error,discard=()=>{}){
-  const nested=error?.info?.error ?? error?.error ?? error?.data?.originalError;
-  const code=nested?.code ?? error?.code;
-  if(code==='INVALID_WALLET_PROOF'){
+  // A batch may already have been sent. A specific outer transport error
+  // is authoritative; only unwrap UNKNOWN_ERROR or a missing outer code.
+  const outer=error?.code;
+  const nested=[error?.info?.error?.code,error?.error?.code,error?.data?.originalError?.code];
+  const codes=(outer==null || outer==='UNKNOWN_ERROR'?nested:[outer])
+    .filter(code=>code!=null).map(String);
+  const interrupted=['TimeoutError','AbortError','NetworkError'].includes(error?.name);
+  const only=predicate=>!interrupted && codes.length>0 && codes.every(predicate);
+  if(only(code=>code==='INVALID_WALLET_PROOF')){
     discard();throw Error('signin');
   }
-  const rejected=code==='ACTION_REJECTED' || Number(code)===4001;
-  if(rejected || [4100,4200,5700,5710,5750,5760,-32601].includes(Number(code))){
-    discard();throw Error(rejected?'cancel':'unsupported');
+  if(only(code=>code==='ACTION_REJECTED' || code==='4001')){
+    discard();throw Error('cancel');
   }
+  if(only(code=>['4100','4200','5700','5710','5750','5760','-32601'].includes(code))){
+    discard();throw Error('unsupported');
+  }
+  if(only(code=>code==='-32002'))throw Error('walletPending');
   throw Error('interrupted');
 }
 

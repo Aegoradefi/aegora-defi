@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
 import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
-import {candidate,collector,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
+import {candidate,collector,revenue,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
 import {checkedBatch,sendStep,walletFailure} from '../site/one-touch/bundle.mjs';
 import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
@@ -383,6 +383,109 @@ test('nested wallet rejection discards the unsent batch while an unknown interru
   assert.throws(()=>walletFailure(Error('transport lost'),()=>discarded++),/interrupted/);
   assert.equal(discarded,5);
 });
+// The mocked provider never contacts a wallet or an RPC endpoint. Fake runtime
+// bytes are mapped to their expected pins only in this local test double;
+// the release, ABI, amounts, batch construction and recovery are real code.
+test('POL batch keeps its recovery ID when transport and rejection codes conflict',async t=>{
+  const fixed=1800000000;
+  t.mock.method(Date,'now',()=>fixed*1000);
+  const methods=new Map();
+  const stored=new Map();
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v),removeItem:k=>stored.delete(k)
+  }});
+  t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;});
+  const key='aegora.pol.ilo.v1.'+owner;
+  const runtime=new Map(Object.entries(hashes).map(([name,hash],i)=>[name,{code:e.toBeHex(i+1,1),hash}]));
+  const mockEthers={...e,keccak256:code=>{
+    const expected=[...runtime.values()].find(v=>v.code===code);
+    assert.ok(expected,'Unexpected runtime bytes');
+    return expected.hash;
+  }};
+  const price=50000000n,deadline=String(fixed+600);
+  const fee=10n**18n;
+  const readAbi=new e.Interface([...feeAbi,
+    'function revenue() view returns(address)','function members(address) view returns(uint256,address)',
+    'function balanceOf(address) view returns(uint256)','function allowance(address,address) view returns(uint256)',
+    'function contributed(address) view returns(uint256)','function subscriptionReady() view returns(bool)',
+    ...['startsAt','endsAt','HARD_CAP','totalRaised','MAX_PER_ADDRESS','MIN_PER_CALL','decimals'].map(
+      name=>'function '+name+'() view returns(uint256)')
+  ]);
+  const values={quote:[1,price,deadline,fee],revenue:[revenue],members:[2,ref],
+    balanceOf:[plan.amount],allowance:[0],contributed:[0],totalRaised:[0],HARD_CAP:[candidate.cap],
+    MAX_PER_ADDRESS:[50000000000n],MIN_PER_CALL:[100000000n],startsAt:[fixed-600],endsAt:[1801785600],
+    subscriptionReady:[true],decimals:[6]};
+  let providerError,reviewCount=0,submitted=[],recovered=[];
+  const provider={request:async({method,params})=>{
+    methods.set(method,(methods.get(method)??0)+1);
+    if(method==='eth_chainId')return '0x89';
+    if(method==='eth_accounts')return [owner];
+    if(method==='eth_getBlockByNumber')return {hash:e.id('mock finalized block'),number:'0x12',timestamp:e.toQuantity(fixed)};
+    if(method==='eth_getCode'){
+      const match=Object.keys(hashes).find(name=>(name==='collector'?collector:candidate[name])===params[0]);
+      assert.ok(match);return runtime.get(match).code;
+    }
+    if(method==='eth_call'){
+      const {data}=params[0];
+      const fragment=readAbi.getFunction(data.slice(0,10));
+      return readAbi.encodeFunctionResult(fragment,values[fragment.name]);
+    }
+    if(method==='eth_getBalance')return e.toQuantity(100n*10n**18n);
+    if(method==='wallet_getCapabilities')return {'0x89':{atomic:{status:'supported'}}};
+    if(method==='eth_estimateGas')return '0x5208';
+    if(method==='eth_gasPrice')return '0x1';
+    if(method==='wallet_sendCalls'){submitted.push(params[0].id);throw providerError;}
+    if(method==='wallet_getCallsStatus'){recovered.push(params[0]);return null;}
+    assert.fail('Unexpected mock RPC '+method);
+  }};
+  const charge={collector,id:e.id('mock approve fee'),deadline,steps:['approve','subscribe'],
+    ids:[e.id('mock approve fee'),e.id('mock subscribe fee')]};
+  const confirm=()=>{reviewCount++;return true;};
+  const attempt=()=>sendStep(mockEthers,provider,plan,'approve',charge,()=>true,confirm,candidate);
+  const unknown=[
+    {code:'WALLET_TIMEOUT',error:{code:4001}},
+    {code:'NETWORK_ERROR',info:{error:{code:'ACTION_REJECTED'}}},
+    {code:'UNKNOWN_ERROR',info:{error:{code:4001}},error:{code:'TIMEOUT'}},
+    {name:'TimeoutError',data:{originalError:{code:4001}}},
+    {name:'AbortError',code:4001},
+    {name:'NetworkError',error:{code:4001}},
+    {code:'WALLET_TIMEOUT',error:{code:'INVALID_WALLET_PROOF'}},
+    {code:-32002,error:{code:4001}},
+    {code:'UNKNOWN_ERROR',info:{error:{code:'-32002'}}},
+    {code:'UNKNOWN_ERROR',data:{originalError:{code:-32002}},error:{code:4200}}
+  ];
+  for(const error of unknown){
+    stored.clear();submitted=[];recovered=[];reviewCount=0;
+    providerError=error;
+    const first=await attempt().catch(error=>error);
+    assert.equal(submitted.length,1);
+    const record=stored.get(key);
+    // The next user attempt looks up exactly the original batch; even an
+    // unavailable status may not create another batch or open confirmation.
+    const second=await attempt().catch(error=>error);
+    assert.equal(submitted.length,1,'Ambiguous wallet response must not start a second batch');
+    assert.ok(record,'Ambiguous submission must retain its recovery record');
+    assert.equal(JSON.parse(record).id,submitted[0]);
+    assert.equal(first.message,error.code===-32002 || error.info?.error?.code==='-32002'?'walletPending':'interrupted');
+    assert.equal(second.message,'interrupted');
+    assert.deepEqual(recovered,submitted);
+    assert.equal(reviewCount,1);
+    assert.equal(stored.get(key),record);
+  }
+  for(const error of [{code:4001},{code:'UNKNOWN_ERROR',info:{error:{code:'ACTION_REJECTED'}}}]){
+    stored.clear();submitted=[];recovered=[];reviewCount=0;providerError=error;
+    await assert.rejects(attempt(),/^Error: cancel$/);
+    assert.equal(stored.has(key),false);
+    await assert.rejects(attempt(),/^Error: cancel$/);
+    assert.equal(submitted.length,2);
+    assert.notEqual(submitted[0],submitted[1]);
+    assert.equal(reviewCount,2);
+    assert.deepEqual(recovered,[]);
+  }
+  assert.ok(methods.has('wallet_sendCalls'));
+});
+
 for(const registered of [true,false])test('POL verifies same-receipt charge and exact delivery, member='+registered,async()=>{
   assert.equal(e.keccak256(checkoutRuntime),hashes.collector);
   const {member,api,mine,state}=fixture(candidate);
