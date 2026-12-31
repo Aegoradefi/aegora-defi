@@ -24,7 +24,7 @@ async function screen(lang,tag,immediate){
     selector.startsWith('.asset-tabs')?tabs:[]};
   const wallet={address:member,chainId:677n,paint(){},
     provider:{request(){assert.fail('Refresh is a contract read, not a wallet request');}}};
-  let refresh;
+  let refresh, interval;
   const state={registry:sale,member:{level:2n},depositPaused:true,finalized:false,
     now:2n,startsAt:1n,endsAt:3n,settleBy:0n,totalRaised:0n,HARD_CAP:200000n,
     usdtPerLot:24000000n,gsAgrPerLot:4000000000n,directAgr:immediate,immediate};
@@ -35,7 +35,7 @@ async function screen(lang,tag,immediate){
   };
   const context=vm.createContext({document,URL,location,window:{AegoraAccount:wallet,addEventListener(){}},
     ethers:{...ethers,JsonRpcProvider:class {destroy(){}}},AegoraChains:{bot:{name:'BOT Chain',id:677n}},
-    mockReadSale,setInterval(fn){refresh=fn;},
+    mockReadSale,setInterval(fn,ms){refresh=fn;interval=ms;},
     fetch:async path=>{
       assert.equal(path,'/ilo-config.json');
       return Response.json({'bot-usdt':{sale,gsAGR:member}});
@@ -46,8 +46,16 @@ async function screen(lang,tag,immediate){
   await tick();
   const resolve=async()=>{readers.shift().resolve(state);await tick();};
   await resolve();
-  return {el,location,refresh,resolve,async fail(){readers.shift().reject(Error('mock RPC unavailable'));await tick();}};
+  return {el,location,refresh,resolve,document,readers,interval,async fail(){readers.shift().reject(Error('mock RPC unavailable'));await tick();}};
 }
+
+const retryText={
+  ko:'이 화면을 열어 두면 자동으로 다시 확인합니다.',
+  zh:'请保持此页面打开，系统会自动重试。',
+  ja:'この画面を開いたままにすると、自動で再確認します。',
+  fr:'Gardez cette page ouverte pour une nouvelle vérification automatique.',
+  ru:'Оставьте эту страницу открытой, чтобы проверка повторилась автоматически.'
+};
 
 for(const [lang,tag] of Object.entries({ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'})){
   test(lang+' BOT ILO clears stale figures while refreshing an existing member quote',async()=>{
@@ -66,11 +74,20 @@ for(const [lang,tag] of Object.entries({ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:
       };
       s.refresh();
       clear();
+      const pendingLabel=s.el('action').textContent;
       days.value='3';days.input();input.input();
       clear();
       await s.fail();
       clear();
+      assert.ok(s.el('status').textContent.endsWith(retryText[lang]),s.el('status').textContent);
+      assert.notEqual(s.el('action').textContent,pendingLabel);
+      assert.equal(s.interval,30000);
+      s.document.hidden=true;
       s.refresh();
+      assert.equal(s.readers.length,0);
+      s.document.hidden=false;
+      s.refresh();
+      assert.equal(s.readers.length,1);
       await s.resolve();
       assert.equal(input.value,'120');
       assert.equal(days.value,'3');

@@ -175,8 +175,11 @@ async function refresh(message) {
     const s=await readSale(reader,cfg,chain,who,0n,null,selectedInvite());
     if (tag!==serial) return;
     loaded=s; paint();status(message || (who?'':chain.name+' · '+ '지갑 연결'));
-  } catch (err) {
-    if (tag===serial) { clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요'; }
+  } catch {
+    if (tag!==serial) return;
+    clear('모집 계약 상태를 확인하지 못했습니다. 이 화면을 열어 두면 자동으로 다시 확인합니다.');
+    el('phase').textContent='연결 확인 필요';
+    action.textContent='연결 확인 필요';
   }
 }
 async function wallet() {
