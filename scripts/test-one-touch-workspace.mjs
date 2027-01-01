@@ -115,10 +115,10 @@ test('dashboard mock renders localized whole-number input and clears stale estim
       assert.ok(panel.html.includes(translated));
       assert.equal(elements.get('state').textContent,window.AegoraPreviewLocale.translate('지갑 확인 완료'));
       if(id===137){
-        assert.equal(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
+        assert.equal(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137&lang='+locale);
         assert.doesNotMatch(elements.get('availability').textContent,/개시 전/);
         elements.get('ilo').onclick({preventDefault:()=>assert.fail()});
-      }else assert.notEqual(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
+      }else assert.ok(!elements.get('ilo').href?.startsWith('/dashboard/pol-ilo/'));
       const amount=elements.get('amount'),error=elements.get('error');
       buttons[1].onclick();
       assert.equal(amount.value,'120');
