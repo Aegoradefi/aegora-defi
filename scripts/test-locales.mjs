@@ -18,6 +18,10 @@ for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
+    // Back navigation should show the language of this page, not restore the next choice.
+    const picker=html.match(/<select[^>]*data-language[^>]*>[\s\S]*?<\/select>/)[0];
+    assert.match(picker,/^<select[^>]*autocomplete="off"/);
+    assert.match(picker,new RegExp('<option value="'+lang+'"[^>]* selected>'));
     for(const id of ['source-amount','amount'])
       assert.match(html,new RegExp('<input id="'+id+'" inputmode="numeric"[^>]*aria-describedby="[^"]+"'));
     for(const id of ['source-error','amount-error'])
