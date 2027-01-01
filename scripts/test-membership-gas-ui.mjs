@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
-import {paymentWalletMessage} from '../site/membership/gas-api.mjs';
+import {paymentWalletMessage,stageText} from '../site/membership/gas-api.mjs';
 
 const raw=await readFile(new URL('../dist/membership/gas.mjs',import.meta.url),'utf8');
 const source=raw.replace(/^import [^;]+;/,
@@ -66,7 +66,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   const window=new EventTarget();
   Object.assign(window,{AegoraAccount:account,AegoraGasFees:{track(){}},confirm:()=>false});
   const context=vm.createContext({
-    dependencies:{send,paymentWalletMessage,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
+    dependencies:{send,paymentWalletMessage,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText},
     window,document:{getElementById:el,createElement:()=>({textContent:''})},location:new URL(page),URL,Date:Clock,BigInt,ethers,
     localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,String(value)),removeItem:key=>storage.delete(key)},
     setTimeout:queueMicrotask,console
@@ -205,6 +205,52 @@ test('a returned payment hash is saved before a late wallet identity change stop
   assert.equal(result.storage.get('aegora.gas.payment.order-1'),hash);
   assert.equal(result.storage.has('aegora.gas.payment.uncertain.order-1'),false);
   assert.match(result.el('gas-status').textContent,/지갑 또는 네트워크가 바뀌었습니다/);
+});
+
+test('switch errors after gas payout keep the confirmed status without suggesting another payment',async()=>{
+  const ui=await mount(new Map(),null,{stage:'funded'});
+  const {account,el,calls,sent}=ui;
+  const switches=[];
+  for(const [error,expected] of [
+    [{code:4001},/전환.*취소/],
+    [{info:{error:{code:'ACTION_REJECTED'}}},/전환.*취소/],
+    [{code:-32002,error:{code:4001}},/대기.*기존/],
+    [{code:'UNKNOWN_ERROR',data:{originalError:{code:'-32002'}}},/대기.*기존/],
+    [{code:'UNKNOWN_ERROR',error:{code:4001},info:{error:{code:-32002}}},/확인하지 못/],
+    [{code:'WALLET_TIMEOUT',error:{code:4001}},/확인하지 못/],
+    [{code:'4001\u200b'},/확인하지 못/],
+    [{code:'４００１',message:'拒否'},/확인하지 못/]
+  ]){
+    account.switchNetwork=async id=>{switches.push(id);throw error;};
+    const count=switches.length;
+    await el('gas-next').onclick();
+    const status=el('gas-status').textContent;
+    assert.ok(status.startsWith(stageText(677).funded),status);
+    assert.match(status,expected);
+    assert.doesNotMatch(status,/결제|전송되지/);
+    assert.equal(switches.length,count+1);
+    assert.equal(switches.at(-1),677n);
+    assert.ok(!el('gas-next').disabled && !el('gas-next').hidden);
+    assert.ok(el('gas-pay').hidden && el('gas-continue').hidden);
+  }
+  assert.deepEqual(calls.map(c=>c.action),['order']);
+  assert.deepEqual(sent,[]);
+});
+
+test('a late network refusal cannot replace a new gas order or start a second switch',async()=>{
+  const {account,el,context,setOrderLookup,sent}=await mount(new Map(),null,{stage:'funded'});
+  let reject,calls=0;
+  account.switchNetwork=()=>new Promise((_,fail)=>{calls++;reject=fail;});
+  const pending=el('gas-next').onclick();
+  await el('gas-next').onclick();
+  assert.equal(calls,1);
+  setOrderLookup(()=>({stage:'requested',payer:owner,targetChainId:677,chainId:56}));
+  await context.refreshGas(677);
+  reject({code:4001});
+  await pending;
+  assert.equal(el('gas-status').textContent,stageText(677).requested);
+  assert.ok(el('gas-next').hidden);
+  assert.deepEqual(sent,[]);
 });
 
 test('funded membership continuation preserves the selected language and original return route',async()=>{
