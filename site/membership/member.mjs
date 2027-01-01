@@ -1,5 +1,5 @@
 import {readMembershipStatus} from './status.mjs?v=status-recovery-1';
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=fee-outcome-1';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=gas-order-lookup-2';
 const el=id=>document.getElementById(id);
 const memberRefresh=el('member-refresh');
 const lineageErrors={
@@ -169,13 +169,14 @@ function controls(){
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   const unknown=uncertainSubmit(account?.address,id);
-  el('join').textContent=hash?'가입 거래 상태 확인':unknown?'가입 전송 여부 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
+  // The BNB action follows the latest gas order, including manual refreshes.
+  if(id!==56n)el('join').textContent=hash?'가입 거래 상태 확인':unknown?'가입 전송 여부 확인':name?name+'로 가입':'가입';
   el('join').disabled=busy || switching || !name || !state || (!hash && !unknown && (!invite || invite.ref===account?.address));
   el('lineage-refresh').disabled=busy || switching;
   if(memberRefresh)memberRefresh.disabled=busy || switching;
   el('bootstrap').disabled=busy || switching;
   el('bootstrap').textContent=defaultReceipt?'초대 서명 저장 상태 확인':'기본 추천인 1회 등록';
-  if(!hash && !unknown && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
+  if(id!==56n && !hash && !unknown && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
 }
 function registrationRefs(link){
   return link?.kind==='issued'?[link.ref]:refs;
@@ -310,7 +311,7 @@ async function refresh(){
     if(!name)notice.textContent='위에서 가입 네트워크를 선택해 주세요.';
     else if(ref===account.address)notice.textContent='본인 지갑은 추천인으로 등록할 수 없습니다.';
     else if(link)notice.textContent='가입한 지갑입니다.';
-    else if(id===56n)notice.textContent='BNB 가입비 견적을 확인해 주세요.';
+    else if(id===56n)notice.textContent='아래에서 BNB 가입비 주문 상태를 확인해 주세요.';
     else if(funded)notice.textContent=unit+' 가스비 지급을 확인했습니다. 결제 때 지정한 추천인으로 가입해 주세요.';
     else notice.textContent=refs.length?'링크의 추천인을 확인해 주세요.':'기본 추천인을 적용했습니다.';
     const hash=pendingHash(data.address,id);
