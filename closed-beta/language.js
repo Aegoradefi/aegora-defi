@@ -9,10 +9,12 @@
     return '/' + code + (pathname.replace(prefix, '') || '/') + search + hash;
   };
   const key = 'aegora.language';
-  let preferred = current || 'ko';
+  const requested = new URLSearchParams(location.search).get('lang');
+  const explicit = current || (languages.includes(requested) ? requested : null);
+  let preferred = explicit || 'ko';
   try {
     const saved = localStorage.getItem(key);
-    if (current) localStorage.setItem(key, current);
+    if (explicit) localStorage.setItem(key, explicit);
     else if (languages.includes(saved)) preferred = saved;
   } catch { /* Wallet browsers may restrict storage. */ }
   if (!current && preferred !== 'ko' && /^\/(?:ilo\/)?$/.test(pathname)) {

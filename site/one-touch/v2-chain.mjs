@@ -14,7 +14,7 @@ export const v2Abi=Object.freeze([
   'function decimals() view returns(uint8)',
   ...['rootReferrer','membershipRegistry','operator','dao','governor','revenueVault','paymentToken','usdr',
     'agr','issuer'].map(name=>'function '+name+'() view returns(address)'),
-  ...['subscriptionReady','depositsPaused','finalized','restricted'].map(name=>'function '+name+'() view returns(bool)'),
+  ...['subscriptionReady','depositsPaused','finalized','restricted','custodyOnly'].map(name=>'function '+name+'() view returns(bool)'),
   'function quote(uint256) pure returns(uint256,uint256)',
   'function members(address) view returns(uint256,address)',
   'function balanceOf(address) view returns(uint256)',
@@ -56,11 +56,14 @@ export function exitQuote({remaining,feeCredit},gross){
 
 export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Date.now()/1000)){
   const {stable,registry,root}=polygon;
+  const custody=release?.mode==='custody-only';
   check(release?.chainId===137 && release.cap===String(cap) && release.hashes &&
-    (release.mode===undefined || release.mode==='dao'),'release');
+    (release.mode===undefined || release.mode==='dao' || custody),'release');
+  if(custody)check(!Object.hasOwn(release,'dao') && !Object.hasOwn(release,'governor') &&
+    Object.keys(release.hashes).length===3 && !Object.hasOwn(release.hashes,'dao') && !Object.hasOwn(release.hashes,'governor'),'release');
   const contracts={stable,registry};
   const hashes={stable:stableHash,registry:registryHash};
-  for(const key of ['sale','agr','usdr','dao','governor']){
+  for(const key of custody?['sale','agr','usdr']:['sale','agr','usdr','dao','governor']){
     const hash=release.hashes[key];
     check(e.isAddress(release[key]) && e.isHexString(hash,32) && hash!==e.ZeroHash,'release');
     contracts[key]=e.getAddress(release[key]);
@@ -108,8 +111,9 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
   async function identity(at){
     const expected=[
       [sale,'receiptVersion',2n],[sale,'paymentToken',stable],[sale,'membershipRegistry',registry],
-      [sale,'operator',operator],[sale,'revenueVault',revenue],[sale,'dao',dao],[sale,'EXTERNAL_BPS',7000n],
-      [dao,'governor',governor],
+      [sale,'operator',operator],[sale,'revenueVault',revenue],
+      ...(custody?[[sale,'custodyOnly',true],[sale,'EXTERNAL_BPS',0n]]:
+        [[sale,'dao',dao],[sale,'EXTERNAL_BPS',7000n],[dao,'governor',governor]]),
       [sale,'usdr',usdr],[sale,'agr',agr],[sale,'HARD_CAP',cap],[sale,'MIN_PER_CALL',min],
       [sale,'MAX_PER_ADDRESS',max],[sale,'endsAt',endsAt],[registry,'rootReferrer',root],
       [stable,'decimals',6n],[usdr,'issuer',sale],[usdr,'decimals',6n],[usdr,'restricted',false],
@@ -130,17 +134,17 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     const order=name=>read(at,sale,name,owner,id);
     if(!await order('usedOrder'))return null;
     const [[principal,issued,redeemed,,,feeCredit],[,locked,outstanding],vault,gross]=await Promise.all([
-      order('positions'),order('allocations'),order('vaultBalance'),order('orderGrossLimit')
+      order('positions'),custody?[e.ZeroHash,0n,0n]:order('allocations'),order('vaultBalance'),order('orderGrossLimit')
     ]);
     const remaining=principal-redeemed;
-    check(principal>=min && principal<=contributed && issued===principal*1000n && feeCredit<10000n &&
+    check(principal>=min && principal<=contributed && (!custody || principal%1000000n===0n) && issued===principal*1000n && feeCredit<10000n &&
       locked<=remaining && outstanding<=locked && vault===remaining-outstanding &&
       gross<=principal/100n && gross<=(outstanding===0n?vault-locked:vault) && (finalized || gross===0n));
     const position={id,principal,redeemed,remaining,locked,outstanding,vault,feeCredit};
     let limit=gross<usdrBalance?gross:usdrBalance;
     if(limit && !exitQuote(position,limit))limit--;
     if(limit && !exitQuote(position,limit))limit=0n;
-    return {...position,limit};
+    return {...position,grossLimit:gross,limit};
   }
   async function snapshot(id){
     check(id===undefined || validId(id),'order');
@@ -162,7 +166,14 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     await wallet();
     const now=BigInt(clock());
     check(stamp>=now-180n && stamp<=now+30n,'stale');
-    return {member,ready:open && now<endsAt,paused,finalized,stable,agr,usdr,sale,owner,dao,cap,min,max,
+    const ready=open && now<endsAt;
+    // Explain the same fail-closed gate with the already validated snapshot.
+    // A terminal campaign state wins over a temporary operator pause.
+    const deadlineReached=stamp>=endsAt || now>=endsAt;
+    const closedReason=ready?null:finalized?'finalized':
+      start===0n?(deadlineReached?'not-started-expired':'not-started'):
+      deadlineReached?'deadline':raised+min>cap?'capacity':paused?'paused':null;
+    return {member,ready,closedReason,paused,finalized,stable,agr,usdr,sale,owner,dao,custody,cap,min,max,
       raised,contributed,endsAt,balance,allowance,usdrBalance,agrBalance,position,block:at};
   }
 
@@ -171,11 +182,11 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
     check(typeof amount==='bigint' && amount<=max && (step==='reset'?amount===0n:amount>0n),'amount');
     let to=sale,data;
     if(step==='approve' || step==='reset'){
-      check(step==='reset' || amount>=min,'amount');
+      check(step==='reset' || (amount>=min && (!custody || amount%1000000n===0n)),'amount');
       to=stable;
       data=abi.encodeFunctionData('approve',[sale,amount]);
     }else if(step==='subscribe'){
-      check(amount>=min,'amount');
+      check(amount>=min && (!custody || amount%1000000n===0n),'amount');
       data=abi.encodeFunctionData('subscribe',[id,amount]);
     }else{
       check(step==='withdraw' && typeof net==='bigint' && net>0n && net<=amount,'amount');
@@ -204,7 +215,7 @@ export function createV2Chain(e,provider,release,account,clock=()=>Math.floor(Da
       check(s.ready,'closed');
       check(!s.position,'order');
       const principal=step==='reset'?paid:amount;
-      check(typeof principal==='bigint' && principal>=min && principal+s.contributed<=max &&
+      check(typeof principal==='bigint' && principal>=min && (!custody || principal%1000000n===0n) && principal+s.contributed<=max &&
         principal+s.raised<=cap,'amount');
       check(principal<=s.balance,'balance');
       if(step==='reset')check(s.allowance>0n && s.allowance!==paid,'allowance');

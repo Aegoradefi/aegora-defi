@@ -7,10 +7,26 @@ import ethers from '../public/evm/ethers.umd.min.js';
 const file=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
 const languages={ko:'ko',zh:'zh-Hans',ja:'ja',fr:'fr',ru:'ru'};
 const ids=['pol-usdc','bot-usdt','bnb-usdt'];
+const wholeAmountMessages={
+  ko:'소수점 없이 0보다 큰 정수 금액을 입력하세요.',
+  zh:'请输入大于 0 的整数金额，不要使用小数。',
+  ja:'小数点を使わず、0 より大きい整数の金額を入力してください。',
+  fr:'Saisissez un montant entier supérieur à 0, sans décimales.',
+  ru:'Введите целую сумму больше 0, без дробной части.'
+};
 for(const [lang,tag] of Object.entries(languages)){
   test(lang+' serves a localized ILO with three asset tabs and a dashboard link',async()=>{
     const html=await file(lang+'/index.html');
     assert.equal(html,await file(lang+'/ilo/index.html'));
+    // Back navigation should show the language of this page, not restore the next choice.
+    const picker=html.match(/<select[^>]*data-language[^>]*>[\s\S]*?<\/select>/)[0];
+    assert.match(picker,/^<select[^>]*autocomplete="off"/);
+    assert.match(picker,new RegExp('<option value="'+lang+'"[^>]* selected>'));
+    for(const id of ['source-amount','amount'])
+      assert.match(html,new RegExp('<input id="'+id+'" inputmode="numeric"[^>]*aria-describedby="[^"]+"'));
+    for(const id of ['source-error','amount-error'])
+      assert.ok(html.includes('<p id="'+id+'" role="alert" hidden>'+wholeAmountMessages[lang]+'</p>'));
+    assert.ok(html.includes('/ilo.mjs?v=release-20261227-ilo-whole'));
     assert.doesNotMatch(html,/<input[^>]*type="file"/i);
     assert.match(html,/<p id="bnb-note" hidden>[^<]+<\/p>/);
     assert.match(html,/<p id="pol-preview" class="note">[^<]*Polygon[^<]*<\/p>/);
@@ -56,7 +72,7 @@ for(const [lang,tag] of Object.entries(languages)){
       assign(url){nextUrl=url;}
     };
     let fetched=0;
-    const context=vm.createContext({document,URL,location,localStorage:{getItem(){},setItem(){}},
+    const context=vm.createContext({document,URL,URLSearchParams,location,localStorage:{getItem(){},setItem(){}},
       history:{replaceState:(_,__,url)=>{location.href=url.href;}},setInterval(){},
       window:{AegoraAccount:{address:null,paint(){}},addEventListener(){}},ethers,
       AegoraChains:{bot:{name:'BOT Chain',id:677n},polygon:{name:'Polygon PoS',id:137n}},
@@ -72,11 +88,37 @@ for(const [lang,tag] of Object.entries(languages)){
     const sourceAmount=element('source-amount');
     sourceAmount.value='120';sourceAmount.input();
     assert.equal(element('source-quote').textContent,'120');
+    for(const invalid of ['120.5','120,5','120.0','120,0','120.','120,','1e2','+120','-120','0']){
+      sourceAmount.value=invalid;sourceAmount.input();
+      assert.equal(element('source-quote').textContent,'—',invalid);
+      assert.equal(element('source-gross').textContent,'—',invalid);
+      assert.equal(sourceAmount['aria-invalid'],'true',invalid);
+      assert.equal(element('source-error').hidden,false,invalid);
+    }
+    sourceAmount.value='';sourceAmount.input();
+    assert.equal(element('source-error').hidden,true);
+    sourceAmount.value='120';sourceAmount.input();
+    assert.equal(element('source-quote').textContent,'120');
+    assert.equal(element('source-error').hidden,true);
     assert.equal(nodes.has('source-ilo-agr'),false);
     assert.equal(nodes.has('source-regular-agr'),false);
     element('bot-usdt').onclick();
-    const input=element('amount');input.value=['fr','ru'].includes(lang)?'12,6':'12.6';input.input();
-    assert.equal(element('quote').textContent,new Intl.NumberFormat(tag).format(2.1));
+    const input=element('amount');
+    input.value='120';input.input();
+    assert.equal(element('quote').textContent,'20');
+    for(const invalid of ['120.5','120,5','120.0','120,0','120.','120,','1e2','+120','-120','0']){
+      input.value=invalid;input.input();
+      for(const id of ['quote','bot-gross','issued-usdr','exit-reserve','ilo-available'])
+        assert.equal(element(id).textContent,'—',invalid+' '+id);
+      assert.equal(input['aria-invalid'],'true',invalid);
+      assert.equal(element('amount-error').hidden,false,invalid);
+      assert.equal(element('action').disabled,true);
+    }
+    input.value='';input.input();
+    assert.equal(element('amount-error').hidden,true);
+    input.value='121';input.input();
+    assert.equal(element('issued-usdr').textContent,new Intl.NumberFormat(tag).format(108.9));
+    assert.equal(element('amount-error').hidden,true);
     assert.equal(element('output-symbol').textContent,'AGR');
     input.value='120';input.input();
     assert.equal(element('quote').textContent,'20');
@@ -93,8 +135,14 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(element('phase').textContent,phase);
     assert.equal(element('pol-asset-note').hidden,true);
     assert.equal(element('action').disabled,true);
+    sourceAmount.value='121';sourceAmount.input();
+    assert.equal(element('source-quote').textContent,['fr','ru'].includes(lang)?'108,9':'108.9');
+    sourceAmount.value='120.5';sourceAmount.input();
+    assert.equal(element('source-quote').textContent,'—');
+    assert.equal(element('source-error').hidden,false);
     sourceAmount.value='120';sourceAmount.input();
     assert.equal(element('source-quote').textContent,'108');
+    assert.equal(element('source-error').hidden,true);
     assert.equal(nodes.has('source-ilo-agr'),false);
     assert.equal(nodes.has('source-regular-agr'),false);
     assert.equal(element('stable-form').hidden,true);
@@ -105,14 +153,74 @@ for(const [lang,tag] of Object.entries(languages)){
     assert.equal(input.value,'');
     assert.equal(new URL(location.href).searchParams.get('ref'),ref);
     assert.equal(fetched,1);
+    // Exercise the amount-dependent action with a local test double; never invoke it.
+    const openSale={registry:{},member:{level:2n},regularOpen:true,regularPrice:12000000n,directAgr:true,
+      immediate:true,finalized:false,depositPaused:false,settleBy:0n,now:1n,endsAt:2n,totalRaised:0n,
+      HARD_CAP:200000000000n,balance:1000000000n,allowance:1000000000n};
+    context.mockSale=openSale;
+    vm.runInContext('loaded=mockSale; account="0x1111111111111111111111111111111111111111"; paint()',context);
+    input.value='120';input.input();
+    assert.equal(vm.runInContext('quantity()',context),120000000n);
+    assert.equal(element('action').disabled,false);
+    input.value='120.5';input.input();
+    assert.equal(vm.runInContext('quantity()',context),0n);
+    assert.equal(element('action').disabled,true);
+    // A held deposit and legacy join/claims/refunds remain determined by the existing sale rules.
+    context.mockSale={...openSale,depositPaused:true};
+    vm.runInContext('loaded=mockSale; paint()',context);
+    assert.equal(element('action').disabled,true);
+    for(const sale of [
+      {...openSale,depositPaused:true,finalized:true,credit:1n},
+      {...openSale,depositPaused:true,finalized:true,credit:0n,referralCredit:1n},
+      {...openSale,depositPaused:true,regularOpen:false,settleBy:1n,now:2n,contributed:1n,symbol:'USDT'}
+    ]){
+      context.mockSale=sale;
+      vm.runInContext('loaded=mockSale; paint()',context);
+      assert.equal(element('action').disabled,false);
+      assert.equal(input.disabled,true);
+    }
   });
 }
 test('the language switch preserves referral and selected payment asset',async()=>{
   const source=await file('language.js');let change,result;
   const location={pathname:'/ko/ilo/',search:'?asset=pol-usdc&ref=x',hash:'',assign:url=>result=url};
-  vm.runInNewContext(source,{location,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
+  vm.runInNewContext(source,{location,URLSearchParams,localStorage:{setItem(){}},document:{addEventListener:(_,fn)=>change=fn}});
   change({target:{value:'fr',matches:()=>true}});
   assert.equal(result,'/fr/ilo/?asset=pol-usdc&ref=x');
+});
+
+test('dashboard guide uses the same localized ILO route as its navigation',async()=>{
+  const source=await file('app.js');
+  assert.match(source,/모집 조건과 참여 상태는 <a href="'\+iloPath\(\)\+'">1차 ILO 모집<\/a>/);
+  assert.doesNotMatch(source,/<a href="\/ilo\/">1차 ILO 모집<\/a>/);
+});
+
+test('explicit ILO return language wins over saved preferences and works without storage',async()=>{
+  const source=await file('language.js');
+  const cases=[
+    {path:'/ilo/',query:'lang=fr',saved:null,want:'/fr/ilo/'},
+    {path:'/ilo/',query:'lang=ja',saved:'ru',want:'/ja/ilo/'},
+    {path:'/ilo/',query:'lang=zh',blocked:true,want:'/zh/ilo/'},
+    {path:'/ilo/',query:'lang=ko',saved:'fr',want:null},
+    {path:'/ilo/',query:'lang=unknown',saved:'ru',want:'/ru/ilo/'},
+    {path:'/ilo/',query:'',blocked:true,want:null},
+    {path:'/ilo/',query:'',saved:'fr',want:'/fr/ilo/'},
+    {path:'/fr/ilo/',query:'lang=ko',saved:'ru',want:null}
+  ];
+  for(const {path,query,saved,blocked,want} of cases){
+    const search='?'+[query,'asset=pol-usdc','ref=example','sig=proof'].filter(Boolean).join('&');
+    const hash='#ilo';
+    let result=null;
+    const localStorage={
+      getItem(){if(blocked)throw Error('Storage unavailable');return saved;},
+      setItem(){if(blocked)throw Error('Storage unavailable');}
+    };
+    vm.runInNewContext(source,{
+      URLSearchParams,localStorage,location:{pathname:path,search,hash,replace:url=>result=url},
+      document:{addEventListener(){}}
+    });
+    assert.equal(result,want===null?null:want+search+hash,path+search+' (saved='+saved+', blocked='+blocked+')');
+  }
 });
 
 test('home wallet button is network-neutral and preserves direct and invitation routes',async()=>{

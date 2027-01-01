@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {principal,proportionalBurn,earnings} from '../site/one-touch/principal.mjs';
+import {readFileSync} from 'node:fs';
+import {principal,proportionalBurn,earnings,bindPlan} from '../site/one-touch/principal.mjs';
 import {polygonRoute} from '../site/one-touch/polygon.mjs';
 test('Polygon principal is recorded separately from AGR and legacy payment release',()=>{
   assert.equal(polygonRoute,null);
@@ -25,6 +26,40 @@ test('first month, full month, maximum matching and shortfalls stay separate',()
   assert.deepEqual(earnings(p,90n,100n,63000000n),{fixed:18900000n,variable:18900000n,balance:25200000n});
   assert.equal(earnings(p,90n,100n,0n).balance,-37800000n);
   assert.throws(()=>earnings(p,90n,101n,0n));
+});
+
+test('the Polygon preview accepts decimal zero as zero available income',()=>{
+  const values={paid:'120',share:'1',income:'0',epochs:'27',match:'0','reinvest-rate':'0'};
+  const fields=new Map();
+  const get=key=>{
+    if(!fields.has(key))fields.set(key,{value:values[key],setAttribute(){},classList:{toggle(){}}});
+    return fields.get(key);
+  };
+  const events=new Map();
+  const box={
+    querySelector:selector=>get(selector.match(/"([^"]+)"/)[1]),
+    addEventListener:(name,listener)=>events.set(name,listener)
+  };
+  const previousWindow=globalThis.window;
+  globalThis.window=new EventTarget();
+  try{
+    bindPlan(box);
+    assert.equal(get('results').hidden,false);
+    assert.equal(get('coverage').textContent,'부족액');
+    const shortage=get('balance').textContent;
+    for(const value of ['0.0','0.00','0.000000','0.000001','0.0000000','-1','']){
+      const income=get('income');
+      income.value=value;
+      events.get('input')({target:income});
+      const invalid=['0.0000000','-1',''].includes(value);
+      assert.equal(get('income-error').hidden,!invalid,value);
+      assert.equal(get('results').hidden,invalid,value);
+      if(!invalid)assert.equal(get('balance').textContent,value==='0.000001'?'0.680399 USDC':shortage,value);
+    }
+  }finally{
+    if(previousWindow===undefined)delete globalThis.window;
+    else globalThis.window=previousWindow;
+  }
 });
 
 import ethers from '../public/evm/ethers.umd.min.js';
@@ -69,4 +104,67 @@ test('agreeing to fees alone never authorizes staking, and staking does not acce
   assert.equal(f.button.disabled,true);assert.throws(f.prepare,/consent/);
   f.control.checked=true;f.control.onchange();
   assert.equal(f.button.disabled,true);assert.throws(f.prepare,/consent/);
+});
+
+
+function planFixture(t){
+  const fields=new Map(),events=new Map(),windowEvents=new Map();
+  const get=k=>{
+    if(!fields.has(k))fields.set(k,{value:'',hidden:false,checked:false,disabled:false,textContent:'',
+      classList:{toggle(){}},setAttribute(){}});
+    return fields.get(k);
+  };
+  for(const [key,value] of Object.entries({paid:'120',share:'1',income:'0',epochs:'27',match:'0','reinvest-rate':'0'}))get(key).value=value;
+  const box={querySelector:selector=>get(selector.match(/"([^"]+)"/)[1]),
+    addEventListener:(type,fn)=>events.set(type,fn)};
+  const previous=globalThis.window;
+  globalThis.window={addEventListener:(type,fn)=>windowEvents.set(type,fn)};
+  t.after(()=>{if(previous===undefined)delete globalThis.window;else globalThis.window=previous;});
+  bindPlan(box);
+  const input=(key,value)=>{get(key).value=value;events.get('input')({target:get(key)});};
+  const consent=()=>{get('consent').checked=true;events.get('change')({target:get('consent')});};
+  return {get,input,consent,click:()=>get('review').onclick()};
+}
+test('principal preview accepts only whole manual deposits and clears stale consent/receipt',t=>{
+  const {get,input,consent,click}=planFixture(t);
+  assert.equal(get('principal').textContent,'120 USDR');
+  assert.equal(get('gross').textContent,'1.2 USDR');
+  assert.equal(get('reserve').textContent,'36 USDC');
+  assert.equal(get('operating').textContent,'84 USDC');
+  assert.equal(get('fixed').textContent,'0.6804 USDR');
+  for(const value of ['120.5','120.0','120,5','1e2','99','50001','']){
+    input('paid','120');consent();click();
+    assert.equal(get('receipt').hidden,false);
+    input('paid',value);
+    assert.equal(get('invalid').hidden,false,value);
+    assert.equal(get('figures').hidden,true,value);
+    assert.equal(get('review').disabled,true,value);
+    assert.equal(get('consent').checked,false,value);
+    assert.equal(get('receipt').hidden,true,value);
+  }
+  for(const value of ['100','50000','121']){
+    input('paid',value);
+    assert.equal(get('invalid').hidden,true);
+    assert.equal(get('figures').hidden,false);
+  }
+  assert.equal(get('gross').textContent,'1.21 USDR');
+  input('paid','120');input('income','0.000001');
+  assert.equal(get('income-error').hidden,true);
+  assert.equal(get('balance').textContent,'0.680399 USDC');
+});
+test('principal preview rechecks the input format at the review boundary',t=>{
+  const {get,consent,click}=planFixture(t);
+  consent();
+  get('paid').value='120.0'; // no input event: same numeric value, invalid manual format
+  click();
+  assert.equal(get('receipt').hidden,true);
+  assert.equal(get('consent').checked,false);
+  assert.equal(get('review').disabled,true);
+  assert.equal(get('invalid').hidden,false);
+});
+test('principal preview advertises whole deposits, not whole accounting outputs',()=>{
+  const html=readFileSync(new URL('../site/one-touch/index.html',import.meta.url),'utf8');
+  assert.match(html,/<input data-plan="paid"[^>]*inputmode="numeric"/);
+  assert.match(html,/<p data-plan="invalid"[^>]*>[^<]*정수[^<]*<\/p>/);
+  assert.match(html,/<input data-plan="income"[^>]*inputmode="decimal"/);
 });

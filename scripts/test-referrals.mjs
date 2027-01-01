@@ -40,12 +40,16 @@ test('invited wallet confirms its parent and joins without loading the removed g
     return nodes.get(id);
   }
   const calls=[];
-  let registered=false,allowQuote=false,quotes=0;
+  let registered=false,allowQuote=false,waitFailure='timeout',quotes=0;
   const signJoin=async (ref,sig,options)=>{
     assert.equal(sig,signature);
     assert.equal(options.chainId,677n);
-    calls.push(ref);registered=true;
-    return {hash:ethers.ZeroHash,wait:async()=>({status:1})};
+    calls.push(ref);
+    return {hash:ethers.ZeroHash,wait:async()=>{
+      if(waitFailure==='timeout')throw Error('provider receipt timeout');
+      if(waitFailure==='revert')throw Object.assign(Error('transaction execution reverted'),{code:'CALL_EXCEPTION',receipt:{status:0}});
+      registered=true;return {status:1};
+    }};
   };
   signJoin.staticCall=async ref=>assert.equal(ref,parent);
   const registry={target:other,validInvite:async()=>true,members:async address=>({level:address===parent?1n:0n}),connect:()=>({join:signJoin})};
@@ -90,6 +94,15 @@ test('invited wallet confirms its parent and joins without loading the removed g
   allowQuote=true;
   await element('action').onclick();
   assert.deepEqual(calls,[parent]);
+  assert.equal(element('status').textContent,'거래가 전송됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 거래 내역에서 확인해 주세요.');
+  assert.equal(element('tx').hidden,false);
+  waitFailure='revert';
+  await element('action').onclick();
+  assert.deepEqual(calls,[parent,parent]);
+  assert.equal(element('status').textContent,'거래가 완료되지 않았습니다.');
+  waitFailure=false;
+  await element('action').onclick();
+  assert.deepEqual(calls,[parent,parent,parent]);
   assert.equal(element('registration').hidden,true);
   for(const id of ['my-referrals','copy-invite','branch-up','branch-home','children','terms'])assert.equal(nodes.has(id),false);
 });

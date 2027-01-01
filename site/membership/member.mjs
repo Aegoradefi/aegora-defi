@@ -1,5 +1,7 @@
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=payment-20261224';
+import {readMembershipStatus} from './status.mjs?v=status-recovery-1';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=fee-outcome-1';
 const el=id=>document.getElementById(id);
+const memberRefresh=el('member-refresh');
 const lineageErrors={
   gas_parent_conflict:'가입비 대행 주문의 추천인이 다릅니다. 기존 주문을 먼저 확인해 주세요.',
   parent_missing:'기존 추천인이 이 네트워크에 먼저 등록해야 합니다.',
@@ -8,12 +10,28 @@ const lineageErrors={
   parent_pending:'다른 추천인으로 가입을 검토 중입니다. 기존 거래를 확인하고 2분 후 다시 시도해 주세요.',
   wrong_account:'지갑이 바뀌었습니다. 현재 지갑을 다시 연결해 주세요.'
 };
+const inviteUnavailable=()=>Object.assign(Error('추천인 확인이 지연되고 있습니다.'),{code:'INVITE_UNAVAILABLE'});
 const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   const tag=version;
-  const options={credentials:'same-origin',cache:'no-store',signal};
-  if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const res=await fetch('/api/referrals/'+path,options);
-  const result=await res.json();
+  let res,result;
+  if(path==='status'){
+    const owner=account.address,id=account.chainId;
+    const active=()=>tag===version && owner===account.address && id===account.chainId;
+    ({response:res,data:result}=await readMembershipStatus(fetch,active,signal));
+    if(!active())throw Error(lineageErrors.wrong_account);
+    if(res.ok && typeof result?.joined!=='boolean')throw Error('회원 정보를 다시 확인해 주세요.');
+  }else{
+    const options={credentials:'same-origin',cache:'no-store',signal};
+    if(data)Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    try{
+      res=await fetch('/api/referrals/'+path,options);
+      result=await res.json();
+    }catch(error){
+      if(!path.startsWith('resolve?') || (res && res.status<500))throw error;
+      throw inviteUnavailable();
+    }
+    if(path.startsWith('resolve?') && res.status>=500)throw inviteUnavailable();
+  }
   if(res.status===401 || (res.ok && (path==='status'||path==='lineage') && (result.address!==account.address || (result.chainId && BigInt(result.chainId)!==account.chainId)))){
     const message='지갑 연결이 만료됐습니다. 지갑을 다시 연결해 주세요.';
     if(tag===version){
@@ -28,15 +46,27 @@ const api=async(path,data,signal=AbortSignal.timeout(30000))=>{
   return result;
 };
 const params=new URL(location.href).searchParams;
+const language=['ko','zh','ja','fr','ru'].includes(params.get('lang'))?params.get('lang'):null;
+const oneTouchDashboard=()=>{
+  const next=new URL('/dashboard/',location.origin);
+  if(language)next.searchParams.set('lang',language);
+  next.hash='one-touch';
+  return next.pathname+next.search+next.hash;
+};
 let dest;
 try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
 const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
 if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
 if(local && !dest.hash && location.hash)dest.hash=location.hash;
 el('enter').href=local?dest.href:'/dashboard/';
+el('enter').onclick=event=>{
+  if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+  event.preventDefault();
+  location.replace(el('enter').href);
+};
 const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
 if(polHandoff && !params.has('next')){
-  el('enter').href='/dashboard/#one-touch';
+  el('enter').href=oneTouchDashboard();
   el('enter').textContent='원터치로 계속하기';
 }
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
@@ -65,6 +95,7 @@ const joinABI=new ethers.Interface(['function join(address,bytes)']);
 let version=0, busy=false, switching=false, state, invite, inviteKind;
 const pending=new Map();
 const uncertain=new Set();
+let defaultReceipt=null;
 const joinStatus=message=>{el('join-status').textContent=message;};
 // Keep the deployed hash key stable so an already submitted join survives this update.
 const storageKey=(kind,who,id)=>kind==='hash'?'aegora.membership.'+id+'.'+who:'aegora.membership.'+kind+'.'+id+'.'+who;
@@ -130,16 +161,20 @@ function controls(){
   // Signed links stay on their original network, even when another wallet session is restored.
   const inviteNetwork=refs.length?destination(linkedChain??chainByAsset.get(requestedAsset)??677n):destination(id??chosen);
   entry.searchParams.set('chain',String(inviteNetwork));
+  if(language)entry.searchParams.set('lang',language);
   for(const key of ['ref','recommId','sig'])for(const value of params.getAll(key))entry.searchParams.append(key,value);
   el('one-touch-entry').hidden=!state?.joined && (polHandoff || (!!account?.address && !state));
   el('one-touch-link').textContent='원터치 참여 →';
-  el('one-touch-link').href=state?.joined?'/dashboard/#one-touch':entry.href;
+  el('one-touch-link').href=state?.joined?oneTouchDashboard():entry.href;
   el('gas-destination').hidden=(id??chosen)!==56n;
   const hash=pendingHash(account?.address,id);
   const unknown=uncertainSubmit(account?.address,id);
   el('join').textContent=hash?'가입 거래 상태 확인':unknown?'가입 전송 여부 확인':id===56n?networkNames.get(BigInt(bnbTarget))+' 가입비 견적 요청':name?name+'로 가입':'가입';
-  el('join').disabled=busy || switching || !name || !state || (!hash && (!invite || invite.ref===account?.address));
+  el('join').disabled=busy || switching || !name || !state || (!hash && !unknown && (!invite || invite.ref===account?.address));
   el('lineage-refresh').disabled=busy || switching;
+  if(memberRefresh)memberRefresh.disabled=busy || switching;
+  el('bootstrap').disabled=busy || switching;
+  el('bootstrap').textContent=defaultReceipt?'초대 서명 저장 상태 확인':'기본 추천인 1회 등록';
   if(!hash && !unknown && state?.joined && invite)el('join').textContent=name+'에 같은 추천인으로 등록';
 }
 function registrationRefs(link){
@@ -197,8 +232,12 @@ async function loadLineage(tag,id,data){
 }
 async function refresh(){
   const tag=++version;
-  state=invite=inviteKind=null;
+  state=invite=inviteKind=defaultReceipt=null;
+  if(memberRefresh)memberRefresh.hidden=true;
   el('enrollment').hidden=el('enter').hidden=el('regular-entry').hidden=true;
+  el('parent-row').hidden=true;
+  el('join-terms').hidden=false;
+  el('parent').textContent='';
   el('bootstrap').hidden=true;
   el('lineage').hidden=el('lineage-ref').hidden=true;
   el('lineage-ref').textContent='';
@@ -224,8 +263,11 @@ async function refresh(){
         void gasState.then(()=>{if(tag===version)setGasInvite(null,true);});
         return;
       }
-      el('bootstrap').hidden=!data.needsDefault || !direct(id);
-      el('notice').textContent='가입한 지갑입니다.';
+      const isRoot=direct(id) && data.address===data.root && localMember(data);
+      el('bootstrap').hidden=!isRoot || !data.needsDefault;
+      el('notice').textContent=!isRoot?'가입한 지갑입니다.':data.needsDefault?
+        networkNames.get(id)+' 최상위 회원입니다. 신규 가입을 열려면 아래 ‘기본 추천인 1회 등록’을 눌러 초대 서명을 해 주세요.':
+        networkNames.get(id)+' 최상위 회원입니다. 기본 추천인 초대 서명이 등록되어 있습니다.';
       if(data.compare && direct(id) && data.address!==data.root)link=await loadLineage(tag,id,data);
       if(tag!==version)return;
       if(!link){
@@ -248,7 +290,6 @@ async function refresh(){
     const defaultRef=polHandoff && ref===data.root;
     const kind=funded?gasOrder.invitation:link?link.kind:refs.length && !defaultRef?'issued':'default';
     if(link && ref!==link.ref)throw Error(lineageErrors.gas_parent_conflict);
-    el('parent').textContent=ref;
     el('enrollment').hidden=false;
     const unit=networkNames.get(BigInt(target));
     el('join-terms').textContent=direct(id) ?
@@ -261,6 +302,8 @@ async function refresh(){
     if((link || !funded) && sigs.length && sigs[0].toLowerCase()!==resolved.signature.toLowerCase())throw Error('등록된 추천 서명과 다른 링크입니다.');
     invite=resolved;
     inviteKind=kind;
+    el('parent').textContent=resolved.ref;
+    el('parent-row').hidden=false;
     setGasInvite({ref:resolved.ref,kind});
     const name=networkNames.get(account.chainId);
     const notice=el('notice');
@@ -272,8 +315,31 @@ async function refresh(){
     else notice.textContent=refs.length?'링크의 추천인을 확인해 주세요.':'기본 추천인을 적용했습니다.';
     const hash=pendingHash(data.address,id);
     if(hash)joinStatus('제출한 가입 거래 · '+hash);
-  }catch(e){if(tag===version)el('notice').textContent=walletMessage(e);}
-  finally{if(tag===version)controls();}
+  }catch(e){
+    if(tag!==version)return;
+    const retry=!!account.address && (!state || e?.code==='INVITE_UNAVAILABLE');
+    el('notice').textContent=walletMessage(e)+(retry?(memberRefresh?' 가입 상태 다시 확인을 눌러 주세요.':' 페이지를 새로고침해 주세요.'):'');
+    // Do not treat an unavailable status as nonmembership, change the original
+    // invitation, or remove evidence of a pending join. Only repeat the lookup.
+    if(retry && memberRefresh)memberRefresh.hidden=false;
+  }finally{
+    if(tag===version){
+      // A saved direct join is recoverable after authenticated status succeeds,
+      // even when the current invitation/lineage can no longer be resolved.
+      // Recovery only checks the prior transaction; it cannot authorize a new join.
+      if(state && state.address===account.address && id===account.chainId &&
+          !localMember(state) && !(polHandoff && state.joined)){
+        const hash=pendingHash(state.address,id), unknown=uncertainSubmit(state.address,id);
+        if(hash || unknown){
+          el('enrollment').hidden=false;
+          if(!invite)el('join-terms').hidden=true;
+          joinStatus(hash?'가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash:
+            '가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
+        }
+      }
+      controls();
+    }
+  }
 }
 async function run(fn,report=message=>{el('notice').textContent=message;}){
   if(busy || switching)return;
@@ -294,6 +360,9 @@ async function selectNetwork(id){
   }catch(e){el('notice').textContent=walletMessage(e);}
   finally{switching=false;controls();}
 }
+if(memberRefresh)memberRefresh.onclick=()=>{
+  if(!busy && !switching && account.address && !memberRefresh.hidden)return refresh();
+};
 el('lineage-refresh').onclick=()=>{if(!busy && !switching)void refresh();};
 el('gas-networks').onclick=event=>{
   const choice=event.target.closest('[data-signup-chain]');
@@ -332,16 +401,41 @@ el('join').onclick=()=>run(async()=>{
     joinStatus('가입 거래 결과를 확인하고 있습니다. '+hash);
     if(localMember(await api('status',{}))){if(tag===version)await refresh();return;}
     if(tag!==version)return;
+    const provider=account.provider;
+    const current=()=>tag===version && account.address===who && account.chainId===id && account.provider===provider;
+    const identityMatches=async()=>{
+      const [selected,addresses]=await Promise.all([provider.request({method:'eth_chainId'}),provider.request({method:'eth_accounts'})]);
+      return current() && BigInt(selected)===id && ethers.isAddress(addresses?.[0]) && ethers.getAddress(addresses[0])===who;
+    };
+    const identityChanged=()=>{
+      if(tag===version)joinStatus('가입 거래를 확인하는 지갑 또는 네트워크가 다릅니다. 다시 전송하지 말고 기존 지갑과 네트워크에 연결한 뒤 상태 확인을 눌러 주세요. '+hash);
+    };
     let receipt;
-    try{receipt=await account.provider.request({method:'eth_getTransactionReceipt',params:[hash]});}
-    catch{
+    try{
+      // Read-only wallet requests are not bound to the authenticated chain by the transport.
+      // Check around the receipt lookup because mobile wallets can switch before emitting an event.
+      if(!current() || !await identityMatches()){identityChanged();return;}
+      receipt=await provider.request({method:'eth_getTransactionReceipt',params:[hash]});
+      if(!current() || (receipt!=null && !await identityMatches())){identityChanged();return;}
+    }catch{
       if(tag===version)joinStatus('가입 거래는 이미 제출됐지만 완료 상태를 확인하지 못했습니다. 다시 전송하지 말고 지갑 거래내역을 확인한 뒤 상태 확인을 다시 눌러 주세요. '+hash);
       return;
     }
-    if(tag!==version)return;
-    if(receipt?.status!=null && BigInt(receipt.status)===0n){
+    if(!current())return;
+    // A different or malformed receipt is not evidence that this particular join failed.
+    const receiptStatus=['0x0',0,0n].includes(receipt?.status)?0n:['0x1',1,1n].includes(receipt?.status)?1n:null;
+    if(receipt!=null && (!ethers.isHexString(receipt.transactionHash,32) ||
+        receipt.transactionHash.toLowerCase()!==hash.toLowerCase() || receiptStatus===null)){
+      joinStatus('기존 가입 거래의 영수증을 확인할 수 없습니다. 다시 전송하지 말고 지갑 거래내역에서 해시를 확인한 뒤 상태 확인을 눌러 주세요. '+hash);
+      return;
+    }
+    if(receiptStatus===0n){
       saveHash(who,id,null);saveUncertain(who,id,false);
-      throw Error('이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. '+hash);
+      throw Error((invite?'이전 가입 거래가 실패했습니다. 거래내역을 확인한 뒤 다시 가입할 수 있습니다. ':'이전 가입 거래가 실패했습니다. 가입 화면을 다시 열어 추천인을 확인해 주세요. ')+hash);
+    }
+    if(receiptStatus===1n){
+      joinStatus('가입 거래가 성공했습니다. 회원 등록을 확인 중입니다. 다시 전송하지 말고 잠시 후 상태 확인을 눌러 주세요. '+hash);
+      return;
     }
     joinStatus('가입 확정을 기다리고 있습니다. 다시 전송하지 말고 상태 확인을 이용해 주세요. '+hash);
     return;
@@ -351,13 +445,13 @@ el('join').onclick=()=>run(async()=>{
     const latest=await api('status',{});
     if(localMember(latest)){saveUncertain(who,id,false);if(tag===version)await refresh();return;}
     if(tag!==version)return;
-    const confirmed=window.confirm('지갑 거래내역에서 이 가입 거래가 제출되지 않은 것을 확인했습니까? 확인 전에는 같은 가입을 다시 전송하지 마세요.');
+    const confirmed=window.confirm('지갑에 이 가입 거래의 대기 중인 승인 요청이 없고, 거래내역에도 제출된 가입 거래가 없는 것을 확인했습니까? 둘 다 확인하기 전에는 같은 가입을 다시 전송하지 마세요.');
     if(!confirmed){
-      joinStatus('가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+      joinStatus('가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
       return;
     }
     saveUncertain(who,id,false);
-    joinStatus('지갑 거래내역에서 미전송을 확인했습니다. 가입을 다시 눌러 새 거래를 시작할 수 있습니다.');
+    joinStatus(invite?'지갑 거래내역에서 미전송을 확인했습니다. 가입을 다시 눌러 새 거래를 시작할 수 있습니다.':'지갑 거래내역에서 미전송을 확인했습니다. 가입 화면을 다시 열어 추천인을 확인해 주세요.');
     return;
   }
   if(!invite || invite.ref===who)return;
@@ -386,14 +480,26 @@ el('join').onclick=()=>run(async()=>{
       from:who,to:registry,data:joinABI.encodeFunctionData('join',[ref,signature]),chainId:ethers.toQuantity(id),gas,gasPrice
     }]});
   }catch(error){
-    const code=Number(error?.info?.error?.code ?? error?.error?.code ?? error?.data?.originalError?.code ?? error?.code);
-    if(code===4001 || error?.code==='ACTION_REJECTED'){saveUncertain(who,id,false);throw error;}
+    // After the send call, clear the marker only for an unambiguous wallet rejection.
+    // Specific outer errors and transport interruptions override wrapper details.
+    const outer=error?.code;
+    const nested=[error?.info?.error?.code,error?.error?.code,error?.data?.originalError?.code];
+    const codes=(outer==null || outer==='UNKNOWN_ERROR' ? nested : [outer])
+      .filter(code=>code!=null).map(code=>String(code));
+    const interrupted=error?.name==='TimeoutError' || error?.name==='AbortError';
+    const rejected=code=>code==='4001'||code==='ACTION_REJECTED';
+    if(!interrupted && codes.length && codes.every(rejected)){
+      saveUncertain(who,id,false);
+      throw Error('지갑에서 가입 요청을 취소했습니다.');
+    }
     saveUncertain(who,id,true);
-    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+    if(codes.includes('-32002'))
+      throw Error('지갑에 대기 중인 가입 요청이 있습니다. 기존 승인창과 거래내역을 확인해 주세요. 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 마세요.');
+    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
   }
   if(!ethers.isHexString(hash,32)){
     saveUncertain(who,id,true);
-    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인해 주세요.');
+    throw Error('지갑 응답을 확인하지 못해 가입 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
   }
   if(saveHash(who,id,hash))saveUncertain(who,id,false);
   window.AegoraGasFees.track(hash,who,id);
@@ -409,13 +515,38 @@ el('join').onclick=()=>run(async()=>{
   if(tag===version)joinStatus('가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash);
 },joinStatus);
 el('bootstrap').onclick=()=>run(async()=>{
-  if(!state?.needsDefault || !direct(account.chainId))return;
-  const tag=version;
-  const signature=await account.signReferral(state.registry);
-  if(tag!==version)return;
-  await api('default',{signature});
-  await refresh();
-  el('notice').textContent='기본 추천인을 등록했습니다.';
+  if(!state?.needsDefault || !direct(account.chainId) || !localMember(state) || state.address!==state.root)return;
+  const tag=version,id=account.chainId,{registry,root}=state;
+  const current=()=>tag===version && account.chainId===id && account.address===root;
+  if(!current())return;
+  if(!defaultReceipt){
+    el('notice').textContent=networkNames.get(id)+' 기본 추천인 초대 메시지를 확인하고 서명해 주세요.';
+    const signature=await account.signReferral(registry);
+    if(!current())return;
+    const saved=await api('default',{signature});
+    if(!current())return;
+    if(saved?.registry!==registry || saved.ref!==root || !ethers.isHexString(saved.signature) || saved.signature==='0x')
+      throw Error('초대 서명 저장 결과가 지갑 또는 회원 계약과 일치하지 않습니다. 가입 화면을 다시 열어 주세요.');
+    // The server can return an existing valid invite. Check the stored
+    // signature through the same endpoint that new members will use.
+    defaultReceipt=saved;
+    controls();
+  }
+  el('notice').textContent='신규 가입 화면에서 초대 서명을 사용할 수 있는지 확인하고 있습니다.';
+  let resolved;
+  try {resolved=await api('resolve?chain='+id);}
+  catch {
+    if(current())el('notice').textContent='초대 서명 저장 여부를 확인하지 못했습니다. 아래 버튼으로 다시 확인해 주세요. 추가 서명은 필요 없습니다.';
+    return;
+  }
+  if(!current())return;
+  if(resolved?.chainId!==Number(id) || resolved.registry!==registry || resolved.ref!==root ||
+      resolved.signature!==defaultReceipt.signature)
+    throw Error('가입 화면의 초대 서명이 저장 결과와 다릅니다. 네트워크와 등록 상태를 다시 확인해 주세요.');
+  state.needsDefault=false;
+  defaultReceipt=null;
+  el('bootstrap').hidden=true;
+  el('notice').textContent=networkNames.get(id)+' 기본 추천인을 등록했습니다. 신규 가입에 사용할 초대 서명을 확인했습니다.';
 });
 window.addEventListener('aegora:account',refresh);
 refresh();
