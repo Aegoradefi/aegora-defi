@@ -10,17 +10,22 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
     status.textContent='신규 ILO 금고 배포 완료 · 웹 납입은 개시 영수증 확인 후 연결됩니다.';
     return;
   }
-  let epoch=0,handle;
+  let epoch=0,handle,session;
   const drop=()=>{
     epoch++;handle?.dispose();handle=undefined;box.hidden=true;box.replaceChildren();
   };
   async function sync(){
+    // Only a tab suspension may carry unsubmitted text across the access check.
+    if(handle)session.orderDraft=doc.hidden?handle.readOrderDraft?.():undefined;
     drop();
     const tag=epoch,d=root.dataset,wallet=win.AegoraAccount;
     const account=wallet?.address,provider=wallet?.provider,expiry=Number(d.expires);
-    const valid=()=>tag===epoch && !doc.hidden && d.walletReady==='true' && d.chain==='137' &&
+    const sameWallet=()=>d.chain==='137' &&
       d.account===account && Number.isSafeInteger(expiry) && expiry>Date.now() &&
       wallet?.chainId===137n && wallet.address===account && wallet.provider===provider && !!provider?.request;
+    if(session && (!sameWallet() || session.account!==account || session.provider!==provider ||
+        session.expiry!==expiry))session=undefined;
+    const valid=()=>tag===epoch && !doc.hidden && d.walletReady==='true' && sameWallet();
     const authorize=async()=>{
       if(!valid())return false;
       const active=await win.AegoraAccess.status();
@@ -29,20 +34,25 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
     status.textContent='Polygon에 가입한 지갑으로 다시 연결하세요.';
     if(!valid())return;
     try{
-      if(!await authorize())return;
+      if(!await authorize()){
+        if(tag===epoch)session=undefined;
+        return;
+      }
       const chain=create(win.ethers,provider,release,account);
       if(!valid())return;
       status.textContent='';
-      handle=mount({box,chain,account,e:win.ethers,provider,authorize});
+      const orderDraft=session?.orderDraft;
+      session={account,provider,expiry};
+      handle=mount({box,chain,account,e:win.ethers,provider,authorize,orderDraft});
     }catch{
-      if(tag===epoch){drop();status.textContent='회원 인증 또는 개시 기록을 확인하지 못했습니다. 새로고침하세요.';}
+      if(tag===epoch){session=undefined;drop();status.textContent='회원 인증 또는 개시 기록을 확인하지 못했습니다. 새로고침하세요.';}
     }
   }
   // access.js hides the protected content while reverifying the signed session.
   const changes=new win.MutationObserver(sync);
   changes.observe(root,{attributes:true,attributeFilter:['data-wallet-ready','data-account','data-chain','data-expires']});
   win.addEventListener('aegora:account',sync);
-  win.addEventListener('pagehide',drop);
+  win.addEventListener('pagehide',()=>{session=undefined;drop();});
   win.addEventListener('pageshow',ev=>{if(ev.persisted)void sync();});
   return sync();
 }

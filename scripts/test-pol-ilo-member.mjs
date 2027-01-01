@@ -248,6 +248,31 @@ test('manual order edits detach the saved selection and never restore a prior re
   assert.deepEqual(f.requests,[]);
 });
 
+test('remount restores only unsubmitted order text and waits for an explicit lookup',async()=>{
+  const f=fixture(),lookups=[],draft=e.id('another order');
+  f.snapshot=async order=>{lookups.push(order);return f.state;};
+  const first=await load(f);
+  await first.ui.exit.onclick();
+  first.ui.order.value=draft;first.ui.order.oninput();
+  const orderDraft=first.readOrderDraft();
+  first.dispose();
+  assert.equal(first.readOrderDraft(),undefined);
+  const v=f.mount({orderDraft}),u=v.ui;
+  await v.ready;
+  assert.equal(u.order.value,draft);
+  assert.equal(u.orders.value,'');
+  assert.ok(!u.history.hidden && u.entry.hidden && !u.accept.checked && u.send.disabled);
+  assert.deepEqual(lookups,[undefined,undefined,undefined]);
+  assert.ok(!JSON.stringify([...f.records]).includes(draft));
+  await u.find.onclick();
+  assert.equal(lookups.at(-1),draft);
+  assert.equal(v.readOrderDraft(),undefined);
+  u.order.value=id;u.order.oninput();
+  await u.deposit.onclick();
+  assert.equal(v.readOrderDraft(),undefined);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('order redemption is disabled until settlement and binds six-place gross, net, fee and AGR burn',async()=>{
   const f=fixture();
   Object.assign(f.state,{ready:false,usdrBalance:108n*unit,agrBalance:20000000000n,contributed:paid,raised:paid,

@@ -166,7 +166,7 @@ const markup=`
     </div>
   </div>`;
 
-export function mountPolIloMember({box,e,provider,account,chain,authorize}){
+export function mountPolIloMember({box,e,provider,account,chain,authorize,orderDraft=''}){
   box.hidden=true;
   const owner=e.getAddress(account);
   check(owner!==e.ZeroAddress && same(chain?.owner,owner) && same(chain?.sale,sale) &&
@@ -185,7 +185,11 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   const orderHint='주문 ID를 입력한 뒤 주문 조회를 누르세요.';
   const amount=el('amount'),accept=el('accept'),send=el('send'),order=el('order'),hash=el('hash');
   const controls=box.querySelectorAll('input,select,button');
-  let disposed=false,busy=false,queued=false,generation=0,state,record,review,selected='',exit=false,pendingRevision;
+  let disposed=false,busy=false,queued=false,generation=0,state,record,review,selected='',exit=!!orderDraft,pendingRevision;
+  order.value=orderDraft;
+  function readOrderDraft(){
+    if(!disposed && exit && !selected && !record?.pending && order.value)return order.value;
+  }
   const alive=tag=>!disposed && tag===generation;
   function clear(){
     review=null;accept.checked=false;send.disabled=true;show('reviewed',false);
@@ -459,5 +463,5 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   el('verify').onclick=()=>run(verify);
   box.hidden=false;
   const ready=refresh();
-  return {ready,refresh,dispose};
+  return {ready,refresh,dispose,readOrderDraft};
 }
