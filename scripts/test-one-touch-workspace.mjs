@@ -254,7 +254,7 @@ test('failed lookups and changes to wallet or network cannot trigger signup',asy
   }
 });
 
-async function entryFixture(t,wallet){
+async function entryFixture(t,wallet,href=origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root){
   const html=await file('one-touch/index.html');
   const elements=Object.fromEntries([...html.matchAll(/ id="([^"]+)"/g)].map(([,id])=>[id,{
     children:[],setAttribute(){},removeAttribute(){},classList:{toggle(){}}
@@ -264,7 +264,8 @@ async function entryFixture(t,wallet){
   const globals={
     ethers,window:{AegoraAccount:wallet,addEventListener(){}},
     document:{getElementById:id=>elements[id],querySelector:()=>({})},
-    location:{origin,href:origin+'/one-touch/?chain=137&lang=zh&ref='+polygon.root,replace:path=>jumps.push(path)},
+    location:{origin,href,replace:path=>jumps.push(path)},
+    history:{replaceState(_state,_title,next){globalThis.location.href=next.href;}},
     fetch:async()=>new Response(null,{status:503})
   };
   for(const [key,value] of Object.entries(globals)){
@@ -329,5 +330,126 @@ test('one-touch status retries only a recognized read-only 503 and never an auth
       calls++;return Response.json({error:'unexpected'},{status:code});
     }),code===401?/signin/:/unavailable/);
     assert.equal(calls,1);
+  }
+});
+
+test('BOT signup fallback preserves the selected language and only the matching invitation',async t=>{
+  const linkFor=(url)=>new URL(url,origin);
+  const wallet={switchNetwork(){assert.fail('Fallback navigation must not request wallet connection');}};
+  const supported=['ko','zh','ja','fr','ru'];
+  const cases=[...supported,undefined,'en','fr\u200b','ｆｒ','FR'];
+  for(const [index,lang] of cases.entries()){
+    await t.test('locale '+String(lang),async sub=>{
+      const url=new URL('/one-touch/?chain=677',origin);
+      if(lang!==undefined)url.searchParams.set('lang',lang);
+      url.searchParams.set('ref',owner);
+      url.searchParams.set('sig','0x1234');
+      const {elements}=await entryFixture(sub,wallet,url.href);
+      globalThis.fetch=()=>assert.fail('Fallback navigation must not query or submit anything');
+      await import('../site/one-touch/entry.mjs?bot-signup='+index);
+      const link=elements['bot-signup'];
+      assert.equal(link.hidden,false);
+      const header=elements['account-link'];
+      assert.equal(header.href,link.href);
+      let next=linkFor(link.href);
+      assert.equal(next.pathname,'/membership/');
+      assert.deepEqual([...next.searchParams],[
+        ['chain','677'],...(supported.includes(lang)?[['lang',lang]]:[]),
+        ['ref',owner],['sig','0x1234']
+      ]);
+
+      elements.pol.onclick();
+      assert.equal(link.hidden,true);
+      assert.deepEqual([...linkFor(header.href).searchParams],[
+        ['chain','137'],...(supported.includes(lang)?[['lang',lang]]:[])
+      ]);
+      elements.bot.onclick();
+      assert.equal(header.href,link.href);
+      assert.equal(link.hidden,false);
+      next=linkFor(link.href);
+      assert.equal(next.searchParams.get('lang'),supported.includes(lang)?lang:null);
+      assert.equal(next.searchParams.get('ref'),owner);
+      assert.equal(next.searchParams.get('sig'),'0x1234');
+    });
+  }
+  await t.test('switching from a POL invite does not forward its ref or signature',async sub=>{
+    const {elements}=await entryFixture(sub,wallet,origin+'/one-touch/?chain=137&lang=fr&ref='+owner+'&sig=0x1234');
+    globalThis.fetch=()=>assert.fail('Fallback navigation must not query or submit anything');
+    await import('../site/one-touch/entry.mjs?bot-signup=pol');
+    assert.deepEqual([...linkFor(elements['account-link'].href).searchParams],[
+      ['chain','137'],['lang','fr'],['ref',owner],['sig','0x1234']
+    ]);
+    assert.equal(elements['bot-signup'].hidden,true);
+    elements.bot.onclick();
+    assert.equal(elements['account-link'].href,elements['bot-signup'].href);
+    const next=linkFor(elements['bot-signup'].href);
+    assert.deepEqual([...next.searchParams],[['chain','677'],['lang','fr']]);
+  });
+});
+
+test('one-touch header uses only the current validated link and keeps member navigation separate',async t=>{
+  const wallet={switchNetwork(){assert.fail('unexpected wallet request');}};
+  for(const [name,query,expected] of [
+    ['legacy','recommId='+owner+'&sig=0x1234','/membership/?chain=677&lang=ja&ref='+owner+'&sig=0x1234'],
+    ['invalid','chain=137&ref='+owner+'&sig=0x12\u200b34','/membership/?chain=137&lang=ja'],
+    ['duplicate','chain=137&ref='+owner+'&recommId='+owner,'/membership/?chain=137&lang=ja'],
+    ['zero','chain=677&ref='+ethers.ZeroAddress,'/membership/?chain=677&lang=ja'],
+    ['member','mode=member&chain=137','/dashboard/?lang=ja']
+  ]){
+    await t.test(name,async sub=>{
+      const {elements}=await entryFixture(sub,wallet,origin+'/one-touch/?lang=ja&'+query);
+      globalThis.fetch=()=>assert.fail('unexpected lookup');
+      await import('../site/one-touch/entry.mjs?header='+name);
+      const header=elements['account-link'];
+      assert.equal(new URL(header.href,origin).href,origin+expected);
+      if(name==='legacy'){
+        elements.ref.value='';
+        elements.ref.oninput();
+        assert.equal(header.href,origin+'/membership/?chain=677&lang=ja');
+        assert.equal(elements['bot-signup'].href,header.href);
+      }
+    });
+  }
+});
+
+test('editing a one-touch invite retires it from history without saving the draft',async t=>{
+  const wallet={switchNetwork(){assert.fail('unexpected wallet request');}};
+  for(const [name,query,chain] of [
+    ['manual','chain=137&ref='+owner,'137'],
+    ['default','chain=137&recommId='+owner,'137'],
+    ['legacy','recommId='+owner,'677'],
+    ['invalid','chain=137&ref='+owner+'%E2%80%8B','137']
+  ]){
+    await t.test(name,async sub=>{
+      const base=origin+'/one-touch/?lang=fr&source=menu&';
+      const {elements}=await entryFixture(sub,wallet,base+query+'&sig=0x1234#principal-plan');
+      await import('../site/one-touch/entry.mjs?edit='+name);
+      const state={from:'menu'};
+      history.state=state;
+      let writes=0;
+      history.replaceState=(saved,_,next)=>{
+        assert.equal(saved,state);
+        writes++;
+        location.href=next.href;
+      };
+      if(name==='default')elements['default-ref'].onclick();
+      else{
+        elements.ref.value='초대 招待 ０x\u200B';
+        elements.ref.oninput();
+      }
+      assert.equal(elements.ref.value,name==='default'?polygon.root:'초대 招待 ０x\u200B');
+      const expected=base+'chain='+chain+'#principal-plan';
+      assert.equal(location.href,expected);
+      elements.ref.value=polygon.root;
+      elements.ref.oninput();
+      assert.equal(writes,1);
+      assert.equal(location.href,expected);
+      await import('../site/one-touch/entry.mjs?reload='+name);
+      assert.equal(elements['account-link'].href,origin+'/membership/?chain='+chain+'&lang=fr');
+      elements[chain==='137'?'bot':'pol'].onclick();
+      elements[chain==='137'?'pol':'bot'].onclick();
+      assert.equal(location.href,expected);
+      assert.equal(elements.ref.value,'');
+    });
   }
 });

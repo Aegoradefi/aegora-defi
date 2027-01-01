@@ -80,6 +80,19 @@ document.querySelector('.tabs').onkeydown=ev=>{
 };
 let clearPreview;
 const showIloPreview=$('ilo-preview')?.querySelector && bindIloPreview($('ilo-preview'));
+function syncSignupLinks(){
+  const botLink=$('bot-signup');
+  botLink.hidden=member || selected!==677;
+  if(member)return;
+  const next=new URL(localPath('/membership/?chain='+selected),location.origin);
+  // Only a parsed invitation for this network belongs on either signup link.
+  if(receipt?.chainId===selected){
+    next.searchParams.set('ref',receipt.ref);
+    if(receipt.signature)next.searchParams.set('sig',receipt.signature);
+  }
+  $('account-link').href=next.href;
+  if(!botLink.hidden)botLink.href=next.href;
+}
 function network(chain){
   if(selected!==chain)clearPreview?.();
   selected=chain;
@@ -91,16 +104,7 @@ function network(chain){
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
   const notice=chain===677 && botPaused()?botHold:signup && !ask?'신규 회원은 지갑을 확인해 가입을 진행하세요.':'';
-  const signupLink=$('bot-signup');
-  signupLink.hidden=chain!==677 || member;
-  if(!signupLink.hidden){
-    const next=new URL('/membership/?chain=677',location.origin);
-    if(receipt?.chainId===677){
-      next.searchParams.set('ref',receipt.ref);
-      if(receipt.signature)next.searchParams.set('sig',receipt.signature);
-    }
-    signupLink.href=next.href;
-  }
+  syncSignupLinks();
   $('availability').hidden=!notice;$('availability').textContent=notice;
   $('ref-fields').hidden=!ask;
   $('ref').disabled=busy || !ask;
@@ -125,17 +129,19 @@ function network(chain){
     'Polygon의 USDR과 gsAGR은 BOT 토큰과 별개입니다. gsAGR은 양도할 수 없으며 AGR로 교환할 때 5%가 소각됩니다. USDR 자동 상환은 지원하지 않습니다.':
     'USDR과 AGR은 모두 지갑에 지급됩니다. 자동 스테이킹은 진행하지 않습니다.';
 }
+const inviteKeys=['ref','recommId','sig'];
+function replaceNetworkUrl(id,next){
+  if(receipt?.chainId!==id){
+    for(const key of inviteKeys)next.searchParams.delete(key);
+  }
+  next.searchParams.set('chain',String(id));
+  history.replaceState(history.state,'',next);
+}
 function selectNetwork(id){
   if(selected===id)return;
   status();
-  // A manual switch cannot carry an invite or signature to a different chain.
-  const next=new URL(url);
-  if(receipt?.chainId!==id){
-    for(const key of ['ref','recommId','sig'])next.searchParams.delete(key);
-  }
   $('ref').value=receipt?.chainId===id?receipt.ref:'';
-  next.searchParams.set('chain',String(id));
-  history.replaceState(null,'',next);
+  replaceNetworkUrl(id,new URL(url));
   network(id);
 }
 $('bot').onclick=()=>selectNetwork(677);$('pol').onclick=()=>selectNetwork(137);
@@ -153,7 +159,12 @@ $('paste').onclick=async()=>{
   try{$('ref').value=await navigator.clipboard.readText();$('ref').dispatchEvent(new Event('input'));}
   catch{$('ref').focus();status('입력칸을 길게 눌러 붙여넣어 주세요.');}
 };
-$('ref').oninput=()=>{status();receipt=null;};
+$('ref').oninput=()=>{
+  status();receipt=null;syncSignupLinks();
+  // Back and reload must not restore a discarded invite or save the user's draft.
+  const next=new URL(location.href);
+  if(inviteKeys.some(key=>next.searchParams.has(key)))replaceNetworkUrl(selected,next);
+};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
   clearPreview=bindPlan($('principal-plan'));
@@ -166,7 +177,7 @@ if(member){
   $('account-link').href=localPath('/dashboard/');$('account-link').textContent='대시보드';
   $('dashboard').href=dashboardRoute;
   const valid=url.searchParams.getAll('chain').length===1 && url.searchParams.get('chain')==='137' &&
-    !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
+    !inviteKeys.some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
     $('member-start').disabled=true;
     if(valid && !polygonRoute)$('member-entry').hidden=true;
