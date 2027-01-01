@@ -103,9 +103,26 @@ nav button{flex:1;min-width:0}
 #ilo137 dd{overflow-wrap:anywhere;margin:0}
 #ilo137-consent{width:18px;height:18px;vertical-align:middle;display:inline-block;margin:0 5px 0 0}
 #ilo137-confirm,#ilo137-tx{margin-top:12px}
+#pol-ilo{scroll-margin-top:12px}
+#pol-ilo .ilo-terms{background:#f2effb;color:#413375;padding:16px;border-radius:12px;margin:14px 0 20px}
+#pol-ilo .ilo-terms p{color:inherit;margin:7px 0 12px}
+#pol-ilo .ilo-terms strong{font-size:16px}
+#pol-ilo .line{flex-wrap:wrap;gap:6px}
+#pol-ilo .label{background:#fff2d9;color:#80500a}
+#ilo137-check{width:100%;color:var(--violet)}
+#ilo137-snapshot dl{display:grid;gap:3px;margin-top:14px}
+#ilo137-snapshot dt{color:var(--muted);font-size:13px}
+#ilo137-snapshot dd{font-family:inherit;font-weight:650;font-size:16px;margin-bottom:7px;font-variant-numeric:tabular-nums}
+#ilo137-explorer{display:inline-block;margin-top:12px}
 @media(max-width:540px){#ilo137 dl{display:block}#ilo137 dd{font-size:14px}}
 
 #v2-operator { margin: 18px 0; padding: 18px; border: 1px solid #ded9ed; border-radius: 18px; overflow-wrap: anywhere }
 #v2-operator input[type=checkbox] { display: inline; width: auto; margin-right: 6px }
 #v2-operator dd { margin: 0 0 .6rem; font-variant-numeric: tabular-nums }
 #v2-operator dt { font-weight: 650 }
+#v2-operator [data-v=review] { width: 100%; scroll-margin-top: 12px; color: var(--violet); border-color: #c9bdef }
+#v2-operator [data-v=review]:disabled { color: var(--muted) }
+#v2-operator [role=status] { margin-top: 10px; color: var(--ink); font-weight: 600 }
+#v2-operator dl { margin-top: 16px }
+#v2-operator [data-v=details] label { cursor: pointer; padding: 12px 0 }
+#v2-operator input[data-v=confirm] { width: 20px; height: 20px; margin: 0 6px 0 0; vertical-align: middle; accent-color: var(--violet) }

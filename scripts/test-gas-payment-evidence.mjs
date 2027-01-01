@@ -13,9 +13,9 @@ const hash=ethers.id('mock membership gas payment');
 const storedKey='aegora.gas.payment.order-1';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){
-  let resolve;
-  const promise=new Promise(r=>{resolve=r;});
-  return {promise,resolve};
+  let resolve,reject;
+  const promise=new Promise((r,j)=>{resolve=r;reject=j;});
+  return {promise,resolve,reject};
 }
 async function mount({shared=new Map(),stage='checkout',denied=false,lang='ko',chainId=56n}={}){
   const nodes=new Map(),calls=[],sent=[];
@@ -114,6 +114,50 @@ test('a hash arriving while checkout is pending stops the wallet call after chec
   assert.equal(m.el('gas-hash').value,hash);
   assert.equal(m.el('gas-pay').hidden,true);
   assert.match(m.el('gas-status').textContent,/다시 결제하지 말고.*결제 확인/);
+});
+
+test('a failed checkout restores evidence saved by another tab while the response was pending',async()=>{
+  for(const chainId of [56n,137n]){
+    for(const stage of ['quoted','checkout']){
+      const m=await mount({chainId,stage});
+      const gate=deferred();
+      m.waitCheckout(gate.promise);
+      const pending=m.el('gas-pay').onclick();
+      await tick();
+      assert.equal(m.calls.at(-1).action,'checkout');
+      m.shared.set(storedKey,hash);
+      gate.reject(Error('Check the original payment hash before retrying'));
+      await pending;
+      assert.equal(m.sent.length,0);
+      assert.equal(m.el('gas-pay').hidden,true);
+      assert.equal(m.el('gas-pay').disabled,true);
+      if(stage==='quoted'){
+        assert.match(m.el('gas-status').textContent,/다시 결제하지 말고.*상태 확인/);
+        m.changeOrder({stage:'checkout'});
+        await m.el('gas-refresh').onclick();
+      }
+      assert.equal(m.el('gas-hash').value,hash);
+      assert.match(m.el('gas-status').textContent,/다시 결제하지 말고.*결제 확인/);
+      await m.el('gas-confirm').onclick();
+      assert.equal(m.calls.at(-1).action,'payment');
+      assert.equal(m.calls.at(-1).data.hash,hash);
+      assert.equal(m.sent.length,0);
+    }
+  }
+});
+
+test('a checkout error without evidence for this order still reports the original failure',async()=>{
+  const m=await mount();
+  const gate=deferred();
+  m.waitCheckout(gate.promise);
+  const pending=m.el('gas-pay').onclick();
+  await tick();
+  m.shared.set('aegora.gas.payment.other-order',hash);
+  gate.reject(Error('Quote expired or changed'));
+  await pending;
+  assert.equal(m.el('gas-hash').value,'');
+  assert.equal(m.el('gas-status').textContent,'Quote expired or changed');
+  assert.equal(m.sent.length,0);
 });
 
 test('a locally returned hash still blocks a second payment when persistent storage is unavailable',async()=>{
