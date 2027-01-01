@@ -201,7 +201,7 @@ async function start(){
     const {mountV2Operator}=await import('./polygon-v2.mjs?v=__REVIEW_BUILD__');
     mountV2Operator({box:el('v2-operator'),wallet,e:ethers});
   }
-  await import('./gas-admin.mjs?v=paired-1');
+  await import('./gas-admin.mjs?v=fee-outcome-1');
   await check();
   opened=true;
   window.addEventListener('aegora:account',refresh);

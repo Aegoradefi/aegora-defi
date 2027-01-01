@@ -1,5 +1,5 @@
 import {readMembershipStatus} from './status.mjs?v=status-recovery-1';
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=gas-payment-error-1';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=fee-outcome-1';
 const el=id=>document.getElementById(id);
 const memberRefresh=el('member-refresh');
 const lineageErrors={
@@ -57,8 +57,6 @@ let dest;
 try{dest=new URL(params.get('next') || '/dashboard/',location.origin);}catch{dest=new URL('/dashboard/',location.origin);}
 const local=dest.origin===location.origin && /^\/(?:$|(?:index\.html|dashboard|ilo|ko|zh|ru|fr|ja|settlement|rwa-launch)(?:\/|$))/.test(dest.pathname);
 if(!params.get('next') && ['ko','zh','ja','fr','ru'].includes(params.get('lang')))dest.searchParams.set('lang',params.get('lang'));
-if(local && !dest.hash && location.hash)dest.hash=location.hash;
-el('enter').href=local?dest.href:'/dashboard/';
 el('enter').onclick=event=>{
   if(event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
   event.preventDefault();
@@ -68,6 +66,17 @@ const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137'
 if(polHandoff && !params.has('next')){
   el('enter').href=oneTouchDashboard();
   el('enter').textContent='원터치로 계속하기';
+}else if(local && !dest.hash){
+  // A 303 redirect leaves the original menu in the browser fragment, outside next.
+  const syncMenu=()=>{
+    dest.hash=location.hash;
+    el('enter').href=dest.href;
+  };
+  syncMenu();
+  window.addEventListener('hashchange',syncMenu);
+  window.addEventListener('popstate',syncMenu);
+}else{
+  el('enter').href=local?dest.href:'/dashboard/';
 }
 const refs=[...params.getAll('ref'),...params.getAll('recommId')];
 const sigs=params.getAll('sig');

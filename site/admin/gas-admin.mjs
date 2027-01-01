@@ -1,5 +1,5 @@
 import {operator as sponsor} from '../bot.mjs';
-import {api as send,symbol,units,stageText} from '../membership/gas-api.mjs?v=paired-1';
+import {api as send,symbol,units,stageText} from '../membership/gas-api.mjs?v=fee-outcome-1';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 const target=Number(account.chainId),unitName=symbol(target);
@@ -51,6 +51,7 @@ async function loadQueue(after){
           info.textContent='총 '+units(x.amountWei)+' '+unit+' · 수수료 '+units(x.feeWei)+' '+unit+' · 지급 '+units(x.botWei)+' '+unitName;
         });
       }
+      if(row.stage==='fee_failed')info.textContent+=' · 원결제 '+row.paymentHash+' · 실패한 이체 '+row.feeFailureHash;
       if(row.stage==='checkout'){
         if(Date.now()>Number(row.validUntil)*1000)action('만료된 미결제 견적 종료',async()=>{await api('cancel',{key:row.key});await loadQueue();});
         const h=field('결제 거래 해시');
@@ -98,12 +99,12 @@ get('fee-reload').onclick=async()=>{
       item.textContent=symbol(id)+' · 입금 확인 '+units(report.totals[id]||0)+' / 미수 '+units(report.due[id]||0);
       balances.append(item);
     }
-    for(const entry of report.rows){
+    for(const entry of [...(report.failures||[]),...report.rows]){
       const item=document.createElement('div'),link=document.createElement('a'),text=document.createElement('span');
       item.className='address-row';
       const explorer={677:'scan.botchain.ai',137:'polygonscan.com',56:'bscscan.com'}[entry.chainId];
       link.href='https://'+explorer+'/tx/'+entry.paymentHash;
-      link.target='_blank';link.rel='noopener noreferrer';link.textContent='입금 ↗';
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent=entry.stage==='transfer_failed'?'이체 실패 ↗':'입금 ↗';
       text.textContent=entry.payer.slice(0,6)+'…'+entry.payer.slice(-4)+' · '+units(entry.feeWei)+' '+symbol(entry.chainId);
       text.title=entry.original;
       item.append(text,link);rows.append(item);
