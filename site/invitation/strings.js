@@ -2,7 +2,7 @@
 window.AegoraInviteStrings = {
   "zh": {
     "지갑을 연결해 주세요.": "请连接钱包。",
-    "BOT 메인넷에서 지갑을 연결해 주세요.": "请在 BOT 主网连接钱包。",
+    "Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.": "请在 Polygon 或 BOT 主网连接钱包。",
     "발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.": "无法确认发放状态，请重试。",
     "초대 링크 발급 상태를 확인하고 있습니다.": "正在查询邀请链接状态。",
     "sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.": "连接 sAGR 质押合约后即可生成邀请链接。",
@@ -33,7 +33,7 @@ window.AegoraInviteStrings = {
   },
   "ja": {
     "지갑을 연결해 주세요.": "ウォレットを接続してください。",
-    "BOT 메인넷에서 지갑을 연결해 주세요.": "BOT メインネットでウォレットを接続してください。",
+    "Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.": "Polygon または BOT メインネットでウォレットを接続してください。",
     "발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.": "発行状況を確認できませんでした。再度お試しください。",
     "초대 링크 발급 상태를 확인하고 있습니다.": "招待リンクの発行状況を確認しています。",
     "sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.": "sAGR ステーキング契約の接続後に招待リンクを発行できます。",
@@ -64,7 +64,7 @@ window.AegoraInviteStrings = {
   },
   "fr": {
     "지갑을 연결해 주세요.": "Connectez votre portefeuille.",
-    "BOT 메인넷에서 지갑을 연결해 주세요.": "Connectez votre portefeuille au réseau principal BOT.",
+    "Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.": "Connectez votre portefeuille au réseau Polygon ou au réseau principal BOT.",
     "발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.": "Impossible de vérifier le statut du lien. Réessayez.",
     "초대 링크 발급 상태를 확인하고 있습니다.": "Vérification du statut du lien d’invitation.",
     "sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.": "La création de liens sera disponible après la connexion du contrat de staking sAGR.",
@@ -95,7 +95,7 @@ window.AegoraInviteStrings = {
   },
   "ru": {
     "지갑을 연결해 주세요.": "Подключите кошелёк.",
-    "BOT 메인넷에서 지갑을 연결해 주세요.": "Подключите кошелёк в основной сети BOT.",
+    "Polygon 또는 BOT 메인넷에서 지갑을 연결해 주세요.": "Подключите кошелёк в сети Polygon или основной сети BOT.",
     "발급 상태를 확인하지 못했습니다. 다시 시도해 주세요.": "Не удалось проверить статус ссылки. Попробуйте ещё раз.",
     "초대 링크 발급 상태를 확인하고 있습니다.": "Проверяем статус ссылки-приглашения.",
     "sAGR 스테이킹 계약 연결 후 초대 링크를 발급할 수 있습니다.": "Создание ссылок станет доступно после подключения контракта стейкинга sAGR.",

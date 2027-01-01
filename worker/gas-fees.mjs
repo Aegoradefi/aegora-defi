@@ -5,7 +5,7 @@ import config from '../closed-beta/ilo-config.json' with {type:'json'};
 import {readAiPayment} from './ai-payments.mjs';
 import {USDT,operator} from '../closed-beta/bot.mjs';
 import {revenueVault} from './ai-deployment.mjs';
-import {registry,feeBps,serviceFee,finalizedTx,transactionAtNonce,paymentRequest} from '../contracts/operator/membership-gas.mjs';
+import {registry,feeBps,serviceFee,finalizedReceipt,transactionAtNonce,paymentRequest} from '../contracts/operator/membership-gas.mjs';
 import {deployment} from './polygon-launch.mjs';
 
 export const feeActions=new Set(['fee-pending','fee-review','fee-prepare','fee-confirm','fee-report']);
@@ -72,7 +72,8 @@ export async function gasFee(storage,env,{action,input,session,target},network){
       if(session.address!==operator || Number(session.chainId)!==target || (target===137 && !session.ownerKey))return problem('Forbidden',403);
       const totals=await storage.get('fee-totals')||{},due=await storage.get('fee-due')||{};
       const recent=await storage.list({prefix:'fee-event:',reverse:true,limit:10});
-      return reply({target,revenueVault,totals,due,rows:[...recent.values()]});
+      const failures=await storage.list({prefix:'fee-failure:',reverse:true,limit:10});
+      return reply({target,revenueVault,totals,due,rows:[...recent.values()],failures:[...failures.values()]});
     }
     const chainId=Number(session.chainId),payer=session.address;
     if(!currencies.includes(chainId) || payer===operator || !session.ownerKey && chainId!==target)return problem('Forbidden',403);
@@ -86,7 +87,8 @@ export async function gasFee(storage,env,{action,input,session,target},network){
     const rpc=network(chainId);
     let bill=await storage.get(key);
     if(!bill){
-      const {tx,receipt}=await finalizedTx(rpc,chainId,original);
+      const {tx,receipt}=await finalizedReceipt(rpc,chainId,original);
+      if(BigInt(receipt.status)===0n)return reply({stage:'reverted'});
       if(ethers.getAddress(tx.from)!==payer || !tx.to || ethers.getAddress(tx.to)===revenueVault)return problem('Not a billable transaction');
       let orderKey=null,extra=0n;
       if(input.key){
@@ -131,20 +133,32 @@ export async function gasFee(storage,env,{action,input,session,target},network){
       });
     }
     if(bill.payer!==payer || bill.target!==target || bill.revenueVault!==revenueVault)return problem('Forbidden',403);
-    if(action==='fee-review'||bill.stage==='paid')return reply(bill);
+    if(bill.stage!=='due' || (action==='fee-review' && bill.nonce==null))return reply(bill);
     async function confirm(paymentHash){
-      const {tx}=await finalizedTx(rpc,chainId,paymentHash);
+      const {tx,receipt}=await finalizedReceipt(rpc,chainId,paymentHash);
       if(!matches(tx,bill))return problem('Transfer does not match the fee');
       const saved=await storage.transaction(async db=>{
         const current=await db.get(key);
-        if(current.stage==='paid')return current;
+        if(current.stage!=='due')return current;
         if(current.nonce!==bill.nonce)return null;
         const order=bill.orderKey && await db.get(bill.orderKey);
         if(bill.orderKey && (order?.stage!=='fee_due' || order.paymentHash!==original))return null;
+        if(BigInt(receipt.status)===0n){
+          // The original succeeded. Preserve the outstanding balance, but never
+          // renew this transfer, mark it paid or authorize a sponsored payout.
+          const failed={...current,stage:'transfer_failed',paymentHash};
+          if(order)await db.put(bill.orderKey,{...order,stage:'fee_failed',feeFailureHash:paymentHash,revision:order.revision+1});
+          // Archive the evidence outside the actionable queue so an unrelated
+          // future transaction cannot bring up this failed payment again.
+          await db.delete(prefix+original);
+          await db.put('fee-failure:'+Date.now()+':'+original,failed);
+          await db.put(key,failed);
+          return failed;
+        }
         if(order)await db.put(bill.orderKey,{...order,stage:order.late?'late':'paid',feeHash:paymentHash,revision:order.revision+1});
         const totals=await db.get('fee-totals')||{};
         totals[chainId]=String(BigInt(totals[chainId]||0)+BigInt(bill.feeWei));
-        const paid={...bill,stage:'paid',paymentHash};
+        const paid={...current,stage:'paid',paymentHash};
         await db.delete(prefix+original);
         await db.put(key,paid);
         const due=await db.get('fee-due')||{};
@@ -161,34 +175,40 @@ export async function gasFee(storage,env,{action,input,session,target},network){
       try{return await confirm(input.paymentHash.toLowerCase());}
       catch(error){
         if(error.message!=='Awaiting a successful finalized transaction')throw error;
-        // A wallet speed-up replaces the hash. Reconcile the reserved nonce
-        // without requesting another payment. Confirm still checks the entire transfer.
-        const head=await rpc.send('eth_getBlockByNumber',['finalized',false]);
-        const found=await transactionAtNonce(rpc,payer,BigInt(bill.nonce),bill.block,head);
-        if(!found)throw error;
-        if(!found.success || !matches(found.tx,bill))return reply({stage:'transfer_failed'});
-        return await confirm(found.tx.hash.toLowerCase());
+        // A wallet speed-up may have replaced the original hash. Only the
+        // transaction at the existing reservation can complete this bill.
       }
-    }
-    if(action!=='fee-prepare')return problem('Unknown fee operation',400);
-    const [id,head,pending,code]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['finalized',false]),
-      rpc.send('eth_getTransactionCount',[payer,'pending']),rpc.send('eth_getCode',[revenueVault,'latest'])]);
-    if(BigInt(id)!==BigInt(chainId) || !hash(head?.hash) || !hex(head.number) || !hex(pending) || code!=='0x')return problem('Check network or revenue wallet');
+    }else if(action!=='fee-prepare' && action!=='fee-review')return problem('Unknown fee operation',400);
+    const [id,head]=await Promise.all([rpc.send('eth_chainId',[]),rpc.send('eth_getBlockByNumber',['finalized',false])]);
+    if(BigInt(id)!==BigInt(chainId) || !hash(head?.hash) || !hex(head.number))return problem('Check network or revenue wallet');
     if(bill.nonce!=null){
       const found=await transactionAtNonce(rpc,payer,BigInt(bill.nonce),bill.block,head);
-      if(found?.success && matches(found.tx,bill))return await confirm(found.tx.hash.toLowerCase());
-      if(!found && BigInt(pending)!==BigInt(bill.nonce))return problem('Awaiting a successful finalized transaction');
+      if(found){
+        if(!matches(found.tx,bill))return reply({stage:'transfer_unverified'});
+        return await confirm(found.tx.hash.toLowerCase());
+      }
+      if(action==='fee-confirm')return problem('Awaiting a successful finalized transaction',422);
+      // An empty lookup is not evidence that the wallet never signed. Only a
+      // known pre-signature cancellation may reopen the same unused nonce.
+      if(!bill.attempt || input.unsignedAttempt!==bill.attempt)return reply({stage:'transfer_pending'});
     }
+    const [pending,code]=await Promise.all([rpc.send('eth_getTransactionCount',[payer,'pending']),rpc.send('eth_getCode',[revenueVault,'latest'])]);
+    if(!hex(pending) || code!=='0x')return problem('Check network or revenue wallet');
+    if(bill.nonce!=null && BigInt(pending)!==BigInt(bill.nonce))return reply({stage:'transfer_pending'});
+    if(action==='fee-review')return reply(bill);
+    // The initiating tab can identify its own interrupted preparation even
+    // if the response is lost before any wallet prompt. Never reuse its ID.
+    const attempt=typeof input.attempt==='string' && /^[0-9a-f-]{36}$/i.test(input.attempt) &&
+      input.attempt!==bill.attempt?input.attempt:crypto.randomUUID();
     const draft=await storage.transaction(async db=>{
       const current=await db.get(key);
-      if(current.stage==='paid' || current.nonce!==bill.nonce)return null;
-      const next={...current,nonce:String(BigInt(pending)),block:head.number};
+      if(current.stage!=='due' || current.nonce!==bill.nonce || current.attempt!==bill.attempt)return null;
+      const next={...current,nonce:String(BigInt(pending)),block:current.block??head.number,attempt};
       await db.put(key,next);
       return next;
     });
     return draft?reply({...draft,tx:transfer(draft)}):problem('Fee changed');
   }catch(e){
-    if(e.message==='Finalized transaction reverted')return reply({stage:action==='fee-confirm'?'transfer_failed':'reverted'});
     return problem(e.message==='Awaiting a successful finalized transaction'?e.message:'Fee verification unavailable',422);
   }
 }

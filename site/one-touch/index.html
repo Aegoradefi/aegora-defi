@@ -7,18 +7,18 @@
 <title>원터치 참여 · Aegora</title>
 <link rel="icon" href="/aegora-hex.png"><link rel="stylesheet" href="/account.css">
 <link rel="stylesheet" href="/introduction/brand.css"><link rel="stylesheet" href="/membership/fee-review.css?v=1">
-<link rel="stylesheet" href="/one-touch/style.css?v=3">
+<link rel="stylesheet" href="/one-touch/style.css?v=ilo-preview-3">
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
-<script type="module" src="/membership/fee-review.mjs?v=one-touch"></script>
-<script type="module" src="/one-touch/entry.mjs?v=3"></script>
+<script type="module" src="/membership/fee-review.mjs?v=fee-outcome-1"></script>
+<script type="module" src="/one-touch/entry.mjs?v=fee-outcome-1"></script>
 <link rel="stylesheet" href="/one-touch/deposit-v2.css">
-<script type="module" src="/one-touch/connect-v2.mjs"></script>
-</head>
+<script type="module" src="/one-touch/connect-v2.mjs?v=whole-deposit"></script>
+<script defer src="/whole-input.js?v=1"></script></head>
 <body>
 <header><nav><a class="logo" href="/" aria-label="Aegora 홈"><img src="/introduction/aegora-wordmark.webp" width="1536" height="512" alt="aegora"></a>
-<a id="account-link" href="/membership/">회원 가입</a><a href="/whitepapers/terms/">참여 약관</a></nav></header>
+<a id="account-link" href="/membership/">회원 가입</a><a href="/whitepapers/terms/" target="_blank" rel="noopener">참여 약관 (새 탭)</a></nav></header>
 <main>
 <section id="v2-view" hidden>
 <div class="hero"><h1>Polygon 일반 납입</h1><p id="v2-hint" role="status"></p></div>
@@ -34,6 +34,12 @@
 <button role="tab" id="tab-staking" aria-controls="staking" tabindex="-1" aria-selected="false">스테이킹 <small>준비 중</small></button>
 </div>
 <section id="ilo" role="tabpanel" aria-labelledby="tab-ilo">
+<div id="pol-ilo-link" class="card" hidden>
+  <h2>Polygon 신규 ILO</h2>
+  <p>Polygon에 가입한 지갑으로 참여하세요. 120 USDC를 납입하면 108 USDR과 20 AGR이 발행됩니다. 12 USDC는 개인이 상환할 수 없는 공동 준비금입니다.</p>
+  <a class="primary" href="/dashboard/pol-ilo/?chain=137">POL 회원 납입·상환</a>
+  <p>아직 가입하지 않았다면 아래에서 지갑을 확인하세요.</p>
+</div>
 <ol id="steps"><li aria-current="step">지갑 확인</li><li>참여 정보</li><li>참여 완료</li></ol>
 <div class="card">
 <div id="member-entry" hidden>
@@ -54,7 +60,7 @@
 <label for="ref">추천인의 지갑 주소 또는 초대 링크를 입력하세요.</label>
 <div class="field"><input id="ref" name="ref" placeholder="0x… 또는 초대 링크" type="text" disabled required maxlength="17000" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="paste">붙여넣기</button></div>
 <button type="button" id="default-ref">기본 추천인 사용</button>
-<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>네이티브 USDC 납입은 준비 중입니다. 지금은 POL 가스비와 가입 수수료를 내고 회원 가입만 할 수 있습니다.</p><p>납입이 시작되면 같은 지갑으로 원터치 ILO에 참여할 수 있습니다.</p></div>
+<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>가입에는 POL 가스비와 가입 수수료가 필요합니다. 가입 후 같은 지갑으로 위의 POL 회원 납입·상환을 선택하세요.</p></div>
 <p id="sign-note" class="hint" hidden>다음 서명으로 지갑과 추천인을 확인합니다. 가입과 결제는 금액을 선택한 뒤 진행합니다.</p>
 </div>
 <button class="primary" id="sign" disabled>지갑 확인 후 계속하기</button>
@@ -71,7 +77,7 @@
 <form id="participate" hidden>
 <div class="between"><h2>ILO 참여 금액</h2><span id="wallet"></span></div>
 <p id="limits"></p>
-<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="decimal" placeholder="직접 입력" maxlength="22" autocomplete="off" required><b id="stable-symbol">USDT</b></div>
+<div class="field amount"><input id="amount" aria-label="참여 금액" inputmode="numeric" placeholder="정수 금액 입력" maxlength="22" autocomplete="off" required><b id="stable-symbol">USDT</b></div>
 <div id="choices"><button type="button">100</button><button type="button">120</button><button type="button">300</button><button type="button">500</button></div>
 <div class="summary">
 <h3 id="delivery">지갑으로 받을 예상 수량</h3>
@@ -92,16 +98,53 @@
 <a class="primary" id="dashboard" href="/dashboard/" hidden>대시보드로 이동</a>
 <button type="button" id="back" hidden>처음으로</button>
 </div>
+<section class="card" id="ilo-preview" aria-labelledby="ilo-preview-title" hidden>
+  <div class="between"><h2 id="ilo-preview-title">신규 ILO 미리보기</h2><span class="tag">계산 전용</span></div>
+  <p id="ilo-preview-note">이 기기에서 예상 지급량만 계산합니다. 아래에서 네트워크를 바꿔도 지갑과 가입 설정은 그대로이며 서명이나 납입은 진행되지 않습니다.</p>
+  <label for="ilo-preview-network">계산할 네트워크와 자산</label>
+  <select id="ilo-preview-network" data-ilo="network" aria-describedby="ilo-preview-note" autocomplete="off" disabled>
+    <option value="137" selected>POL · USDC</option>
+    <option value="677">BOT · USDT</option>
+    <option value="56">BNB · Binance-Peg USDT</option>
+  </select>
+  <label for="ilo-preview-paid">계산할 금액</label>
+  <div class="field"><input id="ilo-preview-paid" data-ilo="paid" data-ot="amount" inputmode="numeric" autocomplete="off" aria-describedby="ilo-preview-range" value="120"><b data-ilo="symbol">USDC</b></div>
+  <p id="ilo-preview-range" data-ilo="range">100~20,000 USDC · 정수만 입력</p>
+  <p role="alert" data-ilo="error" hidden></p>
+  <dl data-ilo="figures" aria-live="polite" aria-atomic="true" hidden>
+    <dt>개인 상환 기준</dt><dd data-ilo="usdr"></dd>
+    <dt>지갑 직접 지급</dt><dd data-ilo="agr"></dd>
+    <dt>공동 준비금</dt><dd data-ilo="reserve"></dd>
+    <dt>하루 상환 한도</dt><dd data-ilo="daily"></dd>
+  </dl>
+  <table aria-describedby="ilo-limit-note">
+    <caption>신규 ILO 납입 한도</caption>
+    <thead><tr><th scope="col">체인 · 자산</th><th scope="col">모집 한도</th><th scope="col">지갑별 누적</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">BOT · USDT</th><td>60,000</td><td>15,000</td></tr>
+      <tr><th scope="row">BNB · USDT</th><td>60,000</td><td>15,000</td></tr>
+      <tr><th scope="row">POL · USDC</th><td>80,000</td><td>20,000</td></tr>
+    </tbody>
+    <tfoot><tr><th scope="row">세 체인 합계</th><td>200,000</td><td>50,000</td></tr></tfoot>
+  </table>
+  <p id="ilo-limit-note">Polygon만 개시됐습니다. BOT·BNB는 납입 개시 전입니다. 한도는 체인별로 고정됩니다. 남은 한도를 다른 체인으로 옮길 수 없습니다. 계산 예시에는 이전 납입액이 반영되지 않습니다.</p>
+  <p>납입액 전액을 해당 네트워크의 금고에 보관합니다. 120 USDT 또는 120 USDC를 납입하면 지갑에 108 USDR과 20 AGR을 직접 지급합니다. 납입액의 10%는 공동 준비금으로, 개인이 상환받을 수 없습니다.</p>
+  <details><summary>상환 및 보관 조건</summary>
+    <p>모집 정산 후 발행된 USDR의 하루 1%까지 상환할 수 있습니다. 상환액에서 수수료 5%를 차감하고, 상환 비율만큼 AGR을 소각합니다. 이 AGR은 다른 지갑으로 보낼 수 없습니다.</p>
+    <p>추천금 지급, 스테이킹, 외부 운용은 없습니다. 이 계약에는 공동 준비금을 인출하거나 다른 곳으로 이체하는 기능이 없습니다.</p>
+  </details>
+</section>
 <details id="principal-plan" hidden>
-<summary>납입·소각 미리보기 <small>Polygon · 납입 전</small></summary>
+<summary>일반 납입·소각 미리보기 <small>Polygon V2 · 납입 전</small></summary>
 <div class="plan-body">
 <p>새 계약의 계산 예시입니다. 지갑 연결이나 자금 이동 없이 확인할 수 있습니다.</p>
-<label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="decimal" maxlength="12" autocomplete="off"></label>
-<p data-plan="invalid" role="alert" hidden>100~50,000 USDC를 소수점 여섯 자리까지 입력하세요.</p>
+<label>납입 금액 (USDC)<input data-plan="paid" value="120" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+<p data-plan="invalid" role="alert" hidden>100~50,000 USDC 사이의 정수 금액을 입력하세요 (소수점 제외).</p>
 <div data-plan="figures" aria-live="polite">
 <div class="plan-pair"><div>발행 예상량<strong data-plan="principal"></strong></div><div>AGR 수량<strong data-plan="agr"></strong></div></div>
-<p>Polygon V2 검토안 · 납입액 전액을 금고에 보관합니다. 추천 재원 공제 없이 1 USDC당 1 USDR와 1 AGR를 가정합니다. AGR는 외부로 전송할 수 없고 별도 상환권이 없습니다.</p>
+<p>Polygon 금고 전용 V2 검토안 · 납입액 전액을 금고에 보관합니다. 외부 운용·스테이킹·자동 이관은 이 계약에서 영구적으로 불가능합니다. 추천 재원 공제 없이 1 USDC당 1 USDR와 1 AGR를 가정합니다. AGR는 외부로 전송할 수 없고 별도 상환권이 없습니다.</p>
 <dl><dt>초기 금고 · 100%</dt><dd data-plan="initial"></dd></dl>
+<details><summary>향후 별도 DAO 상품의 비교 예시 (금고 전용 V2 미적용)</summary>
 <h3>원클릭 자동 스테이킹</h3>
 <p>원클릭은 납입과 동시에 이번 주문의 AGR 전량을 스테이킹합니다. 일반 납입은 자동으로 참여하지 않습니다.</p>
 <p>모집 정산과 DAO 안건의 실행 완료를 확인할 때까지 전액을 금고에 보관합니다. 외부 운용을 시작할 때 이 주문의 참여 원금만 다음과 같이 나눕니다.</p>
@@ -111,7 +154,7 @@
 <label class="stake-review"><input type="checkbox" data-plan="consent" autocomplete="off" required><span>이번 납입액의 자동 스테이킹과 모집 정산·DAO 안건 실행 후 30% 금고 보관·70% 외부 운용 및 손실 위험에 동의합니다. (체험용)</span></label>
 <button data-plan="review" type="button" disabled>원클릭 참여 내용 확인</button>
 <p role="status" data-plan="receipt" hidden></p>
-<p>미리보기 전용입니다. 실제 참여 시 운용처와 회수 조건을 확인하고 다시 동의해야 합니다.</p>
+<p>미리보기 전용입니다. 금고 전용 V2 주문에는 적용하지 않습니다. 별도의 미래 DAO 계약과 새 동의·거래가 필요합니다.</p></details>
 <h3>원금 출금 시 AGR 소각</h3>
 <label>누적 출금 비율 <strong data-plan="ratio"></strong><input type="range" min="0" max="100" value="1" data-plan="share"></label>
 <dl>
@@ -120,7 +163,7 @@
 <dt>남는 수량</dt><dd data-plan="remaining"></dd>
 </dl>
 <p>각 납입 건의 수수료 차감 전 원금 기준입니다. 누적 비율은 하루 출금 한도나 오늘 받을 금액을 뜻하지 않습니다.</p>
-<details><summary>정적·동적 수당과 재원 점검</summary>
+<details><summary>향후 별도 운용 상품의 정적·동적 수당과 재원 점검 (금고 전용 V2 미적용)</summary>
 <p>외부 운용 집행 후 30일을 가정합니다. 실현 순수익은 해당 납입 건에 배정할 수 있는 금액만 입력하세요. 실제 잔액이나 확정 수익이 아닙니다.</p>
 <label>정적수당 적립 기간<select data-plan="epochs"><option value="27">첫 30일 · 21일 대기 후 27회</option><option value="90">전체 적립 30일 · 90회</option></select></label>
 <label>정적수당 대비 동적수당 가정<select data-plan="match"><option value="0">0%</option><option value="50">50%</option><option value="100">100% · 최대 매칭</option></select></label>
