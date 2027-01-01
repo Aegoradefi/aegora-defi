@@ -368,8 +368,9 @@ async function selectNetwork(id){
   controls();
   el('notice').textContent='TokenPocket에서 '+networkNames.get(id)+' 계정과 연결 서명을 확인해 주세요.';
   try{
-    await account.switchNetwork(id);
-    if(!account.address)el('notice').textContent='연결을 마치려면 '+networkNames.get(id)+' 지갑을 확인하고 다시 연결해 주세요.';
+    const result=await account.switchNetwork(id);
+    if(!account.address)el('notice').textContent=result?.connectionNotice ||
+      '연결을 마치려면 '+networkNames.get(id)+' 지갑을 확인하고 다시 연결해 주세요.';
   }catch(e){el('notice').textContent=networkSwitchMessage(e);}
   finally{switching=false;controls();}
 }

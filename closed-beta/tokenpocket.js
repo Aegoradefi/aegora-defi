@@ -254,6 +254,8 @@ window.AegoraAccount = (() => {
       else if (transient(err)) message='TokenPocket에서 계정 또는 서명을 확인하지 못했습니다. 지갑의 계정과 네트워크를 확인해 주세요.';
       else message='연결 서명을 확인하지 못했습니다. 다시 연결해 주세요.';
       details('');
+      // Keep the same notice on the membership page after the dialog closes.
+      return {connectionNotice:message};
     } finally { requesting = false; paint(); }
   }
   window.addEventListener('eip6963:announceProvider', e => {
@@ -345,7 +347,7 @@ window.AegoraAccount = (() => {
         if(delay===1200)throw Error('참여 네트워크를 확인해 주세요.');
       }
       if(account && (network!==id || (oneTouchRef && session?.proof?.oneTouchRef!==oneTouchRef)))session.invalidate();
-      if(!account)await connect(id,oneTouchRef,inviteSignature);
+      if(!account)return await connect(id,oneTouchRef,inviteSignature);
     } finally { switching=false;paint(); }
   }
   async function signReferral(registry){
