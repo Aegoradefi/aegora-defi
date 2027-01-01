@@ -107,6 +107,18 @@ test('BNB and Polygon keep the selected chain when authenticating the same walle
   assert.ok(!t.calls.includes('eth_sendTransaction'));
 });
 
+test('a malformed or zero wallet cannot reach the signature prompt, and a corrected account can retry',async()=>{
+  for(const startingAddress of [first+'\u200B','\uFEFF'+first,first.replace('0x','０x'),ethers.ZeroAddress]){
+    const t=fixture({startingAddress});
+    await t.click();
+    assert.equal(t.account.address,null);
+    assert.ok(!t.calls.includes('personal_sign'));
+    t.state.address=first;
+    await t.click();
+    assert.equal(t.account.address,first);
+    assert.equal(t.calls.filter(x=>x==='personal_sign').length,1);
+  }
+});
 test('connection requires a fresh domain-, account- and chain-bound signature before reading the balance',async()=>{
   const t=fixture();
   assert.deepEqual(t.calls,[]);

@@ -1,3 +1,4 @@
+import {plainFieldNames} from '../site/one-touch/flow.mjs';
 import {oneTouchRoute,saveIntent} from './one-touch.mjs';
 import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
@@ -132,8 +133,10 @@ async function auth(req,env,url) {
   let body;try{body=JSON.parse(raw);}catch{return json(null,400);}
   if(op==='challenge'){
     if(!ethers.isAddress(body?.address)||typeof body.chainId!=='string'||!/^[1-9]\d{0,19}$/.test(body.chainId))return json(null,400);
+    const address=ethers.getAddress(body.address);
+    if(!plainFieldNames(Object.keys(body)) || address===ethers.ZeroAddress)return json(null,400);
     const key=random(32),issued=Date.now();
-    const p={address:ethers.getAddress(body.address),chainId:body.chainId,origin:url.origin,nonce:random(16),issued};
+    const p={address,chainId:body.chainId,origin:url.origin,nonce:random(16),issued};
     if(body.oneTouchRef!=null){
       if(!['677','137'].includes(p.chainId) || !ethers.isAddress(body.oneTouchRef))return json(null,400);
       p.oneTouchRef=ethers.getAddress(body.oneTouchRef);
@@ -171,6 +174,28 @@ const retryCopy = {
   ru: ['Проверка членства в сети BOT временно недоступна', 'Обновите страницу через некоторое время.', 'Повторить'],
   zh: ['暂时无法验证 BOT 会员身份', '请稍后刷新此页面重试。', '重新验证']
 };
+const invalidInviteCopy = {
+  ko:['초대 링크를 확인해 주세요', '링크에 잘못된 문자가 있어 가입을 중단했습니다. 추천인에게 새 초대 링크를 요청해 주세요.'],
+  en:['Check your invitation link', 'The link contains invalid characters. Ask the person who invited you for a new link.'],
+  fr:['Vérifiez le lien d’invitation', 'Le lien contient des caractères non valides. Demandez un nouveau lien à la personne qui vous a invité.'],
+  ja:['招待リンクをご確認ください', '無効な文字が含まれています。紹介者に新しい招待リンクを依頼してください。'],
+  ru:['Проверьте приглашение', 'Ссылка содержит недопустимые символы. Попросите пригласившего вас человека прислать новую ссылку.'],
+  zh:['请检查邀请链接', '链接包含无效字符，请联系邀请人获取新的邀请链接。']
+};
+function invalidInvitation(req,url){
+  const html=req.headers.get('Accept')?.includes('text/html');
+  const options={status:400,headers:{...noStore,Vary:'Accept','Referrer-Policy':'no-referrer',
+    'Content-Type':html?'text/html; charset=utf-8':'application/json'}};
+  if(req.method==='HEAD')return new Response(null,options);
+  if(!html)return Response.json({error:'invalid_ref'},options);
+  const prefix=url.pathname.split('/')[1];
+  const requested=Object.hasOwn(invalidInviteCopy,prefix)?prefix:url.searchParams.get('lang');
+  const lang=Object.hasOwn(invalidInviteCopy,requested)?requested:'ko';
+  const [title,hint]=invalidInviteCopy[lang];
+  return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Aegora</title></head>
+<body><main><h1>${title}</h1><p>${hint}</p></main></body></html>`,options);
+}
 const sessionRetryTitles = {
   ko: '지갑 인증 상태를 일시적으로 확인할 수 없습니다',
   en: 'Wallet session verification is temporarily unavailable',
@@ -251,6 +276,11 @@ async function route(req,env) {
   }
   if (!iloPage.test(path) && !publicFiles.has(path) && !localizedAsset.test(path)) return json(null,404);
   if (!['GET','HEAD'].includes(req.method)) return json(null,405);
+  const memberPage=(iloPage.test(path) && !['/','/index.html'].includes(path)) ||
+    /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
+  // Reject ambiguous keys before redirects can drop them and silently select a default referrer.
+  if((memberPage || path==='/' || path==='/index.html') && !plainFieldNames(url.searchParams.keys()))
+    return invalidInvitation(req,url);
   if((path==='/' || path==='/index.html') && ['ref','recommId','sig'].some(key=>url.searchParams.has(key))){
     return new Response(null,{status:303,headers:{...noStore,Location:'/membership/'+url.search}});
   }
@@ -266,9 +296,7 @@ async function route(req,env) {
     return new Response(null,{status:303,headers:{...noStore,Location:entry.pathname+entry.search}});
   }
   const polIlo=path==='/dashboard/pol-ilo/' || path==='/dashboard/pol-ilo/index.html';
-  const memberPage=polIlo || (iloPage.test(path) && !['/','/index.html'].includes(path)) ||
-    /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
-  if(memberPage){
+  if(polIlo || memberPage){
     let session;
     try{
       session=await readSession(req,env);

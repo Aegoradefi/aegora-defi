@@ -181,6 +181,8 @@ function registrationRefs(link){
   return link?.kind==='issued'?[link.ref]:refs;
 }
 function validLink(refs){
+  // A malformed query key must not turn an explicit invitation into a default one.
+  for(const key of params.keys())if(/[^\x21-\x7e]/.test(key))return false;
   return !refs.some(ref=>!ethers.isAddress(ref) || ethers.getAddress(ref)===ethers.ZeroAddress || ethers.getAddress(ref)!==ethers.getAddress(refs[0])) &&
     sigs.length<=1 && (!sigs.length || (refs.length && ethers.isHexString(sigs[0]) && sigs[0]!=='0x'));
 }

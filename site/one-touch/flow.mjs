@@ -1,14 +1,25 @@
 import {readMembershipStatus} from '../membership/status.mjs?v=status-recovery-1';
 
 // Shared by the wallet, the verification service and the contract integration test.
+// Never treat a visually similar or invisible field name as a missing referral.
+export function plainFieldNames(names){
+  for(const key of names)if(/[^\x21-\x7e]/.test(key))return false;
+  return true;
+}
+
 // Only existing referral addresses or official invitation links are accepted.
 export function referral(e,raw,origin,defaultChain){
-  let code=raw.trim(),chainId=Number(defaultChain),signature;
+  // Check the paste before trim/URL can remove invisible characters or map a
+  // non-ASCII host to the official host. Leave translated query values alone.
+  if(typeof raw!=='string' || /[\x00-\x1f\x7f]/.test(raw) ||
+      /[^\x20-\x7e]|[%\\]/.test(raw.split(/[?#]/,1)[0]))throw Error('invalid_ref');
+  let code=raw.replace(/^ +| +$/g,''),chainId=Number(defaultChain),signature;
   if(!/^0x[0-9a-f]{40}$/i.test(code)){
     const url=new URL(code,origin);
     if(![origin,'https://aegora-defi.com'].includes(url.origin) || url.username || url.password ||
         !/^\/(?:membership\/?|one-touch\/?)?$/.test(url.pathname))throw Error('invalid_ref');
     const q=url.searchParams;
+    if(!plainFieldNames(q.keys()))throw Error('invalid_ref');
     const values=[...q.getAll('ref'),...q.getAll('recommId')];
     if(values.length!==1 || q.getAll('chain').length>1 || q.getAll('sig').length>1)throw Error('invalid_ref');
     code=values[0];signature=q.get('sig');

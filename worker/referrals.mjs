@@ -1,4 +1,5 @@
 import ethers from '../public/evm/ethers.umd.min.js';
+import {plainFieldNames} from '../site/one-touch/flow.mjs';
 import {compareLineage,reserveParent} from './lineage.mjs';
 import stakePolicy from '../closed-beta/referral-policy.json' with {type:'json'};
 import {estimateJoin, registry as botRegistry} from '../contracts/operator/membership-gas.mjs';
@@ -179,6 +180,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
   let quoteStage;
   try{
     if(route==='resolve' && req.method==='GET'){
+      if(!plainFieldNames(url.searchParams.keys()))return reply({error:'invalid_ref'},400);
       const chain=url.searchParams.get('chain')??'677';
       if(!['137','677'].includes(chain) || url.searchParams.getAll('chain').length>1)return reply({error:'wrong_network'},400);
       const network=chain==='137'?await polygon(env,polQuery):bot;
