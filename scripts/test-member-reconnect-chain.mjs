@@ -119,3 +119,31 @@ test('member reconnect keeps BOT or POL as the default network without replacing
   assert.equal(unverified.el('enter').hidden,true);
   assert.deepEqual(unverified.calls,['/api/referrals/status']);
 });
+
+test('membership logo and introduction return only the selected public home language',async()=>{
+  const html=await file('membership/index.html');
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  for(const [lang,next,expected] of [
+    ['fr','/dashboard/?lang=ja#reward','fr'],
+    ['en','','en'],
+    ['ko','','ko'],
+    ['', '/dashboard/?lang=ru#staking','ru'],
+    ['', '/zh/ilo/?lang=ja&asset=bot-usdt','zh'],
+    ['f\u200br','/ja/ilo/','ja'],
+    ['ｆｒ','https://other.test/dashboard/?lang=ru',null],
+    ['', '/unknown/?lang=fr',null],
+    ['', '',null]
+  ]){
+    const gate=new URL('/membership/?chain=677&ref='+rootReferrer+'&sig=0x1234',origin);
+    if(lang)gate.searchParams.set('lang',lang);
+    if(next)gate.searchParams.set('next',next);
+    const page=await membership(member,gate);
+    for(const id of ['member-home','member-intro']){
+      assert.ok(html.includes('id="'+id+'" href="/"'));
+      assert.equal(page.el(id).href,expected?'/?lang='+expected:undefined,gate.href);
+    }
+    assert.equal(page.el('enter').hidden,true);
+    assert.deepEqual(page.switches,[]);
+    assert.deepEqual(page.calls,[]);
+  }
+});

@@ -64,6 +64,16 @@ el('enter').onclick=event=>{
   event.preventDefault();
   location.replace(el('enter').href);
 };
+// The public home also supports English. Forward only the locale, since
+// invitation parameters on / would immediately redirect back to membership.
+const homeLanguage=[params.get('lang'),local && dest.pathname.split('/')[1],local && dest.searchParams.get('lang')]
+  .find(code=>['ko','en','zh','ja','fr','ru'].includes(code));
+if(homeLanguage){
+  for(const id of ['member-home','member-intro']){
+    const link=el(id);
+    if(link)link.href='/?lang='+homeLanguage;
+  }
+}
 const polHandoff=params.get('from')==='one-touch' && params.get('chain')==='137';
 if(polHandoff && !params.has('next')){
   el('enter').href=oneTouchDashboard();
