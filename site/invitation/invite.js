@@ -43,6 +43,7 @@
         headers:{'Content-Type':'application/json'},body:'{}'});
       if(!state.ok)throw Error();
       const data=await state.json();
+      if(data.inviteStatusUnavailable===true)throw Error('Invite status unavailable');
       if(tag===lookup && data.address===owner)eligibility=data;
     }catch{if(tag===lookup)lookupFailed=true;}finally{if(tag===lookup)paint();}
   }

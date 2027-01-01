@@ -264,8 +264,10 @@ async function refresh(){
         return;
       }
       const isRoot=direct(id) && data.address===data.root && localMember(data);
-      el('bootstrap').hidden=!isRoot || !data.needsDefault;
-      el('notice').textContent=!isRoot?'가입한 지갑입니다.':data.needsDefault?
+      el('bootstrap').hidden=!isRoot || !data.needsDefault || data.inviteStatusUnavailable===true;
+      el('notice').textContent=data.inviteStatusUnavailable===true?
+        '가입한 지갑입니다. 초대 정보 확인이 지연되고 있습니다. 접속하기는 이용할 수 있습니다.':
+        !isRoot?'가입한 지갑입니다.':data.needsDefault?
         networkNames.get(id)+' 최상위 회원입니다. 신규 가입을 열려면 아래 ‘기본 추천인 1회 등록’을 눌러 초대 서명을 해 주세요.':
         networkNames.get(id)+' 최상위 회원입니다. 기본 추천인 초대 서명이 등록되어 있습니다.';
       if(data.compare && direct(id) && data.address!==data.root)link=await loadLineage(tag,id,data);
@@ -515,7 +517,7 @@ el('join').onclick=()=>run(async()=>{
   if(tag===version)joinStatus('가입 거래를 제출했습니다. 가입 거래 상태 확인을 눌러 주세요. '+hash);
 },joinStatus);
 el('bootstrap').onclick=()=>run(async()=>{
-  if(!state?.needsDefault || !direct(account.chainId) || !localMember(state) || state.address!==state.root)return;
+  if(state?.inviteStatusUnavailable===true || !state?.needsDefault || !direct(account.chainId) || !localMember(state) || state.address!==state.root)return;
   const tag=version,id=account.chainId,{registry,root}=state;
   const current=()=>tag===version && account.chainId===id && account.address===root;
   if(!current())return;
