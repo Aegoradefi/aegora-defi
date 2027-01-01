@@ -99,6 +99,36 @@ test('member ILO is inert on mount, fails closed on unauthorized identities and 
   assert.deepEqual(f.requests,[]);assert.equal(f.sends.length,0);
 });
 
+test('a failed journal write keeps the member screen read-only until it is reopened',async()=>{
+  for(const fail of [()=>{throw new DOMException('Storage quota exceeded','QuotaExceededError');},()=>{}]){
+    const f=fixture();
+    f.state.allowance=paid;
+    const v=await load(f),u=choose(v),save=f.store.setItem;
+    let writes=0;
+    f.store.setItem=(key,value)=>{writes++;fail(key,value);};
+    await u.send.onclick();
+
+    assert.equal(writes,1);
+    assert.equal(f.sends.length,0);
+    assert.equal(u.body.hidden,false);
+    assert.equal(u.cash.textContent,'1,000');
+    assert.match(u.status.textContent,/조회만 가능합니다/);
+    assert.ok(u.entry.hidden && u.revoke.hidden && u.send.disabled && u.verify.disabled);
+    await v.refresh();
+    assert.match(u.status.textContent,/조회만 가능합니다/);
+    assert.ok(u.entry.hidden && u.revoke.hidden && u.send.disabled);
+    await u.send.onclick();
+    assert.equal(writes,1);
+    assert.equal(f.sends.length,0);
+
+    v.dispose();
+    f.store.setItem=save;
+    const reopened=await load(f);
+    assert.equal(reopened.ui.entry.hidden,false);
+    assert.ok(reopened.ui.send.disabled && !reopened.ui.accept.checked);
+  }
+});
+
 test('only whole USDC within the available room, balance and caps; changed amount discards consent',async()=>{
   const f=fixture(),v=await load(f),u=v.ui;
   for(const invalid of ['','-100','0','99','120.0','120.1','120,50','1e2',' 120','1001','20001','0120','1 2 0']){

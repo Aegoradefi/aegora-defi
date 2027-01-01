@@ -76,6 +76,7 @@ function preview(s,raw,exit){
 function journal(owner,store,locks){
   const key='aegora.ilo.v4.137.'+sale.toLowerCase()+'.'+owner.toLowerCase();
   const digits=x=>typeof x==='string' && /^(0|[1-9]\d{0,77})$/.test(x);
+  let writable=!!(store && typeof locks?.request==='function');
   function validate(p,confirmed){
     check(validId(p.id) && Object.hasOwn(steps,p.step) && digits(p.amount) &&
       digits(p.after) && BigInt(p.after)>0n && (validId(p.hash)||(!confirmed && p.hash===null)));
@@ -102,10 +103,13 @@ function journal(owner,store,locks){
     check(serialize(read())===serialize(before));
     const raw=serialize({...before,...patch,rev:before.rev+1});
     try{store.setItem(key,raw);check(store.getItem(key)===raw);}
-    catch{throw Error('storage');}
+    catch{
+      // A readable journal can still reject writes. Keep this view read-only.
+      writable=false;
+      throw Error('storage');
+    }
     return read();
   }
-  const writable=!!(store && locks?.request);
   function lock(expected,fn){
     check(writable,'storage');
     return locks.request(key,{ifAvailable:true},async token=>{
@@ -115,7 +119,7 @@ function journal(owner,store,locks){
       return fn(current);
     });
   }
-  return {read,save,key,lock,writable};
+  return {read,save,key,lock,get writable(){return writable;}};
 }
 
 const markup=`
