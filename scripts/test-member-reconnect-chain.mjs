@@ -119,3 +119,78 @@ test('member reconnect keeps BOT or POL as the default network without replacing
   assert.equal(unverified.el('enter').hidden,true);
   assert.deepEqual(unverified.calls,['/api/referrals/status']);
 });
+
+test('an ILO reconnect keeps its selected tab and routes the signed invite to its original chain',async()=>{
+  const access=await file('access.js');
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  const referral='0x2222222222222222222222222222222222222222';
+  for(const [lang,asset,refAsset,picked,inviteChain] of [
+    ['fr','pol-usdc','bot-usdt',137n,'677'],
+    ['ja','bot-usdt','pol-usdc',677n,'137'],
+    ['ru','bnb-usdt','pol-usdc',56n,'137'],
+    ['zh','pol-usdc',null,137n,'137'],
+    ['ko','pol-usdc','bot-usdt\u200b',137n,'137'],
+    ['fr','pol-usdc','ｂｏｔ-usdt',137n,'137'],
+    ['fr','pol-usdc',['bot-usdt','pol-usdc'],137n,'137']
+  ]){
+    const url=new URL('/'+lang+'/ilo/?lang='+lang+'&asset='+asset+'#ilo',origin);
+    url.searchParams.set('ref',referral);
+    url.searchParams.set('sig','0x1234');
+    for(const original of [refAsset].flat())if(original!==null)url.searchParams.append('refAsset',original);
+    const view=reconnect(access,url,'677');
+    const gate=new URL(view.link.href,origin);
+    const page=await membership(member,gate.href);
+    assert.equal(page.choices.find(choice=>choice['aria-pressed']==='true').dataset.signupChain,String(picked));
+    assert.equal(new URL(page.el('enter').href).href,url.href);
+    assert.equal(page.el('enter').hidden,true);
+    const alternate=new URL(page.el('one-touch-link').href,origin);
+    assert.equal(alternate.pathname,'/one-touch/');
+    assert.equal(alternate.searchParams.get('chain'),inviteChain);
+    assert.equal(alternate.searchParams.get('ref'),referral);
+    assert.equal(alternate.searchParams.get('sig'),'0x1234');
+    assert.deepEqual(page.switches,[]);
+    assert.deepEqual(page.calls,[]);
+  }
+});
+
+test('mobile ILO handoff chain selects the wallet without redirecting the original one-touch invitation',async()=>{
+  const access=await file('access.js');
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  const ref='0x'+'2'.repeat(40);
+  for(const [lang,asset,original,network,invite,key] of [
+    ['fr','pol-usdc','bot-usdt','137','677','ref'],
+    ['ja','bot-usdt','pol-usdc','677','137','recommId'],
+    ['ru','bnb-usdt','pol-usdc','56','137','ref']
+  ]){
+    const path='/'+lang+'/ilo/?lang='+lang+'&asset='+asset+'&refAsset='+original+'&'+key+'='+ref+'&sig=0x1234#terms';
+    const gate=new URL(reconnect(access,new URL(path,origin),'677').link.href,origin);
+    // TokenPocket opens the same membership URL with the chosen wallet chain.
+    gate.searchParams.set('chain',network);
+    const page=await membership(member,gate.href);
+    const entry=new URL(page.el('one-touch-link').href,origin);
+    assert.equal(entry.searchParams.get('chain'),invite);
+    assert.equal(entry.searchParams.get(key),ref);
+    assert.equal(entry.searchParams.get('sig'),'0x1234');
+    assert.equal(page.el('enter').hidden,true);
+    assert.deepEqual(page.switches,[]);
+    await page.connect();
+    assert.deepEqual(page.switches,[BigInt(network)]);
+    assert.equal(page.el('enter').hidden,false);
+    assert.equal(page.el('enter').href,origin+path);
+  }
+});
+
+test('an unrelated or ambiguous return invitation cannot override the explicit one-touch network',async()=>{
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  const ref='0x'+'2'.repeat(40);
+  const gate=new URL('/membership/?chain=137&ref='+ref+'&sig=0x1234',origin);
+  for(const query of ['ref='+ref+'&sig=0x5678','ref='+ref+'&ref='+ref+'&sig=0x1234',
+    'ref='+ref+'&sig=0x1234&sig=0x1234','ref=０x'+ref.slice(2)+'&sig=0x1234',
+    'ref='+ref+'\u200b&sig=0x1234','ref='+ref+'&sig=0x1234&refAsset=pol-usdc']){
+    gate.searchParams.set('next','/ko/ilo/?asset=pol-usdc&refAsset=bot-usdt&'+query);
+    const page=await membership(member,gate.href);
+    assert.equal(new URL(page.el('one-touch-link').href,origin).searchParams.get('chain'),'137');
+    assert.deepEqual(page.calls,[]);
+    assert.deepEqual(page.switches,[]);
+  }
+});
