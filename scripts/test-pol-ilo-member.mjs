@@ -113,6 +113,40 @@ test('only whole USDC within the available room, balance and caps; changed amoun
   }
 });
 
+test('an open Polygon ILO distinguishes a wallet below the minimum from a full wallet',async()=>{
+  const f=fixture();
+  f.state.raised=40000n*unit;
+  f.state.commonReserve=f.state.raised/10n;
+  f.state.allowance=paid;
+  const v=await load(f),u=v.ui;
+  for(const room of [99n,1n,0n,100n]){
+    f.state.contributed=f.state.max-room*unit;
+    await v.refresh();
+    assert.equal(u.entry.hidden,room<100n);
+    assert.equal(u.revoke.hidden,false);
+    assert.ok(u.reviewed.hidden && u.send.disabled);
+    if(room===100n){
+      assert.match(u.state.textContent,/신규 납입 가능/);
+    }else{
+      assert.doesNotMatch(u.state.textContent,/신규 납입 가능/);
+      assert.match(u.state.textContent,room===0n?/지갑 한도 도달/:/최소 납입액 100 USDC 미만/);
+      assert.match(u.state.textContent,/추가 납입 불가/);
+    }
+  }
+  f.state.contributed=f.state.max;
+  for(const [patch,label] of [
+    [{ready:false},'신규 납입 닫힘'],
+    [{paused:true},'납입 일시 중지'],
+    [{finalized:true},'모집 정산 완료']
+  ]){
+    Object.assign(f.state,patch);
+    await v.refresh();
+    assert.ok(u.state.textContent.startsWith(label));
+    assert.ok(u.entry.hidden);
+  }
+  assert.deepEqual(f.requests,[]);
+});
+
 test('each exact approval and deposit needs a separate consent and finalized receipt, no auto-submit',async()=>{
   const f=fixture(),v=await load(f),u=choose(v);
   await u.send.onclick();assert.equal(f.sends.length,1);assert.equal(f.read().pending.hash,hash);
