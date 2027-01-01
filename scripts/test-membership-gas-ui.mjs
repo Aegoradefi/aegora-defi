@@ -29,7 +29,8 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
     return nodes.get(id);
   };
   const now=Math.floor(Date.now()/1000);
-  class Clock extends Date {static now(){return now*1000;}}
+  let time=now*1000;
+  class Clock extends Date {static now(){return time;}}
   const validUntil=now+expiresIn;
   const quoted={key:'order-1',id:'0x'+'11'.repeat(32),payer:owner,referrer,invitation:'issued',targetChainId:677,
     chainId:56,stage:'quoted',validUntil,collector,feeBps:5000,baseWei:'100',feeWei:'50',amountWei:'150',botWei:'1',rate:'1'};
@@ -64,6 +65,15 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
     return hash;
   }},switchNetwork:async()=>{}};
   const window=new EventTarget();
+  const timers=new Map();
+  window.setTimeout=(fn,delay)=>{timers.set(fn,time+delay);return fn;};
+  window.clearTimeout=fn=>timers.delete(fn);
+  function advance(ms,deliver=true){
+    time+=ms;
+    if(deliver)for(const [fn,at] of [...timers]){
+      if(at<=time && timers.delete(fn))fn();
+    }
+  }
   Object.assign(window,{AegoraAccount:account,AegoraGasFees:{track(){}},confirm:()=>false});
   const context=vm.createContext({
     dependencies:{send,paymentWalletMessage,symbol:id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)],units:v=>String(v),stageText:()=>({quoted:'quoted',checkout:'checkout',paid:'paid'})},
@@ -75,7 +85,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
   await context.refreshGas(677);
   context.setGasInvite({ref:referrer,kind:'issued'});
   await tick();
-  return {el,window,account,sent,calls,storage,context,waitForPayment(value){paymentWaiting=value;},setOrderLookup:lookup=>{readOrder=lookup;}};
+  return {el,window,account,sent,calls,storage,context,advance,waitForPayment(value){paymentWaiting=value;},setOrderLookup:lookup=>{readOrder=lookup;}};
 }
 
 test('a new gas quote labels its subtotal before receipt-based fees and network costs',async()=>{
@@ -224,6 +234,59 @@ test('funded membership continuation preserves the selected language and origina
     assert.equal(url.hash,'#dashboard');
     assert.deepEqual(result.sent,[]);
   }
+});
+
+test('an open quote expires without another action and keeps checkout evidence available',async()=>{
+  for(const stage of ['quoted','checkout']){
+    const {el,advance,calls,sent}=await mount(new Map(),null,{stage});
+    advance(899999);
+    assert.equal(el('gas-pay').hidden,false);
+    if(stage==='checkout')el('gas-hash').value=hash;
+    advance(1);
+    assert.equal(el('gas-pay').hidden,true);
+    assert.equal(el('gas-cancel').disabled,false);
+    assert.match(el('gas-status').textContent,/견적이 만료/);
+    if(stage==='checkout'){
+      assert.equal(el('gas-hash').value,hash);
+      assert.equal(el('gas-confirm').disabled,false);
+    }
+    assert.deepEqual(calls.map(c=>c.action),['order']);
+    assert.deepEqual(sent,[]);
+  }
+});
+
+test('a suspended timer cannot allow checkout or a wallet request after quote expiry',async()=>{
+  for(const pending of [false,true]){
+    const {el,advance,calls,sent,storage}=await mount();
+    advance(899999);
+    const checkout=pending && el('gas-pay').onclick();
+    advance(1,false);
+    await (checkout || el('gas-pay').onclick());
+    assert.deepEqual(calls.map(c=>c.action),pending?['order','checkout']:['order']);
+    assert.deepEqual(sent,[]);
+    assert.equal(storage.size,0);
+    assert.equal(el('gas-pay').hidden,true);
+    assert.equal(el('gas-confirm').hidden,!pending);
+    assert.match(el('gas-status').textContent,/견적이 만료/);
+  }
+});
+
+test('expiry does not discard a hash from a wallet request already in progress',async()=>{
+  const {account,el,advance,calls,storage}=await mount();
+  let requests=0;
+  account.provider.request=async()=>{
+    requests++;
+    advance(900000);
+    assert.equal(el('gas-pay').hidden,true);
+    assert.equal(el('gas-cancel').disabled,true);
+    return hash;
+  };
+  await el('gas-pay').onclick();
+  await tick();
+  assert.equal(requests,1);
+  assert.equal(storage.get('aegora.gas.payment.order-1'),hash);
+  assert.deepEqual(calls.map(c=>c.action),['order','checkout','payment']);
+  assert.equal(calls.at(-1).data.hash,hash);
 });
 
 test('an expired quote explains how to cancel and request a fresh quote without wallet requests',async()=>{

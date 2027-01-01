@@ -4,6 +4,8 @@ const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
 const uncertainPayments=new Set();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
+let expiryTimer;
+const withinQuote=quote=>Date.now()<Number(quote?.validUntil)*1000;
 const report=t=>{get('gas-status').textContent=t;};
 function button(id,show){get(id).hidden=!show;get(id).disabled=busy || !show;}
 const isSource=()=>[56n,137n].includes(account?.chainId);
@@ -55,6 +57,12 @@ function paint(){
     if(['ko','zh','ja','fr','ru'].includes(lang))url.searchParams.set('lang',lang);
     url.hash=current.hash;
     get('gas-continue').href=url.href;
+  }
+  // An open quote can expire without a status refresh or any user input.
+  window.clearTimeout?.(expiryTimer);
+  if((stage==='quoted' || stage==='checkout') && now<validUntil){
+    const shown=order;
+    expiryTimer=window.setTimeout?.(()=>{if(order===shown)paint();},validUntil-now);
   }
   const rows=[];
   if(order){
@@ -175,12 +183,15 @@ async function watchTransfer(action,key,hash,onSuccess,show){
   }
 }
 get('gas-pay').onclick=()=>run(async()=>{
+  // Background tabs may resume before the expiry timer fires.
+  if(!withinQuote(order))return;
   const key=order.key,who=order.payer,id=order.chainId,expected=order,tag=serial;
   if(uncertainPayment(key)){
     report('결제 거래의 전송 여부를 다시 확인하고 있습니다.');
     const current=await api('order');
     if(tag!==serial)return;
     order=current;paint();
+    if(!withinQuote(current))return;
     if(current?.stage!=='checkout' || get('gas-hash').value)return;
     if(!window.confirm('지갑에 이 결제의 대기 중인 승인 요청이 없고, 거래내역에도 제출된 결제가 없는 것을 확인했습니까? 둘 다 확인하기 전에는 같은 결제를 다시 전송하지 마세요.')){
       report('결제 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
@@ -197,6 +208,13 @@ get('gas-pay').onclick=()=>run(async()=>{
   catch{throw Object.assign(Error('Wallet changed'),{code:'WALLET_NOT_READY'});}
   if(BigInt(data.tx.chainId)!==account.chainId || data.tx.from!==who || data.tx.to!==expected.collector ||
       data.tx.data!==expected.id || BigInt(data.tx.value)!==BigInt(expected.feeBps===5000?expected.baseWei:expected.amountWei))throw Error('결제 거래와 견적이 다릅니다.');
+  // A checkout can reach the server before expiry and return after it.
+  // Keep its hash recovery controls available without opening the wallet.
+  if(!withinQuote(expected) || !withinQuote(data.order)){
+    order=data.order;
+    paint();
+    return;
+  }
   order=data.order;paint();
   saveUncertainPayment(key,true);
   let hash;
