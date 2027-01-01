@@ -348,6 +348,19 @@ async function run(fn,report=message=>{el('notice').textContent=message;}){
   try{await fn();}catch(e){if(tag===version)report(walletMessage(e));}
   finally{busy=false;controls();}
 }
+function networkSwitchMessage(error){
+  // A specific provider code takes precedence. Only trust a wrapper when its codes agree.
+  const direct=error?.code;
+  const codes=direct!=null && direct!=='UNKNOWN_ERROR' ? [direct] :
+    [error?.error?.code,error?.info?.error?.code,error?.data?.originalError?.code].filter(code=>code!=null);
+  if(codes.length && codes.every(code=>code===4001 || code==='4001' || code==='ACTION_REJECTED'))
+    return '지갑 연결 요청을 취소했습니다. 준비되면 지갑을 다시 연결해 주세요.';
+  if(codes.length && codes.every(code=>code===-32002 || code==='-32002'))
+    return 'TokenPocket에 대기 중인 연결 요청이 있습니다. 새 요청 대신 기존 승인창을 확인해 주세요.';
+  if(codes.length && codes.every(code=>[4200,'4200',-32601,'-32601'].includes(code)))
+    return walletMessage({code:codes[0]});
+  return '지갑 연결 상태를 확인하지 못했습니다. TokenPocket의 네트워크와 기존 요청을 확인한 뒤 다시 시도해 주세요.';
+}
 async function selectNetwork(id){
   if(switching || busy || !account || !networkNames.has(id))return;
   chosen=id;
@@ -355,9 +368,10 @@ async function selectNetwork(id){
   controls();
   el('notice').textContent='TokenPocket에서 '+networkNames.get(id)+' 계정과 연결 서명을 확인해 주세요.';
   try{
-    await account.switchNetwork(id);
-    if(!account.address)el('notice').textContent='연결을 마치려면 '+networkNames.get(id)+' 지갑을 확인하고 다시 연결해 주세요.';
-  }catch(e){el('notice').textContent=walletMessage(e);}
+    const result=await account.switchNetwork(id);
+    if(!account.address)el('notice').textContent=result?.connectionNotice ||
+      '연결을 마치려면 '+networkNames.get(id)+' 지갑을 확인하고 다시 연결해 주세요.';
+  }catch(e){el('notice').textContent=networkSwitchMessage(e);}
   finally{switching=false;controls();}
 }
 if(memberRefresh)memberRefresh.onclick=()=>{

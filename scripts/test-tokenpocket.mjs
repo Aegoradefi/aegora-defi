@@ -535,6 +535,38 @@ test('mobile authentication reports nested wallet cancellation and pending reque
   }
 });
 
+test('membership retains the wallet outcome after the connection dialog closes without replaying',async()=>{
+  const member=await readFile(new URL('../dist/membership/member.mjs',import.meta.url),'utf8');
+  for(const chain of [677n,137n,56n]){
+    const wallet=fixture({mobile:true});
+    const {context,element,state,calls,account}=wallet;
+    state.chain=ethers.toQuantity(chain);
+    const next='/dashboard/?lang=fr&chain='+chain+'#stake';
+    context.location.origin=new URL(context.location.href).origin;
+    context.location.href=context.location.origin+'/membership/?chain='+chain+'&next='+encodeURIComponent(next);
+    context.document.getElementById=element;
+    element('gas-networks').querySelectorAll=()=>[];
+    const requests=[];
+    Object.assign(context,{AbortSignal,readMembershipStatus,refreshGas:async()=>null,setGasInvite(){},
+      fetch:async path=>{requests.push(path);return Response.json({address:first,joined:true});}
+    });
+    vm.runInContext(member.replace(/^import [^;]+;/gm,''),context);
+    for(const [code,expected] of [[-32002,/대기 요청/],[4001,/취소/]]){
+      state.reject={code:'UNKNOWN_ERROR',info:{error:{code}}};
+      await element('connect-wallet').onclick({stopPropagation(){}});
+      element('dialog').open=false;
+      assert.match(element('notice').textContent,expected);
+      assert.equal(element('notice').textContent,element('[data-tp-status]').textContent);
+      assert.equal(account.address,null);
+      assert.equal(element('enter').hidden,true);
+      assert.equal(element('enter').href,context.location.origin+next);
+      assert.deepEqual(requests,[]);
+    }
+    assert.equal(calls.filter(method=>method==='eth_requestAccounts').length,2);
+    assert.ok(!calls.includes('personal_sign') && !calls.includes('eth_sendTransaction'));
+  }
+});
+
 test('a nested wallet cancellation during POL identity check is not a transient read to retry',async()=>{
   const t=polFixture();
   const request=t.rpc.request;

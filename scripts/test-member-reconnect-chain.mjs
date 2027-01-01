@@ -48,10 +48,50 @@ async function membership(source,href,joined=true){
       return Response.json({address:rootReferrer,chainId:String(account.chainId),joined,localMember:joined,compare:false,root:rootReferrer,registry:null});
     }
   });
-  return {el,choices,switches,calls,async connect(){
+  return {el,choices,switches,calls,account,async connect(){
     await el('connect-wallet').onclick({stopPropagation(){}});await tick();
   }};
 }
+
+test('member network switch failures distinguish cancellation, pending and uncertain outcomes before sign-in',async()=>{
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  const next='/dashboard/?lang=fr&menu=open#stake';
+  const cancelled=/취소/;
+  const pending=/대기 중.*기존 승인창/;
+  const unknown=/확인하지 못.*네트워크.*기존 요청/;
+  for(const [error,expected] of [
+    [{code:4001},cancelled],
+    [{code:'UNKNOWN_ERROR',info:{error:{code:'ACTION_REJECTED'}}},cancelled],
+    [{error:{code:'4001'},data:{originalError:{code:4001}}},cancelled],
+    [{code:-32002,error:{code:4001}},pending],
+    [{data:{originalError:{code:'-32002'}}},pending],
+    [{code:'WALLET_TIMEOUT',message:'Wallet timeout'},unknown],
+    [{code:'WALLET_TIMEOUT',error:{code:4001}},unknown],
+    [{code:'UNKNOWN_ERROR',error:{code:4001},info:{error:{code:-32002}}},unknown],
+    [{code:'UNKNOWN_ERROR',error:{code:4001},data:{originalError:{code:'TIMEOUT'}}},unknown],
+    [{code:'4001\u200b'},unknown],
+    [{code:'４００１'},unknown],
+    [{message:'接続を確認できません'},unknown],
+    [{code:4200},/지원하지 않습니다/],
+    [{info:{error:{code:'-32601'}}},/지원하지 않습니다/]
+  ]){
+    const page=await membership(member,'/membership/?chain=677&next='+encodeURIComponent(next));
+    const connect=page.account.switchNetwork;
+    page.account.switchNetwork=async id=>{page.switches.push(id);throw error;};
+    await page.connect();
+    assert.match(page.el('notice').textContent,expected,JSON.stringify(error));
+    assert.equal(page.el('enter').hidden,true);
+    assert.deepEqual(page.switches,[677n]);
+    assert.deepEqual(page.calls,[]);
+    assert.ok(page.choices.every(choice=>!choice.disabled));
+    page.account.switchNetwork=connect;
+    await page.connect();
+    assert.deepEqual(page.switches,[677n,677n]);
+    assert.deepEqual(page.calls,['/api/referrals/status']);
+    assert.equal(page.el('enter').hidden,false);
+    assert.equal(page.el('enter').href,origin+next);
+  }
+});
 
 test('member reconnect keeps BOT or POL as the default network without replacing an explicit route',async t=>{
   const access=await file('access.js');
