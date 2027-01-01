@@ -57,11 +57,13 @@ test('only a local member on a released sale gets a referral-free one-touch link
 
 test('new preview amounts must be whole payments in every locale, without rounding calculated outputs',()=>{
   for(const id of [137,677,56]){
-    assert.deepEqual(estimate('120',id),{value:'120',usdr:id===137?'120000000':'108000000',reward:id===137?'120000000000':'20000000000'});
-    assert.deepEqual(estimate(' 121 ',id),{value:'121',usdr:id===137?'121000000':'108900000',reward:id===137?'121000000000':'20166666666'});
+    assert.deepEqual(estimate('120',id),{value:'120',usdr:'108000000',reward:'20000000000'});
+    assert.deepEqual(estimate(' 121 ',id),{value:'121',usdr:'108900000',reward:'20166666666'});
     for(const bad of ['', '0','-1','1.5','120.0','100.000001','1,003','120,0','1e3','010','１２１'])
       assert.throws(()=>estimate(bad,id),/amount/);
   }
+  assert.equal(estimate('20000',137).usdr,'18000000000');
+  for(const n of ['99','20001','50000','50001'])assert.throws(()=>estimate(n,137),/amount/);
   assert.throws(()=>estimate('120',1),/network/);
 });
 
@@ -112,11 +114,29 @@ test('dashboard mock renders localized whole-number input and clears stale estim
       assert.match(panel.html,/data-ot="amount"[^>]+inputmode="numeric"[^>]+placeholder="0"/);
       assert.ok(panel.html.includes(translated));
       assert.equal(elements.get('state').textContent,window.AegoraPreviewLocale.translate('지갑 확인 완료'));
+      if(id===137){
+        assert.equal(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
+        assert.doesNotMatch(elements.get('availability').textContent,/개시 전/);
+        elements.get('ilo').onclick({preventDefault:()=>assert.fail()});
+      }else assert.notEqual(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
       const amount=elements.get('amount'),error=elements.get('error');
       buttons[1].onclick();
       assert.equal(amount.value,'120');
       assert.equal(error.hidden,true);
-      assert.equal(elements.get('usdr').textContent,id===137?'120':'108');
+      assert.equal(elements.get('usdr').textContent,'108');
+      assert.equal(elements.get('reward').textContent,'20');
+      assert.equal(elements.has('new-ilo-limits'),id===137);
+      if(id===137){
+        assert.match(panel.html,/data-ot="new-ilo-limits">[^<]*80,000 USDC[^<]*20,000 USDC/);
+        assert.equal(elements.get('reserve').textContent,'12');
+        amount.value='20001';amount.oninput();
+        assert.equal(error.hidden,false);
+        assert.match(error.textContent,/100–20,000 USDC/);
+        for(const key of ['usdr','reward','reserve'])assert.equal(elements.get(key).textContent,'—');
+        amount.value='20000';amount.oninput();
+        assert.equal(error.hidden,true);
+        assert.equal(elements.get('reserve').textContent,'2000');
+      }
       for(const invalid of ['120.5','120,5','120.0','1e2']){
         amount.value=invalid;amount.oninput();
         assert.equal(amount.value,invalid); // no silent truncation
@@ -124,11 +144,12 @@ test('dashboard mock renders localized whole-number input and clears stale estim
         assert.equal(error.hidden,false);
         assert.equal(elements.get('usdr').textContent,'—');
         assert.equal(elements.get('reward').textContent,'—');
+        if(id===137)assert.equal(elements.get('reserve').textContent,'—');
       }
       amount.value='121';amount.oninput();
       assert.equal(error.hidden,true);
       assert.equal(amount.attrs['aria-invalid'],'false');
-      assert.equal(elements.get('usdr').textContent,id===137?'121':['fr','ru'].includes(locale)?'108,9':'108.9');
+      assert.equal(elements.get('usdr').textContent,['fr','ru'].includes(locale)?'108,9':'108.9');
       assert.equal(elements.get('check').hidden,true); // no released sale
     }
   }
@@ -290,6 +311,28 @@ test('returning from the staking panel restores focus to the ILO tab without a w
   assert.equal(focused,iloTab);
 });
 
+test('one-touch status retries only a recognized read-only 503 and never an authorization failure',async()=>{
+  for(const id of [677,137,56]){
+    const wallet={address:owner,chainId:BigInt(id)};
+    let calls=0;
+    const result=await participationStatus(wallet,id,(path,options)=>{
+      assert.equal(path,'/api/referrals/status');
+      assert.equal(options.body,'{}');
+      return ++calls===1?Response.json({error:'verification_unavailable'},{status:503}):
+        Response.json({...status,chainId:String(id),joined:true});
+    });
+    assert.equal(calls,2);
+    assert.equal(result.joined,true);
+  }
+  for(const code of [401,403,503]){
+    let calls=0;
+    await assert.rejects(participationStatus({address:owner,chainId:137n},137,()=>{
+      calls++;return Response.json({error:'unexpected'},{status:code});
+    }),code===401?/signin/:/unavailable/);
+    assert.equal(calls,1);
+  }
+});
+
 test('BOT signup fallback preserves the selected language and only the matching invitation',async t=>{
   const linkFor=(url)=>new URL(url,origin);
   const wallet={switchNetwork(){assert.fail('Fallback navigation must not request wallet connection');}};
@@ -306,6 +349,8 @@ test('BOT signup fallback preserves the selected language and only the matching 
       await import('../site/one-touch/entry.mjs?bot-signup='+index);
       const link=elements['bot-signup'];
       assert.equal(link.hidden,false);
+      const header=elements['account-link'];
+      assert.equal(header.href,link.href);
       let next=linkFor(link.href);
       assert.equal(next.pathname,'/membership/');
       assert.deepEqual([...next.searchParams],[
@@ -315,7 +360,11 @@ test('BOT signup fallback preserves the selected language and only the matching 
 
       elements.pol.onclick();
       assert.equal(link.hidden,true);
+      assert.deepEqual([...linkFor(header.href).searchParams],[
+        ['chain','137'],...(supported.includes(lang)?[['lang',lang]]:[])
+      ]);
       elements.bot.onclick();
+      assert.equal(header.href,link.href);
       assert.equal(link.hidden,false);
       next=linkFor(link.href);
       assert.equal(next.searchParams.get('lang'),supported.includes(lang)?lang:null);
@@ -327,9 +376,38 @@ test('BOT signup fallback preserves the selected language and only the matching 
     const {elements}=await entryFixture(sub,wallet,origin+'/one-touch/?chain=137&lang=fr&ref='+owner+'&sig=0x1234');
     globalThis.fetch=()=>assert.fail('Fallback navigation must not query or submit anything');
     await import('../site/one-touch/entry.mjs?bot-signup=pol');
+    assert.deepEqual([...linkFor(elements['account-link'].href).searchParams],[
+      ['chain','137'],['lang','fr'],['ref',owner],['sig','0x1234']
+    ]);
     assert.equal(elements['bot-signup'].hidden,true);
     elements.bot.onclick();
+    assert.equal(elements['account-link'].href,elements['bot-signup'].href);
     const next=linkFor(elements['bot-signup'].href);
     assert.deepEqual([...next.searchParams],[['chain','677'],['lang','fr']]);
   });
+});
+
+test('one-touch header uses only the current validated link and keeps member navigation separate',async t=>{
+  const wallet={switchNetwork(){assert.fail('unexpected wallet request');}};
+  for(const [name,query,expected] of [
+    ['legacy','recommId='+owner+'&sig=0x1234','/membership/?chain=677&lang=ja&ref='+owner+'&sig=0x1234'],
+    ['invalid','chain=137&ref='+owner+'&sig=0x12\u200b34','/membership/?chain=137&lang=ja'],
+    ['duplicate','chain=137&ref='+owner+'&recommId='+owner,'/membership/?chain=137&lang=ja'],
+    ['zero','chain=677&ref='+ethers.ZeroAddress,'/membership/?chain=677&lang=ja'],
+    ['member','mode=member&chain=137','/dashboard/?lang=ja']
+  ]){
+    await t.test(name,async sub=>{
+      const {elements}=await entryFixture(sub,wallet,origin+'/one-touch/?lang=ja&'+query);
+      globalThis.fetch=()=>assert.fail('unexpected lookup');
+      await import('../site/one-touch/entry.mjs?header='+name);
+      const header=elements['account-link'];
+      assert.equal(new URL(header.href,origin).href,origin+expected);
+      if(name==='legacy'){
+        elements.ref.value='';
+        elements.ref.oninput();
+        assert.equal(header.href,origin+'/membership/?chain=677&lang=ja');
+        assert.equal(elements['bot-signup'].href,header.href);
+      }
+    });
+  }
 });

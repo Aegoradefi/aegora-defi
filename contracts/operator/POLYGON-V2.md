@@ -1,8 +1,18 @@
 # Polygon 일반 납입 V2 운영 절차
 
-**현재 우선 경로: 금고 전용 V2 (custody-only).** 원금 100%는 계약 내 보유, 별도의 운영자 인출·외부 집행·스테이킹·자동 이관 함수가 없다. 기존 DAO 설계는 별도 미래 상품에 한정되며 임의의 DAO나 임시 지갑은 사용하지 않는다. 금고 전용 계약은 DAO를 나중에 연결할 수 없다. 미래 상품이 필요하면 별도 검증 계약과 원금 소유자의 새로운 동의·거래가 필요하다. 기존 주문을 자동 이관하지 않는다. 신규 납입은 온체인에서도 정수 USDC만 받되 정산 후 출금 정밀도는 유지한다.
+**2026년 12월 30일 현재 금고 전용 V2 배포 확정 · 일반 납입 미개시**
 
-이 버전의 배포 계획과 회원용 계약 주소는 기본값이 모두 `null`이다. 두 값이 비어 있으면 관리자에게 실행 버튼이 없고 회원에게 V2 결제를 노출하지 않는다. V1 판매·원터치 합산 결제·BOT 모집은 이 절차와 분리한다.
+Polygon PoS(137)에서 운영 지갑의 순번 3으로 [배포 거래](https://polygonscan.com/tx/0x2199247c22443c8e4a0e8bad0eb47bdc6abd677933b37a14f310971f81099dc0)가 블록 99,916,692에 포함됐다. 사용 가스는 3,335,629, 실제 비용은 0.93397612 POL이다. 블록 99,917,178에서 아래 세 계약의 실행 코드가 배포 계획과 일치함을 확인했다.
+
+| 계약 | Polygon 주소 |
+| --- | --- |
+| 일반 납입 V2 금고 | `0xBBcF667DEe53Fb68BA3F92c6D91a7f4F52b2e903` |
+| V2 USDR | `0x33f1fAD70521b336a52A150C1599ca0665638C5e` |
+| V2 AGR | `0x9825D527DEB6A77290eb46803F3cdD3078E3D314` |
+
+생성 거래 해시는 `v2-policy.json`의 `deploymentTx`에 기록했다. **재배포하지 않는다.** 회원용 `v2Release`는 별도 개시와 검증을 마칠 때까지 `null`로 유지한다. [신규 ILO](../../docs/network-custody-ilo.ko.md)는 이 거래를 먼저 대조하되 일반 납입을 개시할 필요는 없다. 기존 V1과 BOT 계약도 유지한다.
+
+원금 100%는 계약 내에 보유한다. 운영자 인출·외부 집행·스테이킹·자동 이관 함수가 없다. 금고 전용 계약은 나중에 DAO를 연결할 수 없다. 미래 상품에는 별도 계약 검증과 원금 소유자의 새로운 동의 및 거래가 필요하다. 기존 주문을 자동 이관하지 않는다. 일반 납입은 정수 USDC만 받고 정산 후 출금 정밀도는 유지한다.
 
 ## 실제 서명 전 확인
 
@@ -17,7 +27,7 @@
 
 | 작업 | 필요한 근거 | 생성한 모듈을 반영할 경로 |
 | --- | --- | --- |
-| `node contracts/operator/v2-plan.mjs deploy` | 금고 전용은 mode custody-only 및 DAO 관련 null 설정, 현재 미결·확정 조회가 일치하는 운영 지갑 배포 순번을 v2-policy.json에 기록한다. 별도 DAO 모델은 검증된 DAO, Governor와 코드 해시도 필요하다. 필드 deploymentNonce는 0x 수량이다. | site/admin/polygon-v2-plan.mjs |
+| `node contracts/operator/v2-plan.mjs deploy` | 기존 V2의 배포 단계는 완료했다. 생성 거래가 기록되어 있어 재배포 계획 생성을 거부한다. | 갱신하지 않음 |
 | `node contracts/operator/v2-plan.mjs activate` | 먼저 배포 서명을 마치고 확정된 생성 거래 해시를 deploymentTx에 기록한다. 생성자와 금고·두 토큰 실행 코드, 폐쇄 상태, 금액·회원 계약을 대조한다. DAO 모델에 한해 DAO와 Governor도 대조한다. | site/admin/polygon-v2-plan.mjs |
 | `node contracts/operator/v2-plan.mjs publish` | 별도 개시 서명 후 확정 블록에서 subscriptionReady가 참인지 확인한다. | site/one-touch/v2-release.mjs |
 | `node contracts/operator/v2-plan.mjs pause` | 개시 후 운영 지갑이 신규 납입·신규 잠금·외부 집행을 긴급 중지할 수 있도록 미리 준비한다. | site/admin/polygon-v2-plan.mjs |

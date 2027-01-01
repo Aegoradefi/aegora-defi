@@ -1,4 +1,4 @@
-import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
+import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=fee-outcome-1';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
@@ -68,6 +68,7 @@ function paint(){
         subtotal+' · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
+    if(order.feeFailureHash)rows.push('실패한 수수료 이체 · '+order.feeFailureHash);
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
     if(order.paymentHash)rows.push('결제 거래 · '+order.paymentHash);
     if(order.payoutHash)rows.push(unitName+' 지급 거래 · '+order.payoutHash);
@@ -149,6 +150,12 @@ get('gas-fee').onclick=()=>{
   if(order?.stage==='fee_due' && Number(account.chainId)===order.chainId && order.payer===account.address)
     window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);
 };
+window.addEventListener('aegora:fee-failed',({detail})=>{
+  if(order?.stage!=='fee_due' || detail.failure!=='transfer_failed' || order.payer!==detail.payer ||
+     order.chainId!==detail.chainId || order.paymentHash!==detail.hash)return;
+  order={...order,stage:'fee_failed',feeFailureHash:detail.paymentHash};
+  paint();
+});
 window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
 get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
 async function watchTransfer(action,key,hash,onSuccess,show){
@@ -175,8 +182,8 @@ get('gas-pay').onclick=()=>run(async()=>{
     if(tag!==serial)return;
     order=current;paint();
     if(current?.stage!=='checkout' || get('gas-hash').value)return;
-    if(!window.confirm('지갑 거래내역에서 이 결제 거래가 제출되지 않은 것을 확인했습니까? 확인 전에는 같은 결제를 다시 전송하지 마세요.')){
-      report('결제 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
+    if(!window.confirm('지갑에 이 결제의 대기 중인 승인 요청이 없고, 거래내역에도 제출된 결제가 없는 것을 확인했습니까? 둘 다 확인하기 전에는 같은 결제를 다시 전송하지 마세요.')){
+      report('결제 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
       return;
     }
     saveUncertainPayment(key,false);paint();
@@ -195,12 +202,21 @@ get('gas-pay').onclick=()=>run(async()=>{
   let hash;
   try{hash=await account.provider.request({method:'eth_sendTransaction',params:[data.tx]});}
   catch(error){
-    const code=Number(error?.info?.error?.code ?? error?.error?.code ?? error?.data?.originalError?.code ?? error?.code);
-    if(code===4001 || error?.code==='ACTION_REJECTED'){
+    // A specific transport/pending error takes precedence over a nested rejection.
+    // Only an unambiguous wallet rejection proves that this request did not send.
+    const outer=error?.code;
+    const nested=[error?.info?.error?.code,error?.error?.code,error?.data?.originalError?.code];
+    const codes=(outer==null || outer==='UNKNOWN_ERROR' ? nested : [outer])
+      .filter(code=>code!=null).map(code=>String(code));
+    const rejected=code=>code==='4001'||code==='ACTION_REJECTED';
+    if(codes.length && codes.every(rejected)){
       saveUncertainPayment(key,false);paint();
       throw Error('결제 요청을 취소했습니다. 거래는 전송되지 않았습니다.');
     }
     paint();
+    if(codes.includes('-32002')){
+      throw Error('지갑에 대기 중인 결제 요청이 있습니다. 기존 승인창과 거래내역을 확인해 주세요. 결제 거래의 전송 여부가 미확정입니다. 다시 결제하지 마세요.');
+    }
     throw Error('결제 거래의 전송 여부가 미확정입니다. 다시 결제하지 말고 지갑 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
   }
   if(!ethers.isHexString(hash,32)){
