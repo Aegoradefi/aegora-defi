@@ -387,10 +387,15 @@ $('signup').onsubmit=async ev=>{
     if(invite.chainId!==selected)throw Error('network');
     if(selected===137 && !polygonRoute){
       status('Polygon 추천인 등록을 확인하고 있습니다.');
-      let next;
+      let next,lookupError;
       try{next=await polygonSignup(ethers,invite);}
-      catch(err){throw Error(['invite','setup'].includes(err.message)?err.message:'unavailable');}
-      if(!matchesWallet(state))throw Error('signin');
+      catch(err){lookupError=['invite','setup'].includes(err?.message)?err.message:'unavailable';}
+      // An account event can retire this check even if the same address reconnects.
+      if(needsReferral!==state || !matchesWallet(state)){
+        status(messages.signin,true);
+        return;
+      }
+      if(lookupError)throw Error(lookupError);
       location.assign(localPath(next));
       return;
     }
