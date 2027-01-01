@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
 import ethers from '../public/evm/ethers.umd.min.js';
 import {snapshot, verifyCreation} from '../worker/operating-settlement.mjs';
 import artifact from '../site/settlement/contract.json' with {type:'json'};
@@ -37,4 +38,43 @@ test('public dashboard and whitepaper lead to settlement; no email addresses in 
   const read=file=>readFile(new URL('../dist/'+file,import.meta.url),'utf8');
   for(const name of ['app.js','whitepapers/terms/index.html'])assert.match(await read(name),/href="\/settlement\/"/);
   const page=await read('settlement/index.html');assert.match(page,/TokenPocket/);assert.doesNotMatch(page,/@gmail\.com/i);
+});
+test('settlement status replaces stale figures on lookup failure and recovers on retry',async()=>{
+  const script=(await readFile(new URL('../dist/settlement/cash.mjs',import.meta.url),'utf8')).replace(/^import[^\n]*\n/,'');
+  const nodes=new Map();
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{textContent:'',style:{},children:[],
+      replaceChildren(...children){this.children=children;},append(...children){this.children.push(...children);}});
+    return nodes.get(id);
+  };
+  let lookup=async()=>Response.json({status:'awaiting_deployment'});
+  vm.runInNewContext(script,{
+    document:{getElementById:node,createElement:()=>({style:{}})},
+    window:{},ethers,fetch:path=>{assert.equal(path,'/api/operating-settlement/status');return lookup();}
+  });
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(node('state').textContent,/배포·등록 대기/);
+  assert.deepEqual(node('figures').children,[]);
+  const refresh=()=>node('refresh').onclick();
+  lookup=async()=>Response.json({status:'settled',contract,payout:operator,nextPeriod:'1',outstanding:'0'});
+  await refresh();
+  assert.match(node('state').textContent,/정산 완료/);
+  assert.ok(node('figures').children.some(item=>item.textContent==='0.0 USDT'));
+  let finish;
+  lookup=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=refresh();
+  const loading=node('state').textContent;
+  finish(Response.json({status:'unavailable'},{status:503}));
+  await pending;
+  assert.match(node('state').textContent,/조회할 수 없습니다.*상태 갱신/);
+  assert.match(loading,/조회 중/);
+  assert.deepEqual(node('figures').children,[]);
+  assert.equal(node('actions').hidden,true);
+  lookup=async()=>{throw Error('Network error');};
+  await refresh();
+  assert.match(node('state').textContent,/조회할 수 없습니다/);
+  lookup=async()=>Response.json({status:'awaiting_deployment'});
+  await refresh();
+  assert.match(node('state').textContent,/배포·등록 대기/);
+  assert.deepEqual(node('figures').children,[]);
 });

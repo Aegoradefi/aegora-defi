@@ -4,7 +4,7 @@ import e from '../public/evm/ethers.umd.min.js';
 import {referral,outputs,readAmount,route,orders} from '../site/one-touch/flow.mjs';
 import {preferredNetwork,polygonSale,polygonSignup,polygon} from '../site/one-touch/polygon.mjs';
 import {candidate,collector,feeAbi,hashes,stepsFor,capabilities,checkQuote} from '../site/one-touch/preflight.mjs';
-import {checkedBatch} from '../site/one-touch/bundle.mjs';
+import {checkedBatch,sendStep,walletFailure} from '../site/one-touch/bundle.mjs';
 import release from '../contracts/operator/polygon-release.json' with {type:'json'};
 import {oneTouchRoute,saveIntent} from '../worker/one-touch.mjs';
 import {rootReferrer as ref} from '../worker/referrals.mjs';
@@ -93,27 +93,28 @@ function fixture(routeOverride,legacyBotPurchases=true){
     'event ReceiptSubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)',
     'event SubscriptionIssued(address indexed,bytes32 indexed,uint256,uint256,uint256)'
   ]);
-  function mine(step){
+  function mine(step,amount=plan.amount){
     const log=(address,name,...args)=>({address,...events.encodeEventLog(name,args)});
-    const current={...plan,order:String(state.prior??0)};
+    const current={...plan,amount,order:String(state.prior??0)};
+    const q=outputs(BigInt(amount),route),reward=q.gsAgr??q.agr;
     const tx=transaction(current,step),id=orderId(current),n=state.nonce++;
     const logs=step==='join'?[log(route.registry,'MemberJoined',2,owner,ref)]:
-      step==='approve'?[log(route.stable,'Approval',owner,route.settlement,plan.amount)]:[
-        log(route.sale,'Subscribed',owner,id,ref,plan.amount,20000000000,0),
-        log(route.settlement,polMode?'ReceiptSubscriptionIssued':'SubscriptionIssued',owner,id,plan.amount,108000000,20000000000),
-        log(route.stable,'Transfer',owner,route.sale,plan.amount),
+      step==='approve'?[log(route.stable,'Approval',owner,route.settlement,amount)]:[
+        log(route.sale,'Subscribed',owner,id,ref,amount,reward,0),
+        log(route.settlement,polMode?'ReceiptSubscriptionIssued':'SubscriptionIssued',owner,id,amount,q.usdr,reward),
+        log(route.stable,'Transfer',owner,route.sale,amount),
         ...(polMode?[
-          log(route.agrToken,'Transfer',e.ZeroAddress,route.sale,20000000000),
-          log(route.agrToken,'Transfer',route.sale,route.gsAGR,20000000000),
-          log(route.gsAGR,'Transfer',e.ZeroAddress,owner,20000000000)
-        ]:[log(route.agrToken,'Transfer',e.ZeroAddress,owner,20000000000)]),
-        log(route.usdrToken,'Transfer',e.ZeroAddress,owner,108000000)];
+          log(route.agrToken,'Transfer',e.ZeroAddress,route.sale,reward),
+          log(route.agrToken,'Transfer',route.sale,route.gsAGR,reward),
+          log(route.gsAGR,'Transfer',e.ZeroAddress,owner,reward)
+        ]:[log(route.agrToken,'Transfer',e.ZeroAddress,owner,reward)]),
+        log(route.usdrToken,'Transfer',e.ZeroAddress,owner,q.usdr)];
     const common={blockHash:hash,blockNumber:number},txHash=e.id('tx'+n);
     state.last={tx:{...common,...tx,input:tx.data,hash:txHash,nonce:e.toQuantity(n)},
       receipt:{...common,status:'0x1',transactionHash:txHash,logs}};
     if(step==='join')state[polMode?'pol':'level']=2;
-    if(step==='approve')state.allowed=120000000;
-    if(step==='subscribe'){state.prior=(state.prior??0)+120000000;state.allowed=0;}
+    if(step==='approve')state.allowed=Number(amount);
+    if(step==='subscribe'){state.prior=(state.prior??0)+Number(amount);state.allowed=0;}
   }
   async function api(action='review',amount='120',more={}){
     const req=new Request(origin+'/api/one-touch',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
@@ -356,6 +357,32 @@ test('POL transport remains off, rejects changed network, account, amount and ch
     {calls:[orders(e,example).transaction(plan,'approve'),fee]}])
     assert.throws(()=>checkedBatch(e,{...batch,...patch},owner,candidate));
 });
+test('POL transport stops as sign-in failure when the wallet identity is temporarily missing',async()=>{
+  const charge={collector,id:e.id('wallet identity'),deadline:String(Math.floor(Date.now()/1000)+800)};
+  for(const [chain,accounts] of [['0x89',[]],['invalid',[owner]],['0x89',['not-an-address']]]){
+    const calls=[];
+    const provider={request:async({method})=>{
+      calls.push(method);
+      if(method==='eth_chainId')return chain;
+      if(method==='eth_accounts')return accounts;
+      assert.fail('wallet transaction must not be prepared');
+    }};
+    await assert.rejects(sendStep(e,provider,plan,'approve',charge,()=>true,()=>true,candidate),/^Error: signin$/);
+    assert.deepEqual(new Set(calls),new Set(['eth_chainId','eth_accounts']));
+  }
+});
+test('nested wallet rejection discards the unsent batch while an unknown interruption keeps recovery proof',()=>{
+  let discarded=0;
+  for(const error of [{code:'UNKNOWN_ERROR',error:{code:4001}},{info:{error:{code:4001}}},{data:{originalError:{code:'ACTION_REJECTED'}}}]){
+    assert.throws(()=>walletFailure(error,()=>discarded++),/cancel/);
+  }
+  assert.equal(discarded,3);
+  assert.throws(()=>walletFailure({error:{code:4200}},()=>discarded++),/unsupported/);
+  assert.throws(()=>walletFailure({error:{code:'INVALID_WALLET_PROOF'}},()=>discarded++),/signin/);
+  assert.equal(discarded,5);
+  assert.throws(()=>walletFailure(Error('transport lost'),()=>discarded++),/interrupted/);
+  assert.equal(discarded,5);
+});
 for(const registered of [true,false])test('POL verifies same-receipt charge and exact delivery, member='+registered,async()=>{
   assert.equal(e.keccak256(checkoutRuntime),hashes.collector);
   const {member,api,mine,state}=fixture(candidate);
@@ -460,4 +487,98 @@ test('BOT pause reconciles a broadcast purchase but never advances a pending app
       assert.equal((await api('next')).error,'paused');
     }
   }
+});
+
+
+test('new V1 server reservations reject fractional inputs in all routes before creating any intent',async()=>{
+  for(const [release,registered] of [[undefined,false],[example,false],[example,true],[candidate,false],[candidate,true]]){
+    const {api,member,state,store}=fixture(release);
+    if(registered)state.pol=2;
+    const request=amount=>registered?member('next',{order:'0',amount,atomic:true}):api('next',amount,{atomic:true});
+    for(const amount of ['100.5','100.0','100.000001',100.5]){
+      assert.equal((await request(amount)).error,'amount');
+      assert.equal(store.size,0);
+    }
+    const next=await request('100');
+    assert.equal(next.amount,'100000000');
+    assert.equal(next.step,registered?'approve':'join');
+  }
+});
+
+test('previous fractional legacy reservation survives join, approval and receipt recovery exactly',async()=>{
+  for(const routeOverride of [undefined,example]){
+    const {api,state,mine,store}=fixture(routeOverride);
+    assert.equal((await api('next')).step,'join');
+    // Seed a reservation created under the previous input behavior.
+    const paid='100500000';
+    store.set('intent',{...store.get('intent'),amount:paid});
+    const previous=structuredClone(store.get('intent'));
+    assert.equal((await api('next','101.5')).error,'amount');
+    assert.deepEqual(store.get('intent'),previous);
+    const resumed=await api('next','100.5');
+    assert.equal(resumed.amount,paid);
+    assert.equal(resumed.nonce,previous.slot.nonce);
+    mine('join',paid);
+    state.paid=false;
+    assert.equal((await api()).fee,state.last.tx.hash);
+    state.paid=true;
+    assert.equal((await api()).amount,paid);
+    assert.equal((await api('next','101')).error,'changed');
+    assert.equal((await api('next','100.5')).step,'approve');
+    mine('approve',paid);
+    assert.equal((await api('next','100.5')).step,'subscribe');
+    mine('subscribe',paid);
+    const completed=await api();
+    assert.equal(completed.completed,true);
+    assert.equal(completed.amount,paid);
+    const q=outputs(BigInt(paid),routeOverride??bot);
+    assert.equal(completed.usdr,q.usdr);
+    assert.equal(completed.gsAgr??completed.agr,q.gsAgr??q.agr);
+    assert.equal(completed.hash,state.last.tx.hash);
+  }
+});
+
+test('a live combined fractional reservation can resume, but cannot be recreated after expiry',async()=>{
+  const {member,state,store}=fixture(candidate);
+  state.pol=2;state.end=2100;
+  const request=amount=>member('next',{order:'0',amount,atomic:true});
+  const first=await request('120');
+  const paid='100500000';
+  store.set('intent',{...store.get('intent'),amount:paid});
+  assert.equal((await member()).amount,paid);
+  const resumed=await request('100.5');
+  assert.equal(resumed.amount,paid);
+  assert.deepEqual(resumed.charge,first.charge);
+  state.stamp=e.toQuantity(1001);
+  assert.equal((await request('100.5')).error,'amount');
+  assert.equal(store.get('intent').slot,null);
+  assert.equal(store.get('intent').amount,undefined);
+  const fresh=await request('100');
+  assert.equal(fresh.amount,'100000000');
+  assert.notEqual(fresh.charge.id,first.charge.id);
+});
+
+test('a completed member fraction is not an exception for a fresh order',async()=>{
+  const {member,state,store,mine}=fixture(example);
+  state.pol=2;
+  const request=(amount,order='0')=>member('next',{order,amount});
+  assert.equal((await request('120')).step,'approve');
+  const paid='100500000';
+  store.set('intent',{...store.get('intent'),amount:paid});
+  assert.equal((await request('100.5')).amount,paid);
+  mine('approve',paid);
+  assert.equal((await request('100.5')).step,'subscribe');
+  mine('subscribe',paid);
+  const result=await member();
+  assert.equal(result.completed,true);
+  assert.equal(result.amount,paid);
+  const subsequent=await member();
+  assert.equal(subsequent.order,paid);
+  assert.equal(subsequent.amount,undefined);
+  const priorRecord=structuredClone(store.get('intent'));
+  assert.equal((await request('100.5',subsequent.order)).error,'amount');
+  assert.deepEqual(store.get('intent'),priorRecord);
+  const fresh=await request('100',subsequent.order);
+  assert.equal(fresh.amount,'100000000');
+  assert.equal(fresh.order,paid);
 });

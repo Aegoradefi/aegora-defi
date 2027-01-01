@@ -55,7 +55,7 @@ export async function fundingPlan(who,provider,settle,saleAddr,now) {
     const expired=limit!==0n && now>=limit;
     if(raised>=soft && !expired && (now>=end || raised===hard))
       return {label:'실제 모집액 정산 · 추천 재원 10% · 운용금 63% · 출금준비금 27%',tx:await sale.finalize.populateTransaction()};
-    return {done:expired || (now>=end && raised<soft)?'모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.':immediate?'계약 연결이 완료됐습니다. ILO 납입 시 USDR와 AGR가 즉시 발행됩니다.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
+    return {done:expired || (now>=end && raised<soft)?'모집이 종료되었습니다. 참여 화면에서 청구 가능한 금액을 확인하세요.':immediate?'BOT ILO와 정산 계약 연결 완료 · 누적 납입 '+ethers.formatUnits(raised,6).replace(/\.0$/,'')+' USDT. 웹 신규 납입은 중단 중입니다. 이 단계에 추가 서명은 없습니다.':'담보 예치가 완료됐습니다. 모집 일정에 따라 참여할 수 있습니다.'};
   }
   if(now>=await sale.endsAt())return {done:'모집이 마감되어 신규 담보 예치를 할 수 없습니다.'};
   const agr=new ethers.Contract(await settle.agr(),tokenABI,provider);
