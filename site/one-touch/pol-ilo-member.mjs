@@ -182,6 +182,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   const text=(name,value)=>{el(name).textContent=value;};
   const show=(name,on)=>{el(name).hidden=!on;};
   const tell=notice=>{text('status',notice);};
+  const orderHint='주문 ID를 입력한 뒤 주문 조회를 누르세요.';
   const amount=el('amount'),accept=el('accept'),send=el('send'),order=el('order'),hash=el('hash');
   const controls=box.querySelectorAll('input,select,button');
   let disposed=false,busy=false,queued=false,generation=0,state,record,review,selected='',exit=false,pendingRevision;
@@ -235,9 +236,11 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       option.textContent=id?id.slice(0,10)+'…'+id.slice(-8):'주문 선택 또는 직접 입력';return option;
     }));
     el('orders').value=ids.includes(selected)?selected:'';
-    order.value=selected;
+    // A balance refresh must not erase or look up an unsubmitted order ID.
+    if(!exit || selected)order.value=selected;
     const pos=exit?s.position:null;
-    let hint=selected?'이 회원의 주문을 찾지 못했습니다.':'다른 기기에서는 납입 시 받은 주문 ID를 입력하세요.';
+    let hint=selected?'이 회원의 주문을 찾지 못했습니다.':
+      order.value?orderHint:'다른 기기에서는 납입 시 받은 주문 ID를 입력하세요.';
     if(pos){
       hint='납입 '+fmt(pos.paid)+' USDC · 준비금 '+fmt(pos.reserve)+' USDC\n발행 '+fmt(pos.principal)+
         ' USDR + '+fmt(pos.issued,9)+' AGR\n미상환 '+fmt(pos.remaining)+' USDR\n'+
@@ -433,14 +436,21 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   el('deposit').onclick=()=>{exit=false;selected='';amount.value='';return refresh();};
   el('exit').onclick=()=>{exit=true;selected=record?.orders[0]||'';amount.value='';return refresh();};
   order.oninput=()=>{
-    clear();selected='';show('entry',false);text('position','');amount.value='';
+    clear();selected='';el('orders').value='';
+    show('entry',false);text('position','');amount.value='';
+    const notice=record && log.writable?orderHint:messages.storage;
+    if(el('status').textContent!==notice)tell(notice);
   };
   el('find').onclick=()=>{
     const id=order.value.trim().toLowerCase();order.oninput();
     if(!validId(id)){tell(messages.order);return;}
     selected=id;return refresh();
   };
-  el('orders').onchange=()=>{order.value=el('orders').value;return el('find').onclick();};
+  el('orders').onchange=()=>{
+    order.value=el('orders').value;
+    if(!order.value)return order.oninput();
+    return el('find').onclick();
+  };
   amount.oninput=()=>{clear();tell('금액을 검토한 뒤 이번 단계에 동의하세요.');};
   el('review').onclick=()=>inspect();
   el('revoke').onclick=()=>inspect(true);
