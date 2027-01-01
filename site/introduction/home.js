@@ -180,6 +180,48 @@ const translations = {
     "Lire les principes d’exploitation (en coréen)",
     "Принципы работы (на корейском)"
   ],
+  "아고라의 개발 방식": [
+    "How we build Aegora",
+    "我们如何开发 Aegora",
+    "Aegoraの開発体制",
+    "Comment nous développons Aegora",
+    "Как мы создаём Aegora"
+  ],
+  "AI가 개발을 이끌고,": [
+    "AI leads development.",
+    "AI 主导开发，",
+    "AIが開発を主導し、",
+    "L’IA pilote le développement.",
+    "ИИ ведёт разработку."
+  ],
+  "사람이 방향을 정합니다.": [
+    "People set the direction.",
+    "人来决定方向。",
+    "人が方針を決めます。",
+    "L’équipe fixe le cap.",
+    "Люди задают направление."
+  ],
+  "아고라의 AI는 회원이 겪는 문제를 꾸준히 찾아 코드를 고칩니다. 예를 들어 모바일에서 지갑 인증을 마친 뒤 원래 보던 화면으로 돌아오는지 확인합니다.": [
+    "Aegora’s AI regularly looks for problems members encounter and fixes the code. For example, it checks whether members return to the same screen after verifying their wallet on a phone.",
+    "Aegora 的 AI 持续查找会员遇到的问题并修复代码。例如，它会检查会员在手机上完成钱包验证后能否返回原来的页面。",
+    "AegoraのAIは、会員が利用中に遭遇する問題を継続的に調べ、コードを修正します。例えば、スマートフォンでウォレット認証を終えた後、元の画面に戻れるかを確認します。",
+    "L’IA d’Aegora recherche régulièrement les problèmes que rencontrent les membres et corrige le code. Elle vérifie par exemple si, sur mobile, le membre retrouve le même écran après avoir authentifié son portefeuille.",
+    "ИИ Aegora регулярно выявляет проблемы, с которыми сталкиваются участники, и исправляет код. Например, он проверяет, возвращается ли пользователь на прежний экран после подтверждения кошелька на телефоне."
+  ],
+  "AI는 같은 오류가 되풀이되지 않도록 테스트를 추가하고 결과를 기록합니다. 운영팀은 수정안을 검토하고 서비스에 반영할지 결정합니다.": [
+    "AI adds tests to catch recurring bugs and records the results. The team reviews each proposed fix and decides whether to release it.",
+    "AI 会添加测试以防同类错误再次出现，并记录结果。运营团队审核修复方案并决定是否上线。",
+    "AIは再発を検知するためのテストを追加し、結果を記録します。運営チームが修正案を確認し、サービスへの反映を判断します。",
+    "L’IA ajoute des tests pour détecter les régressions et consigne les résultats. L’équipe examine chaque correctif et décide de sa mise en ligne.",
+    "ИИ добавляет тесты для выявления повторных ошибок и записывает результаты. Команда проверяет предложенные исправления и решает, выпускать ли их."
+  ],
+  "백서에서 AI 개발 과정 읽기": [
+    "Read about AI development in the whitepaper (Korean)",
+    "阅读白皮书中的 AI 开发流程（韩文）",
+    "ホワイトペーパーでAIの開発手順を読む（韓国語）",
+    "Voir le rôle de l’IA dans le livre blanc (en coréen)",
+    "Разработка с ИИ в техническом документе (на корейском)"
+  ],
   "지금 할 수 있는 일": [
     "What you can do today",
     "当前可用功能",

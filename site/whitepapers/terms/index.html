@@ -56,6 +56,7 @@
       <h2>목차</h2>
       <nav aria-label="기술 백서 목차">
         <a href="#cooperation">이용 범위와 자산</a>
+        <a href="#ai-development">AI 개발과 검증</a>
         <a href="#membership-fees">가입과 결제 비용</a>
         <a href="#polygon-ilo">Polygon 신규 ILO 납입·상환</a>
         <a href="#polygon-v2">V2 납입과 발행</a>
@@ -86,6 +87,22 @@
         <h3>자산별 역할</h3>
         <p><strong>USDR</strong>는 정산 단위입니다. <strong>AGR</strong>는 참여 수량과 스테이킹·소각을 기록하는 토큰입니다. 발행 수량과 출금 조건은 계약마다 다릅니다. <strong>AGS</strong>는 프로젝트별 참여 권리를 기록하는 용도로 구상하고 있습니다.</p>
         <p><a href="/membership/">회원 가입과 추천인 확인</a> · <a href="/dashboard/">내 참여 내역 보기</a></p>
+      </section>
+
+      <section id="ai-development">
+        <p class="scope">AI 개발과 검증</p>
+        <h2>AI가 오류를 찾고, 코드를 고치고, 다시 검증합니다</h2>
+        <p>이 절은 <time datetime="2026-12-27">2026년 12월 27일</time> 작성했습니다.</p>
+        <p>아고라에서는 AI가 일상적인 개발과 디버깅을 주도합니다. 운영팀이 정한 기준을 바탕으로 AI는 회원이 실제로 거치는 단계를 정기적으로 점검합니다. 문제가 드러나면 수정안을 만들고, 이후 점검에서도 같은 조건을 다시 확인할 수 있게 테스트를 남깁니다.</p>
+        <h3>모바일 지갑 인증 후 원래 화면으로 돌아오는 과정</h3>
+        <ol>
+          <li><strong>재현</strong> AI는 모의 환경에서 회원이 대시보드와 지갑 앱을 연달아 오가는 상황을 재현했습니다. 첫 번째 인증 확인이 늦어지면 그 결과에 따라 두 번째 복귀 화면이 잘못 열리거나 닫혔습니다.</li>
+          <li><strong>수정과 재검증</strong> AI는 가장 최근의 인증 상태를 확인한 뒤에만 화면을 열도록 수정안을 만들었습니다. 수정 전 실패했던 네 가지 테스트는 수정 후 모두 통과했습니다.</li>
+          <li><strong>검토와 반영</strong> AI는 수정 내역과 테스트 결과, 실제 기기에서 더 확인할 항목을 공개 저장소에 기록합니다. 운영팀이 검토한 뒤 서비스 반영 여부를 결정합니다.</li>
+        </ol>
+        <p><a href="https://github.com/Aegoradefi/aegora-defi/pull/117" rel="noreferrer">모바일 복귀 오류의 재현 과정과 수정 제안 보기</a> · <a href="https://github.com/Aegoradefi/aegora-defi/pulls" rel="noreferrer">검토 중인 변경 사항 보기</a></p>
+        <h3>AI의 권한과 한계</h3>
+        <p>개발에 참여하는 AI에는 회원의 지갑에 서명하거나 자금을 이동하고 운용처를 결정할 권한이 없습니다. AI가 제출한 수정안은 운영 반영 전까지 실제 서비스에 적용되지 않습니다. 모의 테스트만으로 모든 기기에서의 정상 동작이나 자금의 안전을 보장할 수 없습니다.</p>
       </section>
 
       <section id="membership-fees">
