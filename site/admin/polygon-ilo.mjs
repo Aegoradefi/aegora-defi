@@ -206,7 +206,56 @@ function display(){
     first?'결제 계약의 예상 가스비를 먼저 확인하세요.':'결제 계약이 확인됐습니다. ILO 배포 후에도 납입은 닫혀 있습니다.');
   controls();
 }
+// This is an independent read of the known V1 sale. It cannot restore a
+// deployment, change the web release or prepare a wallet transaction.
+function mountStatus(){
+  const button=id('check'),result=id('result'),snapshot=id('snapshot');
+  const sale=ethers.getCreateAddress({from:operator,nonce:2});
+  document.getElementById('pol-ilo').hidden=false;
+  const resetStatus=()=>{
+    snapshot.hidden=true;
+    id('raised').textContent=id('quote').textContent='';
+    id('explorer').removeAttribute('href');
+  };
+  button.onclick=async()=>{
+    if(button.disabled)return;
+    resetStatus();
+    button.disabled=true;
+    result.textContent='Polygon에서 ILO 계약과 누적 납입액을 확인하고 있습니다.';
+    try{
+      if(!active())throw Error();
+      const response=await fetch('/api/polygon/ilo-review',{method:'POST',credentials:'same-origin',
+        cache:'no-store',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(40000)});
+      if(response.status===403 || response.status===401){
+        result.textContent='POL 운영 계정으로 다시 인증한 뒤 확인하세요.';
+        return;
+      }
+      if(!response.ok)throw Error();
+      const s=await response.json();
+      const uint=n=>typeof n==='string' && /^(0|[1-9]\d{0,19})$/.test(n);
+      if(!active() || s?.chainId!==137 || s.sale!==sale || s.usdr!=='108000000' || s.gsAgr!=='20000000000' ||
+        ![s.raised,s.block,s.timestamp,s.startsAt].every(uint) || s.block==='0' ||
+        typeof s.ready!=='boolean' || typeof s.finalized!=='boolean' ||
+        BigInt(s.raised)>200000000000n || BigInt(s.startsAt)>BigInt(s.timestamp) ||
+        (s.ready && s.finalized) || (s.startsAt==='0' && (s.ready || s.finalized || s.raised!=='0')))throw Error();
+      const status=s.finalized?'정산 완료':s.ready?'온체인 납입 가능 · 웹 납입 차단':
+        BigInt(s.timestamp)>=1801785600n?'모집 기간 종료':s.startsAt==='0'?'개시 전':'온체인 납입 중단';
+      id('raised').textContent=ethers.formatUnits(s.raised,6).replace(/\.0$/,'')+' USDC';
+      id('quote').textContent=ethers.formatUnits(s.usdr,6).replace(/\.0$/,'')+' USDR + '+
+        ethers.formatUnits(s.gsAgr,9).replace(/\.0$/,'')+' gsAGR';
+      id('explorer').href='https://polygonscan.com/address/'+sale;
+      result.textContent='V1 계약 확인 · '+status+' · 확정 블록 '+s.block;
+      snapshot.hidden=false;
+    }catch{
+      resetStatus();
+      result.textContent='ILO 상태를 확인하지 못했습니다. 잠시 후 다시 조회하세요. 거래는 요청하지 않았습니다.';
+    }finally{
+      button.disabled=false;button.textContent='기존 V1 상태 다시 확인';
+    }
+  };
+}
 if(active()){
+  mountStatus();
   id('').hidden=false;display();
   void run(async()=>{
     if(receipt())return say('기존 거래 해시를 검증하세요. 다시 배포할 필요가 없습니다.');
