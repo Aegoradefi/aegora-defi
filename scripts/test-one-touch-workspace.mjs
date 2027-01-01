@@ -411,3 +411,45 @@ test('one-touch header uses only the current validated link and keeps member nav
     });
   }
 });
+
+test('editing a one-touch invite retires it from history without saving the draft',async t=>{
+  const wallet={switchNetwork(){assert.fail('unexpected wallet request');}};
+  for(const [name,query,chain] of [
+    ['manual','chain=137&ref='+owner,'137'],
+    ['default','chain=137&recommId='+owner,'137'],
+    ['legacy','recommId='+owner,'677'],
+    ['invalid','chain=137&ref='+owner+'%E2%80%8B','137']
+  ]){
+    await t.test(name,async sub=>{
+      const base=origin+'/one-touch/?lang=fr&source=menu&';
+      const {elements}=await entryFixture(sub,wallet,base+query+'&sig=0x1234#principal-plan');
+      await import('../site/one-touch/entry.mjs?edit='+name);
+      const state={from:'menu'};
+      history.state=state;
+      let writes=0;
+      history.replaceState=(saved,_,next)=>{
+        assert.equal(saved,state);
+        writes++;
+        location.href=next.href;
+      };
+      if(name==='default')elements['default-ref'].onclick();
+      else{
+        elements.ref.value='초대 招待 ０x\u200B';
+        elements.ref.oninput();
+      }
+      assert.equal(elements.ref.value,name==='default'?polygon.root:'초대 招待 ０x\u200B');
+      const expected=base+'chain='+chain+'#principal-plan';
+      assert.equal(location.href,expected);
+      elements.ref.value=polygon.root;
+      elements.ref.oninput();
+      assert.equal(writes,1);
+      assert.equal(location.href,expected);
+      await import('../site/one-touch/entry.mjs?reload='+name);
+      assert.equal(elements['account-link'].href,origin+'/membership/?chain='+chain+'&lang=fr');
+      elements[chain==='137'?'bot':'pol'].onclick();
+      elements[chain==='137'?'pol':'bot'].onclick();
+      assert.equal(location.href,expected);
+      assert.equal(elements.ref.value,'');
+    });
+  }
+});

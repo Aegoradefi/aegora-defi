@@ -129,17 +129,19 @@ function network(chain){
     'Polygon의 USDR과 gsAGR은 BOT 토큰과 별개입니다. gsAGR은 양도할 수 없으며 AGR로 교환할 때 5%가 소각됩니다. USDR 자동 상환은 지원하지 않습니다.':
     'USDR과 AGR은 모두 지갑에 지급됩니다. 자동 스테이킹은 진행하지 않습니다.';
 }
+const inviteKeys=['ref','recommId','sig'];
+function replaceNetworkUrl(id,next){
+  if(receipt?.chainId!==id){
+    for(const key of inviteKeys)next.searchParams.delete(key);
+  }
+  next.searchParams.set('chain',String(id));
+  history.replaceState(history.state,'',next);
+}
 function selectNetwork(id){
   if(selected===id)return;
   status();
-  // A manual switch cannot carry an invite or signature to a different chain.
-  const next=new URL(url);
-  if(receipt?.chainId!==id){
-    for(const key of ['ref','recommId','sig'])next.searchParams.delete(key);
-  }
   $('ref').value=receipt?.chainId===id?receipt.ref:'';
-  next.searchParams.set('chain',String(id));
-  history.replaceState(null,'',next);
+  replaceNetworkUrl(id,new URL(url));
   network(id);
 }
 $('bot').onclick=()=>selectNetwork(677);$('pol').onclick=()=>selectNetwork(137);
@@ -157,7 +159,12 @@ $('paste').onclick=async()=>{
   try{$('ref').value=await navigator.clipboard.readText();$('ref').dispatchEvent(new Event('input'));}
   catch{$('ref').focus();status('입력칸을 길게 눌러 붙여넣어 주세요.');}
 };
-$('ref').oninput=()=>{status();receipt=null;syncSignupLinks();};
+$('ref').oninput=()=>{
+  status();receipt=null;syncSignupLinks();
+  // Back and reload must not restore a discarded invite or save the user's draft.
+  const next=new URL(location.href);
+  if(inviteKeys.some(key=>next.searchParams.has(key)))replaceNetworkUrl(selected,next);
+};
 $('default-ref').onclick=()=>{$('ref').value=polygon.root;$('ref').oninput();};
 if($('principal-plan')?.querySelector){
   clearPreview=bindPlan($('principal-plan'));
@@ -170,7 +177,7 @@ if(member){
   $('account-link').href=localPath('/dashboard/');$('account-link').textContent='대시보드';
   $('dashboard').href=dashboardRoute;
   const valid=url.searchParams.getAll('chain').length===1 && url.searchParams.get('chain')==='137' &&
-    !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
+    !inviteKeys.some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
     $('member-start').disabled=true;
     if(valid && !polygonRoute)$('member-entry').hidden=true;
