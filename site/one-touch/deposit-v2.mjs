@@ -18,6 +18,14 @@ const errors={
   wallet:'연결한 지갑과 Polygon 네트워크를 다시 확인하세요.'
 };
 const message=err=>errors[err?.message]||'상태를 확인할 수 없습니다. 지갑 내역을 확인한 후 새로고침하세요.';
+const closedMessages={
+  'not-started':'모집이 아직 시작되지 않았습니다. 개시 후 새로고침하여 확인하세요.',
+  'not-started-expired':'모집이 시작되지 않은 채 종료 시각에 도달했습니다. 신규 납입은 불가능합니다.',
+  paused:'신규 납입이 일시 중지되었습니다. 재개 후 새로고침하여 확인하세요.',
+  capacity:'모집 잔여 한도가 최소 납입액보다 적어 신규 납입이 종료되었습니다. 정산 완료 전에는 출금할 수 없습니다.',
+  deadline:'모집 종료 시각 기준으로 신규 납입을 중단했습니다. 정산 완료 전에는 출금할 수 없습니다.',
+  finalized:'모집 정산이 완료되어 신규 납입은 종료되었습니다. 주문 조회 · 출금에서 기존 주문을 확인하세요.'
+};
 const isRejectionCode=code=>code===4001 || code==='4001' || code==='ACTION_REJECTED';
 
 function walletRejected(err){
@@ -41,7 +49,9 @@ function readV2Amount(raw,id,exit,draft){
 // The wallet can only perform one explicitly reviewed step at a time.
 export function v2Quote(s,id,raw,exit=false,draft){
   if(!s?.member || !isId(id))throw Error('order');
-  const paid=readV2Amount(raw,id,exit,draft);
+  // Only legacy DAO-mode contracts permitted fractional principal. A stored
+  // draft cannot override the custody-only contract's whole-USDC rule.
+  const paid=readV2Amount(raw,id,exit,s.custody?undefined:draft);
   if(exit){
     const p=s.position;
     if(!s.finalized || p?.id!==id || paid>p.limit || paid>s.usdrBalance || paid>p.remaining)throw Error('limit');
@@ -210,7 +220,10 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const usdcFormat=new Intl.NumberFormat('ko-KR',{maximumFractionDigits:6});
   const usdc=n=>usdcFormat.format(fmt(n))+' USDC';
   const abort=new AbortController(),{signal}=abort;
-  box.innerHTML=markup;
+  let resumeRevision=0;
+  box.innerHTML=release.mode==='custody-only'?markup.replace(
+    '납입액 전액을 금고에 보관합니다. 자동 스테이킹은 신청되지 않으며 외부 운용은 DAO 가결과 별도 참여 동의가 필요합니다.',
+    '금고 전용 V2: 납입액 전액을 이 계약에 보관합니다. 스테이킹·외부 운용·자동 이관은 계약에서 영구적으로 불가능합니다. 별도의 미래 계약은 새로운 동의와 별도 거래가 필요합니다.'):markup;
   box.hidden=false;
   const $=key=>box.querySelector('[data-v="'+key+'"]');
   const show=(key,on)=>{$(key).hidden=!on;};
@@ -218,7 +231,7 @@ export function mountDepositV2({box,e,provider,owner,release}){
   const inform=value=>{text('status',value);show('status',value);};
   text('read-only',billing?errors.storage:'건별 수수료를 확인할 수 없어 조회만 가능합니다. 새로고침해 주세요.');
   let state,rec,id,quote,accepted,busy=false,exit=false,canWrite=false;
-  let pendingRevision;
+  let pendingRevision,refreshQueued=false;
   function clear(){
     accepted=null;$('accept').checked=false;$('send').disabled=true;
   }
@@ -270,25 +283,39 @@ export function mountDepositV2({box,e,provider,owner,release}){
     text('campaign','모집 총한도 '+usdc(s.cap)+' · 잔여 '+usdc(remaining));
     text('settlement-rule','모집 시작 후 '+deadline+'에 도달하거나 모집 잔여 '+usdc(s.min)+
       ' 미만이면 정산할 수 있습니다. 정산 완료 후 출금할 수 있습니다.');
-    text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?'신규 납입 중단':
-      headroom<s.min?'남은 한도가 최소 납입액보다 적습니다.':
+    text('limits','내 잔액 '+fmt(s.balance)+' USDC · '+(!s.ready?
+      (closedMessages[s.closedReason]||errors.closed+' 새로고침하여 상태를 확인하세요.'):
+      headroom<s.min?'지갑별 남은 한도가 최소 납입액보다 적습니다. 기존 주문은 주문 조회에서 확인하세요.':
       '이번 주문 '+fmt(s.min)+'~'+fmt(headroom)+' USDC · 누적 '+fmt(s.contributed)+' USDC'));
     const pos=exit?s.position:null;
     show('history',rec.orders.length);show('position',pos);
     $('orders').replaceChildren(new Option('주문 선택 또는 직접 입력',''),
       ...rec.orders.map(order=>new Option(order.slice(0,10)+'…'+order.slice(-8),order)));
     $('orders').value=rec.orders.includes(id)?id:'';
-    if(pos)text('holdings','주문 원금 '+fmt(pos.principal)+' USDC · 남은 원금 '+fmt(pos.remaining)+
-      ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' · '+
-      (s.finalized?'오늘 출금 가능 '+fmt(pos.limit)+' USDR':'모집 정산 전에는 출금할 수 없습니다.'));
+    if(pos){
+      let withdrawal='모집 정산 전에는 출금할 수 없습니다.';
+      if(s.finalized){
+        withdrawal='계약 기준 오늘 주문 한도 '+fmt(pos.grossLimit)+' USDR · 현재 USDR 기준 최대 출금 수량 '+
+          fmt(pos.limit)+' USDR (수수료 차감 전)';
+        const hint=pos.remaining===0n?'이 주문의 원금 출금이 완료되었습니다.':
+          pos.grossLimit===0n?'오늘 이 주문의 계약 기준 한도가 없습니다. 주문 상태를 확인하고 한도 갱신 후 다시 조회하세요.':
+          s.usdrBalance===0n?'이 주문의 지갑에 USDR가 없어 출금할 수 없습니다. 같은 지갑의 USDR 잔액을 확인하세요.':
+          pos.limit===0n?'현재 출금 가능한 최소 단위와 수수료 조건을 충족하지 못했습니다. 주문 한도와 USDR 잔액을 다시 확인하세요.':
+          s.usdrBalance<pos.grossLimit?'지갑 USDR 잔액으로 출금 수량이 제한됩니다. 표시된 수량 안에서 입력하세요.':'';
+        if(hint)withdrawal+='\n'+hint;
+      }
+      text('holdings','주문 원금 '+fmt(pos.principal)+' USDC · 남은 원금 '+fmt(pos.remaining)+
+        ' USDC · 금고 '+fmt(pos.vault)+' USDC\n내 USDR 잔액 '+fmt(s.usdrBalance)+' USDR\n'+withdrawal);
+    }
     show('entry',exit?pos&&s.finalized&&pos.limit>0n:s.ready&&headroom>=s.min);
     $('amount').placeholder=exit?'소각할 수량':'납입할 정수 금액';
     $('amount').setAttribute('inputmode',exit?'decimal':'numeric');
-    show('prior-draft',!exit && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
+    show('prior-draft',!exit && !s.custody && rec.draft?.id===id && BigInt(rec.draft.paid)%1000000n!==0n);
     $('amount').setAttribute('aria-label',exit?'출금 수량 USDR':'납입 금액 USDC');
     text('unit',exit?'USDR':'USDC');preview();
   }
   async function load(){
+    const revision=resumeRevision;
     state=null;clear();
     try{rec=journal.read();canWrite=journal.writable;}
     catch{rec={orders:[]};canWrite=false;}
@@ -297,8 +324,17 @@ export function mountDepositV2({box,e,provider,owner,release}){
     }else if(exit)id=$('order').value.trim().toLowerCase();
     else id=e.hexlify(e.randomBytes(32));
     if(exit&&id&&!isId(id)){id='';inform(errors.order);}
-    const s=await chain.snapshot(id||undefined);
+    let s;
+    try{s=await chain.snapshot(id||undefined);}
+    catch(err){
+      if(!signal.aborted && revision!==resumeRevision)return load();
+      throw err;
+    }
     if(signal.aborted)return;
+    // A native wallet can change balances without a browser storage/account
+    // event. If the page returned while this snapshot was in flight, discard
+    // it and read the current journal and finalized chain state again.
+    if(revision!==resumeRevision)return load();
     if(!s.member){inform('Polygon 회원으로 가입한 지갑을 연결하세요.');return;}
     state=s;box.hidden=false;
     if(exit&&id&&!s.position)inform(errors.order);
@@ -312,10 +348,16 @@ export function mountDepositV2({box,e,provider,owner,release}){
     try{if(action)result=await action();}
     catch(err){result=message(err);}
     if(signal.aborted)return;
-    inform(result);
-    try{await load();}
-    catch(err){if(!signal.aborted)inform(message(err));}
-    if(signal.aborted)return;
+    // Storage events during an in-flight lookup can invalidate the journal
+    // revision and wallet-wide balances just read. Keep controls disabled and
+    // coalesce those events into a fresh lookup before rendering.
+    do{
+      refreshQueued=false;
+      inform(result);
+      try{await load();}
+      catch(err){if(!signal.aborted)inform(message(err));}
+      if(signal.aborted)return;
+    }while(refreshQueued);
     busy=false;
     for(const el of controls)el.disabled=false;
     clear();render();
@@ -361,8 +403,24 @@ export function mountDepositV2({box,e,provider,owner,release}){
     });
   };
   $('verify').onclick=()=>run(()=>confirm($('hash').value.trim()));
-  window.addEventListener('storage',ev=>{if(!ev.key||ev.key===journal.key){clear();run();}},{signal});
-  window.addEventListener('pageshow',clear,{signal});
+  window.addEventListener('storage',ev=>{
+    if(!ev.key||ev.key===journal.key){
+      clear();
+      if(busy)refreshQueued=true;
+      else run();
+    }
+  },{signal});
+  function refreshOnReturn(){
+    if(signal.aborted)return;
+    clear();resumeRevision++;
+    if(!busy)run();
+  }
+  window.addEventListener('pageshow',refreshOnReturn,{signal});
+  const doc=box.ownerDocument;
+  doc?.addEventListener('visibilitychange',()=>{
+    if(doc.visibilityState==='visible')refreshOnReturn();
+    else clear();
+  },{signal});
   window.addEventListener('aegora:account',clear,{signal});
   for(const name of ['accountsChanged','chainChanged','disconnect'])provider.on?.(name,cleanup);
   run();

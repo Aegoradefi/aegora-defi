@@ -67,7 +67,9 @@ async function finalized(rpc,chainId) {
     throw Error('Finalized block unavailable for the selected chain');
   return block;
 }
-export async function finalizedTx(rpc,chainId,hash) {
+// Fee reconciliation must match the exact reserved transfer before recording a
+// failure. All existing success-only callers continue to use finalizedTx.
+export async function finalizedReceipt(rpc,chainId,hash) {
   if (!ethers.isHexString(hash,32)) throw Error('Invalid transaction hash');
   const [head,tx,r] = await Promise.all([finalized(rpc,chainId),rpc.send('eth_getTransactionByHash',[hash]),
     rpc.send('eth_getTransactionReceipt',[hash])]);
@@ -77,8 +79,13 @@ export async function finalizedTx(rpc,chainId,hash) {
       tx.blockNumber!==r.blockNumber || !ethers.isHexString(r.blockHash,32)) throw Error('Awaiting a successful finalized transaction');
   const block = await rpc.send('eth_getBlockByNumber',[r.blockNumber,false]);
   if (!block || block.hash!==r.blockHash || block.number!==r.blockNumber) throw Error('Transaction is outside the canonical chain');
-  if (BigInt(r.status)!==1n) throw Error('Finalized transaction reverted');
+  if (typeof r.status!=='string' || !/^0x0*[01]$/i.test(r.status)) throw Error('Invalid transaction status');
   return {tx,block,receipt:r};
+}
+export async function finalizedTx(rpc,chainId,hash) {
+  const result=await finalizedReceipt(rpc,chainId,hash);
+  if (BigInt(result.receipt.status)!==1n) throw Error('Finalized transaction reverted');
+  return result;
 }
 async function checkTransfer(rpc,request,hash) {
   const {tx,block} = await finalizedTx(rpc,request.chainId,hash);

@@ -11,22 +11,25 @@ const cap='200000000000';
 const ops={activate:'activate()',pause:'pauseDeposits()',resume:'resumeDeposits()',finalize:'finalize()'};
 const same=(a,b)=>typeof a==='string' && a.toLowerCase()===b.toLowerCase();
 export function deployment(policy,build){
-  check(policy?.chainId===137 && policy.cap===cap,'Unexpected chain or cap');
-  check(e.isAddress(policy.dao) && e.isAddress(policy.governor) && e.isHexString(policy.governorHash,32)
+  const mode=policy?.mode??'dao',custody=mode==='custody-only';
+  check(policy?.chainId===137 && policy.cap===cap && ['dao','custody-only'].includes(mode),'Unexpected chain, mode or cap');
+  if(custody)check(policy.dao==null && policy.governor==null && policy.governorHash==null,'Custody-only must never designate governance');
+  else check(e.isAddress(policy.dao) && e.isAddress(policy.governor) && e.isHexString(policy.governorHash,32)
     && policy.governorHash!==e.ZeroHash,'Missing reviewed Polygon DAO adapter or Governor identity');
   check(/^0x(0|[1-9a-f][0-9a-f]*)$/.test(policy.deploymentNonce),'Missing pinned deployment nonce');
-  const nonce=policy.deploymentNonce,dao=e.getAddress(policy.dao),governor=e.getAddress(policy.governor);
+  const nonce=policy.deploymentNonce;
+  const dao=custody?undefined:e.getAddress(policy.dao),governor=custody?undefined:e.getAddress(policy.governor);
   const sale=e.getCreateAddress({from:operator,nonce});
   const usdr=e.getCreateAddress({from:sale,nonce:1}),agr=e.getCreateAddress({from:sale,nonce:2});
-  build??=artifacts.compileV2();
-  const hashOf=(type,values)=>e.keccak256(artifacts.materialize(build[type],values));
-  const hashes={sale:hashOf('sale',{HARD_CAP:cap,dao,usdr,agr}),
+  build??=artifacts.compileV2(mode);
+  const hashOf=(type,values)=>e.keccak256(artifacts.materialize(build[type],values,mode));
+  const hashes={sale:hashOf('sale',{HARD_CAP:cap,...(custody?{}:{dao}),usdr,agr}),
     usdr:hashOf('token',{issuer:sale,precision:6,restricted:false}),
     agr:hashOf('token',{issuer:sale,precision:9,restricted:true}),
-    dao:hashOf('dao',{governor}),governor:policy.governorHash};
-  const release={mode:'dao',chainId:137,cap,sale,usdr,agr,dao,governor,hashes};
+    ...(custody?{}:{dao:hashOf('dao',{governor}),governor:policy.governorHash})};
+  const release={mode,chainId:137,cap,sale,usdr,agr,...(custody?{}:{dao,governor}),hashes};
   createV2Chain(e,null,release,operator); // validates distinct addresses and the chain-specific release
-  const init=e.concat([build.sale.creation,e.AbiCoder.defaultAbiCoder().encode(['uint256','address'],[cap,dao])]);
+  const init=e.concat([build.sale.creation,e.AbiCoder.defaultAbiCoder().encode(custody?['uint256']:['uint256','address'],custody?[cap]:[cap,dao])]);
   return {release,init,nonce};
 }
 

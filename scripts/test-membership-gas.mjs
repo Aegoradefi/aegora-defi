@@ -186,7 +186,7 @@ test('fee uses the quoted native exchange rate and adds 50 percent once, roundin
   assert.throws(()=>quoteAmounts(10n,0n));
 });
 for(const [chainId,targetChainId] of [[56,677],[137,677],[56,137]]){
-  test('membership gas desk settles one funded checkout on '+chainId+' for '+targetChainId,async()=>{
+  for(const failFee of [false,true])test('membership gas desk '+(failFee?'holds a failed fee':'settles one funded checkout')+' on '+chainId+' for '+targetChainId,async()=>{
     const applicant={address:order.payer,chainId:String(chainId),ownerKey:true}, admin={address:operator,chainId:String(targetChainId),ownerKey:true};
     const sample=paymentRequest({...order,chainId});
     const source=ledger(chainId,sample),bot=ledger(targetChainId,sample);
@@ -258,10 +258,29 @@ for(const [chainId,targetChainId] of [[56,677],[137,677],[56,137]]){
     const read=source.send;
     source.send=async(method,params)=>{
       if(params[0]===hash(43) && method==='eth_getTransactionByHash')return feeTx;
-      if(params[0]===hash(43) && method==='eth_getTransactionReceipt')return {...baseReceipt,transactionHash:hash(43)};
+      if(params[0]===hash(43) && method==='eth_getTransactionReceipt')return {...baseReceipt,transactionHash:hash(43),status:failFee?'0x0':'0x1'};
       return read(method,params);
     };
     const confirm=()=>api('fee-confirm',{...bill,paymentHash:hash(43)});
+    if(failFee){
+      assert.equal((await confirm())[1].stage,'transfer_failed');
+      assert.equal((await api('fee-prepare',bill))[1].tx,undefined);
+      const failed=(await api('order'))[1];
+      assert.equal(failed.stage,'fee_failed');
+      assert.equal(failed.paymentHash,hash(42));
+      assert.equal(failed.feeFailureHash,hash(43));
+      assert.equal(failed.feeHash,undefined);
+      assert.equal((await api('prepare',{key},admin))[0],409);
+      assert.equal((await api('queue',{},admin))[1][0].stage,'fee_failed');
+      const report=(await api('fee-report',{},admin))[1];
+      assert.equal(report.totals[chainId],undefined);
+      assert.equal(report.due[chainId],'105008');
+      assert.equal(report.rows.length,0);
+      assert.equal(report.failures[0].paymentHash,hash(43));
+      assert.equal(report.failures[0].original,hash(42));
+      assert.deepEqual((await api('fee-pending'))[1],[]);
+      return;
+    }
     assert.equal((await confirm())[1].stage,'paid');
     assert.equal((await confirm())[1].stage,'paid');
     const fees=(await api('fee-report',{},admin))[1];
@@ -348,7 +367,7 @@ for(const target of [677,137]){
     assert.equal((await api('fee-report',{},admin))[1].due[target],'94500');
     const [,draft]=await api('fee-prepare');
     assert.equal(draft.tx.to,revenueVault);
-    assert.deepEqual((await api('fee-prepare'))[1].tx,draft.tx);
+    assert.equal((await api('fee-prepare'))[1].stage,'transfer_pending');
     const confirm=()=>api('fee-confirm',{paymentHash:hash(43)});
     Object.assign(tx,draft.tx,{hash:hash(43),input:draft.tx.data});
     receipt.transactionHash=hash(43);
@@ -437,4 +456,113 @@ test('pre-upgrade gas quotes keep their previous v1 digest and full transfer amo
   assert.notEqual(feeOrder({...order,targetChainId:137,targetRegistry:address(77)}).id,v1);
   assert.throws(()=>feeOrder({...order,chainId:137,targetChainId:137,targetRegistry:address(77)}));
   assert.throws(()=>feeOrder({...order,feeBps:5000,baseWei:'4121'}));
+});
+
+function feeFixture(target=137){
+  const storage=memoryStore(),session={address:order.payer,chainId:String(target),ownerKey:true};
+  const chain=ledger(target,{from:order.payer,to:target===137?address(77):registry,value:'0x0',
+    data:abi.encodeFunctionData('join',[order.referrer,'0x1234'])},{eth_getCode:'0x'});
+  const tx=chain.values.eth_getTransactionByHash,receipt=chain.values.eth_getTransactionReceipt;
+  Object.assign(receipt,{gasUsed:'0x5208',effectiveGasPrice:'0x9'});
+  const api=async(action,more={})=>{
+    const res=await gasDesk(storage,{POLYGON_MEMBERSHIP:address(77)},
+      {action,session,input:{targetChainId:target,hash:hash(42),...more}},()=>chain);
+    return res.json();
+  };
+  function mine(draft,status){
+    Object.assign(tx,draft.tx,{hash:hash(43),input:draft.tx.data});
+    Object.assign(receipt,{transactionHash:hash(43),status});
+    chain.values.eth_getTransactionCount='0x9';
+    chain.block.transactions=[tx];
+  }
+  return {storage,chain,tx,receipt,api,mine};
+}
+
+for(const target of [137,677]){
+  test('reverted original on '+target+' ends without a fee, reservation or debt',async()=>{
+    const {api,storage,receipt}=feeFixture(target);
+    receipt.status='0x0';
+    for(const action of ['fee-review','fee-prepare','fee-confirm']){
+      assert.equal((await api(action,{paymentHash:hash(43)})).stage,'reverted');
+    }
+    assert.deepEqual(await api('fee-pending'),[]);
+    assert.equal(await storage.get('fee-due'),undefined);
+    assert.equal(await storage.get('gas-fee:'+target+':'+hash(42)),undefined);
+  });
+  for(const first of ['fee-confirm','fee-review','fee-prepare','replacement']){
+    test('finalized fee failure on '+target+' via '+first+' cannot issue a second transfer or settle',async()=>{
+      const {api,storage,mine}=feeFixture(target);
+      const draft=await api('fee-prepare');
+      mine(draft,'0x0');
+      const failed=first==='replacement'?await api('fee-confirm',{paymentHash:hash(44)}):
+        await api(first,first==='fee-confirm'?{paymentHash:hash(43)}:{});
+      assert.equal(failed.stage,'transfer_failed');
+      assert.equal(failed.paymentHash,hash(43));
+      for(const action of ['fee-review','fee-confirm','fee-prepare']){
+        const result=await api(action,{paymentHash:hash(44),unsignedAttempt:draft.attempt});
+        assert.equal(result.stage,'transfer_failed');
+        assert.equal(result.paymentHash,hash(43));
+        assert.equal(result.tx,undefined);
+      }
+      assert.deepEqual(await api('fee-pending'),[]);
+      const failures=await storage.list({prefix:'fee-failure:',limit:10});
+      assert.equal(failures.size,1);
+      assert.equal([...failures.values()][0].paymentHash,hash(43));
+      assert.equal((await storage.get('fee-due'))[target],draft.feeWei);
+      assert.equal(await storage.get('fee-totals'),undefined);
+      assert.equal((await storage.get('gas-fee:'+target+':'+hash(42))).nonce,draft.nonce);
+    });
+  }
+}
+test('unrelated, malformed or unfinalized evidence never closes a fee or creates a fresh transfer',async()=>{
+  const {api,mine,storage,tx,receipt,chain}=feeFixture();
+  const draft=await api('fee-prepare');
+  mine(draft,'0x0');
+  const confirm=()=>api('fee-confirm',{paymentHash:hash(43)});
+  for(const change of [{from:address(4)},{to:address(6)},{value:'0x1'},{nonce:'0x1'},{input:hash(5)},{chainId:'0x38'}]){
+    const before={...tx};Object.assign(tx,change);
+    assert.notEqual((await confirm()).stage,'transfer_failed');
+    assert.equal((await api('fee-prepare')).tx,undefined);
+    Object.assign(tx,before);
+  }
+  for(const status of [null,'0x2','',undefined]){
+    receipt.status=status;
+    assert.notEqual((await confirm()).stage,'transfer_failed');
+    assert.equal((await api('fee-prepare')).tx,undefined);
+  }
+  receipt.status='0x0';
+  chain.values.head={number:'0x8',hash:hash(8)};
+  assert.notEqual((await confirm()).stage,'transfer_failed');
+  assert.equal((await storage.get('gas-fee:137:'+hash(42))).stage,'due');
+  chain.values.head=chain.block;
+  receipt.status='0x1';
+  assert.equal((await api('fee-review')).stage,'paid');
+  assert.equal((await storage.get('fee-totals'))[137],draft.feeWei);
+});
+test('an existing fee reservation is check-only, except for a known unsigned wallet request',async()=>{
+  const {api,chain}=feeFixture();
+  const first=await api('fee-prepare');
+  assert.equal((await api('fee-review')).stage,'transfer_pending');
+  assert.equal((await api('fee-prepare')).tx,undefined);
+  const unsigned={unsignedAttempt:first.attempt};
+  const next=await api('fee-prepare',unsigned);
+  assert.deepEqual(next.tx,first.tx);
+  assert.notEqual(next.attempt,first.attempt);
+  assert.equal((await api('fee-prepare',unsigned)).tx,undefined);
+  chain.values.eth_getTransactionCount='0x9';
+  assert.equal((await api('fee-prepare',{unsignedAttempt:next.attempt})).tx,undefined);
+});
+test('a lost fee preparation can be matched before signature, but not against a pending wallet send',async()=>{
+  const {api,chain}=feeFixture();
+  const attempt=crypto.randomUUID();
+  await api('fee-prepare',{attempt});
+  const unsigned={unsignedAttempt:attempt};
+  assert.equal((await api('fee-review',unsigned)).stage,'due');
+  const rpc=chain.send;
+  chain.send=(method,params)=>method==='eth_getTransactionCount' && params[1]==='pending'?'0x9':rpc(method,params);
+  for(const action of ['fee-review','fee-prepare']){
+    const body=await api(action,unsigned);
+    assert.equal(body.stage,'transfer_pending');
+    assert.equal(body.tx,undefined);
+  }
 });

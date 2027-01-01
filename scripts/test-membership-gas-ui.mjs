@@ -114,6 +114,36 @@ test('lost membership gas payment response stays locked across reload until wall
   assert.match(restored.el('gas-status').textContent,/미전송을 확인.*다시 눌러/);
 });
 
+test('rechecking an uncertain gas payment cannot clear it against a replacement checkout',async()=>{
+  for(const nextPending of [false,true]){
+    const ui=await mount();
+    await ui.el('gas-pay').onclick(); // The first wallet response times out.
+    const first=vm.runInContext('order',ui.context);
+    const second={...first,key:'order-2',id:ethers.id('replacement checkout')};
+    const prefix='aegora.gas.payment.uncertain.';
+    if(nextPending)ui.storage.set(prefix+second.key,'1');
+    let prompts=0;
+    ui.window.confirm=()=>{prompts++;return true;};
+    ui.setOrderLookup(()=>second);
+    await ui.el('gas-pay').onclick();
+    assert.equal(prompts,0);
+    assert.equal(ui.storage.get(prefix+first.key),'1');
+    assert.equal(ui.storage.get(prefix+second.key),nextPending?'1':undefined);
+    assert.match(ui.el('gas-status').textContent,/주문이 변경.*이전 결제.*거래내역/);
+    assert.equal(ui.el('gas-pay').textContent,nextPending?'결제 전송 여부 확인':'같은 결제 다시 열기');
+    assert.deepEqual(ui.calls.map(c=>c.action),['order','checkout','order']);
+    assert.equal(ui.sent.length,1);
+
+    if(nextPending){
+      await ui.el('gas-pay').onclick(); // A separate check now targets the second order.
+      assert.equal(prompts,1);
+      assert.equal(ui.storage.has(prefix+second.key),false);
+      assert.equal(ui.storage.get(prefix+first.key),'1');
+      assert.equal(ui.sent.length,1);
+    }
+  }
+});
+
 test('explicit payment rejection remains retryable without an uncertain transaction lock',async()=>{
   const rejected=await mount(new Map(),Object.assign(Error('rejected'),{code:4001}));
   await rejected.el('gas-pay').onclick();
@@ -279,4 +309,20 @@ test('a failed lookup after switching BNB accounts cannot reopen the previous wa
   assert.ok(terms.includes(account.address));
   assert.ok(!terms.includes(owner));
   assert.equal(sent.length,0);
+});
+
+test('a failed fee closes the matching sponsored order controls without triggering another payment',async()=>{
+  const ui=await mount(new Map(),null,{stage:'fee_due'});
+  const readOrder=()=>({key:'order-1',payer:owner,chainId:56,targetChainId:677,stage:'fee_due',paymentHash:hash});
+  ui.setOrderLookup(readOrder);
+  await ui.context.refreshGas(677);
+  const failure=paymentHash=>ui.window.dispatchEvent(new CustomEvent('aegora:fee-failed',{
+    detail:{payer:owner,chainId:56,hash:paymentHash,paymentHash:ethers.id('failed fee'),failure:'transfer_failed'}
+  }));
+  failure(ethers.id('other order'));
+  assert.equal(ui.el('gas-fee').hidden,false);
+  failure(hash);
+  for(const name of ['gas-fee','gas-pay','gas-request','gas-next','gas-continue'])assert.equal(ui.el(name).hidden,true,name);
+  assert.equal(ui.sent.length,0);
+  assert.ok(ui.el('gas-terms').children.some(row=>row.textContent===ethers.id('failed fee')));
 });
