@@ -33,6 +33,7 @@ function fixture(t){
       if(k===registryKey){
         assert.equal(path,'/polygon/read');
         assert.equal(init.method,'GET');
+        if(live.discovery)await live.discovery;
         if(live.registry==='http')return new Response(null,{status:503});
         if(live.registry==='throw')throw Error('simulated registry transport outage');
         return Response.json({address:polRegistry});
@@ -56,6 +57,7 @@ function fixture(t){
     assert.ok(id,'only the two mocked registry RPCs');
     const {method,params}=JSON.parse(options.body);
     rpcReads.push({id,method,params});
+    if(id===677 && live.botWait)await live.botWait;
     if(id===677 && live.botDown)return new Response(null,{status:503});
     let result;
     if(method==='eth_chainId')result=ethers.toQuantity(id);
@@ -117,6 +119,103 @@ test('verified legacy BOT owner reconnects on POL even when POL registry storage
   assert.ok(f.rpcReads.some(r=>r.id===677 && r.method==='eth_call' && r.params[1]===legacyBlock),
     'legacy membership was established at its historical block, not inferred from the failure');
   assert.ok(f.rpcReads.every(r=>r.id===677),'unavailable POL registry must not be replaced with a guessed address');
+});
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+
+test('stalled POL discovery does not block a proven legacy owner on status, dashboard or existing ILO',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t),gate=Promise.withResolvers();
+  f.live.discovery=gate.promise;
+  const results=[];
+  const pending=Promise.all([f.api('status'),f.request('/dashboard/?lang=ja'),
+    f.request('/fr/ilo/?asset=pol-usdc&lang=fr',{method:'HEAD',headers:{Cookie:'__Host-aegora_session='+key}})])
+    .then(res=>results.push(...res));
+  await tick();
+  assert.equal(f.storageReads.filter(x=>x.k===registryKey).length,3);
+  t.mock.timers.tick(3999);
+  await tick();
+  assert.equal(f.rpcReads.length,0);
+  t.mock.timers.tick(1);
+  await tick();
+  assert.ok(f.rpcReads.some(r=>r.id===677 && r.params[1]===legacyBlock),'historical BOT proof must run while discovery is pending');
+  assert.ok(f.rpcReads.every(r=>r.id===677));
+  await pending;
+  assert.deepEqual(results.map(r=>r.status),[200,200,200]);
+  const status=await results[0].json();
+  assert.equal(status.joined,true);
+  assert.equal(status.registry,null);
+  for(const field of ['localMember','compare','issued','canIssue','sharedLink','needsDefault'])assert.equal(status[field],false);
+  assert.match(await results[1].text(),/id="member-content" hidden inert/);
+  gate.resolve();
+  f.live.registry='ready';
+  const next=await (await f.api('status')).json();
+  assert.equal(next.registry,polRegistry);
+  assert.equal(next.localMember,false);
+});
+
+test('slow discovery never starts an early BOT check for contract sessions, dedicated POL ILO or invite writes',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t);
+  for(const path of ['contract','pol-ilo','issue','default']){
+    const gate=Promise.withResolvers();
+    f.live.discovery=gate.promise;
+    f.session.ownerKey=path!=='contract';
+    const pending=path==='contract'?f.api('status'):path==='pol-ilo'?f.request('/dashboard/pol-ilo/?chain=137'):f.api(path);
+    await tick();
+    t.mock.timers.tick(15000);
+    await tick();
+    assert.equal(f.rpcReads.length,0,path);
+    gate.resolve();
+    assert.equal((await pending).status,['issue','default'].includes(path)?403:503);
+    f.rpcReads.length=0;
+  }
+  assert.deepEqual(f.assets,[]);
+});
+
+test('missing or failed BOT proof keeps waiting for a slow local POL member without a second BOT check',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t);
+  f.session.address=polMember;
+  f.live.registry='ready';
+  for(const botDown of [false,true]){
+    const gate=Promise.withResolvers();
+    f.live.discovery=gate.promise;
+    f.live.botDown=botDown;
+    f.live.polMember=!botDown;
+    f.rpcReads.length=0;
+    let result;
+    const pending=f.api('status').then(res=>{result=res;});
+    await tick();
+    t.mock.timers.tick(4000);
+    await tick();
+    assert.ok(f.rpcReads.some(r=>r.id===677));
+    assert.equal(result,undefined);
+    gate.resolve();
+    await pending;
+    assert.equal(result.status,botDown?503:200);
+    if(!botDown)assert.equal((await result.json()).localMember,true);
+    assert.equal(f.rpcReads.filter(r=>r.id===677 && r.method==='eth_chainId').length,1);
+  }
+});
+
+test('POL recovery can finish while the early BOT read is still pending',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t),registry=Promise.withResolvers(),bot=Promise.withResolvers();
+  f.session.address=polMember;
+  Object.assign(f.live,{registry:'ready',polMember:true,discovery:registry.promise,botWait:bot.promise});
+  const status=f.api('status');
+  await tick();
+  t.mock.timers.tick(4000);
+  await tick();
+  assert.ok(f.rpcReads.some(r=>r.id===677));
+  registry.resolve();
+  const local=await (await status).json();
+  assert.equal(local.localMember,true);
+  assert.equal(local.registry,polRegistry);
+  bot.resolve();
+  await tick();
+  assert.equal(f.rpcReads.filter(r=>r.id===677 && r.method==='eth_chainId').length,1);
 });
 
 test('registry discovery outage keeps the dedicated Polygon ILO at its existing retry screen',async t=>{

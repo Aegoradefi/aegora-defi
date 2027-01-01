@@ -64,13 +64,37 @@ async function member(env,address,network,block,record){
   return priorLevel>0n && priorParent===parent;
 }
 
-async function membership(env,session,query,polQuery,allowRegistryFallback=true){
+// Leave time for an independent BOT read inside the 15s one-touch window.
+// A missing or failed BOT proof must not preempt a slower local registration.
+const verifiedBot=Symbol('verified BOT membership');
+async function discoverForOwner(registry,checkBot){
+  let timer;
+  try{
+    const slow=new Promise(resolve=>{timer=setTimeout(resolve,4000);});
+    const fallback=slow.then(checkBot).then(joined=>joined?verifiedBot:registry,()=>registry);
+    return await Promise.race([registry,fallback]);
+  }finally{clearTimeout(timer);}
+}
+
+async function membership(env,session,query,polQuery,{allowRegistryFallback=true,earlyBot=false}={}){
   const owner=session.ownerKey===true;
-  let primary=null, block, failure;
+  let primary=null, block, failure, botProof;
+  const network={...bot,query};
+  // Reuse in-flight and completed reads only within this membership check.
+  function checkBot(){
+    botProof??=checkedBlock(network).then(at=>member(env,session.address,network,at));
+    return botProof;
+  }
   try{
     // Registry discovery is also a local membership read. If it fails, keep
     // the registry unknown and let a verified owner key check the other chain.
-    primary=session.chainId==='137'?await polygon(env,polQuery):{...bot,query};
+    if(session.chainId==='137'){
+      const registry=polygon(env,polQuery);
+      primary=owner && allowRegistryFallback && earlyBot
+        ?await discoverForOwner(registry,checkBot)
+        :await registry;
+      if(primary===verifiedBot)return {joined:true,primary:null,local:false};
+    }else primary=network;
   }catch(error){
     if(!allowRegistryFallback)throw error;
     failure=error;
@@ -83,8 +107,9 @@ async function membership(env,session,query,polQuery,allowRegistryFallback=true)
     }catch(error){failure=error;}
   }
   // An ERC-1271 contract at the same address on another chain has a different authority.
-  if(owner && ['677','137'].includes(session.chainId)){
-    const other=session.chainId==='137'?{...bot,query}:await polygon(env,polQuery);
+  if(owner && session.chainId==='137' && await checkBot())return {joined:true,primary,local:false};
+  if(owner && session.chainId==='677'){
+    const other=await polygon(env,polQuery);
     if(other && await member(env,session.address,other,await checkedBlock(other)))
       return {joined:true,primary,local:false};
   }
@@ -94,7 +119,7 @@ async function membership(env,session,query,polQuery,allowRegistryFallback=true)
 
 export async function admitted(env,session,query=rpc,polQuery=polygonRpc,allowRegistryFallback=true){
   if(!session || !ethers.isAddress(session.address))return false;
-  return (await membership(env,session,query,polQuery,allowRegistryFallback)).joined;
+  return (await membership(env,session,query,polQuery,{allowRegistryFallback,earlyBot:true})).joined;
 }
 
 export function admittedPolIlo(env,session){
@@ -258,7 +283,7 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
       }
       return reply({gas:ethers.toQuantity(estimate.gas),gasPrice:ethers.toQuantity(estimate.gasPrice),balance:ethers.toQuantity(balance)});
     }
-    const {joined,primary,local,block}=await membership(env,session,query,polQuery);
+    const {joined,primary,local,block}=await membership(env,session,query,polQuery,{earlyBot:route==='status'});
     // The canonical staking position is on BOT. A Polygon login needs an owner-key proof to use it.
     async function eligible(){
       if(!local)return false;
