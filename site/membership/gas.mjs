@@ -1,7 +1,7 @@
 import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=fee-outcome-1';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
-let order,invitation,serial=0,busy=false,target=677;
+let order,invitation,serial=0,watchSerial=0,busy=false,target=677;
 const uncertainPayments=new Set();
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
@@ -20,7 +20,15 @@ function saveUncertainPayment(key,value){
   if(value)uncertainPayments.add(storageKey);else uncertainPayments.delete(storageKey);
   try{if(value)localStorage.setItem(storageKey,'1');else localStorage.removeItem(storageKey);}catch{}
 }
+// Fee review can finish before a pending order read, including the first one.
+// Only replace a stale fee_due for the same original payment on this page.
+const failedFees=new Map();
+const feeKey=(payer,chainId,hash)=>payer+':'+chainId+':'+hash;
 function paint(){
+  if(order?.stage==='fee_due'){
+    const failure=failedFees.get(feeKey(order.payer,order.chainId,order.paymentHash));
+    if(failure)order={...order,stage:'fee_failed',feeFailureHash:failure};
+  }
   const unitName=symbol(target);
   get('gas-title').textContent=unitName+' 가입 가스비 대행';
   get('gas-next').textContent=unitName+'로 전환하여 가입';
@@ -142,6 +150,8 @@ get('gas-request').onclick=()=>run(async()=>{
   if(tag===serial){order=next;paint();}
 });
 async function updateOrder(action,data){
+  // An explicit status/confirmation/cancel request takes over from automatic receipt polling.
+  ++watchSerial;
   const tag=serial, next=await api(action,data);
   if(tag===serial){order=next;paint();}
 }
@@ -151,26 +161,30 @@ get('gas-fee').onclick=()=>{
     window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);
 };
 window.addEventListener('aegora:fee-failed',({detail})=>{
-  if(order?.stage!=='fee_due' || detail.failure!=='transfer_failed' || order.payer!==detail.payer ||
-     order.chainId!==detail.chainId || order.paymentHash!==detail.hash)return;
-  order={...order,stage:'fee_failed',feeFailureHash:detail.paymentHash};
+  if(detail.failure!=='transfer_failed')return;
+  const key=feeKey(detail.payer,detail.chainId,detail.hash);
+  failedFees.set(key,detail.paymentHash);
+  if(order?.stage!=='fee_due' || key!==feeKey(order.payer,order.chainId,order.paymentHash))return;
+  ++serial; // Ignore pending responses and their errors after a terminal result.
   paint();
 });
 window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
 get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
 async function watchTransfer(action,key,hash,onSuccess,show){
-  const tag=serial;
-  for(let attempt=0;attempt<20 && tag===serial;attempt++){
+  const tag=serial, watch=++watchSerial;
+  const current=()=>tag===serial && watch===watchSerial && order?.key===key && order.stage==='checkout';
+  for(let attempt=0;attempt<20 && current();attempt++){
     try{
       const next=await api(action,{key,hash});
-      if(tag===serial)onSuccess(next);
+      if(current())onSuccess(next);
       return;
     }catch(e){
-      if(!e.awaiting){if(tag===serial)show(e.message);return;}
+      if(!current())return;
+      if(!e.awaiting){show(e.message);return;}
     }
     await new Promise(resolve=>setTimeout(resolve,6000));
   }
-  if(tag===serial && order?.key===key && order.stage==='checkout'){
+  if(current()){
     show('자동 확인을 마쳤지만 결제 확정 여부를 확인하지 못했습니다. 다시 결제하지 말고 기존 거래 해시로 결제 확인을 눌러 주세요.');
   }
 }
