@@ -192,3 +192,36 @@ test('an empty checkout without any recorded hash keeps its existing retry path'
   assert.equal(m.sent.length,1);
   assert.equal(m.shared.get(storedKey),hash);
 });
+
+test('refreshing a replacement checkout uses its own saved hash for confirmation',async()=>{
+  const nextHash=ethers.id('payment for order-2');
+  const m=await mount({shared:new Map([[storedKey,hash]])});
+  assert.equal(m.el('gas-hash').value,hash);
+  m.shared.set('aegora.gas.payment.order-2',nextHash);
+  m.changeOrder({key:'order-2',id:ethers.id('order-2')});
+  await m.el('gas-refresh').onclick();
+  assert.equal(m.el('gas-hash').value,nextHash);
+  assert.equal(m.el('gas-pay').hidden,true);
+  await m.el('gas-confirm').onclick();
+  const confirmation=m.calls.at(-1);
+  assert.equal(confirmation.action,'payment');
+  assert.equal(confirmation.data.key,'order-2');
+  assert.equal(confirmation.data.hash,nextHash);
+  assert.equal(m.shared.get(storedKey),hash);
+  assert.equal(m.sent.length,0);
+});
+
+test('a manually entered hash survives same-order refresh only',async()=>{
+  const m=await mount();
+  m.el('gas-hash').value=hash;
+  m.el('gas-hash').oninput();
+  await m.el('gas-refresh').onclick();
+  assert.equal(m.el('gas-hash').value,hash);
+  assert.equal(m.el('gas-pay').hidden,true);
+  m.changeOrder({key:'order-2',id:ethers.id('order-2')});
+  await m.el('gas-refresh').onclick();
+  assert.equal(m.el('gas-hash').value,'');
+  assert.equal(m.el('gas-pay').disabled,false);
+  assert.ok(m.calls.every(call=>call.action==='order'));
+  assert.equal(m.sent.length,0);
+});

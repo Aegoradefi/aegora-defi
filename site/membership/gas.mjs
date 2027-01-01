@@ -4,6 +4,7 @@ const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
 const uncertainPayments=new Set();
 const submittedPayments=new Map();
+let hashOrderKey;
 const api=(action,data)=>send(action,{...data,targetChainId:target});
 const report=t=>{get('gas-status').textContent=t;};
 function button(id,show){get(id).hidden=!show;get(id).disabled=busy || !show;}
@@ -42,6 +43,11 @@ function paint(){
   const expired=now>=validUntil;
   get('gas-panel').hidden=!account?.address || (account.chainId!==56n && (!order || stage==='cancelled'));
   button('gas-request',account?.chainId===56n && !!invitation && (!order||stage==='cancelled'));
+  // Another tab can replace the active order while this form stays open.
+  if(hashOrderKey!==order?.key){
+    hashOrderKey=order?.key;
+    get('gas-hash').value='';
+  }
   const savedHash=knownPaymentHash(order?.key);
   if(stage==='checkout' && !get('gas-hash').value)get('gas-hash').value=savedHash;
   const retry=stage==='checkout' && !get('gas-hash').value;
