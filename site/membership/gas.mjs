@@ -1,4 +1,4 @@
-import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=paired-2';
+import {api as send,symbol,units,stageText,paymentWalletMessage} from './gas-api.mjs?v=fee-outcome-1';
 const get=id=>document.getElementById(id);
 const account=window.AegoraAccount;
 let order,invitation,serial=0,busy=false,target=677;
@@ -68,6 +68,7 @@ function paint(){
         subtotal+' · '+units(order.amountWei)+' '+unit,'수납 지갑 · '+order.collector,
         '견적 만료 · '+new Date(Number(order.validUntil)*1000).toLocaleString());
     }
+    if(order.feeFailureHash)rows.push('실패한 수수료 이체 · '+order.feeFailureHash);
     if(order.feeHash)rows.push('수수료 이체 · '+order.feeHash);
     if(order.paymentHash)rows.push('결제 거래 · '+order.paymentHash);
     if(order.payoutHash)rows.push(unitName+' 지급 거래 · '+order.payoutHash);
@@ -149,6 +150,12 @@ get('gas-fee').onclick=()=>{
   if(order?.stage==='fee_due' && Number(account.chainId)===order.chainId && order.payer===account.address)
     window.AegoraGasFees.track(order.paymentHash,order.payer,order.chainId,order);
 };
+window.addEventListener('aegora:fee-failed',({detail})=>{
+  if(order?.stage!=='fee_due' || detail.failure!=='transfer_failed' || order.payer!==detail.payer ||
+     order.chainId!==detail.chainId || order.paymentHash!==detail.hash)return;
+  order={...order,stage:'fee_failed',feeFailureHash:detail.paymentHash};
+  paint();
+});
 window.addEventListener('aegora:fee-settled',()=>{if(order?.stage==='fee_due')get('gas-refresh').click();});
 get('gas-cancel').onclick=()=>run(()=>updateOrder('cancel',{key:order.key}));
 async function watchTransfer(action,key,hash,onSuccess,show){
