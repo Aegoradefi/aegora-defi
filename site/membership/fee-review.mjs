@@ -1,4 +1,4 @@
-import {api,symbol,units} from './gas-api.mjs?v=paired-1';
+import {api,symbol,units} from './gas-api.mjs?v=fee-outcome-1';
 
 // The original transaction and the service charge always need separate, explicit wallet decisions.
 const button=document.createElement('button'),dialog=document.createElement('dialog');
@@ -9,18 +9,34 @@ pendingLink.textContent='미정산 거래 보기';
 dialog.id='fee-review';
 dialog.innerHTML=`<div><h2>가스비 수수료 정산</h2><button type="button" data-close aria-label="닫기">×</button></div>
 <p data-info role="status"></p><dl></dl><button type="button" data-pay hidden>지갑에서 수수료 이체 검토</button>
-<button type="button" data-check>거래 상태 확인</button><p>수수료 이체에도 네트워크 가스비가 듭니다. 이체 자체에는 추가 수수료가 없습니다.</p>`;
+<button type="button" data-check>거래 상태 확인</button><p data-cost hidden>수수료 이체에도 네트워크 가스비가 듭니다. 이체 자체에는 추가 수수료가 없습니다.</p>`;
 document.body.append(dialog);
 const pay=dialog.querySelector('[data-pay]'),retry=dialog.querySelector('[data-check]'),info=dialog.querySelector('[data-info]');
-const details=dialog.querySelector('dl');
+const heading=dialog.querySelector('h2'),details=dialog.querySelector('dl'),costNote=dialog.querySelector('[data-cost]');
 const prefix='aegora.fee.v1.';
 const items=new Map();
+const pendingReads=new Set();
 let active,version=0,draft,sending=false;
 const wallet=()=>window.AegoraAccount;
 const live=item=>item && wallet()?.address===item.payer && wallet().chainId===BigInt(item.chainId);
 const key=item=>prefix+item.chainId+'.'+item.payer+'.'+item.hash;
-const current=(item,tag)=>active===item && live(item) && tag===version;
-const stage=(item,action)=>api(action,{targetChainId:item.target,hash:item.hash,key:item.orderKey,paymentHash:item.paymentHash});
+// close() clears open immediately; its close event may run after an API response.
+const current=(item,tag)=>dialog.open && active===item && live(item) && tag===version;
+const stage=(item,action,attempt)=>api(action,{targetChainId:item.target,hash:item.hash,key:item.orderKey,
+  paymentHash:item.paymentHash,unsignedAttempt:item.unsignedAttempt,attempt});
+// A wallet wrapper can report a rejection alongside a transport or pending error.
+// Only consistent, explicit rejection evidence permits forgetting an uncertain send.
+function explicitWalletRejection(error){
+  const nested=[error?.info?.error,error?.error,error?.data?.originalError];
+  const errors=[error,...nested];
+  if(errors.some(e=>e?.name==='TimeoutError' || e?.name==='AbortError' || e?.receipt ||
+     [e?.hash,e?.transactionHash,e?.transaction?.hash].some(hash=>
+       ethers.isHexString(hash,32) && hash.toLowerCase()!==ethers.ZeroHash)))return false;
+  const outer=error?.code;
+  const codes=[...(outer==null || outer==='UNKNOWN_ERROR'?[]:[outer]),...nested.map(e=>e?.code)]
+    .filter(code=>code!=null);
+  return codes.length>0 && codes.every(code=>code===4001 || code==='4001' || code==='ACTION_REJECTED');
+}
 function save(item){
   items.set(key(item),item);
   try{localStorage.setItem(key(item),JSON.stringify(item));}catch{}
@@ -47,15 +63,42 @@ function restore(){
   }
   return next;
 }
-function finish(item,message){
-  items.delete(key(item));
-  try{localStorage.removeItem(key(item));}catch{}
+function finish(item,message,failure){
+  const id=key(item);
+  // A delayed pending snapshot cannot reopen a completed or failed request.
+  for(const completed of pendingReads)completed.add(id);
+  items.delete(id);
+  try{localStorage.removeItem(id);}catch{}
   info.textContent=message;
-  pay.hidden=retry.hidden=true;
+  pay.hidden=retry.hidden=costNote.hidden=true;
   draft=null;version++;
   clearEntry();
-  window.dispatchEvent(new CustomEvent('aegora:fee-settled',{detail:{payer:item.payer,chainId:item.chainId,hash:item.hash}}));
+  const detail={payer:item.payer,chainId:item.chainId,hash:item.hash,paymentHash:item.paymentHash,failure};
+  window.dispatchEvent(new CustomEvent(failure?'aegora:fee-failed':'aegora:fee-settled',{detail}));
   if(dialog.open)dialog.querySelector('[data-close]').focus();
+}
+function handleStatus(item,bill){
+  if(bill.stage==='reverted'){
+    heading.textContent='원거래 실패';
+    finish(item,'거래가 종료됐습니다. 이 거래의 서비스 수수료는 없습니다.',bill.stage);
+  }else if(bill.stage==='transfer_failed'){
+    if(bill.paymentHash && bill.paymentHash!==item.paymentHash){
+      item.paymentHash=bill.paymentHash;
+      row('실패한 이체',item.paymentHash);
+    }
+    heading.textContent='수수료 이체 실패';
+    finish(item,'원거래는 완료됐습니다. 추가 이체는 필요 없습니다. 운영자가 거래 내역을 확인해야 합니다.',bill.stage);
+  }else if(bill.stage==='paid'){
+    finish(item,'수수료 납부가 확인됐습니다. '+bill.paymentHash);
+  }else if(bill.stage==='included' || bill.stage==='free'){
+    finish(item,bill.stage==='free'?'납부할 수수료가 없습니다.':'대행 주문에 포함된 가입 수수료입니다.');
+  }else if(bill.stage==='transfer_pending' || bill.stage==='transfer_unverified' || item.paymentUncertain || item.paymentHash){
+    draft=null;pay.hidden=costNote.hidden=true;retry.hidden=false;
+    info.textContent=bill.stage==='transfer_unverified'?
+      '기존 이체 정보가 일치하지 않습니다. 추가 이체 없이 운영자에게 확인을 요청하세요.':
+      '수수료 이체 결과가 아직 확인되지 않았습니다. 지갑의 최근 거래를 확인하세요. 기존 거래 상태만 조회할 수 있습니다. 계속 미확정이면 운영자에게 원거래 해시를 알려 주세요.';
+  }else return false;
+  return true;
 }
 function row(label,value){
   const dt=document.createElement('dt'),dd=document.createElement('dd');
@@ -65,7 +108,8 @@ async function review(item,attempt=0){
   if(!live(item) || sending)return;
   const tag=++version,uncertain=item.paymentUncertain===true;
   active=item;draft=null;
-  pay.hidden=retry.hidden=true;
+  pay.hidden=retry.hidden=costNote.hidden=true;
+  heading.textContent='거래 상태 확인';
   details.replaceChildren();
   row('원거래',item.hash);
   if(item.paymentHash)row('이체 거래',item.paymentHash);
@@ -74,16 +118,8 @@ async function review(item,attempt=0){
   if(!dialog.open)dialog.showModal();
   clearEntry();
   try{
-    const bill=await stage(item,item.paymentHash?'fee-confirm':uncertain?'fee-prepare':'fee-review');
-    if(!current(item,tag))return;
-    if(bill.stage==='reverted')return finish(item,'원거래가 실패해 추가 수수료가 없습니다.');
-    if(bill.stage==='transfer_failed'){
-      delete item.paymentHash;delete item.paymentUncertain;save(item);
-      info.textContent='수수료 이체가 실패했습니다. 원거래는 다시 제출하지 마세요. 상태를 확인하고 이체를 재시도할 수 있습니다.';
-      retry.hidden=false;return;
-    }
-    if(bill.stage==='paid')return finish(item,'수수료 납부가 확인됐습니다. '+bill.paymentHash);
-    if(bill.stage==='included' || bill.stage==='free')return finish(item,bill.stage==='free'?'납부할 수수료가 없습니다.':'대행 주문에 포함된 가입 수수료입니다.');
+    const bill=await stage(item,item.paymentHash?'fee-confirm':'fee-review');
+    if(!current(item,tag) || handleStatus(item,bill))return;
     const unit=' '+symbol(item.chainId);
     const amount=BigInt(bill.feeWei),gas=BigInt(bill.gasWei),orderFee=BigInt(bill.orderFeeWei);
     if(bill.original!==item.hash || bill.chainId!==item.chainId || bill.target!==item.target ||
@@ -101,14 +137,13 @@ async function review(item,attempt=0){
     const cost=BigInt(limit)*BigInt(price);
     row('이체 예상 가스비',units(cost)+unit);
     row('지갑에서 나갈 예상 합계',units(cost+amount)+unit);
-    if(uncertain){
-      info.textContent='체인에서 이전 수수료 이체를 찾지 못했습니다. 지갑의 최근 거래에 같은 이체가 없는지 확인한 뒤에만 다시 시도하세요.';
-    }else info.textContent='원거래가 확정됐습니다. 수수료와 예상 합계를 확인하세요.';
-    draft=bill;pay.hidden=false;
+    heading.textContent='가스비 수수료 정산';
+    info.textContent='원거래가 확정됐습니다. 수수료와 예상 합계를 확인하세요.';
+    draft=bill;pay.hidden=costNote.hidden=false;
   }catch(e){
     if(!current(item,tag))return;
-    info.textContent=e.shortMessage||e.message;
-    if(e.awaiting && attempt<20){
+    info.textContent=e?.shortMessage||e?.message||'거래 상태를 확인하지 못했습니다.';
+    if(e?.awaiting && attempt<20){
       setTimeout(()=>{if(current(item,tag) && dialog.open)void review(item,attempt+1);},4000);
       return;
     }
@@ -116,35 +151,50 @@ async function review(item,attempt=0){
   if(current(item,tag))retry.hidden=false;
 }
 pay.onclick=async()=>{
-  if(sending || !draft || !live(active))return;
+  if(!dialog.open || sending || !draft || !live(active) || active.paymentHash || active.paymentUncertain)return;
   const item=active,tag=version,quote=draft;
-  let requested=false;
+  let requested=false,prepared;
   sending=pay.disabled=retry.disabled=true;
   try{
-    const data=await stage(item,'fee-prepare');
-    if(!current(item,tag))return;
-    if(data.stage==='paid')return finish(item,'이미 입금된 거래입니다. '+data.paymentHash);
+    prepared=globalThis.crypto?.randomUUID?.();
+    const data=await stage(item,'fee-prepare',prepared);
+    if(!current(item,tag)){
+      // The dialog closed before the wallet was called.
+      if(data.tx && data.attempt){item.unsignedAttempt=data.attempt;save(item);}
+      return;
+    }
+    if(handleStatus(item,data))return;
     const tx=data.tx;
+    prepared=data.attempt;
     if(!tx || Object.keys(tx).some(k=>!['from','to','value','data','nonce','chainId'].includes(k)) || tx.from!==item.payer || tx.to!==AegoraRevenueWallet || BigInt(tx.chainId)!==BigInt(item.chainId) ||
        tx.data!==quote.id || BigInt(tx.value)!==BigInt(quote.feeWei) || tx.nonce==null)throw Error('수수료 이체 정보가 다릅니다.');
     info.textContent='지갑에서 받는 주소와 금액을 확인하세요.';
+    delete item.unsignedAttempt;
     item.paymentUncertain=true;save(item);
     requested=true;
     const hash=await wallet().provider.request({method:'eth_sendTransaction',params:[tx]});
-    if(!ethers.isHexString(hash,32))throw Error('지갑 거래 내역을 먼저 확인하세요.');
+    if(!ethers.isHexString(hash,32) || hash.toLowerCase()===ethers.ZeroHash)throw Error('지갑 거래 내역을 먼저 확인하세요.');
     delete item.paymentUncertain;
     item.paymentHash=hash;
     save(item);
   }catch(e){
-    const cancelled=Number(e.code)===4001 || e.code==='ACTION_REJECTED';
-    if(cancelled && requested){delete item.paymentUncertain;save(item);}
-    else if(requested){item.paymentUncertain=true;save(item);}
+    const cancelled=requested && explicitWalletRejection(e);
+    if(cancelled || (!requested && prepared)){
+      delete item.paymentUncertain;
+      item.unsignedAttempt=prepared;
+      save(item);
+    }else if(requested){item.paymentUncertain=true;save(item);}
     if(current(item,tag)){
-      if(cancelled)info.textContent='수수료 이체를 취소했습니다. 원거래는 유지됩니다. 수수료 이체만 다시 시도할 수 있습니다.';
-      else if(requested){
-        draft=null;pay.hidden=true;retry.hidden=false;
-        info.textContent='지갑 요청 결과를 확인할 수 없습니다. 원거래와 수수료 이체를 다시 제출하지 말고, 지갑의 최근 거래를 확인한 뒤 거래 상태 확인을 누르세요.';
-      }else info.textContent=e.shortMessage||e.message;
+      if(cancelled){
+        draft=null;pay.hidden=costNote.hidden=true;
+        info.textContent='수수료 이체를 취소했습니다. 원거래는 유지됩니다. 지갑에서 서명하지 않았습니다.';
+      }else if(requested){
+        draft=null;pay.hidden=costNote.hidden=true;retry.hidden=false;
+        info.textContent='지갑 요청 결과를 확인할 수 없습니다. 원거래와 수수료 이체를 다시 제출하지 말고, 지갑의 기존 승인창과 최근 거래를 확인한 뒤 거래 상태 확인을 누르세요.';
+      }else{
+        draft=null;pay.hidden=costNote.hidden=true;retry.hidden=false;
+        info.textContent=e?.shortMessage||e?.message||'수수료 상태를 확인해 주세요.';
+      }
     }
     return;
   }finally{sending=pay.disabled=retry.disabled=false;}
@@ -166,12 +216,17 @@ async function pending(){
   const payer=wallet()?.address,chainId=Number(wallet()?.chainId);
   if(!payer || ![677,137,56].includes(chainId))return;
   const targets=chainId===56?[677,137]:chainId===137?[137,677]:[677];
-  await Promise.allSettled(targets.map(async targetChainId=>{
-    const records=await api('fee-pending',{targetChainId});
-    for(const item of records){
-      if(item.payer===payer && item.chainId===chainId && item.target===targetChainId && !items.has(key(item)))save(item);
-    }
-  }));
+  const completed=new Set();
+  pendingReads.add(completed);
+  try{
+    await Promise.allSettled(targets.map(async targetChainId=>{
+      const records=await api('fee-pending',{targetChainId});
+      for(const item of records){
+        const id=key(item);
+        if(item.payer===payer && item.chainId===chainId && item.target===targetChainId && !items.has(id) && !completed.has(id))save(item);
+      }
+    }));
+  }finally{pendingReads.delete(completed);}
   restore();
 }
 window.addEventListener('aegora:account',pending);

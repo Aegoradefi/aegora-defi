@@ -185,3 +185,67 @@ test('old automatic response cannot update a refreshed wallet view',async()=>{
   assert.equal(m.status(),stageText(677).requested);
   assert.equal(m.tracked.length,0);assert.equal(m.sent.length,1);
 });
+
+const failedTransfer=ethers.id('failed service charge');
+function failFee(m,overrides={}){
+  m.context.window.dispatchEvent(new CustomEvent('aegora:fee-failed',{detail:{
+    failure:'transfer_failed',payer:owner,chainId:Number(m.account.chainId),hash,
+    paymentHash:failedTransfer,...overrides
+  }}));
+}
+function assertFailedFee(m){
+  assert.equal(m.status(),stageText(677).fee_failed);
+  assert.equal(m.el('gas-fee').hidden,true);
+  assert.equal(m.el('gas-refresh').disabled,false);
+  assert.equal(m.tracked.length,0);
+  assert.equal(m.sent.length,1);
+}
+
+for(const outcome of ['stale fee_due','lookup error']){
+  test('confirmed fee failure survives a manual order refresh returning '+outcome,async()=>{
+    const m=await mount();
+    const due=m.value({stage:'fee_due',revision:3});
+    m.lookup(()=>due);
+    await m.el('gas-refresh').onclick();
+    assert.equal(m.el('gas-fee').hidden,false);
+    const read=deferred();
+    m.lookup(()=>read.promise);
+    const refresh=m.el('gas-refresh').onclick();
+    failFee(m);
+    assert.equal(m.status(),stageText(677).fee_failed);
+    if(outcome==='lookup error')read.reject(Error('stale lookup'));
+    else read.resolve(due);
+    await refresh;
+    assertFailedFee(m);
+    m.lookup(()=>m.value({stage:'fee_failed',revision:4,feeFailureHash:failedTransfer}));
+    await m.el('gas-refresh').onclick();
+    assertFailedFee(m);
+  });
+}
+
+test('fee failure can arrive before the order loads, scoped to payer, chain and original payment',async()=>{
+  for(const chainId of [56n,137n]){
+    for(const change of [null,{payer:collector},{chainId:1},{hash:ethers.id('other')},{failure:'reverted'}]){
+      const m=await mount({chainId});
+      const read=deferred();
+      m.lookup(()=>read.promise);
+      const loading=m.context.refreshGas(677);
+      failFee(m,change);
+      read.resolve(m.value({stage:'fee_due',revision:3}));
+      await loading;
+      if(!change)assertFailedFee(m);
+      else{
+        assert.equal(m.status(),stageText(677).fee_due);
+        assert.equal(m.el('gas-fee').hidden,false);
+      }
+    }
+  }
+});
+
+test('a delayed automatic fee_due cannot reopen a charge that already failed',async()=>{
+  const m=await mount();
+  failFee(m);
+  m.auto.resolve(m.value({stage:'fee_due',revision:3}));
+  await tick();
+  assertFailedFee(m);
+});
