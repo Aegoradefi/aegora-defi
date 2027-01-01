@@ -259,27 +259,36 @@ export async function referralsRoute(req,env,readSession,eligibility,query=rpc,p
       const facts={address:who,chainId:session.chainId,joined,localMember:local,
         compare:!!session.ownerKey && !!primary && ['677','137'].includes(session.chainId),registry:primary?.registry??null,root:rootReferrer,
         stakeConfigured:Boolean(stakePolicy.sagrStaking)};
+      // Keep optional reads within one RPC window, below the 15s one-touch
+      // and 30s membership UI timeouts. Required proofs run before this budget.
+      let timer;
+      const timeout=Error('Invite status timeout');
+      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(timeout),10000);});
+      const limited=read=>Promise.race([read,deadline]);
       try{
-        let canIssue=await eligible();
-        const issued=local && !!await entry(env,who,primary);
+        let canIssue=await limited(eligible());
+        const issued=local && !!await limited(entry(env,who,primary));
         let sharedLink=false;
         if(canIssue && session.ownerKey){
           try{
-            const path=await inspect(env,who,primary,query,polQuery);
+            const path=await limited(inspect(env,who,primary,query,polQuery));
             canIssue=['single','local','shared'].includes(path.state);
             if(issued && path.state==='shared'){
               const peer=primary.chainId===137?bot:{chainId:137,registry:path.polygonRegistry};
-              sharedLink=!!await entry(env,who,peer);
+              sharedLink=!!await limited(entry(env,who,peer));
             }
-          }catch{canIssue=false;}
+          }catch(error){
+            if(error===timeout)throw error;
+            canIssue=false;
+          }
         }
         return reply({...facts,canIssue,issued,sharedLink,
-          needsDefault:who===rootReferrer && local && !await entry(env,who,primary,'default')});
+          needsDefault:who===rootReferrer && local && !await limited(entry(env,who,primary,'default'))});
       }catch{
         // Membership (including required parent proof) was already verified above.
         // Optional invite reads must not block access or enable an unverified invite action.
         return reply({...facts,canIssue:false,issued:false,sharedLink:false,needsDefault:false,inviteStatusUnavailable:true});
-      }
+      }finally{clearTimeout(timer);}
     }
     const bootstrap=route==='default';
     if(route!=='issue' && !bootstrap)return reply(null,404);

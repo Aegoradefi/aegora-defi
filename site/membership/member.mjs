@@ -1,5 +1,5 @@
 import {readMembershipStatus} from './status.mjs?v=status-recovery-1';
-import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=gas-payment-error-1';
+import {refreshGas,setGasInvite,openGasSignup} from './gas.mjs?v=fee-outcome-1';
 const el=id=>document.getElementById(id);
 const memberRefresh=el('member-refresh');
 const lineageErrors={

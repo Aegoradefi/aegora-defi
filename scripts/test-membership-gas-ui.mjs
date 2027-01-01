@@ -280,3 +280,19 @@ test('a failed lookup after switching BNB accounts cannot reopen the previous wa
   assert.ok(!terms.includes(owner));
   assert.equal(sent.length,0);
 });
+
+test('a failed fee closes the matching sponsored order controls without triggering another payment',async()=>{
+  const ui=await mount(new Map(),null,{stage:'fee_due'});
+  const readOrder=()=>({key:'order-1',payer:owner,chainId:56,targetChainId:677,stage:'fee_due',paymentHash:hash});
+  ui.setOrderLookup(readOrder);
+  await ui.context.refreshGas(677);
+  const failure=paymentHash=>ui.window.dispatchEvent(new CustomEvent('aegora:fee-failed',{
+    detail:{payer:owner,chainId:56,hash:paymentHash,paymentHash:ethers.id('failed fee'),failure:'transfer_failed'}
+  }));
+  failure(ethers.id('other order'));
+  assert.equal(ui.el('gas-fee').hidden,false);
+  failure(hash);
+  for(const name of ['gas-fee','gas-pay','gas-request','gas-next','gas-continue'])assert.equal(ui.el(name).hidden,true,name);
+  assert.equal(ui.sent.length,0);
+  assert.ok(ui.el('gas-terms').children.some(row=>row.textContent===ethers.id('failed fee')));
+});

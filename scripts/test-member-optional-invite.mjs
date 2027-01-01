@@ -17,7 +17,7 @@ const registries={677:bot,137:pol};
 const key=(kind,id,who)=>'ilo-referral:'+kind+':'+id+':'+registries[id]+':'+who;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-function fixture(){
+function fixture(delays=new Map()){
   const records=new Map(), unavailable=new Set(), reads=[];
   for(const id of [677,137]){
     records.set(key('default',id,root),'0x1234');
@@ -26,10 +26,12 @@ function fixture(){
   const env={POLYGON_MEMBERSHIP:pol,WALLET_ACCESS:{idFromName:k=>k,get:k=>({fetch:async(_url,{method})=>{
     assert.equal(method,'GET','no registry write during status verification');
     reads.push(k);
+    if(delays.has(k))await delays.get(k);
     if(unavailable.has(k))return Response.json(null,{status:503});
     return Response.json(records.get(k)??null);
   }})}};
   const query=id=>async(method,params)=>{
+    if(id===137 && method==='eth_chainId' && delays.has('peer'))await delays.get('peer');
     if(method==='eth_chainId')return ethers.toQuantity(id);
     if(method==='eth_getBlockByNumber')return {hash:ethers.ZeroHash,number:'0x100',timestamp:'0x10'};
     assert.equal(method,'eth_call');
@@ -74,6 +76,58 @@ test('confirmed BOT and Polygon members keep membership status when their own op
     assert.equal(after.canIssue,id===677);
     assert.notEqual(after.inviteStatusUnavailable,true);
   }
+});
+
+test('slow own invite and Polygon comparison share one deadline after BOT proof, then recover',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const own=key('invite',677,owner);
+  for(const compare of [false,true]){
+    const first=Promise.withResolvers(),peer=Promise.withResolvers();
+    const delays=new Map([[own,first.promise],['peer',peer.promise]]);
+    const f=fixture(delays),login={...f.session(677,owner),ownerKey:compare};
+    f.live.canIssue=true;
+    let response;
+    const pending=f.status(login).then(r=>{response=r;});
+    await tick();
+    assert.ok(f.reads.includes(own));
+    t.mock.timers.tick(6000);
+    if(compare){first.resolve();await tick();}
+    assert.equal(response,undefined);
+    t.mock.timers.tick(4000);
+    await tick();
+    assert.equal(response?.status,200,'optional reads cannot consume the whole browser timeout');
+    const data=await response.json();
+    assert.equal(data.joined,true);
+    assert.equal(data.localMember,true);
+    assert.equal(data.registry,bot);
+    assert.equal(data.inviteStatusUnavailable,true);
+    for(const field of ['canIssue','issued','sharedLink','needsDefault'])assert.equal(data[field],false);
+    first.resolve();peer.resolve();
+    await pending;
+    const fresh=await (await f.status(login)).json();
+    assert.equal(fresh.issued,true);
+    assert.equal(fresh.canIssue,true);
+    assert.equal(fresh.sharedLink,compare);
+    assert.notEqual(fresh.inviteStatusUnavailable,true);
+  }
+});
+
+test('a slow mandatory parent proof cannot time out into membership',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const proof=key('default',677,root),gate=Promise.withResolvers();
+  const f=fixture(new Map([[proof,gate.promise]]));
+  f.unavailable.add(proof);
+  let response;
+  const pending=f.status(f.session(677,owner)).then(r=>{response=r;});
+  await tick();
+  assert.ok(f.reads.includes(proof));
+  t.mock.timers.tick(30000);
+  await tick();
+  assert.equal(response,undefined);
+  gate.resolve();
+  await pending;
+  assert.equal(response.status,503);
+  assert.equal(f.reads.includes(key('invite',677,owner)),false);
 });
 
 test('root remains admitted when its optional default invite cannot be read, but membership proof failures still fail closed',async()=>{
