@@ -1,6 +1,7 @@
 const symbol=id=>({56:'BNB',137:'POL',677:'BOT'})[Number(id)];
 const units=v=>ethers.formatEther(BigInt(v));
-const stageText=target=>({fee_due:'환산 가스비 결제가 확인됐습니다. 수수료를 납부하면 가스비가 지급됩니다.',requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
+const stageText=target=>({fee_failed:'원결제는 완료됐고 수수료 이체는 실패했습니다. 가스비 지급은 운영자 확인이 필요합니다.',
+  fee_due:'환산 가스비 결제가 확인됐습니다. 수수료를 납부하면 가스비가 지급됩니다.',requested:'운영 지갑에서 환율 견적을 준비하고 있습니다.',quoted:'견적 확인 후 결제할 수 있습니다.',
   checkout:'결제 거래 해시를 확인해 주세요.',paid:'원본 체인의 결제가 확정됐습니다. 운영 지갑의 '+symbol(target)+' 지급을 기다리고 있습니다.',
   late:'결제가 견적 만료 후 블록에 포함돼 운영자가 환율과 지급을 확인하고 있습니다.',
   paying:'운영 지갑이 '+symbol(target)+' 지급을 처리하고 있습니다.',funded:symbol(target)+' 가스비 지급이 확정됐습니다.',cancelled:'종료된 견적입니다.'});

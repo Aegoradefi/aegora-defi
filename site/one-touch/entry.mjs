@@ -1,3 +1,4 @@
+import {bindIloPreview} from './ilo-preview.mjs';
 import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
@@ -38,6 +39,8 @@ const messages={
   get gas(){return '가입에 필요한 '+gasName()+' 가스비가 부족합니다. 지갑 잔액을 확인하세요.';},
   closed:'현재 ILO에 참여할 수 없습니다. 모집 기간과 참여 한도를 확인하세요.',
   get amount(){return '참여 한도와 '+token()+' 잔액을 확인하세요.';},changed:member?'주문이 변경됐습니다. 참여 내역을 다시 확인하세요.':'진행 내역이 변경됐습니다. 같은 추천인 코드로 다시 확인하세요.',
+  reverted:'원거래가 실패해 절차를 종료했습니다. 이 거래의 서비스 수수료는 없습니다.',
+  transfer_failed:'원거래는 완료됐지만 수수료 이체가 실패했습니다. 추가 이체 없이 운영자 확인이 필요합니다.',
   interrupted:'원거래를 다시 보내지 마세요. 이어가기를 누르면 기존 거래와 건별 수수료를 먼저 확인합니다.',
   pending:'지갑에 처리 중인 거래가 있습니다. 확정된 뒤 다시 확인하세요.',
   recheck:'이전 거래가 취소되거나 실패했습니다. 지갑 거래 내역을 먼저 확인해 주세요.',
@@ -76,15 +79,18 @@ document.querySelector('.tabs').onkeydown=ev=>{
   }
 };
 let clearPreview;
+const showIloPreview=$('ilo-preview')?.querySelector && bindIloPreview($('ilo-preview'));
 function network(chain){
   if(selected!==chain)clearPreview?.();
   selected=chain;
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
+  showIloPreview?.(chain===137 && !polygonRoute);
+  $('pol-ilo-link').hidden=chain!==137;
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
   const ask=!!needsReferral;
-  const notice=chain===677 && botPaused()?botHold:signup && !ask?'POL은 회원 가입만 가능합니다. USDC 납입은 준비 중입니다.':'';
+  const notice=chain===677 && botPaused()?botHold:signup && !ask?'신규 회원은 지갑을 확인해 가입을 진행하세요.':'';
   const signupLink=$('bot-signup');
   signupLink.hidden=chain!==677 || member;
   if(!signupLink.hidden){
@@ -108,7 +114,7 @@ function network(chain){
     progress(ask?2:1);
   }
   if(member){
-    $('intro').textContent='등록된 추천인으로 ILO에 참여하세요.';
+    $('intro').textContent=signup?'Polygon 신규 ILO는 POL 회원 납입·상환을 선택하세요.':'등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();
@@ -163,7 +169,8 @@ if(member){
     !['ref','recommId','sig'].some(key=>url.searchParams.has(key));
   if(!valid || !polygonRoute){
     $('member-start').disabled=true;
-    status(selected===677?messages.paused:!valid?messages.signin:'POL 네이티브 USDC 납입을 준비 중입니다.');
+    if(valid && !polygonRoute)$('member-entry').hidden=true;
+    status(selected===677?messages.paused:!valid?messages.signin:'신규 ILO는 위의 회원 납입·상환 화면에서 진행하세요.');
   }else $('member-start').onclick=startMember;
 }else if(url.searchParams.has('ref')||url.searchParams.has('recommId')){
   try{
@@ -263,16 +270,21 @@ function settle(s,hash){
   check(s);showHash(hash);
   const dialog=$('fee-review');
   if(!dialog || dialog.open)throw Error('pending');
-  return new Promise(resolve=>{
-    let settled=false;
+  return new Promise((resolve,reject)=>{
+    let settled=false,failure;
     function onFee(ev){
       const d=ev.detail;
-      if(d?.payer===s.owner && d.chainId===s.chainId && d.hash===hash.toLowerCase())settled=true;
+      if(d?.payer!==s.owner || d.chainId!==s.chainId || d.hash!==hash.toLowerCase())return;
+      if(ev.type==='aegora:fee-failed')failure=d.failure;
+      else settled=true;
     }
     window.addEventListener('aegora:fee-settled',onFee);
+    window.addEventListener('aegora:fee-failed',onFee);
     dialog.addEventListener('close',()=>{
       window.removeEventListener('aegora:fee-settled',onFee);
-      resolve(settled);
+      window.removeEventListener('aegora:fee-failed',onFee);
+      if(failure)reject(Error(failure));
+      else resolve(settled);
     },{once:true});
     window.AegoraGasFees.track(hash,s.owner,s.chainId);
   });

@@ -53,7 +53,7 @@ async function mount(storage=new Map(),failure=Object.assign(Error('provider tim
       assert.equal(order.stage,'cancelled');
       assert.equal(data.referrer,referrer);
       assert.equal(data.invitation,'issued');
-      return order={...quoted,key:'order-2',stage:'requested'};
+      return order={...quoted,targetChainId:data.targetChainId,key:'order-2',stage:'requested'};
     }
     throw Error(action);
   };
@@ -281,6 +281,22 @@ test('a failed lookup after switching BNB accounts cannot reopen the previous wa
   assert.equal(sent.length,0);
 });
 
+test('a failed fee closes the matching sponsored order controls without triggering another payment',async()=>{
+  const ui=await mount(new Map(),null,{stage:'fee_due'});
+  const readOrder=()=>({key:'order-1',payer:owner,chainId:56,targetChainId:677,stage:'fee_due',paymentHash:hash});
+  ui.setOrderLookup(readOrder);
+  await ui.context.refreshGas(677);
+  const failure=paymentHash=>ui.window.dispatchEvent(new CustomEvent('aegora:fee-failed',{
+    detail:{payer:owner,chainId:56,hash:paymentHash,paymentHash:ethers.id('failed fee'),failure:'transfer_failed'}
+  }));
+  failure(ethers.id('other order'));
+  assert.equal(ui.el('gas-fee').hidden,false);
+  failure(hash);
+  for(const name of ['gas-fee','gas-pay','gas-request','gas-next','gas-continue'])assert.equal(ui.el(name).hidden,true,name);
+  assert.equal(ui.sent.length,0);
+  assert.ok(ui.el('gas-terms').children.some(row=>row.textContent===ethers.id('failed fee')));
+});
+
 test('a verified BNB invite cannot turn a failed order lookup into permission to request a quote',async()=>{
   const {el,context,sent,calls,setOrderLookup}=await mount();
   setOrderLookup(()=>{throw Error('가입비 상태를 확인하지 못했습니다.');});
@@ -357,5 +373,30 @@ test('a failed manual BNB refresh revokes stale no-order and cancelled-order quo
     setOrderLookup(()=>previous?cancelled:null);
     await el('gas-refresh').onclick();
     assert.equal(el('gas-request').hidden,false);
+  }
+});
+
+test('BNB signup labels follow the action available after each order lookup',async()=>{
+  for(const [target,unit] of [[677,'BOT'],[137,'POL']]){
+    const {el,context,calls,sent,setOrderLookup}=await mount(new Map(),null,{stage:'cancelled'});
+    const cancelled={...vm.runInContext('order',context),targetChainId:target};
+    setOrderLookup(()=>{throw Error('가입비 상태를 확인하지 못했습니다.');});
+    await context.refreshGas(target);
+    context.setGasInvite({ref:referrer,kind:'issued'});
+    assert.equal(el('join').textContent,unit+' 가입비 주문 보기');
+    await context.openGasSignup();
+    assert.deepEqual(calls.map(c=>c.action),['order','order']);
+    for(const order of [null,{...cancelled,stage:'checkout'},cancelled]){
+      setOrderLookup(()=>order);
+      await el('gas-refresh').onclick();
+      const requestable=order?.stage!=='checkout';
+      assert.equal(el('join').textContent,unit+(requestable?' 가입비 견적 요청':' 가입비 주문 보기'));
+      assert.equal(el('gas-request').hidden,!requestable);
+    }
+    await context.openGasSignup();
+    assert.equal(calls.at(-1).action,'request');
+    assert.equal(calls.at(-1).data.targetChainId,target);
+    assert.equal(el('join').textContent,unit+' 가입비 주문 보기');
+    assert.deepEqual(sent,[]);
   }
 });
