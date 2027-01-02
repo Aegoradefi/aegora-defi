@@ -56,6 +56,7 @@ window.AegoraAccount = (() => {
     if (changed) window.dispatchEvent(new Event('aegora:account'));
   }
   async function readBalance() {
+    if (network===137n && /^\/membership(?:\/index\.html|\/)?$/.test(location.pathname)) return;
     const asset=network===137n ? AegoraChains.polygon.assets?.find(t=>t.symbol==='USDC') :
       network===chain.id ? chain.assets[0] : null;
     if (!account || !asset) return;

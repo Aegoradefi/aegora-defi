@@ -214,11 +214,11 @@ test('a member amount is consumed once and stays bound to the owner, chain and s
   }finally{delete globalThis.sessionStorage;}
 });
 
-test('one-touch has one wallet entry, optional sharing and no member selector',async()=>{
+test('one-touch has one wallet entry, signup-only invitation input and no member selector',async()=>{
   const html=await file('one-touch/index.html'),entry=await file('one-touch/entry.mjs');
   const panel=await file('one-touch/workspace.mjs');
   assert.doesNotMatch(panel+html+await file('membership/index.html'),/신규 회원 전용|신규 전용 원터치|신규 지갑 가입|id="member-link"|ot-switch|data-ot="(?:member|signup)"/);
-  assert.match(panel,/<details data-ot="share"/);
+  assert.doesNotMatch(panel,/data-ot="share"|ot-ref|추천인 확인/);
   assert.match(html,/id="ref-fields" hidden/);
   assert.match(html,/id="ref"[^>]+disabled required/);
   assert.match(entry,/mode:'member',order:s.order/);

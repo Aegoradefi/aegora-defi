@@ -179,6 +179,37 @@ const sessionRetryTitles = {
   ru: 'Проверка сеанса кошелька временно недоступна',
   zh: '暂时无法验证钱包会话'
 };
+// Only retry temporary failures of the read-only gate. A negative result
+// or a different session must never become a successful retry.
+class EntryTimeout extends Error {}
+async function dashboardMember(req,env,authorize){
+  const deadline=Date.now()+15000;
+  let timer;
+  async function check(){
+    const session=await readSession(req,env);
+    if(!session)return null;
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        if(!await authorize(env,session))return null;
+        if(Date.now()>=deadline)throw new EntryTimeout();
+        if(session.expiry<=Date.now())return null;
+        return session;
+      }catch(error){
+        if(attempt || error instanceof SessionUnavailable || Date.now()+500>=deadline)throw error;
+        await new Promise(resolve=>setTimeout(resolve,500));
+        if(Date.now()>=deadline || req.signal.aborted)throw error;
+        const current=await readSession(req,env);
+        if(!current || current.address!==session.address || current.chainId!==session.chainId ||
+           current.expiry!==session.expiry || current.ownerKey!==session.ownerKey)return null;
+      }
+    }
+  }
+  try{
+    return await Promise.race([check(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new EntryTimeout()),15000);
+    })]);
+  }finally{clearTimeout(timer);}
+}
 function verificationUnavailable(req, url, sessionFailure) {
   const html = req.headers.get('Accept')?.includes('text/html');
   const headers = {...noStore, Vary:'Cookie, Accept',
@@ -189,11 +220,18 @@ function verificationUnavailable(req, url, sessionFailure) {
   const prefix = url.pathname.split('/')[1];
   const requested = Object.hasOwn(retryCopy, prefix) ? prefix : url.searchParams.get('lang');
   const lang = Object.hasOwn(retryCopy, requested) ? requested : 'ko';
+  if(!sessionFailure && url.pathname.startsWith('/dashboard') && lang==='ko'){
+    return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>접속이 실패했습니다 · Aegora</title></head>
+<body><main><h1>접속이 실패했습니다</h1><p role="status">지갑 인증 또는 회원 상태를 확인하지 못했습니다.</p>
+<button type="button" onclick="location.replace(location.href)">재시도</button></main></body></html>`,options);
+  }
   const [membershipTitle, hint, retry] = retryCopy[lang];
-  const title = sessionFailure ? sessionRetryTitles[lang] : membershipTitle;
+  const dashboard=url.pathname.startsWith('/dashboard');
+  const title = sessionFailure ? sessionRetryTitles[lang] : dashboard?membershipTitle.replace(/BOT ?/,''):membershipTitle;
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Aegora</title></head>
-<body><main><h1>${title}</h1><p>${hint}</p>
+<body><main><h1>${title}</h1><p>${dashboard?retry:hint}</p>
 <button type="button" hidden>${retry}</button></main>
 <script>const button=document.querySelector('button');button.onclick=()=>location.reload();button.hidden=false;</script>
 </body></html>`, options);
@@ -271,9 +309,11 @@ async function route(req,env) {
   if(memberPage){
     let session;
     try{
-      session=await readSession(req,env);
+      const dashboard=path.startsWith('/dashboard') && req.method==='GET';
       const authorize=polIlo?admittedPolIlo:admitted;
-      if(!await authorize(env,session)){
+      session=dashboard?await dashboardMember(req,env,authorize):await readSession(req,env);
+      const allowed=dashboard?!!session:await authorize(env,session);
+      if(!allowed){
         const gate=new URL('/membership/',url);
         gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
         if(polIlo)gate.searchParams.set('chain','137');

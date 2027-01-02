@@ -22,7 +22,7 @@ const messages={
   cancel:'지갑에서 요청을 거절했습니다. 이전에 확정된 승인과 거래는 유지됩니다.',
   storage:'거래 기록 또는 탭 잠금을 확인할 수 없어 조회만 가능합니다. 지갑 내역을 확인하세요.',
   stale:'검토 내용이 바뀌었습니다. 다시 조회하고 금액을 확인하세요.',
-  network:'지갑 또는 Polygon 조회가 지연됩니다. 거래 내역을 확인하고 새로고침하세요.'
+  network:'지갑 또는 Polygon 조회가 지연됩니다. 거래 내역을 확인하고 다시 조회를 눌러 주세요.'
 };
 const check=(ok,reason='stale')=>{if(!ok)throw Error(reason);};
 const same=(a,b)=>typeof a==='string' && typeof b==='string' && a.toLowerCase()===b.toLowerCase();
@@ -119,7 +119,7 @@ function journal(owner,store,locks){
 }
 
 const markup=`
-  <div class="pi-row"><h2>Polygon ILO</h2><button data-ilo="refresh" type="button">새로고침</button></div>
+  <div class="pi-row"><h2>Polygon ILO</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
   <p role="status" aria-live="polite" data-ilo="status"></p>
   <div data-ilo="body" hidden>
     <strong data-ilo="state"></strong>

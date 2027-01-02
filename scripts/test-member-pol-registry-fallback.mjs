@@ -220,9 +220,16 @@ test('POL recovery can finish while the early BOT read is still pending',async t
 
 test('registry discovery outage keeps the dedicated Polygon ILO at its existing retry screen',async t=>{
   const f=fixture(t),path='/dashboard/pol-ilo/?chain=137';
+  const head=await f.request(path,{method:'HEAD'});
+  assert.equal(head.status,503);
+  assert.equal(head.headers.get('Location'),null);
+  assert.equal(await head.text(),'');
+  const registryReads=()=>f.storageReads.filter(x=>x.k===registryKey).length;
+  assert.equal(registryReads(),1,'HEAD does not retry');
   const blocked=await f.request(path);
   assert.equal(blocked.status,503);
   assert.equal(blocked.headers.get('Location'),null);
+  assert.equal(registryReads(),3,'GET retries the dedicated check once');
   assert.doesNotMatch(await blocked.text(),/id="member-content"/);
   assert.deepEqual(f.rpcReads,[]);
   assert.deepEqual(f.assets,[]);
@@ -234,6 +241,25 @@ test('registry discovery outage keeps the dedicated Polygon ILO at its existing 
   assert.equal(recovered.status,200);
   assert.match(await recovered.text(),/<div id="member-content" hidden inert>/);
   assert.deepEqual(f.assets,[path]);
+});
+
+test('dashboard retry stops when the owner session changes during a registry outage',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(t);
+  f.live.botDown=true;
+  const pending=f.request('/dashboard/?lang=ja');
+  await tick();
+  assert.equal(f.storageReads.filter(x=>x.k===registryKey).length,1);
+  f.session.address=polMember;
+  f.live.registry='normal';
+  f.live.polMember=true;
+  t.mock.timers.tick(500);
+  const response=await pending;
+  assert.equal(response.status,303);
+  assert.equal(new URL(response.headers.get('Location'),origin).searchParams.get('next'),'/dashboard/?lang=ja');
+  assert.equal(f.storageReads.filter(x=>x.k===key).length,2);
+  assert.equal(f.storageReads.filter(x=>x.k===registryKey).length,1);
+  assert.deepEqual(f.assets,[]);
 });
 
 test('registry outage cannot admit an ERC-1271 POL session or an unverified owner',async t=>{
