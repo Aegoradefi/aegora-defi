@@ -9,13 +9,39 @@ const labels = {
 };
 const symbols = ['BTC-USD','GLD','ETH-USD','VNQ','CL=F','^IXIC','^KS11'];
 let pending;
-async function requestArchive() {
+function monthNumber(key) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(key)) return NaN;
+  return Number(key.slice(0,4))*12+Number(key.slice(5));
+}
+function validDate(date,key) {
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !date.startsWith(key+'-')) return false;
+  const time = Date.parse(date+'T00:00:00Z');
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0,10)===date;
+}
+function validateArchive(archive) {
+  if (!Array.isArray(archive?.symbols) || archive.symbols.length!==symbols.length ||
+      !symbols.every((symbol,i)=>archive.symbols[i]===symbol) ||
+      !archive.months || typeof archive.months!=='object' || Array.isArray(archive.months)) return null;
+  const keys=Object.keys(archive.months).sort();
+  if (keys.length<25) return null;
+  for (const [i,key] of keys.entries()) {
+    const month=monthNumber(key), row=archive.months[key];
+    // The chart promises seven equally weighted markets and 24 consecutive months.
+    if (!Number.isFinite(month) || (i>0 && month!==monthNumber(keys[i-1])+1) ||
+        !Array.isArray(row?.closeE8) || row.closeE8.length!==symbols.length ||
+        !Array.isArray(row.asOf) || row.asOf.length!==symbols.length ||
+        !row.closeE8.every(price=>typeof price==='string' && /^[1-9]\d*$/.test(price) && Number.isSafeInteger(Number(price))) ||
+        !row.asOf.every(date=>validDate(date,key))) return null;
+  }
+  return {months:archive.months,keys};
+}
+export async function requestArchive(request=fetch) {
   for (const url of ['/api/macro-index','/macro/months.json']) {
     try {
-      const response = await fetch(url);
+      const response = await request(url);
       if (!response.ok) continue;
-      const archive = await response.json(), keys = Object.keys(archive.months).sort();
-      if (String(archive.symbols) === String(symbols) && keys.length >= 25) return {months:archive.months,keys};
+      const archive = validateArchive(await response.json());
+      if (archive) return archive;
     } catch { /* Static previews use the bundled observations. */ }
   }
   throw Error('Missing market archive');
@@ -36,7 +62,7 @@ class MacroChart extends HTMLElement {
     const lang = document.documentElement.lang.split('-')[0] || 'ko', t = labels[lang] || labels.en;
     const fmt = (value,places=2) => value.toLocaleString(lang,{maximumFractionDigits:places});
     root.innerHTML = '<link rel="stylesheet" href="/macro/chart.css"><section><h2>'+t[0]+'</h2><p>'+t[1]+'</p><small role="status">'+t[14]+'</small><div hidden><div class="controls"><label>'+t[2]+'<select></select></label><strong></strong></div><canvas role="img"></canvas><label class="range">'+t[3]+' <output></output><input type="range" min="0" max="24" value="24"></label><details><summary>'+t[5]+'</summary><div class="scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div></details><p><small>'+t[13]+' · Yahoo Finance</small></p></div></section>';
-    const get = selector => root.querySelector(selector), status = get('[role=status]');
+    const get = selector => root.querySelector(selector), status = get('[role=status]'), panel = get('[hidden]');
     try {
       pending ??= requestArchive().catch(error => {pending=null; throw error;});
       const {months,keys} = await pending;
@@ -46,7 +72,7 @@ class MacroChart extends HTMLElement {
       status.textContent = t[4]+' '+keys[0]+' – '+last+(last < expected ? ' · '+t[11] : '');
       keys.slice(0,-24).reverse().forEach(key => start.add(new Option(key,key)));
       [6,7,8,9,10].forEach(i => get('thead tr').append(node('th',t[i])));
-      get('[hidden]').hidden = false;
+      panel.hidden = false;
       let draw;
       function render() {
         const i = keys.indexOf(start.value), windowKeys = keys.slice(i,i+25), j = Number(focus.value);
@@ -74,7 +100,7 @@ class MacroChart extends HTMLElement {
       render();
       this.observer = new ResizeObserver(() => draw());
       this.observer.observe(canvas);
-    } catch { status.textContent=t[12]; }
+    } catch { panel.hidden=true; status.textContent=t[12]; }
   }
   disconnectedCallback() { this.observer?.disconnect(); }
 }
