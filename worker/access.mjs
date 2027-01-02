@@ -280,8 +280,9 @@ async function route(req,env) {
     }
     try{
       if(!await dashboardMember(req,env,true))return json(null,401);
-      return json(await commonFinalized());
-    }catch{return json(null,503);}
+    }catch{return json({stage:'membership'},503);}
+    try{return json(await commonFinalized());}
+    catch{return json({stage:'nodes'},503);}
   }
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);

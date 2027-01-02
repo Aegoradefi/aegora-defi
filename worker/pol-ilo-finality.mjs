@@ -3,7 +3,14 @@ import {batch,nodes,valid} from './polygon-batch.mjs';
 // Fixed public reads only. No wallet or request data goes to either node.
 export async function commonFinalized(query=batch,now=()=>Math.floor(Date.now()/1000)){
   async function read(node,tag){
-    const replies=await query(node,[['eth_chainId',[]],['eth_getBlockByNumber',[tag,false]]],7000);
+    const calls=[['eth_chainId',[]],['eth_getBlockByNumber',[tag,false]]];
+    let replies;
+    try{replies=await query(node,calls,7000);}
+    catch(err){
+      // One bounded retry for a temporary transport failure, never for invalid evidence.
+      if(!err?.retry || !['transport','timeout','upstream'].includes(err.message))throw err;
+      replies=await query(node,calls,4000);
+    }
     valid(replies.get(1)?.result==='0x89');
     const block=replies.get(2)?.result;
     const quantity=x=>typeof x==='string' && /^0x[1-9a-f][0-9a-f]*$/i.test(x);

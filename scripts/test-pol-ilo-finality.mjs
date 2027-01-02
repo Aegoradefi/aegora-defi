@@ -47,3 +47,17 @@ test('Workers empty POST stream reaches membership check, data and broken stream
     assert.equal((await worker.fetch(req,{})).status,status);
   }
 });
+
+test('only a transient node failure is retried once, same node and same finalized tag',async()=>{
+  for(const reason of ['timeout','invalid','rate_limit','transport']){
+    let attempts=0;
+    const run=commonFinalized(async(node,calls)=>{
+      assert.deepEqual(calls[1],['eth_getBlockByNumber',['finalized',false]]);
+      if(node===nodes[0] && (++attempts===1 || reason==='transport'))throw Object.assign(Error(reason),{retry:true});
+      return new Map([[1,{result:'0x89'}],[2,{result:{number:'0x10',timestamp:'0x100',hash:'0x'+'1'.repeat(64)}}]]);
+    },()=>256);
+    if(reason==='timeout')assert.equal((await run).number,'0x10');
+    else await assert.rejects(run);
+    assert.equal(attempts,['timeout','transport'].includes(reason)?2:1);
+  }
+});

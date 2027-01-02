@@ -410,3 +410,21 @@ test('reject disagreement, invalid evidence, account changes and refusals',async
     assert.deepEqual(f.sims,[]);
   }
 });
+
+test('resolved unsupported tags recover for display only and never become finality evidence',async()=>{
+  for(const value of ['','0x',{jsonrpc:'2.0',id:1,result:null},{jsonrpc:'2.0',id:1,error:{code:-32602}}]){
+    const f=fixture();f.finality=()=>value;
+    let reads=0;
+    assert.equal((await f.api.snapshot(undefined,async()=>{reads++;return f.head;})).ready,true);
+    assert.equal(reads,1);
+    await assert.rejects(f.api.snapshot(),{stage:'finalityRead'});
+    assert.deepEqual(f.sims,[]);
+  }
+  for(const value of [{jsonrpc:'2.0',error:{code:4001}},{jsonrpc:'2.0',result:null,error:{code:-32602}},
+    {jsonrpc:'2.0',number:'0x1',error:{code:-32602}}]){
+    const f=fixture();f.finality=()=>value;
+    let called=false;
+    await assert.rejects(f.api.snapshot(undefined,()=>{called=true;return f.head;}));
+    assert.equal(called,false);
+  }
+});
