@@ -11,8 +11,8 @@ export async function batch(endpoint,calls,ms){
   try{
     const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(ms)});
-    if(response.status===429)throw new NodeFailure('rate_limit',true);
-    if(!response.ok)throw new NodeFailure('upstream',response.status>=500 || response.status===408);
+    if(response.status===429)throw Object.assign(new NodeFailure('rate_limit',true),{status:429});
+    if(!response.ok)throw Object.assign(new NodeFailure('upstream',response.status>=500 || response.status===408),{status:response.status});
     data=await response.json();
   }catch(error){
     if(error instanceof NodeFailure)throw error;
