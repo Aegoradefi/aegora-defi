@@ -1,5 +1,5 @@
-import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=99919360';
-import {mountPolIloMember} from './pol-ilo-member.mjs?v=member-entry-1';
+import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=ilo-read-1';
+import {mountPolIloMember} from './pol-ilo-member.mjs?v=ilo-read-1';
 
 // The public preview, V1 signup, and ordinary V2 never select this ledger.
 // Neither the URL nor a wallet response can provide a release or a recipient.

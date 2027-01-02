@@ -1,11 +1,26 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=99919360';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-read-1';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
 const steps={approve:'USDC 승인',reset:'기존 승인 취소',subscribe:'ILO 납입',withdraw:'상환'};
+const readStages={
+  walletRead:'지갑 계정 또는 네트워크 조회 실패',
+  wrongChain:'Polygon PoS 네트워크가 선택되지 않았습니다',
+  finalityRead:'Polygon 확정 블록 조회 실패',
+  blockRead:'Polygon 블록 재확인 실패',
+  proofRead:'ILO 개시 거래 조회 실패',
+  codeRead:'계약 코드 조회 실패',
+  registryRead:'Polygon 회원 등록 정보 조회 실패',
+  balanceRead:'금고 또는 토큰 잔액 조회 실패',
+  allowanceRead:'USDC 승인액 조회 실패',
+  vaultRead:'ILO 금고 또는 토큰 정보 조회 실패',
+  queueTimeout:'Polygon 조회 대기 시간 초과(90초)'
+};
 const messages={
+  sessionRead:'회원 인증 상태를 확인하지 못했습니다. 다시 조회해 주세요.',
+  snapshotTimeout:'Polygon 조회 시간이 2분을 넘었습니다. 다시 조회해 주세요.',
   member:'Polygon에 가입한 지갑으로 다시 연결하세요. 다른 체인에만 가입한 경우에는 Polygon 회원 등록이 필요합니다.',
   wallet:'연결한 계정과 Polygon PoS 네트워크를 확인하세요.',
   contract:'Polygon 금고 또는 토큰 계약 검증을 마치지 못했습니다. 거래를 중단했습니다.',
@@ -358,9 +373,23 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   }
   async function load(tag){
     clear();state=record=null;show('body',false);
-    await auth(tag);
-    const s=await bounded(chain.snapshot(exit&&selected?selected:undefined),'network',readTimeout);
-    await auth(tag);
+    const confirmSession=async()=>{
+      try{await auth(tag);}catch(err){
+        if(!alive(tag))throw err;
+        throw Error('sessionRead');
+      }
+    };
+    await confirmSession();
+    let s;
+    try{
+      s=await bounded(chain.snapshot(exit&&selected?selected:undefined),'snapshotTimeout',readTimeout);
+    }catch(err){
+      if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
+        return readStages[err.stage]+'. 지갑과 Polygon 연결을 확인하고 다시 조회해 주세요.';
+      }
+      throw err;
+    }
+    await confirmSession();
     check(s?.member===true,'member');
     check(same(s.owner,owner) && same(s.sale,sale) && same(s.stable,stable) && s.custody===true &&
       validId(s.nextOrderId) && (!s.position || same(s.position.id,selected)),'wallet');

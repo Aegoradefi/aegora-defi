@@ -97,11 +97,27 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
   const owner=e.getAddress(account),abi=new e.Interface(polIloAbi);
   async function rpc(method,...params){
     try{return await provider.request({method,params});}
-    catch{check(false,'network');}
+    catch{
+      // Retain only a fixed stage label. Never return provider text or request data.
+      let stage='vaultRead';
+      if(method==='eth_accounts' || method==='eth_chainId')stage='walletRead';
+      else if(method==='eth_getBlockByNumber')stage=params[0]==='finalized'?'finalityRead':'blockRead';
+      else if(method==='eth_getTransactionReceipt' || method==='eth_getTransactionByHash')stage='proofRead';
+      else if(method==='eth_getCode')stage='codeRead';
+      else if(method==='eth_call'){
+        const name=abi.getFunction(params[0].data.slice(0,10))?.name;
+        if(name==='members')stage='registryRead';
+        if(name==='balanceOf')stage='balanceRead';
+        if(name==='allowance')stage='allowanceRead';
+      }
+      throw Object.assign(Error('network'),{code:'network',stage});
+    }
   }
   async function wallet(){
     const [chain,accounts]=await Promise.all([rpc('eth_chainId'),rpc('eth_accounts')]);
-    check(quantity(chain)===137n,'network');
+    let id;
+    try{id=quantity(chain);}catch(err){throw Object.assign(err,{stage:'walletRead'});}
+    if(id!==137n)throw Object.assign(Error('network'),{code:'network',stage:'wrongChain'});
     check(Array.isArray(accounts) && same(accounts[0],owner),'wallet');
   }
   function fresh(block){
@@ -111,8 +127,13 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
   async function finalizedBlock(){
     await wallet();
     const block=await rpc('eth_getBlockByNumber','finalized',false);
-    check(quantity(block?.number)>deploymentBlock && validId(block.hash),'network');
-    fresh(block);
+    try{
+      check(quantity(block?.number)>deploymentBlock && validId(block.hash),'network');
+      fresh(block);
+    }catch(err){
+      if(err.code==='network')err.stage='finalityRead';
+      throw err;
+    }
     return block;
   }
   async function canonical(number,hash){
@@ -147,7 +168,7 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     async function worker(){
       try{
         while(!stopped && next<jobs.length){
-          check(Date.now()<until,'network');
+          if(Date.now()>=until)throw Object.assign(Error('network'),{code:'network',stage:'queueTimeout'});
           const index=next++;
           results[index]=await jobs[index]();
         }
