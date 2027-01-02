@@ -292,6 +292,114 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   assert.equal(elements['ref-fields'].hidden,true);
 });
 
+test('one-touch membership checks cannot outlive their wallet connection',async t=>{
+  for(const [change,id,reply] of [
+    ['replace',137,200],['replace',677,401],['reconnect',677,200],
+    ['reconnect',137,503],['disconnect',137,200],['same',137,401]
+  ]){
+    await t.test(change+' / '+id+' / '+reply,async sub=>{
+      let forgotten=0;
+      const wallet={address:owner,chainId:BigInt(id),forgetConnection(){forgotten++;},
+        async switchNetwork(...args){assert.deepEqual(args,[BigInt(id)]);}};
+      const {elements,jumps}=await entryFixture(sub,wallet);
+      location.href=origin+'/one-touch/?chain='+id+'&lang=ja';
+      let notify;
+      window.addEventListener=(name,fn)=>{if(name==='aegora:account')notify=fn;};
+      await import('../site/one-touch/entry.mjs?status='+change+id+reply);
+      const started=Promise.withResolvers(),response=Promise.withResolvers();
+      const paths=[];
+      globalThis.fetch=async path=>{paths.push(path);started.resolve();return response.promise;};
+      const submit=()=>elements.signup.onsubmit({preventDefault(){}});
+      const pending=submit();
+      await started.promise;
+      if(change!=='same'){
+        wallet.address=null;notify();
+        if(change!=='disconnect'){
+          wallet.address=change==='replace'?polygon.root:owner;
+          notify();
+        }
+      }
+      const member={...status,chainId:String(id)};
+      response.resolve(reply===200?Response.json(member):
+        Response.json({error:'verification_unavailable'},{status:reply}));
+      await pending;
+      assert.deepEqual(paths,['/api/referrals/status']);
+      assert.deepEqual(jumps,[]);
+      assert.equal(forgotten,change==='same'?1:0);
+      assert.equal(elements.sign.disabled,false);
+      assert.equal(elements['ref-fields'].hidden,true);
+      if(change==='same')return;
+      assert.match(elements.status.textContent,/지갑.*다시/);
+      if(!wallet.address){wallet.address=owner;notify();}
+      globalThis.fetch=async path=>{paths.push(path);return Response.json({...member,address:wallet.address});};
+      await submit();
+      assert.deepEqual(paths,['/api/referrals/status','/api/referrals/status']);
+      assert.deepEqual(jumps,['/dashboard/?lang=ja#one-touch']);
+    });
+  }
+});
+
+test('POL referral lookup belongs to the uninterrupted wallet check that started it',async t=>{
+  for(const [change,result] of [
+    ['reconnect','ok'],['account','unissued'],['network','offline'],['disconnect','ok'],
+    ['same','unissued'],['same','offline'],['same','ok']
+  ]){
+    await t.test(change+' / '+result,async sub=>{
+      const wallet={address:owner,chainId:137n,forgetConnection(){this.address=null;this.chainId=null;},async switchNetwork(...args){assert.deepEqual(args,[137n]);}};
+      const {elements,jumps}=await entryFixture(sub,wallet);
+      location.assign=path=>jumps.push(path);
+      let accountChanged;
+      window.addEventListener=(name,fn)=>{if(name==='aegora:account')accountChanged=fn;};
+      await import('../site/one-touch/entry.mjs?lookup='+change+result);
+      const submit=()=>elements.signup.onsubmit({preventDefault(){}});
+      const started=Promise.withResolvers(),lookup=Promise.withResolvers();
+      const paths=[];
+      globalThis.fetch=async path=>{
+        paths.push(path);
+        if(path==='/api/referrals/status')return Response.json({...status,joined:false});
+        started.resolve();
+        return lookup.promise;
+      };
+      const pending=submit();
+      await started.promise;
+      assert.equal(elements.sign.disabled,true);
+      await submit();
+      assert.deepEqual(paths,['/api/referrals/status','/api/referrals/resolve?chain=137']);
+      if(change!=='same'){
+        wallet.address=change==='account'?polygon.root:change==='network'?owner:null;
+        wallet.chainId=change==='network'?677n:137n;
+        accountChanged();
+        if(change==='reconnect'){
+          wallet.address=owner;
+          accountChanged();
+        }
+      }
+      if(result==='offline')lookup.reject(new Error('offline'));
+      else if(result==='unissued')lookup.resolve(Response.json({error:'unissued'},{status:409}));
+      else lookup.resolve(Response.json({chainId:137,registry:polygon.registry,ref:polygon.root,signature:'0x1234'}));
+      await pending;
+      assert.equal(elements.sign.disabled,false);
+      if(change==='same' && result==='ok'){
+        assert.deepEqual(jumps,['/membership/?chain=137&from=one-touch&ref='+polygon.root+'&sig=0x1234&lang=zh']);
+        return;
+      }
+      assert.deepEqual(jumps,[]);
+      if(change==='same'){
+        assert.match(elements.status.textContent,result==='offline'?/조회가 지연/:/새 링크/);
+        return;
+      }
+      assert.match(elements.status.textContent,/다시 연결/);
+      assert.equal(elements['ref-fields'].hidden,true);
+      wallet.chainId=137n;
+      wallet.address=owner;
+      globalThis.fetch=async path=>{paths.push(path);return Response.json(status);};
+      await submit();
+      assert.deepEqual(paths.slice(2),['/api/referrals/status']);
+      assert.deepEqual(jumps,['/dashboard/?lang=zh#one-touch']);
+    });
+  }
+});
+
 test('returning from the staking panel restores focus to the ILO tab without a wallet request',async t=>{
   const wallet={switchNetwork(){assert.fail('Unexpected wallet connection');}};
   const {elements}=await entryFixture(t,wallet);
