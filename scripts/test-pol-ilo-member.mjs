@@ -84,6 +84,23 @@ function choose(v,raw='120'){
   return u;
 }
 
+test('block lookup failure names the recovery action and keeps the payment form closed',async()=>{
+  const f=fixture();
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage:'blockRead'});};
+  const v=await load(f);
+  assert.equal(v.ui.status.textContent,'블록 정보를 확인하지 못했습니다. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.');
+  assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+  assert.match(v.box.innerHTML,/<h2>ILO<\/h2>/);
+  assert.doesNotMatch(v.box.innerHTML,/Polygon|폴리곤/);
+  f.snapshot=null;
+  await v.refresh();
+  assert.equal(v.ui.body.hidden,false);
+  assert.match(v.ui.identity.textContent,/137/);
+  assert.doesNotMatch(v.ui.identity.textContent,/Polygon|폴리곤/);
+  assert.ok(v.ui.send.disabled && !v.ui.accept.checked);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('member ILO is inert on mount, fails closed on unauthorized identities and inaccessible storage',async()=>{
   const f=fixture();
   assert.throws(()=>f.mount({account:other}),/wallet/);
@@ -97,6 +114,38 @@ test('member ILO is inert on mount, fails closed on unauthorized identities and 
   await v.refresh();assert.equal(v.ui.body.hidden,false);
   assert.ok(v.ui.entry.hidden);assert.match(v.ui.status.textContent,/조회만/);
   assert.deepEqual(f.requests,[]);assert.equal(f.sends.length,0);
+});
+
+test('One Touch uses the single dashboard amount, invalidates consent and keeps the draft on a failed block read',async()=>{
+  const f=fixture(),amount={value:'120',setAttribute(){}},buttons=[{}],form={hidden:false};
+  let displayed;
+  const editor={amount,buttons,form,update:()=>{displayed=amount.value;}};
+  const v=f.mount({editor}),u=v.ui;
+  await v.ready;
+  assert.equal(u.field.hidden,true);
+  u.review.onclick();
+  assert.match(u.quote.textContent,/108 USDR \+ 20 AGR/);
+  u.accept.checked=true;u.accept.onchange();assert.equal(u.send.disabled,false);
+  amount.value='300';amount.oninput();
+  assert.equal(displayed,'300');assert.ok(u.send.disabled && u.reviewed.hidden && !u.accept.checked);
+  f.snapshot=async()=>{throw Object.assign(Error('network'),{code:'network',stage:'blockRead'});};
+  await v.refresh();
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.match(u.status.textContent,/블록 정보를 확인하지 못했습니다/);
+  amount.value='120';amount.oninput();
+  assert.match(u.status.textContent,/블록 정보를 확인하지 못했습니다/);
+  f.snapshot=null;await u.refresh.onclick();
+  assert.equal(amount.value,'120');assert.ok(!u.accept.checked && u.send.disabled);
+  await u.exit.onclick();assert.ok(form.hidden && !u.field.hidden);
+  u.amount.value='1.08';
+  f.snapshot=async()=>{throw Error('network');};await v.refresh();
+  assert.ok(u.body.hidden && !u.back.hidden);
+  f.snapshot=null;await u.back.onclick();
+  assert.ok(!form.hidden && u.field.hidden);
+  assert.equal(amount.value,'120');
+  u.review.onclick();assert.match(u.quote.textContent,/108 USDR/);
+  assert.equal(f.sends.length,0);
+  v.dispose();assert.equal(amount.oninput,editor.update);
 });
 
 test('only whole USDC within the available room, balance and caps; changed amount discards consent',async()=>{
@@ -267,6 +316,20 @@ test('member display fallback works without AbortSignal.timeout and still cancel
   assert.deepEqual(f.requests,[]);
 });
 
+test('display block disagreement before amount entry explains the retry without a review warning',async()=>{
+  const f=fixture();
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'finalityMismatch'});};
+  const v=await load(f),u=v.ui;
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.match(u.status.textContent,/지갑.*서버.*확정 블록.*다시 조회/);
+  assert.doesNotMatch(u.status.textContent,/검토|금액|private detail/);
+  f.snapshot=null;
+  await v.refresh();
+  assert.equal(u.body.hidden,false);
+  assert.ok(u.send.disabled && !u.accept.checked);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('disposal during a signing recheck prevents submission and late results from repopulating the page',async()=>{
   const f=fixture(),v=await load(f),u=choose(v),check=Promise.withResolvers();
   f.before=()=>check.promise;
@@ -276,16 +339,41 @@ test('disposal during a signing recheck prevents submission and late results fro
 
 test('read failures keep payment controls hidden and expose only the stage until fresh validation',async()=>{
   const f=fixture(),v=await load(f);
-  for(const [stage,label] of Object.entries({wrongChain:'Polygon PoS',finalityRead:'확정 블록',proofRead:'개시 거래',
+  for(const [stage,label] of Object.entries({wrongChain:'137',finalityRead:'확정 블록',finalityServer:'F2-N',proofRead:'개시 거래',
     registryRead:'회원 등록',balanceRead:'잔액',allowanceRead:'승인액',vaultRead:'금고',queueTimeout:'90초'})){
     f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage});};
     await v.refresh();
     assert.ok(v.ui.body.hidden && v.ui.send.disabled);
     assert.ok(v.ui.status.textContent.includes(label));
-    assert.doesNotMatch(v.ui.status.textContent,/private detail/);
+    assert.doesNotMatch(v.ui.status.textContent,/private detail|Polygon|폴리곤/);
   }
   f.snapshot=null;await v.refresh();assert.equal(v.ui.body.hidden,false);
   const blocked=f.mount({authorize:async()=>{throw Error('private detail');}});
   await blocked.ready;
   assert.ok(blocked.ui.body.hidden);assert.match(blocked.ui.status.textContent,/회원 인증 상태/);
+});
+
+test('failed reads do not hide the local calculator on either return from order lookup',async()=>{
+  for(const back of [false,true]){
+    const f=fixture(),amount={value:'120',setAttribute(){}},buttons=[{}],form={hidden:false};
+    let displayed;
+    const editor={amount,buttons,form,update:()=>{displayed=amount.value;}};
+    const v=f.mount({editor}),u=v.ui;
+    await v.ready;
+    await u.exit.onclick();
+    assert.ok(form.hidden);
+    u.amount.value='1.08';
+    f.snapshot=async()=>{throw Object.assign(Error('network'),{code:'network',stage:'blockRead'});};
+    if(back){await v.refresh();assert.ok(!u.back.hidden);}
+    await (back?u.back:u.deposit).onclick();
+    assert.equal(form.hidden,false);
+    assert.ok(!amount.disabled && !buttons[0].disabled && u.body.hidden && u.send.disabled && !u.accept.checked);
+    assert.equal(amount.value,'120');
+    amount.value='300';amount.oninput();
+    assert.equal(displayed,'300');
+    assert.match(u.status.textContent,/블록 정보를 확인하지 못했습니다/);
+    f.snapshot=null;await v.refresh();
+    assert.equal(amount.value,'300');assert.ok(!u.body.hidden && !u.accept.checked && u.send.disabled);
+    assert.equal(f.sends.length,0);
+  }
 });

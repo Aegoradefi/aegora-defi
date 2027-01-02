@@ -1,9 +1,12 @@
-import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=ilo-finality-2';
-import {mountPolIloMember} from './pol-ilo-member.mjs?v=ilo-finality-2';
+import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=ilo-finality-check-3';
+import {mountPolIloMember} from './pol-ilo-member.mjs?v=inline-ilo-copy-check-1';
 
 // The public preview, V1 signup, and ordinary V2 never select this ledger.
 // Neither the URL nor a wallet response can provide a release or a recipient.
-export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloChain,mount=mountPolIloMember){
+export function connectDashboardIlo(panel,editor){
+  return connectPolIlo(window,document,polIloRelease,createPolIloChain,mountPolIloMember,{panel,editor});
+}
+export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloChain,mount=mountPolIloMember,{panel,editor}={}){
   const root=doc.documentElement,box=doc.getElementById('pol-ilo-member'),status=doc.getElementById('pol-ilo-state');
   if(!box || !status || !root.hasAttribute('data-member'))return;
   if(!release){
@@ -12,16 +15,18 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
   }
   const retry=doc.getElementById('pol-ilo-retry');
   if(retry)retry.onclick=()=>void sync();
-  let epoch=0,handle;
+  let epoch=0,handle,closed=false;
   const drop=()=>{
     if(retry)retry.hidden=true;
     epoch++;handle?.dispose();handle=undefined;box.hidden=true;box.replaceChildren();
   };
   async function sync(){
+    if(closed)return;
     drop();
     const tag=epoch,d=root.dataset,wallet=win.AegoraAccount;
     const account=wallet?.address,provider=wallet?.provider,expiry=Number(d.expires);
-    const valid=()=>tag===epoch && !doc.hidden && d.walletReady==='true' && d.chain==='137' &&
+    const valid=()=>!closed && (!panel || (panel.isConnected && win.location.hash==='#one-touch')) &&
+      tag===epoch && !doc.hidden && d.walletReady==='true' && d.chain==='137' &&
       d.account===account && Number.isSafeInteger(expiry) && expiry>Date.now() &&
       wallet?.chainId===137n && wallet.address===account && wallet.provider===provider && !!provider?.request;
     const authorize=async()=>{
@@ -29,9 +34,9 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
       const active=await win.AegoraAccess.status();
       return valid() && active?.address===account && active.chainId==='137' && active.expiry===expiry;
     };
-    status.textContent='Polygon에 가입한 지갑으로 다시 연결하세요.';
+    status.textContent='이 네트워크에 가입한 지갑으로 다시 연결하세요.';
     if(!valid())return;
-    status.textContent='Polygon 회원 인증 확인 중입니다. (최대 15초)';
+    status.textContent='회원 인증 상태를 확인하고 있습니다. (최대 15초)';
     let timer;
     try{
       const verified=await Promise.race([authorize(),new Promise(resolve=>{
@@ -41,11 +46,11 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
       const chain=create(win.ethers,provider,release,account);
       if(!valid())return;
       status.textContent='';
-      handle=mount({box,chain,account,e:win.ethers,provider,authorize});
+      handle=mount({box,chain,account,e:win.ethers,provider,authorize,editor});
     }catch{
       if(tag===epoch){
         drop();
-        status.textContent='접속이 실패했습니다. Polygon 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
+        status.textContent='접속이 실패했습니다. 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
         if(retry)retry.hidden=false;
       }
     }finally{clearTimeout(timer);}
@@ -55,7 +60,17 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
   changes.observe(root,{attributes:true,attributeFilter:['data-wallet-ready','data-account','data-chain','data-expires']});
   win.addEventListener('aegora:account',sync);
   win.addEventListener('pagehide',drop);
-  win.addEventListener('pageshow',ev=>{if(ev.persisted)void sync();});
+  const resume=ev=>{if(ev.persisted)void sync();};
+  win.addEventListener('pageshow',resume);
+  if(panel)panel.disposeIlo=()=>{
+    closed=true;
+    changes.disconnect();
+    win.removeEventListener('aegora:account',sync);
+    win.removeEventListener('pagehide',drop);
+    win.removeEventListener('pageshow',resume);
+    if(retry)retry.onclick=null;
+    delete panel.disposeIlo;
+    drop();
+  };
   return sync();
 }
-if(typeof window!=='undefined')void connectPolIlo(window,document);
