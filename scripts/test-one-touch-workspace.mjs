@@ -292,6 +292,53 @@ test('an invitation cannot route a signed member to enrollment or open signup du
   assert.equal(elements['ref-fields'].hidden,true);
 });
 
+test('one-touch membership checks cannot outlive their wallet connection',async t=>{
+  for(const [change,id,reply] of [
+    ['replace',137,200],['replace',677,401],['reconnect',677,200],
+    ['reconnect',137,503],['disconnect',137,200],['same',137,401]
+  ]){
+    await t.test(change+' / '+id+' / '+reply,async sub=>{
+      let forgotten=0;
+      const wallet={address:owner,chainId:BigInt(id),forgetConnection(){forgotten++;},
+        async switchNetwork(...args){assert.deepEqual(args,[BigInt(id)]);}};
+      const {elements,jumps}=await entryFixture(sub,wallet);
+      location.href=origin+'/one-touch/?chain='+id+'&lang=ja';
+      let notify;
+      window.addEventListener=(name,fn)=>{if(name==='aegora:account')notify=fn;};
+      await import('../site/one-touch/entry.mjs?status='+change+id+reply);
+      const started=Promise.withResolvers(),response=Promise.withResolvers();
+      const paths=[];
+      globalThis.fetch=async path=>{paths.push(path);started.resolve();return response.promise;};
+      const submit=()=>elements.signup.onsubmit({preventDefault(){}});
+      const pending=submit();
+      await started.promise;
+      if(change!=='same'){
+        wallet.address=null;notify();
+        if(change!=='disconnect'){
+          wallet.address=change==='replace'?polygon.root:owner;
+          notify();
+        }
+      }
+      const member={...status,chainId:String(id)};
+      response.resolve(reply===200?Response.json(member):
+        Response.json({error:'verification_unavailable'},{status:reply}));
+      await pending;
+      assert.deepEqual(paths,['/api/referrals/status']);
+      assert.deepEqual(jumps,[]);
+      assert.equal(forgotten,change==='same'?1:0);
+      assert.equal(elements.sign.disabled,false);
+      assert.equal(elements['ref-fields'].hidden,true);
+      if(change==='same')return;
+      assert.match(elements.status.textContent,/지갑.*다시/);
+      if(!wallet.address){wallet.address=owner;notify();}
+      globalThis.fetch=async path=>{paths.push(path);return Response.json({...member,address:wallet.address});};
+      await submit();
+      assert.deepEqual(paths,['/api/referrals/status','/api/referrals/status']);
+      assert.deepEqual(jumps,['/dashboard/?lang=ja#one-touch']);
+    });
+  }
+});
+
 test('POL referral lookup belongs to the uninterrupted wallet check that started it',async t=>{
   for(const [change,result] of [
     ['reconnect','ok'],['account','unissued'],['network','offline'],['disconnect','ok'],

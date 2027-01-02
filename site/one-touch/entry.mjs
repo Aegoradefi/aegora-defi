@@ -2,7 +2,7 @@ import {bindIloPreview} from './ilo-preview.mjs';
 import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
-import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=status-recovery-1';
+import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=status-recovery-2';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
@@ -221,7 +221,9 @@ function lock(on){
 }
 function live(s){return current===s && wallet.address===s?.owner && wallet.chainId===BigInt(s.chainId) && selected===s.chainId;}
 function check(s){if(!live(s))throw Error('signin');}
+let accountRevision=0;
 window.addEventListener('aegora:account',()=>{
+  accountRevision++;
   if(current && !live(current)){reset();status(messages.signin,true);}
   else if(needsReferral && !matchesWallet(needsReferral))network(selected);
 });
@@ -372,7 +374,17 @@ $('signup').onsubmit=async ev=>{
     status('지갑과 가입 상태를 확인하고 있습니다.');
     const id=selected;
     await wallet.switchNetwork(BigInt(id));
-    const state=await participationStatus(wallet,id);
+    // A disconnect and reconnect can end at the same address and chain.
+    const revision=accountRevision;
+    const isCurrent=()=>revision===accountRevision;
+    let state;
+    try{state=await participationStatus(wallet,id,fetch,isCurrent);}
+    catch(error){if(isCurrent())throw error;}
+    if(!isCurrent()){
+      // A late authentication error must not clear the new connection.
+      status('지갑 연결이 변경됐습니다. 현재 지갑으로 가입 상태를 다시 확인하세요.',true);
+      return;
+    }
     if(!matchesWallet(state))throw Error('signin');
     // A link is only a suggestion for a wallet that still needs to join.
     if(state.joined){needsReferral=null;location.replace(dashboardRoute);return;}

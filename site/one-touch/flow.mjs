@@ -28,10 +28,10 @@ export const botPaused=()=>true;
 
 // Look up the signed wallet without binding it to a referral in the URL.
 // A missing or stale response must never open registration.
-export async function participationStatus(wallet,id,lookup=fetch){
+export async function participationStatus(wallet,id,lookup=fetch,isCurrent=()=>true){
   const owner=wallet.address;
   if(!owner || ![137,677,56].includes(id) || wallet.chainId!==BigInt(id))throw Error('signin');
-  const active=()=>wallet.address===owner && wallet.chainId===BigInt(id);
+  const active=()=>isCurrent() && wallet.address===owner && wallet.chainId===BigInt(id);
   let response,data;
   try{
     ({response,data}=await readMembershipStatus(lookup,active,AbortSignal.timeout(15000)));
