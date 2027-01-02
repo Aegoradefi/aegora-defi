@@ -422,7 +422,11 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
         tell((result?result+' ':'')+'확정 블록과 회원 상태 조회 중… 연결이 느리면 최대 2분 걸립니다.');
         try{
           const notice=await load(generation);
-          if(!queued && !disposed)tell(result||notice||'확정 블록 기준입니다.');
+          if(!queued && !disposed){
+            // A failed snapshot leaves the form hidden. Keep the retry instructions with the action result.
+            if(result && !state && notice)tell(result+' '+notice);
+            else tell(result||notice||'확정 블록 기준입니다.');
+          }
         }catch(err){
           if(!queued&&!disposed){
             show('body',false);
