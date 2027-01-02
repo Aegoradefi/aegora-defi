@@ -10,6 +10,7 @@ import {operator,chainId} from '../closed-beta/bot.mjs';
 import {settlementRoute} from './operating-settlement.mjs';
 import {aiRoute} from './ai.mjs';
 export {AiTrial} from './ai.mjs';
+import {commonFinalized} from './pol-ilo-finality.mjs';
 import {sharedDashboardFiles,siteFiles} from './site-files.mjs';
 import ethers from '../public/evm/ethers.umd.min.js';
 
@@ -263,6 +264,25 @@ async function route(req,env) {
     return new Response(null,{status:303,headers:{...noStore,Location:'/admin/?chain=137'}});
   if(['/api/polygon/ilo-review','/api/polygon/status','/api/polygon/plan','/api/polygon/estimate','/api/polygon/register'].includes(path))
     return launchRoute(req,env,readSession);
+  if(path==='/api/polygon/ilo-finalized'){
+    if(req.method!=='POST' || req.headers.get('Origin')!==url.origin || url.search)return json(null,403);
+    // Workers may represent an empty POST as a non-null stream. Reject any actual bytes.
+    if(req.body){
+      const reader=req.body.getReader();
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if(value.byteLength){void reader.cancel().catch(()=>{});return json(null,403);}
+        }
+      }catch{return json(null,403);}
+      finally{reader.releaseLock();}
+    }
+    try{
+      if(!await dashboardMember(req,env,true))return json(null,401);
+      return json(await commonFinalized());
+    }catch{return json(null,503);}
+  }
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
   if(path==='/one-touch')return new Response(null,{status:303,headers:{...noStore,Location:'/one-touch/'+url.search}});
