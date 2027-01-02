@@ -103,6 +103,7 @@ function fixture(){
       assert.equal(tag,head.number);
       const {to,data}=first;
       const {name,args}=abi.parseTransaction({data});
+      if(f.failRead===name)throw Error('private detail');
       if(first.from){
         f.sims.push(first);
         f.afterSimulation?.();
@@ -358,4 +359,18 @@ test('Only confirmed status zero may unlock a retry; RPC failure and pending rec
   await assert.rejects(f.api.verify(subscribe,memberTx),{code:'pending'});
   f.fail='eth_getTransactionReceipt';
   await assert.rejects(f.api.verify(subscribe,memberTx),{code:'network'});
+});
+
+test('snapshot labels failed reads without retaining wallet details or simulating a payment',async()=>{
+  const invalid=fixture();
+  invalid.head.number=null;
+  await assert.rejects(invalid.api.snapshot(),{code:'network',stage:'finalityRead'});
+  for(const [method,stage] of Object.entries({eth_accounts:'walletRead',eth_getBlockByNumber:'finalityRead',
+    eth_getTransactionReceipt:'proofRead',eth_getCode:'codeRead',members:'registryRead',balanceOf:'balanceRead',
+    allowance:'allowanceRead',subscriptionReady:'vaultRead'})){
+    const f=fixture();
+    if(method.startsWith('eth_'))f.fail=method;else f.failRead=method;
+    await assert.rejects(f.api.snapshot(),{message:'network',code:'network',stage});
+    assert.deepEqual(f.sims,[]);
+  }
 });

@@ -227,3 +227,19 @@ test('disposal during a signing recheck prevents submission and late results fro
   const action=u.send.onclick();await tick();v.dispose();check.resolve();await action;
   assert.equal(f.sends.length,0);assert.equal(v.box.innerHTML,'');assert.ok(v.box.hidden);
 });
+
+test('read failures keep payment controls hidden and expose only the stage until fresh validation',async()=>{
+  const f=fixture(),v=await load(f);
+  for(const [stage,label] of Object.entries({wrongChain:'Polygon PoS',finalityRead:'확정 블록',proofRead:'개시 거래',
+    registryRead:'회원 등록',balanceRead:'잔액',allowanceRead:'승인액',vaultRead:'금고',queueTimeout:'90초'})){
+    f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage});};
+    await v.refresh();
+    assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+    assert.ok(v.ui.status.textContent.includes(label));
+    assert.doesNotMatch(v.ui.status.textContent,/private detail/);
+  }
+  f.snapshot=null;await v.refresh();assert.equal(v.ui.body.hidden,false);
+  const blocked=f.mount({authorize:async()=>{throw Error('private detail');}});
+  await blocked.ready;
+  assert.ok(blocked.ui.body.hidden);assert.match(blocked.ui.status.textContent,/회원 인증 상태/);
+});
