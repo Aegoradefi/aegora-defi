@@ -114,7 +114,7 @@ function network(chain){
     progress(ask?2:1);
   }
   if(member){
-    $('intro').textContent=signup?'Polygon 신규 ILO는 POL 회원 납입·상환을 선택하세요.':'등록된 추천인으로 ILO에 참여하세요.';
+    $('intro').textContent=signup?'신규 ILO는 아래 납입·상환 메뉴에서 진행하세요.':'등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();

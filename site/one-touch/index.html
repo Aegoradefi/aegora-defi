@@ -12,7 +12,7 @@
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=one-touch"></script>
 <script type="module" src="/membership/fee-review.mjs?v=fee-outcome-1"></script>
-<script type="module" src="/one-touch/entry.mjs?v=fee-outcome-1"></script>
+<script type="module" src="/one-touch/entry.mjs?v=ilo-copy-1"></script>
 <link rel="stylesheet" href="/one-touch/deposit-v2.css">
 <script type="module" src="/one-touch/connect-v2.mjs?v=whole-deposit"></script>
 <script defer src="/whole-input.js?v=1"></script></head>
@@ -35,8 +35,8 @@
 </div>
 <section id="ilo" role="tabpanel" aria-labelledby="tab-ilo">
 <div id="pol-ilo-link" class="card" hidden>
-  <h2>Polygon 신규 ILO</h2>
-  <p>Polygon에 가입한 지갑으로 참여하세요. 120 USDC를 납입하면 108 USDR과 20 AGR이 발행됩니다. 12 USDC는 개인이 상환할 수 없는 공동 준비금입니다.</p>
+  <h2>아고라 ILO</h2>
+  <p>선택한 네트워크에 가입한 지갑으로 참여하세요. 120 USDC를 납입하면 108 USDR과 20 AGR이 발행됩니다. 12 USDC는 개인이 상환할 수 없는 공동 준비금입니다.</p>
   <a class="primary" href="/dashboard/pol-ilo/?chain=137">POL 회원 납입·상환</a>
   <p>아직 가입하지 않았다면 아래에서 지갑을 확인하세요.</p>
 </div>
@@ -60,7 +60,7 @@
 <label for="ref">추천인의 지갑 주소 또는 초대 링크를 입력하세요.</label>
 <div class="field"><input id="ref" name="ref" placeholder="0x… 또는 초대 링크" type="text" disabled required maxlength="17000" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="paste">붙여넣기</button></div>
 <button type="button" id="default-ref">기본 추천인 사용</button>
-<div id="pol-note" class="hint"><strong>Polygon PoS · 회원 가입 가능</strong><p>가입에는 POL 가스비와 가입 수수료가 필요합니다. 가입 후 같은 지갑으로 위의 POL 회원 납입·상환을 선택하세요.</p></div>
+<div id="pol-note" class="hint"><strong>네트워크 ID 137 · 회원 가입 가능</strong><p>가입에는 POL 가스비와 가입 수수료가 필요합니다. 가입 후 같은 지갑으로 위의 POL 회원 납입·상환을 선택하세요.</p></div>
 <p id="sign-note" class="hint" hidden>다음 서명으로 지갑과 추천인을 확인합니다. 가입과 결제는 금액을 선택한 뒤 진행합니다.</p>
 </div>
 <button class="primary" id="sign" disabled>지갑 확인 후 계속하기</button>
@@ -127,7 +127,7 @@
     </tbody>
     <tfoot><tr><th scope="row">세 체인 합계</th><td>200,000</td><td>50,000</td></tr></tfoot>
   </table>
-  <p id="ilo-limit-note">Polygon만 개시됐습니다. BOT·BNB는 납입 개시 전입니다. 한도는 체인별로 고정됩니다. 남은 한도를 다른 체인으로 옮길 수 없습니다. 계산 예시에는 이전 납입액이 반영되지 않습니다.</p>
+  <p id="ilo-limit-note">현재 POL에서만 납입할 수 있습니다. BOT·BNB는 납입 개시 전입니다. 한도는 체인별로 고정됩니다. 남은 한도를 다른 체인으로 옮길 수 없습니다. 계산 예시에는 이전 납입액이 반영되지 않습니다.</p>
   <p>납입액 전액을 해당 네트워크의 금고에 보관합니다. 120 USDT 또는 120 USDC를 납입하면 지갑에 108 USDR과 20 AGR을 직접 지급합니다. 납입액의 10%는 공동 준비금으로, 개인이 상환받을 수 없습니다.</p>
   <details><summary>상환 및 보관 조건</summary>
     <p>모집 정산 후 발행된 USDR의 하루 1%까지 상환할 수 있습니다. 상환액에서 수수료 5%를 차감하고, 상환 비율만큼 AGR을 소각합니다. 이 AGR은 다른 지갑으로 보낼 수 없습니다.</p>

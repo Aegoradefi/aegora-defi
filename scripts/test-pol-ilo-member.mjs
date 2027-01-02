@@ -84,6 +84,23 @@ function choose(v,raw='120'){
   return u;
 }
 
+test('block lookup failure names the recovery action and keeps the payment form closed',async()=>{
+  const f=fixture();
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage:'blockRead'});};
+  const v=await load(f);
+  assert.equal(v.ui.status.textContent,'블록 정보를 확인하지 못했습니다. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.');
+  assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+  assert.match(v.box.innerHTML,/<h2>ILO<\/h2>/);
+  assert.doesNotMatch(v.box.innerHTML,/Polygon|폴리곤/);
+  f.snapshot=null;
+  await v.refresh();
+  assert.equal(v.ui.body.hidden,false);
+  assert.match(v.ui.identity.textContent,/137/);
+  assert.doesNotMatch(v.ui.identity.textContent,/Polygon|폴리곤/);
+  assert.ok(v.ui.send.disabled && !v.ui.accept.checked);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('member ILO is inert on mount, fails closed on unauthorized identities and inaccessible storage',async()=>{
   const f=fixture();
   assert.throws(()=>f.mount({account:other}),/wallet/);
@@ -276,13 +293,13 @@ test('disposal during a signing recheck prevents submission and late results fro
 
 test('read failures keep payment controls hidden and expose only the stage until fresh validation',async()=>{
   const f=fixture(),v=await load(f);
-  for(const [stage,label] of Object.entries({wrongChain:'Polygon PoS',finalityRead:'확정 블록',proofRead:'개시 거래',
+  for(const [stage,label] of Object.entries({wrongChain:'137',finalityRead:'확정 블록',finalityServer:'F2-N',proofRead:'개시 거래',
     registryRead:'회원 등록',balanceRead:'잔액',allowanceRead:'승인액',vaultRead:'금고',queueTimeout:'90초'})){
     f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage});};
     await v.refresh();
     assert.ok(v.ui.body.hidden && v.ui.send.disabled);
     assert.ok(v.ui.status.textContent.includes(label));
-    assert.doesNotMatch(v.ui.status.textContent,/private detail/);
+    assert.doesNotMatch(v.ui.status.textContent,/private detail|Polygon|폴리곤/);
   }
   f.snapshot=null;await v.refresh();assert.equal(v.ui.body.hidden,false);
   const blocked=f.mount({authorize:async()=>{throw Error('private detail');}});

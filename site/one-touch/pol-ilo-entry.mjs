@@ -1,5 +1,5 @@
 import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=ilo-finality-2';
-import {mountPolIloMember} from './pol-ilo-member.mjs?v=ilo-finality-2';
+import {mountPolIloMember} from './pol-ilo-member.mjs?v=ilo-copy-1';
 
 // The public preview, V1 signup, and ordinary V2 never select this ledger.
 // Neither the URL nor a wallet response can provide a release or a recipient.
@@ -29,9 +29,9 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
       const active=await win.AegoraAccess.status();
       return valid() && active?.address===account && active.chainId==='137' && active.expiry===expiry;
     };
-    status.textContent='Polygon에 가입한 지갑으로 다시 연결하세요.';
+    status.textContent='이 네트워크에 가입한 지갑으로 다시 연결하세요.';
     if(!valid())return;
-    status.textContent='Polygon 회원 인증 확인 중입니다. (최대 15초)';
+    status.textContent='회원 인증 상태를 확인하고 있습니다. (최대 15초)';
     let timer;
     try{
       const verified=await Promise.race([authorize(),new Promise(resolve=>{
@@ -45,7 +45,7 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
     }catch{
       if(tag===epoch){
         drop();
-        status.textContent='접속이 실패했습니다. Polygon 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
+        status.textContent='접속이 실패했습니다. 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
         if(retry)retry.hidden=false;
       }
     }finally{clearTimeout(timer);}

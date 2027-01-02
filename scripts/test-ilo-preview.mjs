@@ -88,7 +88,10 @@ test('preview lives outside payment forms inside ILO and stays independent of wa
   const read=path=>readFile(new URL('../site/one-touch/'+path,import.meta.url),'utf8');
   const html=await read('index.html');
   const panel=html.match(/<section class="card" id="ilo-preview"[\s\S]*?<\/section>/)[0];
-  assert.match(panel,/Polygon만 개시됐습니다. BOT·BNB는 납입 개시 전/);
+  assert.match(panel,/현재 POL에서만 납입할 수 있습니다. BOT·BNB는 납입 개시 전/);
+  const card=html.match(/<div id="pol-ilo-link"[^>]*>[\s\S]*?<\/div>/)[0];
+  assert.match(card,/<h2>아고라 ILO<\/h2>/);
+  assert.doesNotMatch(card,/Polygon|폴리곤/);
   assert.match(html,/href="\/dashboard\/pol-ilo\/\?chain=137"/);
   assert.match(panel,/공동 준비금/);
   assert.match(panel,/서명이나 납입은 진행되지 않습니다/);

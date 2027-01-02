@@ -15,6 +15,9 @@ test('member document and explicit index require admission and ignore unsigned p
     assert.match(res.headers.get('cache-control'),/no-store/);
   }
   const html=await readFile(new URL('../dist/dashboard/pol-ilo/index.html',import.meta.url),'utf8');
+  assert.match(html,/<title>신규 ILO · Aegora<\/title>/);
+  assert.match(html,/<h1>신규 ILO<\/h1>/);
+  assert.doesNotMatch(html,/Polygon|폴리곤/);
   assert.match(html,/pol-ilo-entry\.mjs/);
   assert.doesNotMatch(html,/gsAGR|connect-v2|fee-review|one-touch\/entry\.mjs/);
 });
@@ -96,6 +99,7 @@ test('entry deadline rejects late authorization and allows a fresh read without 
   t.mock.timers.tick(15000);
   await pending;
   assert.match(f.state.textContent,/접속이 실패했습니다/);
+  assert.doesNotMatch(f.state.textContent,/Polygon|폴리곤/);
   assert.equal(retry.hidden,false);
   f.win.AegoraAccess.status=async()=>f.auth;
   retry.onclick();
