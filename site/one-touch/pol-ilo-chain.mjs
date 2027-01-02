@@ -97,23 +97,71 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
   const owner=e.getAddress(account),abi=new e.Interface(polIloAbi);
   async function rpc(method,...params){
     try{return await provider.request({method,params});}
-    catch{check(false,'network');}
+    catch(cause){
+      // Retain only a fixed stage label. Never return provider text or request data.
+      let stage='vaultRead';
+      if(method==='eth_accounts' || method==='eth_chainId')stage='walletRead';
+      else if(method==='eth_getBlockByNumber')stage=params[0]==='finalized'?'finalityRead':'blockRead';
+      else if(method==='eth_getTransactionReceipt' || method==='eth_getTransactionByHash')stage='proofRead';
+      else if(method==='eth_getCode')stage='codeRead';
+      else if(method==='eth_call'){
+        const name=abi.getFunction(params[0].data.slice(0,10))?.name;
+        if(name==='members')stage='registryRead';
+        if(name==='balanceOf')stage='balanceRead';
+        if(name==='allowance')stage='allowanceRead';
+      }
+      const recoverable=stage==='finalityRead' && ![4001,4100,4900,4901].includes(Number(cause?.code));
+      throw Object.assign(Error('network'),{code:'network',stage,recoverable});
+    }
   }
   async function wallet(){
     const [chain,accounts]=await Promise.all([rpc('eth_chainId'),rpc('eth_accounts')]);
-    check(quantity(chain)===137n,'network');
+    let id;
+    try{id=quantity(chain);}catch(err){throw Object.assign(err,{stage:'walletRead'});}
+    if(id!==137n)throw Object.assign(Error('network'),{code:'network',stage:'wrongChain'});
     check(Array.isArray(accounts) && same(accounts[0],owner),'wallet');
   }
   function fresh(block){
     const stamp=quantity(block.timestamp),now=BigInt(clock());
     check(stamp>=now-180n && stamp<=now+30n,'stale');
   }
-  async function finalizedBlock(){
-    await wallet();
-    const block=await rpc('eth_getBlockByNumber','finalized',false);
-    check(quantity(block?.number)>deploymentBlock && validId(block.hash),'network');
-    fresh(block);
+  function validateHead(block){
+    try{
+      check(quantity(block?.number)>deploymentBlock && validId(block.hash),'network');
+      fresh(block);
+    }catch(err){
+      if(err.code==='network')err.stage='finalityRead';
+      throw err;
+    }
     return block;
+  }
+  async function finalizedBlock(displayFallback){
+    await wallet();
+    try{
+      const block=await rpc('eth_getBlockByNumber','finalized',false);
+      // Some bridges resolve an unsupported tag as an empty result or JSON-RPC
+      // error. Never accept that response as a block or ignore conflicting fields.
+      if(!displayFallback)return validateHead(block);
+      const envelope=block?.jsonrpc==='2.0' && !Array.isArray(block) &&
+        Object.keys(block).every(k=>['jsonrpc','id','error','result'].includes(k));
+      const missing=block==null || block==='' || block==='0x' ||
+        (envelope && block.result===null && !Object.hasOwn(block,'error')) ||
+        (envelope && !Object.hasOwn(block,'result') && [-32601,-32602,4200].includes(block.error?.code));
+      if(!missing)return validateHead(block);
+    }catch(err){
+      if(!displayFallback || !err.recoverable)throw err;
+    }
+    let agreed;
+    try{agreed=validateHead(await displayFallback());}
+    catch(err){
+      const stage=['sessionRead','finalityAccess','finalityServer','finalityTimeout','finalityTransport'].includes(err?.stage)
+        ?err.stage:'finalityEvidence';
+      throw Object.assign(Error('network'),{code:'network',stage});
+    }
+    await wallet();
+    const local=await canonical(agreed.number,agreed.hash);
+    check(local.timestamp===agreed.timestamp,'stale');
+    return validateHead(local);
   }
   async function canonical(number,hash){
     const block=await rpc('eth_getBlockByNumber',number,false);
@@ -147,7 +195,7 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     async function worker(){
       try{
         while(!stopped && next<jobs.length){
-          check(Date.now()<until,'network');
+          if(Date.now()>=until)throw Object.assign(Error('network'),{code:'network',stage:'queueTimeout'});
           const index=next++;
           results[index]=await jobs[index]();
         }
@@ -257,9 +305,9 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     if(limit && !polIloExitQuote(p,limit))limit=0n;
     return {...p,limit};
   }
-  async function snapshot(id){
+  async function snapshot(id,displayFallback){
     check(id===undefined || validId(id),'order');
-    const block=await finalizedBlock(),at=block.number,stamp=BigInt(block.timestamp);
+    const block=await finalizedBlock(displayFallback),at=block.number,stamp=BigInt(block.timestamp);
     const [{start},[level,parent],open,paused,finalized,raised,contributed,nextOrderId,commonReserve,
       outstandingPrincipal,cash,balance,allowance,usdrBalance,agrBalance]=await checkedReads([
       ()=>opening(block),()=>read(at,registry,'members',owner),()=>read(at,sale,'subscriptionReady'),

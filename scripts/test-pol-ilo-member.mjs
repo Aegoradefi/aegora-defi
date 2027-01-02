@@ -221,9 +221,71 @@ test('order redemption is disabled until settlement and binds six-place gross, n
   await u.verify.onclick();assert.equal(f.verified[0].p.burn,200000000n);assert.match(u.proof.textContent,/실수령 1.026/);
 });
 
+test('member display fallback works without AbortSignal.timeout and still cancels at 30 seconds',async t=>{
+  const native=AbortSignal.timeout;
+  AbortSignal.timeout=undefined;
+  t.after(()=>{AbortSignal.timeout=native;});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=fixture(),v=await load(f),signals=[];
+  f.chain.snapshot=async(order,fallback)=>{
+    try{await fallback();}
+    catch(err){throw Object.assign(Error('network'),{code:'network',stage:err.stage});}
+    return f.state;
+  };
+  v.win.fetch=async(path,opts)=>{
+    assert.equal(path,'/api/polygon/ilo-finalized');
+    assert.equal(opts.method,'POST');
+    signals.push(opts.signal);
+    return {ok:true,status:200,json:async()=>({})};
+  };
+  await v.refresh();
+  assert.equal(signals.length,1);
+  assert.equal(v.ui.body.hidden,false);
+
+  for(const [status,stage,code] of [[401,null,'F2-S'],[403,null,'F2-A'],[503,'nodes','F2-N'],[503,'membership','F2-S']]){
+    v.win.fetch=async()=>({ok:false,status,json:async()=>({stage})});
+    await v.refresh();
+    assert.ok(v.ui.body.hidden && v.ui.status.textContent.includes(code),code);
+  }
+
+  let stalled;
+  v.win.fetch=async(path,{signal})=>{
+    stalled=signal;
+    return new Promise((resolve,reject)=>signal.addEventListener('abort',()=>reject(Error('private detail'))));
+  };
+  const waiting=v.refresh();
+  await tick();
+  t.mock.timers.tick(29999);
+  assert.equal(stalled.aborted,false);
+  t.mock.timers.tick(1);
+  await waiting;
+  assert.equal(stalled.aborted,true);
+  assert.equal(signals[0].aborted,false);
+  assert.match(v.ui.status.textContent,/F2-T.*다시 조회/);
+  assert.doesNotMatch(v.ui.status.textContent,/private detail/);
+  assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('disposal during a signing recheck prevents submission and late results from repopulating the page',async()=>{
   const f=fixture(),v=await load(f),u=choose(v),check=Promise.withResolvers();
   f.before=()=>check.promise;
   const action=u.send.onclick();await tick();v.dispose();check.resolve();await action;
   assert.equal(f.sends.length,0);assert.equal(v.box.innerHTML,'');assert.ok(v.box.hidden);
+});
+
+test('read failures keep payment controls hidden and expose only the stage until fresh validation',async()=>{
+  const f=fixture(),v=await load(f);
+  for(const [stage,label] of Object.entries({wrongChain:'Polygon PoS',finalityRead:'확정 블록',proofRead:'개시 거래',
+    registryRead:'회원 등록',balanceRead:'잔액',allowanceRead:'승인액',vaultRead:'금고',queueTimeout:'90초'})){
+    f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage});};
+    await v.refresh();
+    assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+    assert.ok(v.ui.status.textContent.includes(label));
+    assert.doesNotMatch(v.ui.status.textContent,/private detail/);
+  }
+  f.snapshot=null;await v.refresh();assert.equal(v.ui.body.hidden,false);
+  const blocked=f.mount({authorize:async()=>{throw Error('private detail');}});
+  await blocked.ready;
+  assert.ok(blocked.ui.body.hidden);assert.match(blocked.ui.status.textContent,/회원 인증 상태/);
 });

@@ -1,6 +1,6 @@
 import {checkPolygonTargets} from './polygon-config.mjs';
 import {sharedDashboardFiles,siteFiles} from '../worker/site-files.mjs';
-import {cp, mkdir, mkdtemp, readFile, writeFile, rename, rm} from 'node:fs/promises';
+import {cp, mkdir, mkdtemp, readdir, readFile, writeFile, rename, rm} from 'node:fs/promises';
 import {dirname, join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -72,6 +72,19 @@ try {
       const html=await readFile(source,'utf8');
       await writeFile(dest,html.replace(/(\/l\/ko\/tokenpocket\.js)\?v=[\w-]+/g,'$1?v='+walletVersion));
     }else await cp(source,dest);
+  }
+  // Use the same dashboard symbol for all built pages, including localized ILOs.
+  const icons = [
+    '<link rel="shortcut icon" href="/favicon.ico?v=lavender-1">',
+    '<link rel="icon" type="image/png" sizes="192x192" href="/aegora-lavender-192.png">',
+    '<link rel="apple-touch-icon" href="/aegora-lavender-192.png">',
+    '<link rel="manifest" href="/site.webmanifest?v=lavender-1">'
+  ].join('');
+  for (const name of await readdir(stage,{recursive:true})) {
+    if (!name.endsWith('.html')) continue;
+    const file=join(stage,name);
+    const html=await readFile(file,'utf8');
+    await writeFile(file,html.replace(/<link rel="icon"[^>]*>/g,'').replace('</head>',icons+'</head>'));
   }
   await rm(join(root,'dist'),{recursive:true,force:true});
   await rename(stage,join(root,'dist'));

@@ -11,7 +11,7 @@
 <script defer src="/evm/ethers.umd.min.js"></script><script defer src="/chains.js"></script>
 <script defer src="/l/ko/evm/wallet-session.js?v=one-touch"></script><script defer src="/access.js"></script>
 <script defer src="/l/ko/tokenpocket.js?v=pol-ilo"></script>
-<script type="module" src="/one-touch/pol-ilo-entry.mjs?v=99919360"></script>
+<script type="module" src="/one-touch/pol-ilo-entry.mjs?v=ilo-finality-2"></script>
 </head>
 <body>
 <header><nav><a class="logo" href="/dashboard/" aria-label="아고라 대시보드"><img src="/introduction/aegora-wordmark.webp" width="1536" height="512" alt="aegora"></a>
@@ -22,6 +22,7 @@
 <p class="hint">모집 한도 80,000 USDC · 2027년 2월 5일 00시 UTC 종료 · 정산 전에는 중도 상환할 수 없습니다.</p>
 <p class="hint">정산 후 주문별 최초 발행 USDR의 하루 1%까지 상환할 수 있습니다. 상환액에서 5%를 차감하며 양도할 수 없는 AGR은 비례 소각합니다. <a href="https://polygonscan.com/tx/0x93caba9c4db11528c70ba98e8f5a084e01eb40f8861d331887ff1174ca47f4e7" target="_blank" rel="noopener noreferrer">개시 거래 확인 ↗</a></p>
 <p id="pol-ilo-state" role="status">Polygon 회원 지갑과 개시 기록을 확인하고 있습니다.</p>
+<button type="button" hidden id="pol-ilo-retry">재시도</button>
 <section class="card" id="pol-ilo-member" aria-label="신규 ILO 납입 및 상환" hidden></section>
 <a href="/dashboard/#one-touch">대시보드로 돌아가기</a>
 </main>

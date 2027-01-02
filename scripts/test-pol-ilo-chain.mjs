@@ -91,7 +91,7 @@ function fixture(){
     case 'eth_chainId':return f.chainId;
     case 'eth_accounts':return [f.account];
     case 'eth_getBlockByNumber':
-      if(first==='finalized')return head;
+      if(first==='finalized')return f.finality?f.finality():head;
       if(first===open.number)return open;
       if(first===prior.number)return prior;
       assert.equal(first,head.number);
@@ -103,6 +103,7 @@ function fixture(){
       assert.equal(tag,head.number);
       const {to,data}=first;
       const {name,args}=abi.parseTransaction({data});
+      if(f.failRead===name)throw Error('private detail');
       if(first.from){
         f.sims.push(first);
         f.afterSimulation?.();
@@ -358,4 +359,72 @@ test('Only confirmed status zero may unlock a retry; RPC failure and pending rec
   await assert.rejects(f.api.verify(subscribe,memberTx),{code:'pending'});
   f.fail='eth_getTransactionReceipt';
   await assert.rejects(f.api.verify(subscribe,memberTx),{code:'network'});
+});
+
+test('snapshot labels failed reads without retaining wallet details or simulating a payment',async()=>{
+  const invalid=fixture();
+  invalid.head.number=null;
+  await assert.rejects(invalid.api.snapshot(),{code:'network',stage:'finalityRead'});
+  for(const [method,stage] of Object.entries({eth_accounts:'walletRead',eth_getBlockByNumber:'finalityRead',
+    eth_getTransactionReceipt:'proofRead',eth_getCode:'codeRead',members:'registryRead',balanceOf:'balanceRead',
+    allowance:'allowanceRead',subscriptionReady:'vaultRead'})){
+    const f=fixture();
+    if(method.startsWith('eth_'))f.fail=method;else f.failRead=method;
+    await assert.rejects(f.api.snapshot(),{message:'network',code:'network',stage});
+    assert.deepEqual(f.sims,[]);
+  }
+});
+
+test('display can cross-check a finalized height without extending fallback to transaction preparation',async()=>{
+  for(const missing of [()=>null,()=>{throw Object.assign(Error(),{code:-32602});}]){
+    const f=fixture();f.finality=missing;
+    let reads=0;
+    const s=await f.api.snapshot(undefined,async()=>{reads++;return f.head;});
+    assert.equal(s.ready,true);assert.equal(reads,1);assert.deepEqual(f.sims,[]);
+    await assert.rejects(f.api.prepare(subscribe),{code:'network'});
+    await assert.rejects(f.api.verify(subscribe,memberTx),{code:'network'});
+    assert.deepEqual(f.sims,[]);
+  }
+});
+test('reject disagreement, invalid evidence, account changes and refusals',async()=>{
+  for(const change of ['hash','timestamp','account','chain','stale','offline','denied','normal','malformed']){
+    const f=fixture();let reads=0;
+    f.finality=()=>{
+      if(change==='denied')throw Object.assign(Error(),{code:4001});
+      if(change==='malformed')return {};
+      return change==='normal'?f.head:null;
+    };
+    const task=f.api.snapshot(undefined,async()=>{
+      reads++;
+      const proof={...f.head};
+      if(change==='offline')throw Error();
+      if(change==='hash')proof.hash=hash('other');
+      if(change==='timestamp')proof.timestamp=hex(f.now-1n);
+      if(change==='stale')proof.timestamp=hex(f.now-181n);
+      if(change==='account')f.account=root;
+      if(change==='chain')f.chainId='0x38';
+      return proof;
+    });
+    if(change==='normal')assert.ok((await task).ready);else await assert.rejects(task);
+    assert.equal(reads,['normal','denied','malformed'].includes(change)?0:1);
+    assert.deepEqual(f.sims,[]);
+  }
+});
+
+test('resolved unsupported tags recover for display only and never become finality evidence',async()=>{
+  for(const value of ['','0x',{jsonrpc:'2.0',id:1,result:null},{jsonrpc:'2.0',id:1,error:{code:-32602}}]){
+    const f=fixture();f.finality=()=>value;
+    let reads=0;
+    assert.equal((await f.api.snapshot(undefined,async()=>{reads++;return f.head;})).ready,true);
+    assert.equal(reads,1);
+    await assert.rejects(f.api.snapshot(),{stage:'finalityRead'});
+    assert.deepEqual(f.sims,[]);
+  }
+  for(const value of [{jsonrpc:'2.0',error:{code:4001}},{jsonrpc:'2.0',result:null,error:{code:-32602}},
+    {jsonrpc:'2.0',number:'0x1',error:{code:-32602}}]){
+    const f=fixture();f.finality=()=>value;
+    let called=false;
+    await assert.rejects(f.api.snapshot(undefined,()=>{called=true;return f.head;}));
+    assert.equal(called,false);
+  }
 });

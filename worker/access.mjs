@@ -10,6 +10,7 @@ import {operator,chainId} from '../closed-beta/bot.mjs';
 import {settlementRoute} from './operating-settlement.mjs';
 import {aiRoute} from './ai.mjs';
 export {AiTrial} from './ai.mjs';
+import {commonFinalized} from './pol-ilo-finality.mjs';
 import {sharedDashboardFiles,siteFiles} from './site-files.mjs';
 import ethers from '../public/evm/ethers.umd.min.js';
 
@@ -179,6 +180,37 @@ const sessionRetryTitles = {
   ru: 'Проверка сеанса кошелька временно недоступна',
   zh: '暂时无法验证钱包会话'
 };
+// Only retry temporary failures of the read-only gate. A negative result
+// or a different session must never become a successful retry.
+class EntryTimeout extends Error {}
+async function dashboardMember(req,env,polIlo){
+  const deadline=Date.now()+15000;
+  let timer;
+  async function check(){
+    const session=await readSession(req,env);
+    if(!session || (polIlo && session.chainId!=='137'))return null;
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        if(!await admitted(env,session))return null;
+        if(Date.now()>=deadline)throw new EntryTimeout();
+        if(session.expiry<=Date.now())return null;
+        return session;
+      }catch(error){
+        if(attempt || error instanceof SessionUnavailable || Date.now()+500>=deadline)throw error;
+        await new Promise(resolve=>setTimeout(resolve,500));
+        if(Date.now()>=deadline || req.signal.aborted)throw error;
+        const current=await readSession(req,env);
+        if(!current || current.address!==session.address || current.chainId!==session.chainId ||
+           current.expiry!==session.expiry || current.ownerKey!==session.ownerKey)return null;
+      }
+    }
+  }
+  try{
+    return await Promise.race([check(),new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new EntryTimeout()),15000);
+    })]);
+  }finally{clearTimeout(timer);}
+}
 function verificationUnavailable(req, url, sessionFailure) {
   const html = req.headers.get('Accept')?.includes('text/html');
   const headers = {...noStore, Vary:'Cookie, Accept',
@@ -189,11 +221,18 @@ function verificationUnavailable(req, url, sessionFailure) {
   const prefix = url.pathname.split('/')[1];
   const requested = Object.hasOwn(retryCopy, prefix) ? prefix : url.searchParams.get('lang');
   const lang = Object.hasOwn(retryCopy, requested) ? requested : 'ko';
+  if(!sessionFailure && url.pathname.startsWith('/dashboard') && lang==='ko'){
+    return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>접속이 실패했습니다 · Aegora</title></head>
+<body><main><h1>접속이 실패했습니다</h1><p role="status">지갑 인증 또는 회원 상태를 확인하지 못했습니다.</p>
+<button type="button" onclick="location.replace(location.href)">재시도</button></main></body></html>`,options);
+  }
   const [membershipTitle, hint, retry] = retryCopy[lang];
-  const title = sessionFailure ? sessionRetryTitles[lang] : membershipTitle;
+  const dashboard=url.pathname.startsWith('/dashboard');
+  const title = sessionFailure ? sessionRetryTitles[lang] : dashboard?membershipTitle.replace(/BOT ?/,''):membershipTitle;
   return new Response(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Aegora</title></head>
-<body><main><h1>${title}</h1><p>${hint}</p>
+<body><main><h1>${title}</h1><p>${dashboard?retry:hint}</p>
 <button type="button" hidden>${retry}</button></main>
 <script>const button=document.querySelector('button');button.onclick=()=>location.reload();button.hidden=false;</script>
 </body></html>`, options);
@@ -225,6 +264,26 @@ async function route(req,env) {
     return new Response(null,{status:303,headers:{...noStore,Location:'/admin/?chain=137'}});
   if(['/api/polygon/ilo-review','/api/polygon/status','/api/polygon/plan','/api/polygon/estimate','/api/polygon/register'].includes(path))
     return launchRoute(req,env,readSession);
+  if(path==='/api/polygon/ilo-finalized'){
+    if(req.method!=='POST' || req.headers.get('Origin')!==url.origin || url.search)return json(null,403);
+    // Workers may represent an empty POST as a non-null stream. Reject any actual bytes.
+    if(req.body){
+      const reader=req.body.getReader();
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if(value.byteLength){void reader.cancel().catch(()=>{});return json(null,403);}
+        }
+      }catch{return json(null,403);}
+      finally{reader.releaseLock();}
+    }
+    try{
+      if(!await dashboardMember(req,env,true))return json(null,401);
+    }catch{return json({stage:'membership'},503);}
+    try{return json(await commonFinalized());}
+    catch{return json({stage:'nodes'},503);}
+  }
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
   if(path==='/one-touch')return new Response(null,{status:303,headers:{...noStore,Location:'/one-touch/'+url.search}});
@@ -271,8 +330,10 @@ async function route(req,env) {
   if(memberPage){
     let session;
     try{
-      session=await readSession(req,env);
-      if((polIlo && session?.chainId!=='137') || !await admitted(env,session)){
+      const dashboard=path.startsWith('/dashboard') && req.method==='GET';
+      session=dashboard?await dashboardMember(req,env,polIlo):await readSession(req,env);
+      const allowed=dashboard?!!session:(!polIlo || session?.chainId==='137') && await admitted(env,session);
+      if(!allowed){
         const gate=new URL('/membership/',url);
         gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
         if(polIlo)gate.searchParams.set('chain','137');

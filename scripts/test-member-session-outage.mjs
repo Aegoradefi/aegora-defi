@@ -227,3 +227,46 @@ test('session status errors also remain fail-closed for other session-based rout
   assert.deepEqual(f.assets,[]);
   assert.deepEqual(f.rpcCalls,[]);
 });
+
+test('POL dashboard automatically recovers once, without a BOT lookup or an auth bypass',async t=>{
+  const f=fixture(t);
+  f.session.chainId='137';
+  const path='/dashboard/pol-ilo/?chain=137';
+  f.state.rpcDown=true;
+  const request=f.request(path);
+  setTimeout(()=>{f.state.rpcDown=false;},150);
+  assert.equal((await request).status,200);
+  assert.equal(f.storeCalls.length,2);
+  assert.deepEqual(f.assets,[path]);
+  assert.ok(f.rpcCalls.every(call=>call.id===137));
+  f.state.member=false;
+  assert.equal((await f.request(path)).status,303);
+  assert.equal(f.storeCalls.length,3);
+  f.state.rpcDown=true;
+  const failed=await f.request(path);
+  assert.equal(failed.status,503);
+  assert.match(await failed.text(),/접속이 실패했습니다[^]*재시도/);
+  assert.equal(f.storeCalls.length,5);
+  assert.deepEqual(f.assets,[path]);
+});
+
+test('only admitted Polygon sessions may request a common finalized header',async t=>{
+  const f=fixture(t),normal=globalThis.fetch,seen=[];
+  const header={number:'0x6000000',timestamp:ethers.toQuantity(Math.floor(Date.now()/1000)),hash:ethers.id('test block')};
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    const jobs=JSON.parse(options.body);
+    if(!Array.isArray(jobs))return normal(url,options);
+    seen.push(url);
+    assert.deepEqual(jobs.map(x=>[x.method,x.params]),[['eth_chainId',[]],['eth_getBlockByNumber',['finalized',false]]]);
+    return Response.json([{jsonrpc:'2.0',id:1,result:'0x89'},{jsonrpc:'2.0',id:2,result:{...header,transactions:[]}}]);
+  });
+  const read=()=>f.request('/api/polygon/ilo-finalized',{method:'POST',headers:{...f.headers,Origin:origin}});
+  assert.equal((await read()).status,401);
+  f.session.chainId='137';f.state.member=false;
+  assert.equal((await read()).status,401);assert.deepEqual(seen,[]);
+  f.state.member=true;
+  const res=await read();
+  assert.equal(res.status,200);assert.deepEqual(await res.json(),header);
+  assert.equal(new Set(seen).size,2);assert.equal(res.headers.get('set-cookie'),null);
+  assert.match(res.headers.get('cache-control'),/no-store/);
+});

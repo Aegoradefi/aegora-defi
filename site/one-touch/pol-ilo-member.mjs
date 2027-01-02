@@ -1,11 +1,32 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=99919360';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-2';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
 const steps={approve:'USDC 승인',reset:'기존 승인 취소',subscribe:'ILO 납입',withdraw:'상환'};
+const readStages={
+  walletRead:'지갑 계정 또는 네트워크 조회 실패',
+  wrongChain:'Polygon PoS 네트워크가 선택되지 않았습니다',
+  finalityRead:'[F2-W] 지갑의 확정 블록 응답을 확인할 수 없습니다',
+  sessionRead:'[F2-S] 회원 인증을 다시 확인할 수 없습니다',
+  finalityAccess:'[F2-A] 확정 블록 요청이 거절됐습니다',
+  finalityServer:'[F2-N] 서버에서 두 Polygon 노드의 공통 확정 블록을 확인하지 못했습니다',
+  finalityTimeout:'[F2-T] 확정 블록 서버 응답 시간이 초과됐습니다',
+  finalityTransport:'[F2-C] 확정 블록 서버에 연결할 수 없습니다',
+  finalityEvidence:'[F2-V] 서버의 확정 블록 정보가 유효하지 않습니다',
+  blockRead:'Polygon 블록 재확인 실패',
+  proofRead:'ILO 개시 거래 조회 실패',
+  codeRead:'계약 코드 조회 실패',
+  registryRead:'Polygon 회원 등록 정보 조회 실패',
+  balanceRead:'금고 또는 토큰 잔액 조회 실패',
+  allowanceRead:'USDC 승인액 조회 실패',
+  vaultRead:'ILO 금고 또는 토큰 정보 조회 실패',
+  queueTimeout:'Polygon 조회 대기 시간 초과(90초)'
+};
 const messages={
+  sessionRead:'회원 인증 상태를 확인하지 못했습니다. 다시 조회해 주세요.',
+  snapshotTimeout:'Polygon 조회 시간이 2분을 넘었습니다. 다시 조회해 주세요.',
   member:'Polygon에 가입한 지갑으로 다시 연결하세요. 다른 체인에만 가입한 경우에는 Polygon 회원 등록이 필요합니다.',
   wallet:'연결한 계정과 Polygon PoS 네트워크를 확인하세요.',
   contract:'Polygon 금고 또는 토큰 계약 검증을 마치지 못했습니다. 거래를 중단했습니다.',
@@ -22,7 +43,7 @@ const messages={
   cancel:'지갑에서 요청을 거절했습니다. 이전에 확정된 승인과 거래는 유지됩니다.',
   storage:'거래 기록 또는 탭 잠금을 확인할 수 없어 조회만 가능합니다. 지갑 내역을 확인하세요.',
   stale:'검토 내용이 바뀌었습니다. 다시 조회하고 금액을 확인하세요.',
-  network:'지갑 또는 Polygon 조회가 지연됩니다. 거래 내역을 확인하고 새로고침하세요.'
+  network:'지갑 또는 Polygon 조회가 지연됩니다. 거래 내역을 확인하고 다시 조회를 눌러 주세요.'
 };
 const check=(ok,reason='stale')=>{if(!ok)throw Error(reason);};
 const same=(a,b)=>typeof a==='string' && typeof b==='string' && a.toLowerCase()===b.toLowerCase();
@@ -119,7 +140,7 @@ function journal(owner,store,locks){
 }
 
 const markup=`
-  <div class="pi-row"><h2>Polygon ILO</h2><button data-ilo="refresh" type="button">새로고침</button></div>
+  <div class="pi-row"><h2>Polygon ILO</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
   <p role="status" aria-live="polite" data-ilo="status"></p>
   <div data-ilo="body" hidden>
     <strong data-ilo="state"></strong>
@@ -358,9 +379,48 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   }
   async function load(tag){
     clear();state=record=null;show('body',false);
-    await auth(tag);
-    const s=await bounded(chain.snapshot(exit&&selected?selected:undefined),'network',readTimeout);
-    await auth(tag);
+    const confirmSession=async()=>{
+      try{await auth(tag);}catch(err){
+        if(!alive(tag))throw err;
+        throw Error('sessionRead');
+      }
+    };
+    await confirmSession();
+    let s;
+    try{
+      // Display only. Transaction preparation and receipt verification still require wallet finality.
+      const fallback=async()=>{
+        const fail=stage=>{throw Object.assign(Error('network'),{stage});};
+        try{await confirmSession();}catch{fail('sessionRead');}
+        // Older wallet WebViews support aborting fetch but lack AbortSignal.timeout.
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),30000);
+        let response;
+        try{
+          response=await win.fetch('/api/polygon/ilo-finalized',{method:'POST',credentials:'same-origin',
+            cache:'no-store',redirect:'error',signal:controller.signal});
+          if(!alive(tag) || response.status===401)fail('sessionRead');
+          if(response.status===403)fail('finalityAccess');
+          if(!response.ok){
+            const problem=await response.json().catch(()=>null);
+            if(controller.signal.aborted)fail('finalityTimeout');
+            fail(problem?.stage==='membership'?'sessionRead':problem?.stage==='nodes'?'finalityServer':'finalityTransport');
+          }
+          return await response.json();
+        }catch(err){
+          if(controller.signal.aborted || err?.name==='TimeoutError')fail('finalityTimeout');
+          if(!response)fail('finalityTransport');
+          throw err;
+        }finally{clearTimeout(timer);}
+      };
+      s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
+    }catch(err){
+      if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
+        return readStages[err.stage]+'. 지갑과 Polygon 연결을 확인하고 다시 조회해 주세요.';
+      }
+      throw err;
+    }
+    await confirmSession();
     check(s?.member===true,'member');
     check(same(s.owner,owner) && same(s.sale,sale) && same(s.stable,stable) && s.custody===true &&
       validId(s.nextOrderId) && (!s.position || same(s.position.id,selected)),'wallet');

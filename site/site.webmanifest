@@ -1,0 +1,7 @@
+{
+  "name": "Aegora",
+  "icons": [
+    {"src": "/aegora-lavender-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "/aegora-lavender-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}
