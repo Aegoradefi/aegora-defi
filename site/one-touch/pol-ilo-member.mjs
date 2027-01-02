@@ -1,6 +1,6 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-read-1';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-1';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
@@ -382,7 +382,15 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     await confirmSession();
     let s;
     try{
-      s=await bounded(chain.snapshot(exit&&selected?selected:undefined),'snapshotTimeout',readTimeout);
+      // Display only. Transaction preparation and receipt verification still require wallet finality.
+      const fallback=async()=>{
+        await confirmSession();
+        const response=await win.fetch('/api/polygon/ilo-finalized',{method:'POST',credentials:'same-origin',
+          cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+        if(!response.ok || !alive(tag))throw Error('network');
+        return response.json();
+      };
+      s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
     }catch(err){
       if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
         return readStages[err.stage]+'. 지갑과 Polygon 연결을 확인하고 다시 조회해 주세요.';
