@@ -243,3 +243,34 @@ test('read failures keep payment controls hidden and expose only the stage until
   await blocked.ready;
   assert.ok(blocked.ui.body.hidden);assert.match(blocked.ui.status.textContent,/회원 인증 상태/);
 });
+
+test('confirmed approval remains visible alongside a failed balance read without another send',async()=>{
+  const f=fixture(),v=await load(f),u=choose(v);
+  await u.send.onclick();
+  f.state.allowance=paid;
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage:'balanceRead'});};
+  await u.verify.onclick();
+  assert.match(u.status.textContent,/USDC 승인 확정/);
+  assert.match(u.status.textContent,/잔액.*다시 조회/);
+  assert.doesNotMatch(u.status.textContent,/private detail/);
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.equal(f.read().pending,null);
+  f.snapshot=null;
+  await v.refresh();
+  assert.equal(u.body.hidden,false);
+  assert.equal(f.sends.length,1);
+});
+
+test('pending approval keeps its do-not-resend warning when a read fails and recovers without resubmission',async()=>{
+  const f=fixture(),v=await load(f),u=choose(v);
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'network',stage:'finalityRead'});};
+  await u.send.onclick();
+  assert.match(u.status.textContent,/다시 보내지.*확정 블록.*다시 조회/);
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.equal(f.read().pending.hash,hash);
+  f.snapshot=null;
+  await v.refresh();
+  assert.ok(!u.body.hidden && !u.pending.hidden && u.normal.hidden);
+  assert.equal(u.hash.value,hash);
+  assert.equal(f.sends.length,1);
+});
