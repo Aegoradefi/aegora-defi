@@ -1,36 +1,36 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-2';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-check-3';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
 const steps={approve:'USDC 승인',reset:'기존 승인 취소',subscribe:'ILO 납입',withdraw:'상환'};
 const readStages={
   walletRead:'지갑 계정 또는 네트워크 조회 실패',
-  wrongChain:'Polygon PoS 네트워크가 선택되지 않았습니다',
+  wrongChain:'네트워크 ID 137이 선택되지 않았습니다',
   finalityRead:'[F2-W] 지갑의 확정 블록 응답을 확인할 수 없습니다',
   sessionRead:'[F2-S] 회원 인증을 다시 확인할 수 없습니다',
   finalityAccess:'[F2-A] 확정 블록 요청이 거절됐습니다',
-  finalityServer:'[F2-N] 서버에서 두 Polygon 노드의 공통 확정 블록을 확인하지 못했습니다',
+  finalityServer:'[F2-N] 서버에서 두 노드의 공통 확정 블록을 확인하지 못했습니다',
   finalityTimeout:'[F2-T] 확정 블록 서버 응답 시간이 초과됐습니다',
   finalityTransport:'[F2-C] 확정 블록 서버에 연결할 수 없습니다',
   finalityEvidence:'[F2-V] 서버의 확정 블록 정보가 유효하지 않습니다',
-  blockRead:'Polygon 블록 재확인 실패',
+  blockRead:'블록 정보를 확인하지 못했습니다',
   proofRead:'ILO 개시 거래 조회 실패',
   codeRead:'계약 코드 조회 실패',
-  registryRead:'Polygon 회원 등록 정보 조회 실패',
+  registryRead:'회원 등록 정보 조회 실패',
   balanceRead:'금고 또는 토큰 잔액 조회 실패',
   allowanceRead:'USDC 승인액 조회 실패',
   vaultRead:'ILO 금고 또는 토큰 정보 조회 실패',
-  queueTimeout:'Polygon 조회 대기 시간 초과(90초)'
+  queueTimeout:'조회 대기 시간 초과(90초)'
 };
 const messages={
   sessionRead:'회원 인증 상태를 확인하지 못했습니다. 다시 조회해 주세요.',
-  snapshotTimeout:'Polygon 조회 시간이 2분을 넘었습니다. 다시 조회해 주세요.',
-  member:'Polygon에 가입한 지갑으로 다시 연결하세요. 다른 체인에만 가입한 경우에는 Polygon 회원 등록이 필요합니다.',
-  wallet:'연결한 계정과 Polygon PoS 네트워크를 확인하세요.',
-  contract:'Polygon 금고 또는 토큰 계약 검증을 마치지 못했습니다. 거래를 중단했습니다.',
-  release:'검증된 Polygon ILO 개시 정보를 확인할 수 없습니다.',
+  snapshotTimeout:'조회 시간이 2분을 넘었습니다. 다시 조회해 주세요.',
+  member:'이 네트워크에 가입한 지갑으로 다시 연결하세요. 다른 네트워크에만 가입했다면 여기서도 회원 등록이 필요합니다.',
+  wallet:'연결한 계정과 네트워크 ID(137)를 확인하세요.',
+  contract:'금고 또는 토큰 계약 검증을 마치지 못했습니다. 거래를 중단했습니다.',
+  release:'ILO 개시 정보를 확인할 수 없습니다.',
   closed:'현재 신규 납입을 받지 않습니다.',
   amount:'납입 금액은 한도 안에서 소수점 없이 정수로 입력하세요.',
   allowance:'USDC 승인액이 변경되었습니다. 새로고침 후 다시 검토하세요.',
@@ -42,8 +42,9 @@ const messages={
   reverted:'저장한 거래의 실패가 확정되었습니다. 잔액과 상태를 다시 검토하세요.',
   cancel:'지갑에서 요청을 거절했습니다. 이전에 확정된 승인과 거래는 유지됩니다.',
   storage:'거래 기록 또는 탭 잠금을 확인할 수 없어 조회만 가능합니다. 지갑 내역을 확인하세요.',
+  finalityMismatch:'지갑과 서버의 확정 블록 정보가 일치하는지 확인할 수 없습니다. 잠시 후 ‘다시 조회’를 눌러 주세요.',
   stale:'검토 내용이 바뀌었습니다. 다시 조회하고 금액을 확인하세요.',
-  network:'지갑 또는 Polygon 조회가 지연됩니다. 거래 내역을 확인하고 다시 조회를 눌러 주세요.'
+  network:'지갑 또는 네트워크 응답이 지연됩니다. 거래 내역을 확인하고 다시 조회를 눌러 주세요.'
 };
 const check=(ok,reason='stale')=>{if(!ok)throw Error(reason);};
 const same=(a,b)=>typeof a==='string' && typeof b==='string' && a.toLowerCase()===b.toLowerCase();
@@ -140,7 +141,7 @@ function journal(owner,store,locks){
 }
 
 const markup=`
-  <div class="pi-row"><h2>납입 · 상환</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
+  <div class="pi-row"><h2>ILO</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
   <p role="status" aria-live="polite" data-ilo="status"></p>
   <button type="button" data-ilo="back" hidden>납입으로 돌아가기</button>
   <div data-ilo="body" hidden>
@@ -227,7 +228,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
       p.step==='subscribe'?fmt(value)+' USDC · '+fmt(polIloQuote(value).usdr)+' USDR + '+fmt(polIloQuote(value).agr,9)+' AGR':
       p.step==='approve'?fmt(value)+' USDC · 납입은 별도 확인이 필요합니다.':'승인액 0 USDC';
     text('proof',steps[p.step]+' · '+note+'\n주문 ID '+p.id);
-    const link=el('scan');link.href='https://polygonscan.com/tx/'+p.hash;link.textContent='PolygonScan 거래 확인 · '+p.hash;
+    const link=el('scan');link.href='https://polygonscan.com/tx/'+p.hash;link.textContent='탐색기에서 거래 확인 · '+p.hash;
   }
   function render(){
     const s=state,p=record?.pending;
@@ -238,7 +239,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
     const room=s.max-s.contributed,left=s.cap-s.raised;
     text('limits','모집 잔여 '+fmt(left)+' / '+fmt(s.cap)+' USDC\n지갑 잔여 '+fmt(room)+' / '+fmt(s.max)+
       ' USDC · 최소 '+fmt(s.min)+' USDC\n현재 금고 승인액 '+fmt(s.allowance)+' USDC');
-    text('identity','Polygon PoS · 137 · 확정 블록 '+BigInt(s.block)+'\n회원 '+owner+'\n납입 금고 '+sale+
+    text('identity','네트워크 ID 137 · 확정 블록 '+BigInt(s.block)+'\n회원 '+owner+'\n납입 금고 '+sale+
       '\nUSDC '+stable+'\nUSDR '+s.usdr+'\nAGR '+s.agr+'\n계약 공동 준비금 '+fmt(s.commonReserve)+
       ' USDC\n금고 주소로 직접 송금하지 마세요.');
     receipt(record?.last);
@@ -425,7 +426,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
       s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
     }catch(err){
       if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
-        return readStages[err.stage]+'. 지갑과 Polygon 연결을 확인하고 다시 조회해 주세요.';
+        return readStages[err.stage]+'. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.';
       }
       throw err;
     }
@@ -505,7 +506,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
     else void refresh();
   });
   el('refresh').onclick=refresh;
-  el('deposit').onclick=()=>{exit=false;selected='';amount=depositAmount;return refresh();};
+  el('deposit').onclick=()=>{exit=false;selected='';amount=depositAmount;if(editor)editor.form.hidden=false;return refresh();};
   el('back').onclick=el('deposit').onclick;
   el('exit').onclick=()=>{exit=true;selected=record?.orders[0]||'';amount=el('amount');amount.value='';return refresh();};
   order.oninput=()=>{

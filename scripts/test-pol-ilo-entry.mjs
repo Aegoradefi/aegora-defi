@@ -114,6 +114,7 @@ test('entry deadline rejects late authorization and allows a fresh read without 
   t.mock.timers.tick(15000);
   await pending;
   assert.match(f.state.textContent,/접속이 실패했습니다/);
+  assert.doesNotMatch(f.state.textContent,/Polygon|폴리곤/);
   assert.equal(retry.hidden,false);
   f.win.AegoraAccess.status=async()=>f.auth;
   retry.onclick();
