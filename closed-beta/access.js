@@ -44,11 +44,15 @@ window.AegoraAccess = (() => {
       originalWalletNotice=undefined;
     }
   }
+  function updateReconnectLink(){
+    const link=document.getElementById('member-connection')?.querySelector('a');
+    if(link)link.href=memberGate();
+  }
   function connectionPrompt(visible){
     const prompt=document.getElementById('member-connection');
     if(!prompt)return;
     prompt.hidden=!visible;
-    prompt.querySelector('a').href=memberGate();
+    updateReconnectLink();
     updatePromptPhase(prompt);
   }
   let leaving=false, rechecking=false, retryTimer, waitingForServer=false;
@@ -167,6 +171,9 @@ window.AegoraAccess = (() => {
   if(memberPage){
     if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>connectionPrompt(!root.dataset.walletReady),{once:true});
     else connectionPrompt(!root.dataset.walletReady);
+    // Refresh the destination without changing the current verification phase.
+    window.addEventListener('popstate',updateReconnectLink);
+    window.addEventListener('hashchange',updateReconnectLink);
   }
   function resume(){
     if(document.hidden)return;

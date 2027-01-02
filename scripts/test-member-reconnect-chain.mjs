@@ -24,6 +24,40 @@ function reconnect(access,location,chain){
   return {link,content,calls,lock:async()=>{await window.AegoraAccess.lock();return redirect;}};
 }
 
+test('membership follows inherited menu history without replacing explicit destinations or requesting the wallet',async()=>{
+  const member=(await file('membership/member.mjs')).replace(/^import [^;]+;/gm,'');
+  const target='/dashboard/?lang=fr&menu=open&ref='+rootReferrer+'&sig=0x1234';
+  const gate='/membership/?next='+encodeURIComponent(target);
+  const page=await membership(member,gate+'#stake');
+  const enter=page.el('enter');
+  assert.equal(enter.href,origin+target+'#stake');
+  page.navigate('#reward','hashchange');
+  assert.equal(enter.href,origin+target+'#reward');
+  assert.equal(enter.hidden,true);
+  assert.deepEqual(page.switches,[]);
+  assert.deepEqual(page.calls,[]);
+  await page.connect();
+  assert.equal(enter.hidden,false);
+  assert.equal(enter.href,origin+target+'#reward');
+  page.navigate('#stake','popstate');
+  assert.equal(enter.href,origin+target+'#stake');
+  page.navigate('','hashchange');
+  assert.equal(enter.href,origin+target);
+  assert.equal(page.switches.length,1);
+  assert.deepEqual(page.calls,['/api/referrals/status']);
+
+  for(const [url,expected] of [
+    [gate+'%23stake',origin+target+'#stake'],
+    ['/membership/?from=one-touch&chain=137&lang=ja','/dashboard/?lang=ja#one-touch'],
+    ['/membership/?next=https://other.test/dashboard/','/dashboard/']
+  ]){
+    const fixed=await membership(member,url+'#reward');
+    fixed.navigate('#terms','hashchange');
+    assert.equal(fixed.el('enter').href,expected);
+    assert.equal(fixed.el('enter').hidden,true);
+  }
+});
+
 async function membership(source,href,joined=true){
   const location=new URL(href,origin), nodes=new Map(), window=new EventTarget(), switches=[], calls=[];
   const choices=[137,677,56].map(id=>({dataset:{signupChain:String(id)},setAttribute(name,value){this[name]=value;}}));
@@ -50,6 +84,9 @@ async function membership(source,href,joined=true){
   });
   return {el,choices,switches,calls,async connect(){
     await el('connect-wallet').onclick({stopPropagation(){}});await tick();
+  },navigate(hash,event){
+    location.hash=hash;
+    window.dispatchEvent(new Event(event));
   }};
 }
 
