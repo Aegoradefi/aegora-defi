@@ -19,7 +19,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 function fixture({mobile=false,storage=new Map(),injected=true,access,startingAddress=first,origin='https://aegora-defi.com',offset=0}={}) {
   const calls=[], elements=new Map(), rpc=new EventEmitter(), events=new EventTarget(), document=new EventTarget();
   function element(key) {
-    if (!elements.has(key)) elements.set(key,{textContent:'',setAttribute(){},querySelector:element,showModal(){this.open=true;}});
+    if (!elements.has(key)) elements.set(key,{textContent:'',setAttribute(){},querySelector:element,showModal(){this.open=true;},close(){this.open=false;}});
     return elements.get(key);
   }
   const state={address:startingAddress,chain:'0x2a5',balance:12_345_678n,reject:false};
@@ -90,6 +90,47 @@ function fixture({mobile=false,storage=new Map(),injected=true,access,startingAd
   }
   return {context,clock,calls,rpc,state,announce:()=>events.dispatchEvent(Object.assign(new Event('eip6963:announceProvider'),{detail:{info:{rdns:'pro.tokenpocket'},provider:rpc}})),account:events.AegoraAccount,element,storage,location,click};
 }
+
+test('connected address tap disconnects locally and requires explicit reconnection',async()=>{
+  const t=fixture({mobile:true});
+  await t.click();
+  assert.equal(t.account.address,first);
+  assert.match(t.element('[data-tp-connect]').title,/지갑 연결 해제/);
+  const count=t.calls.length;
+  await t.click();
+  assert.equal(t.account.address,null);
+  assert.equal(t.account.provider,null);
+  assert.equal(t.storage.has(savedKey),false);
+  assert.equal(t.element('[data-tp-balance]').textContent,'—');
+  assert.equal(t.element('[data-tp-label]').textContent,'지갑 연결');
+  t.announce();t.context.window.dispatchEvent(new Event('pageshow'));await settle();
+  assert.equal(t.calls.length,count);
+  await t.click();
+  assert.equal(t.account.address,first);
+  assert.equal(t.calls.filter(method=>method==='personal_sign').length,2);
+});
+
+test('connected member address tap logs out once and blocks reconnect until logout returns',async()=>{
+  const signed=fixture();await signed.click();
+  let lockCount=0, finish;
+  const access={protectedPage:true,memberPage:true,ready(){},lock(){
+    lockCount++;return new Promise(resolve=>{finish=resolve;});
+  }};
+  const t=fixture({mobile:true,storage:new Map(signed.storage),access});
+  await settle();
+  assert.equal(t.account.address,first);
+  const count=t.calls.length;
+  await t.click();
+  assert.equal(t.account.address,null);
+  assert.equal(t.storage.has(savedKey),false);
+  assert.equal(t.element('[data-tp-connect]').disabled,true);
+  assert.equal(lockCount,1);
+  await t.click();t.announce();await settle();
+  assert.equal(t.calls.length,count);
+  finish();await settle();
+  assert.equal(t.element('[data-tp-connect]').disabled,false);
+  assert.equal(lockCount,1);
+});
 
 test('BNB and Polygon keep the selected chain when authenticating the same wallet',async()=>{
   const t=fixture();
