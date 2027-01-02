@@ -115,9 +115,9 @@ export async function refreshGas(destination){
     report(e.message);
   }
 }
-async function run(fn){
+async function run(fn,describeError=paymentWalletMessage){
   if(busy)return;busy=true;const tag=serial;paint();
-  try{await fn();}catch(e){if(tag===serial)report(paymentWalletMessage(e,order?.chainId ?? account?.chainId));}
+  try{await fn();}catch(e){if(tag===serial)report(describeError(e,order?.chainId ?? account?.chainId));}
   finally{busy=false;for(const b of get('gas-panel').querySelectorAll('button'))b.disabled=b.hidden;}
 }
 function sameWallet(who,id){
@@ -246,7 +246,19 @@ get('gas-pay').onclick=()=>run(async()=>{
 get('gas-confirm').onclick=()=>run(async()=>{
   await updateOrder('payment',{key:order.key,hash:get('gas-hash').value.trim()});
 });
-get('gas-next').onclick=()=>run(async()=>{await account.switchNetwork(BigInt(target));});
+// A failed network switch cannot undo an already confirmed gas payout.
+function fundedSwitchMessage(error){
+  const prefix=stageText(target).funded+' ';
+  const direct=error?.code;
+  const codes=direct!=null && direct!=='UNKNOWN_ERROR' ? [direct] :
+    [error?.error?.code,error?.info?.error?.code,error?.data?.originalError?.code].filter(code=>code!=null);
+  if(codes.length && codes.every(code=>code===4001 || code==='4001' || code==='ACTION_REJECTED'))
+    return prefix+'네트워크 전환을 취소했습니다. 가입을 계속하려면 다시 전환해 주세요.';
+  if(codes.length && codes.every(code=>code===-32002 || code==='-32002'))
+    return prefix+'지갑에 대기 중인 요청이 있습니다. 기존 승인창을 확인해 주세요.';
+  return prefix+'네트워크 전환 결과를 확인하지 못했습니다. 지갑에서 현재 네트워크와 대기 중인 요청을 확인해 주세요.';
+}
+get('gas-next').onclick=()=>run(()=>account.switchNetwork(BigInt(target)),fundedSwitchMessage);
 get('gas-hash').oninput=()=>{get('gas-pay').hidden=!!get('gas-hash').value || !order || Date.now()>=Number(order.validUntil)*1000 || order.chainId!==Number(account.chainId) || invitation?.ref!==order.referrer;};
 export function setGasInvite(value,joined=false){
   if(account.chainId!==137n || target===137)invitation=value;
