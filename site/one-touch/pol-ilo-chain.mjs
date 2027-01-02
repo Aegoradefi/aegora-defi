@@ -159,13 +159,13 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
       throw Object.assign(Error('network'),{code:'network',stage});
     }
     await wallet();
-    const local=await canonical(agreed.number,agreed.hash);
-    check(local.timestamp===agreed.timestamp,'stale');
+    const local=await canonical(agreed.number,agreed.hash,'finalityMismatch');
+    check(local.timestamp===agreed.timestamp,'finalityMismatch');
     return validateHead(local);
   }
-  async function canonical(number,hash){
+  async function canonical(number,hash,mismatchCode='stale'){
     const block=await rpc('eth_getBlockByNumber',number,false);
-    check(same(block?.number,number) && same(block.hash,hash),'stale');
+    check(same(block?.number,number) && same(block.hash,hash),mismatchCode);
     return block;
   }
   async function recheck(block){

@@ -267,6 +267,20 @@ test('member display fallback works without AbortSignal.timeout and still cancel
   assert.deepEqual(f.requests,[]);
 });
 
+test('display block disagreement before amount entry explains the retry without a review warning',async()=>{
+  const f=fixture();
+  f.snapshot=async()=>{throw Object.assign(Error('private detail'),{code:'finalityMismatch'});};
+  const v=await load(f),u=v.ui;
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.match(u.status.textContent,/지갑.*서버.*확정 블록.*다시 조회/);
+  assert.doesNotMatch(u.status.textContent,/검토|금액|private detail/);
+  f.snapshot=null;
+  await v.refresh();
+  assert.equal(u.body.hidden,false);
+  assert.ok(u.send.disabled && !u.accept.checked);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('disposal during a signing recheck prevents submission and late results from repopulating the page',async()=>{
   const f=fixture(),v=await load(f),u=choose(v),check=Promise.withResolvers();
   f.before=()=>check.promise;
