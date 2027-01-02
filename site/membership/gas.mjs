@@ -182,6 +182,11 @@ get('gas-pay').onclick=()=>run(async()=>{
     if(tag!==serial)return;
     order=current;paint();
     if(current?.stage!=='checkout' || get('gas-hash').value)return;
+    // The active order may have changed in another tab since this check started.
+    if(current.key!==key){
+      report('가입비 주문이 변경됐습니다. 이전 결제의 전송 여부는 미확정입니다. 다시 결제하지 말고 지갑 승인창과 거래내역을 확인해 주세요.');
+      return;
+    }
     if(!window.confirm('지갑에 이 결제의 대기 중인 승인 요청이 없고, 거래내역에도 제출된 결제가 없는 것을 확인했습니까? 둘 다 확인하기 전에는 같은 결제를 다시 전송하지 마세요.')){
       report('결제 거래 전송 여부가 미확정입니다. 다시 전송하지 말고 지갑 승인창과 거래내역을 확인하거나 거래 해시를 입력해 주세요.');
       return;
