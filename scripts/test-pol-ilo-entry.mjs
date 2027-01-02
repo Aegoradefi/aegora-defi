@@ -85,3 +85,23 @@ test('a slow auth result cannot remount after logout',async()=>{
   f.data.walletReady='false';await f.events.observe();resolve(f.auth);await pending;
   assert.equal(f.box.hidden,true);
 });
+
+test('entry deadline rejects late authorization and allows a fresh read without a reload',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=frame(),retry={},find=f.doc.getElementById;
+  f.doc.getElementById=id=>id==='pol-ilo-retry'?retry:find(id);
+  let finish,mounts=0;
+  f.win.AegoraAccess.status=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=connectPolIlo(f.win,f.doc,{},()=>({}),()=>{mounts++;return {dispose(){}};});
+  t.mock.timers.tick(15000);
+  await pending;
+  assert.match(f.state.textContent,/접속이 실패했습니다/);
+  assert.equal(retry.hidden,false);
+  f.win.AegoraAccess.status=async()=>f.auth;
+  retry.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  finish(f.auth);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mounts,1);
+  assert.equal(retry.hidden,true);
+});

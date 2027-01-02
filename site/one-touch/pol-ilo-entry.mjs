@@ -1,5 +1,5 @@
 import {createPolIloChain,polIloRelease} from './pol-ilo-chain.mjs?v=99919360';
-import {mountPolIloMember} from './pol-ilo-member.mjs?v=99919360';
+import {mountPolIloMember} from './pol-ilo-member.mjs?v=member-entry-1';
 
 // The public preview, V1 signup, and ordinary V2 never select this ledger.
 // Neither the URL nor a wallet response can provide a release or a recipient.
@@ -10,8 +10,11 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
     status.textContent='신규 ILO 금고 배포 완료 · 웹 납입은 개시 영수증 확인 후 연결됩니다.';
     return;
   }
+  const retry=doc.getElementById('pol-ilo-retry');
+  if(retry)retry.onclick=()=>void sync();
   let epoch=0,handle;
   const drop=()=>{
+    if(retry)retry.hidden=true;
     epoch++;handle?.dispose();handle=undefined;box.hidden=true;box.replaceChildren();
   };
   async function sync(){
@@ -28,15 +31,24 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
     };
     status.textContent='Polygon에 가입한 지갑으로 다시 연결하세요.';
     if(!valid())return;
+    status.textContent='Polygon 회원 인증 확인 중입니다. (최대 15초)';
+    let timer;
     try{
-      if(!await authorize())return;
+      const verified=await Promise.race([authorize(),new Promise(resolve=>{
+        timer=setTimeout(()=>resolve(false),15000);
+      })]);
+      if(!verified || !valid())throw Error('session');
       const chain=create(win.ethers,provider,release,account);
       if(!valid())return;
       status.textContent='';
       handle=mount({box,chain,account,e:win.ethers,provider,authorize});
     }catch{
-      if(tag===epoch){drop();status.textContent='회원 인증 또는 개시 기록을 확인하지 못했습니다. 새로고침하세요.';}
-    }
+      if(tag===epoch){
+        drop();
+        status.textContent='접속이 실패했습니다. Polygon 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
+        if(retry)retry.hidden=false;
+      }
+    }finally{clearTimeout(timer);}
   }
   // access.js hides the protected content while reverifying the signed session.
   const changes=new win.MutationObserver(sync);

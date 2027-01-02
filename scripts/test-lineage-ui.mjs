@@ -68,7 +68,7 @@ async function mount(id=137,search='',state='link',savedStorage,shared=new Map()
 }
 for(const id of [137,677]){
   test('optional registration on '+id+' never replaces dashboard access or sends more than one join',async()=>{
-    const {el,live,sent,storage}=await mount(id);
+    const {el,live,sent,storage,calls}=await mount(id);
     assert.equal(el('enter').hidden,false);
     assert.equal(el('parent').textContent,parent);
     assert.equal(el('join').disabled,false);
@@ -84,11 +84,12 @@ for(const id of [137,677]){
     await el('join').onclick();
     assert.equal(sent.length,1);
     live.local=true;
+    calls.length=0;
     await el('join').onclick();
     assert.equal(sent.length,1);
     assert.equal(storage.size,0);
     assert.equal(el('enrollment').hidden,true);
-    assert.match(el('lineage-state').textContent,/같은 추천 관계/);
+    assert.ok(!calls.includes('/api/referrals/lineage'));
     assert.equal(el('enter').hidden,false);
   });
 }
