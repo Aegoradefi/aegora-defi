@@ -34,3 +34,16 @@ test('finality route requires a same-origin authenticated member and accepts no 
     assert.equal(response.status,status);assert.match(response.headers.get('cache-control'),/no-store/);
   }
 });
+
+test('Workers empty POST stream reaches membership check, data and broken streams do not',async()=>{
+  const origin='https://aegora-defi.com';
+  for(const [chunks,status] of [[[],401],[[0],401],[[0,1],403],[[1],403],[null,403]]){
+    const body=new ReadableStream({start(controller){
+      if(!chunks)return controller.error(Error('failed'));
+      for(const n of chunks)controller.enqueue(new Uint8Array(n));
+      controller.close();
+    }});
+    const req=new Request(origin+'/api/polygon/ilo-finalized',{method:'POST',headers:{origin},body,duplex:'half'});
+    assert.equal((await worker.fetch(req,{})).status,status);
+  }
+});

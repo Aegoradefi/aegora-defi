@@ -265,7 +265,19 @@ async function route(req,env) {
   if(['/api/polygon/ilo-review','/api/polygon/status','/api/polygon/plan','/api/polygon/estimate','/api/polygon/register'].includes(path))
     return launchRoute(req,env,readSession);
   if(path==='/api/polygon/ilo-finalized'){
-    if(req.method!=='POST' || req.headers.get('Origin')!==url.origin || url.search || req.body)return json(null,403);
+    if(req.method!=='POST' || req.headers.get('Origin')!==url.origin || url.search)return json(null,403);
+    // Workers may represent an empty POST as a non-null stream. Reject any actual bytes.
+    if(req.body){
+      const reader=req.body.getReader();
+      try{
+        for(;;){
+          const {done,value}=await reader.read();
+          if(done)break;
+          if(value.byteLength){void reader.cancel().catch(()=>{});return json(null,403);}
+        }
+      }catch{return json(null,403);}
+      finally{reader.releaseLock();}
+    }
     try{
       if(!await dashboardMember(req,env,true))return json(null,401);
       return json(await commonFinalized());
