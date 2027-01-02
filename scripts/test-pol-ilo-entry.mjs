@@ -117,3 +117,51 @@ test('a slow auth result cannot remount after logout',async()=>{
   f.data.walletReady='false';await f.events.observe();resolve(f.auth);await pending;
   assert.equal(f.box.hidden,true);
 });
+
+test('entry deadline rejects late authorization and allows a fresh read without a reload',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=frame(),retry={},find=f.doc.getElementById;
+  f.doc.getElementById=id=>id==='pol-ilo-retry'?retry:find(id);
+  let finish,mounts=0;
+  f.win.AegoraAccess.status=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=connectPolIlo(f.win,f.doc,{},()=>({}),()=>{mounts++;return {dispose(){}};});
+  t.mock.timers.tick(15000);
+  await pending;
+  assert.match(f.state.textContent,/접속이 실패했습니다/);
+  assert.equal(retry.hidden,false);
+  f.win.AegoraAccess.status=async()=>f.auth;
+  retry.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  finish(f.auth);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mounts,1);
+  assert.equal(retry.hidden,true);
+});
+
+test('a timed-out return discards the unsubmitted order before retry and ignores the late reply',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=frame(),retry={},find=f.doc.getElementById,mounts=[];
+  f.doc.getElementById=id=>id==='pol-ilo-retry'?retry:find(id);
+  await connectPolIlo(f.win,f.doc,{},()=>({}),options=>{
+    mounts.push(options);
+    return {readOrderDraft:()=>'0x'+'8'.repeat(64),dispose(){}};
+  });
+  f.doc.hidden=true;delete f.data.walletReady;
+  await f.events.observe();
+  f.doc.hidden=false;f.data.walletReady='true';
+  const late=Promise.withResolvers();
+  f.win.AegoraAccess.status=()=>late.promise;
+  const returning=f.events.observe();
+  t.mock.timers.tick(15000);
+  await returning;
+  assert.equal(f.box.hidden,true);
+  assert.equal(retry.hidden,false);
+  f.win.AegoraAccess.status=async()=>f.auth;
+  retry.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  late.resolve(f.auth);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mounts.length,2);
+  assert.equal(mounts[1].orderDraft,undefined);
+  assert.equal(retry.hidden,true);
+});

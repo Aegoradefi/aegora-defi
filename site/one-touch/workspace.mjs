@@ -1,6 +1,7 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {botHold,botPaused,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
+import {botHold,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
+import {beginEntry} from '../membership/status.mjs?v=member-entry-1';
 import {capabilities,preflight} from './preflight.mjs';
 import {chainPreview,iloLimits} from './ilo-preview.mjs';
 import {polIloRelease} from './pol-ilo-chain.mjs?v=99919360';
@@ -104,84 +105,7 @@ export async function mount(panel){
         <button type="button" class="ot-secondary" data-ot="waiting" disabled hidden>원터치 ILO 준비 중</button>
       </div>
     </div>
-    <details data-ot="share" class="ot-share" hidden>
-      <summary>초대 링크와 QR 코드</summary>
-      <div class="ot-share-body">
-        <div class="ot-net" role="group" aria-label="참여 네트워크">
-          <button type="button" data-ot="pol" aria-pressed="true">POL</button>
-          <button type="button" data-ot="bot" aria-pressed="false">BOT</button>
-        </div>
-        <p data-ot="network-note"></p>
-        <div class="ot-fields" data-ot="fields">
-          <label for="ot-ref">추천인 주소 또는 초대 링크</label>
-          <div class="ot-input ot-code"><input id="ot-ref" data-ot="ref" placeholder="0x…" maxlength="17000" autocomplete="off" spellcheck="false"></div>
-          <button type="button" class="ot-default" data-ot="default">기본 추천인 사용</button>
-          <p class="ot-error" role="status" data-ot="notice" hidden></p>
-          <button type="button" class="ot-primary" data-ot="verify">추천인 확인</button>
-          <div class="ot-invite" data-ot="link" hidden>
-            <h3>추천인 확인 완료</h3>
-            <bdi data-ot="verified"></bdi>
-            <canvas data-ot="qr" role="img" aria-label="원터치 가입 QR 코드"></canvas>
-            <input readonly data-ot="url" aria-label="원터치 가입 링크">
-            <button type="button" class="ot-primary" data-ot="copy">링크 복사</button>
-            <a class="ot-secondary" data-ot="open">초대 링크 열기</a>
-          </div>
-        </div>
-      </div>
-    </details>`;
-  let network=137,lookup=0;
-  function clear(){
-    lookup++;el('notice').hidden=el('link').hidden=true;
-    el('verify').disabled=el('verify').hidden=false;
-    el('verify').textContent=text('추천인 확인');
-    el('open').removeAttribute('href');el('url').value='';
-    el('copy').textContent=text('링크 복사');
-  }
-  function choose(next){
-    network=next;clear();
-    el('pol').setAttribute('aria-pressed',String(network===137));
-    el('bot').setAttribute('aria-pressed',String(network===677));
-    const held=next===677 && botPaused();
-    el('fields').hidden=held;
-    const custody=next===137 && !polygonRoute && v2Release?.chainId===137 && v2Release.mode==='custody-only' && !!v2Release.sale;
-    el('network-note').textContent=text(held?botHold:custody?
-      'POL 가입 후 회원 화면에서 일반 납입 가능 여부를 확인하세요. 지갑에서 USDC 승인과 납입을 별도로 확인합니다.':next===137&&!polygonRoute?
-      'POL 가입 후 회원 화면에서 신규 ILO에 참여하세요.':
-      next===137?'가입과 납입을 지갑에 한 번에 요청합니다.':'가입과 납입은 지갑에서 각각 승인합니다.');
-  }
-  el('pol').onclick=()=>choose(137);el('bot').onclick=()=>choose(677);
-  el('default').onclick=()=>{clear();el('ref').value=polygon.root;};
-  el('ref').oninput=clear;
-  el('ref').onkeydown=event=>{if(event.key==='Enter' && !el('verify').hidden)el('verify').click();};
-  choose(network);
-  el('share').ontoggle=()=>{if(!el('share').open)clear();};
-  el('verify').onclick=async()=>{
-    if(network===677 && botPaused())return;
-    clear();const ticket=lookup;
-    el('verify').disabled=true;el('verify').textContent=text('추천인 확인 중');
-    try{
-      const result=await verifyInvite(ethers,el('ref').value,network,location.origin);
-      if(!live() || ticket!==lookup)return;
-      el('verified').textContent=result.ref;el('open').href=result.url;el('url').value=result.url;
-      el('qr').hidden=true;
-      if(result.url.length<=1000 && window.AegoraInviteQR){
-        try{window.AegoraInviteQR.draw(el('qr'),result.url);el('qr').hidden=false;}catch{}
-      }
-      el('verify').hidden=true;el('link').hidden=false;
-      if(el('share').open)el('link').scrollIntoView({block:'nearest'});
-    }catch(err){
-      if(!live()||ticket!==lookup)return;
-      clear();el('notice').hidden=false;
-      el('notice').textContent=text(err.message==='network'?'초대 링크와 같은 네트워크를 선택하세요.':
-        err.message==='invite'?'추천인 주소와 초대 링크를 확인하세요.':'조회가 지연되고 있습니다. 다시 시도하세요.');
-    }
-  };
-  el('copy').onclick=async()=>{
-    const ticket=lookup;
-    try{await navigator.clipboard.writeText(el('url').value);
-      if(ticket===lookup)el('copy').textContent=text('복사 완료');
-    }catch{if(ticket===lookup){el('url').select();el('copy').textContent=text('선택한 링크를 복사하세요.');}}
-  };
+    `;
   if(!owner){el('state').textContent=text('지갑 연결 중');return;}
   el('wallet').textContent=(names[id]||'')+' · '+short(owner);el('wallet').title=owner;
   el('retry').onclick=()=>mount(panel);
@@ -191,7 +115,6 @@ export async function mount(panel){
     const direct=id===137 && current.local && status.registry===polygon.registry && polIloRelease?.chainId===137;
     if(!live())return;
     el('state').textContent=text('지갑 확인 완료');
-    el('share').hidden=false;
     el('asset').textContent=current.network+' · '+symbol(id);
     el('unit').textContent=symbol(id);
     el('reward-name').textContent=id===137 && polygonRoute?'gsAGR':'AGR';
@@ -203,7 +126,7 @@ export async function mount(panel){
       !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
       id===677?botHold:!current.url?'Polygon 회원 등록과 지갑 연결을 확인하세요.':
       '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
-    el('availability').textContent=text(normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
+    el('availability').textContent=text(direct?'가입한 지갑의 기존 추천 관계가 유지됩니다.':normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
     if(direct){
       link.href='/dashboard/pol-ilo/?chain=137';
       link.textContent=text('POL 회원 납입·상환');
@@ -296,7 +219,13 @@ export async function mount(panel){
     // network, sale and allowance. Never initiate a signing request here.
     link.onclick=event=>{
       if(!live()){event.preventDefault();return;}
-      if(direct || normal || !current.url)return;
+      if(direct){
+        if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+        event.preventDefault();
+        beginEntry(link,el('state'),false);
+        return;
+      }
+      if(normal || !current.url)return;
       let value;
       try{value=estimate(amount.value,id).value;}catch{
         if(amount.value.trim()){event.preventDefault();amount.focus();return;}
