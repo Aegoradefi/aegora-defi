@@ -377,3 +377,17 @@ test('failed reads do not hide the local calculator on either return from order 
     assert.equal(f.sends.length,0);
   }
 });
+
+test('block read detail is allowlisted, local and never enables payment',async()=>{
+  const f=fixture(),v=await load(f);
+  for(const phase of ['F3-F','F3-A','F3-R','private']){
+    f.snapshot=async()=>{throw Object.assign(Error('private'),{code:'network',stage:'blockRead',phase,
+      outcome:'rejected',rpcCode:phase==='F3-R'?'private':-32602,elapsedMs:37});};
+    await v.refresh();
+    const text=v.ui.status.textContent;
+    assert.doesNotMatch(text,/private/);
+    if(phase!=='private')assert.ok(text.startsWith('['+phase+' · 요청 거절 · '+(phase==='F3-R'?'':'-32602 · ')+'37ms]'));
+    assert.ok(v.ui.body.hidden && v.ui.send.disabled);
+  }
+  assert.deepEqual(f.sends,[]);
+});
