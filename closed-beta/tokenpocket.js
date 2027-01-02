@@ -7,7 +7,7 @@ window.AegoraAccount = (() => {
   const balanceOf = new ethers.Interface(['function balanceOf(address) view returns (uint256)']);
   const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let switching = false;
+  let switching = false, disconnecting = false;
   let selected, announced, account = null, network = null, balance = '—';
   let session, saved = null, balanceRead = 0, requesting = false, restoring = null, resuming = false, message = '';
   try { saved = JSON.parse(sessionStorage.getItem(sessionKey)); } catch {}
@@ -28,14 +28,14 @@ window.AegoraAccount = (() => {
     for (const el of document.querySelectorAll(selector)) el.textContent = value;
   }
   function paint() {
-    const label = account ? account.slice(0,6)+'…'+account.slice(-4) :
+    const label = disconnecting ? '연결 해제 중…' : account ? account.slice(0,6)+'…'+account.slice(-4) :
       requesting ? '연결 중…' : '지갑 연결';
     for (const el of document.querySelectorAll('[data-tp-connect]')) {
       const caption = el.querySelector('[data-tp-label]') || el;
       caption.textContent = label;
-      el.disabled = requesting || switching;
-      el.setAttribute('data-tp-state',account ? 'connected' : requesting ? 'pending' : 'idle');
-      el.title = account ? '연결한 계정 보기'+' · '+account : requesting ? label : '지갑 연결';
+      el.disabled = requesting || switching || disconnecting;
+      el.setAttribute('data-tp-state',disconnecting ? 'pending' : account ? 'connected' : requesting ? 'pending' : 'idle');
+      el.title = disconnecting ? label : account ? '지갑 연결 해제'+' · '+account : requesting ? label : '지갑 연결';
       el.setAttribute('aria-label',el.title);
     }
     setAll('[data-tp-address]',account || '연결 전');
@@ -126,7 +126,7 @@ window.AegoraAccount = (() => {
         setSession(null,null);
         return;
       }
-      if (account) void access?.lock();
+      if (account && !disconnecting) void access?.lock();
       remember(null);
       setSession(null,null);
     });
@@ -139,7 +139,7 @@ window.AegoraAccount = (() => {
   }
   async function restore() {
     const provider = detect();
-    if (access?.gate || !saved || requesting || switching || restoring || account || !provider?.request) return;
+    if (access?.gate || !saved || disconnecting || requesting || switching || restoring || account || !provider?.request) return;
     restoring = {interrupted:false};
     const candidate = saved;
     try {
@@ -171,7 +171,7 @@ window.AegoraAccount = (() => {
     if (!dialog.open) dialog.showModal();
   }
   async function connect(targetChain,oneTouchRef,inviteSignature) {
-    if (requesting || restoring || (switching && targetChain==null)) return;
+    if (disconnecting || requesting || restoring || (switching && targetChain==null)) return;
     if (account) { details('토큰포켓에서 선택한 계정입니다.'); readBalance(); return; }
     window.dispatchEvent(new Event('eip6963:requestProvider'));
     const provider = detect();
@@ -257,6 +257,21 @@ window.AegoraAccount = (() => {
       details('');
     } finally { requesting = false; paint(); }
   }
+  // Disconnect only the site's session; do not ask the wallet to sign or
+  // revoke its device-level DApp permissions. Clear the local proof first.
+  async function disconnect() {
+    if (!account || disconnecting || requesting || switching) return;
+    disconnecting=true;
+    try {
+      session?.invalidate();
+      if(dialog.open)dialog.close();
+      if(access?.protectedPage)await access.lock();
+      else await access?.logout?.();
+    } catch {
+      message='서버 로그아웃 확인 실패. 다시 연결하기 전에 새로고침해 주세요.';
+      details('');
+    } finally {disconnecting=false;paint();}
+  }
   window.addEventListener('eip6963:announceProvider', e => {
     const d = e.detail;
     if (d?.provider?.isTokenPocket || d?.info?.rdns === 'pro.tokenpocket' || d?.info?.rdns === 'com.tokenpocket') {
@@ -267,7 +282,7 @@ window.AegoraAccount = (() => {
   window.dispatchEvent(new Event('eip6963:requestProvider'));
   window.addEventListener('ethereum#initialized',restore);
   function resume() {
-    if (requesting || restoring) return;
+    if (disconnecting || requesting || restoring) return;
     if (!session?.proof) { restore(); return; }
     session.check().then(() => readBalance()).catch(() => {});
   }
@@ -277,7 +292,7 @@ window.AegoraAccount = (() => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
   }
   document.addEventListener('click',e => {
-    if (e.target.closest('[data-tp-connect]')) {void connect();return;}
+    if (e.target.closest('[data-tp-connect]')) {void (account ? disconnect() : connect());return;}
     // Some in-app browsers lose sessionStorage between documents. Reconnect
     // here on an explicit tap so the new proof need not survive another load.
     if(access?.memberPage && !saved && !account && detect()?.request && e.target.closest('#member-connection a')){
@@ -304,7 +319,7 @@ window.AegoraAccount = (() => {
     else void restore();
   },1800);
   async function resumeAccess(){
-    if(requesting || restoring)return;
+    if(disconnecting || requesting || restoring)return;
     if (!session?.proof) {
       await restore();
       if(saved && !account)throw Object.assign(Error('Wallet unavailable'),{code:'WALLET_NOT_READY'});
@@ -312,13 +327,14 @@ window.AegoraAccount = (() => {
     }
     resuming=true;
     try {
-      access?.ready(await session.check({passive:true}));
+      const proof=await session.check({passive:true});
+      if(!disconnecting && session?.proof===proof)access?.ready(proof);
       void readBalance();
     } finally {resuming=false;}
   }
   async function switchNetwork(id,oneTouchRef,inviteSignature) {
     const target = [AegoraChains.bot,AegoraChains.bnb,AegoraChains.polygon].find(chain => chain?.id === id);
-    if (!target || requesting || restoring) throw Error('참여 네트워크를 확인해 주세요.');
+    if (!target || disconnecting || requesting || restoring) throw Error('참여 네트워크를 확인해 주세요.');
     if(switching)return;
     switching=true;
     paint();
