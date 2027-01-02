@@ -189,6 +189,7 @@ return '<div class="pagegrid"><section class="card">'+tabs({static:'정적 보�
 function govern(){if(beta)return window.AegoraRateGovernance.render();const budget=govMode==='budget';return '<div class="pagegrid"><section class="card">'+tabs({budget:'예산 투표',rate:'금리 투표'},govMode,'gov')+'<span class="pill">'+(budget?'예산 제안':'금리 제안')+'</span><h2 style="margin-top:13px">'+(budget?'생태계 개발 예산 배정':'금리 변경 안내')+'</h2><p class="detailp">'+(budget?'현재 투표할 수 있는 안건이 없습니다.':'활성 sAGR 지분을 기준으로 금리 변경에 참여하는 전용 투표입니다. 설계안은 1:1 gsAGR 전환과 다음 에포크 적용을 포함합니다. <span>gsAGR 컨트랙트 테스트</span>')+'</p><div class="flowform">'+(budget?(state.vote?sums([['내 모의 투표',state.vote]]):'<div class="chips">'+['찬성','반대','기권'].map(v=>'<button data-vote="'+v+'">'+v+'</button>').join('')+'</div>'):sums([['전환 비율','1 sAGR = 1 gsAGR'],['gsAGR 상환 소각','5%'],['우대율 적용','다음 에포크']]))+'</div></section>'+info(budget?'예산 제안 규칙':'금리 투표 기준','<div class="flowform">'+sums(budget?[['제안 기준','1%'],['투표 기간','5일'],['정족수','10%'],['가결 후 실행 대기','48시간']]:[['가결 기준','활성 지분 10%'],['일반 금리 상한','0.27% / 에포크'],['gsAGR 금리 상한','0.28% / 에포크']])+'</div>')+'</div>'}
 function activity(){if(beta)return info('BOT 거래 내역',explorerActivity());const opts={all:'전체',stake:'스테이킹',reward:'보상',swap:'스왑',gov:'투표'};return '<section class="card">'+tabs(opts,filter,'filter')+logRows(state.logs.filter(l=>filter==='all'||l.type===filter))+'</section>'}
 function render(){
+document.getElementById('one-touch-panel')?.disposeIlo?.();
 if (!developerView && ['#lab','#console','#regression','#bottest'].includes(location.hash)) {
   location.replace('#dashboard'); return;
 }
@@ -200,7 +201,7 @@ if(beta) {
   if(!developerView) for(const link of $('#main').querySelectorAll('a[href$="#console"],a[href$="#regression"],a[href$="#lab"],a[href$="#bottest"]')) link.remove();
   if(k==='one-touch'){
     const panel=$('#one-touch-panel');
-    import('/one-touch/workspace.mjs?v=member-entry-1').then(module=>module.mount(panel)).catch(()=>{
+    import('/one-touch/workspace.mjs?v=inline-ilo-copy-check-1').then(module=>module.mount(panel)).catch(()=>{
       if(panel.isConnected)panel.textContent=window.AegoraPreviewLocale.translate('조회가 지연되고 있습니다. 다시 시도하세요.');
     });
   }
