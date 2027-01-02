@@ -396,7 +396,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
       }
     };
     await confirmSession();
-    let s;
+    let s,nodeLabel='';
     try{
       // Display only. Transaction preparation and receipt verification still require wallet finality.
       const fallback=async()=>{
@@ -414,6 +414,10 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
           if(!response.ok){
             const problem=await response.json().catch(()=>null);
             if(controller.signal.aborted)fail('finalityTimeout');
+            const code=problem?.diagnostic;
+            if(problem?.stage==='nodes' && typeof code==='string' &&
+              /^(disagreement|[PD]-(head|common)-([1-5][0-9]{2}|transport|timeout|upstream|rate_limit|rpc_response|network|block_response|freshness|unexpected))$/.test(code))
+              nodeLabel='['+code+'] ';
             fail(problem?.stage==='membership'?'sessionRead':problem?.stage==='nodes'?'finalityServer':'finalityTransport');
           }
           return await response.json();
@@ -426,7 +430,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
       s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
     }catch(err){
       if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
-        const label=err.stage==='blockRead'?blockReadLabel(err):'';
+        const label=err.stage==='finalityServer'?nodeLabel:err.stage==='blockRead'?blockReadLabel(err):'';
         return label+readStages[err.stage]+'. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.';
       }
       throw err;

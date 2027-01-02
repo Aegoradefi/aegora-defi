@@ -8,11 +8,11 @@ class FinalityFailure extends Error {
   constructor(kind){super('finality unavailable');this.kind=kind;}
 }
 function requireEvidence(ok,kind){if(!ok)throw new FinalityFailure(kind);}
-function reportUnavailable(kind){
+function reportUnavailable(kind,diagnostic,ms){
   const time=Date.now();
-  if(lastNotice.has(kind) && time-lastNotice.get(kind)<60000)return;
-  lastNotice.set(kind,time);
-  console.warn('aegora:ilo-finality-unavailable',kind);
+  if(lastNotice.has(diagnostic) && time-lastNotice.get(diagnostic)<60000)return;
+  lastNotice.set(diagnostic,time);
+  console.warn('aegora:ilo-finality-unavailable',kind,diagnostic,ms);
 }
 function failureKind(error){
   if(error instanceof FinalityFailure)return error.kind;
@@ -23,7 +23,23 @@ function failureKind(error){
 
 // Fixed public reads only. No wallet or request data goes to either node.
 export async function commonFinalized(query=batch,now=()=>Math.floor(Date.now()/1000),report=reportUnavailable){
+  function failed(error,start,source){
+    const kind=failureKind(error);
+    const status=error instanceof NodeFailure && Number.isInteger(error.status) &&
+      error.status>=100 && error.status<=599?error.status:kind;
+    const diagnostic=source?source+'-'+status:'disagreement';
+    try{report(kind,diagnostic,Math.max(0,Date.now()-start));}catch{}
+    return Object.assign(Error('finality unavailable'),{diagnostic});
+  }
   async function read(node,tag){
+    const start=Date.now();
+    try{return await checked(node,tag);}
+    catch(error){
+      const source=(node===nodes[0]?'P':'D')+(tag==='finalized'?'-head':'-common');
+      throw failed(error,start,source);
+    }
+  }
+  async function checked(node,tag){
     const calls=[['eth_chainId',[]],['eth_getBlockByNumber',[tag,false]]];
     let replies;
     try{replies=await query(node,calls,7000);}
@@ -41,6 +57,7 @@ export async function commonFinalized(query=batch,now=()=>Math.floor(Date.now()/
     requireEvidence(stamp>=time-180n && stamp<=time+30n,'freshness');
     return {number:block.number,hash:block.hash,timestamp:block.timestamp};
   }
+  const start=Date.now();
   try{
     const heads=await Promise.all(nodes.map(node=>read(node,'finalized')));
     requireEvidence(heads.length===2,'agreement');
@@ -52,7 +69,7 @@ export async function commonFinalized(query=batch,now=()=>Math.floor(Date.now()/
   }catch(error){
     // Diagnostics must never change the outcome of verification or expose
     // the underlying exception to a log sink.
-    try{report(failureKind(error));}catch{}
+    if(error instanceof FinalityFailure)throw failed(error,start);
     throw error;
   }
 }

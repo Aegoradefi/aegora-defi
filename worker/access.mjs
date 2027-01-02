@@ -282,7 +282,11 @@ async function route(req,env) {
       if(!await dashboardMember(req,env,true))return json(null,401);
     }catch{return json({stage:'membership'},503);}
     try{return json(await commonFinalized());}
-    catch{return json({stage:'nodes'},503);}
+    catch(error){
+      const code=error?.diagnostic;
+      const safe=typeof code==='string' && /^(disagreement|[PD]-(head|common)-([1-5][0-9]{2}|transport|timeout|upstream|rate_limit|rpc_response|network|block_response|freshness|unexpected))$/.test(code);
+      return json({stage:'nodes',diagnostic:safe?code:'unknown'},503);
+    }
   }
   if(path==='/api/macro-index')return macroIndex(req);
   if(path==='/api/one-touch')return oneTouchRoute(req,env,readSession);
