@@ -203,6 +203,76 @@ test('a saved hash cannot be replaced, only a matched finalized revert or a dire
   assert.equal(f.read().pending,null);assert.equal(f.sends.length,2);assert.ok(u.send.disabled);
 });
 
+test('manual order edits detach the saved selection and never restore a prior redemption review',async()=>{
+  const f=fixture(),draft=e.id('another order'),lookups=[];
+  f.store.getItem=key=>JSON.stringify({key,rev:2,orders:[id],pending:null,last:null});
+  const position={id,paid,principal:108n*unit,reserve:12n*unit,issued:20000000000n,remaining:108n*unit,
+    redeemed:0n,feeCredit:0n,grossLimit:1080000n,limit:1080000n};
+  f.snapshot=async order=>{
+    lookups.push(order);
+    return {...f.state,ready:false,finalized:true,usdrBalance:108n*unit,agrBalance:position.issued,
+      contributed:paid,raised:paid,position:order===id?position:null};
+  };
+  const v=await load(f),u=v.ui;
+  await u.exit.onclick();
+  assert.equal(u.orders.value,id);
+  choose(v,'1.08');
+  u.order.value=draft;u.order.oninput();
+  assert.equal(u.orders.value,'');
+  assert.ok(u.entry.hidden && u.reviewed.hidden && !u.accept.checked && u.send.disabled);
+  assert.equal(u.amount.value,'');
+  await u.refresh.onclick();
+  assert.equal(u.order.value,draft);
+  assert.equal(u.orders.value,'');
+  assert.ok(u.entry.hidden);
+  assert.match(u.position.textContent,/주문 조회/);
+  assert.deepEqual(lookups,[undefined,id,undefined]);
+  await u.find.onclick();
+  assert.equal(lookups.at(-1),draft);
+  assert.match(u.position.textContent,/찾지 못/);
+  for(const invalid of [id+'\u200b',id.replace('0x','０x'),'주문']){
+    u.order.value=invalid;u.order.oninput();await u.find.onclick();
+    assert.match(u.status.textContent,/주문 ID를 확인/);
+  }
+  assert.equal(lookups.length,4);
+  u.orders.value=id;await u.orders.onchange();
+  assert.equal(u.order.value,id);
+  assert.match(u.position.textContent,/108 USDR/);
+  assert.ok(!u.entry.hidden && u.reviewed.hidden && !u.accept.checked && u.send.disabled);
+  u.orders.value='';await u.orders.onchange();
+  assert.equal(u.order.value,'');
+  assert.ok(u.entry.hidden);
+  assert.doesNotMatch(u.status.textContent,/주문 ID를 확인/);
+  assert.equal(lookups.length,5);
+  assert.equal(u.position.textContent,'');
+  assert.deepEqual(f.requests,[]);
+});
+
+test('remount restores only unsubmitted order text and waits for an explicit lookup',async()=>{
+  const f=fixture(),lookups=[],draft=e.id('another order');
+  f.snapshot=async order=>{lookups.push(order);return f.state;};
+  const first=await load(f);
+  await first.ui.exit.onclick();
+  first.ui.order.value=draft;first.ui.order.oninput();
+  const orderDraft=first.readOrderDraft();
+  first.dispose();
+  assert.equal(first.readOrderDraft(),undefined);
+  const v=f.mount({orderDraft}),u=v.ui;
+  await v.ready;
+  assert.equal(u.order.value,draft);
+  assert.equal(u.orders.value,'');
+  assert.ok(!u.history.hidden && u.entry.hidden && !u.accept.checked && u.send.disabled);
+  assert.deepEqual(lookups,[undefined,undefined,undefined]);
+  assert.ok(!JSON.stringify([...f.records]).includes(draft));
+  await u.find.onclick();
+  assert.equal(lookups.at(-1),draft);
+  assert.equal(v.readOrderDraft(),undefined);
+  u.order.value=id;u.order.oninput();
+  await u.deposit.onclick();
+  assert.equal(v.readOrderDraft(),undefined);
+  assert.deepEqual(f.requests,[]);
+});
+
 test('order redemption is disabled until settlement and binds six-place gross, net, fee and AGR burn',async()=>{
   const f=fixture();
   Object.assign(f.state,{ready:false,usdrBalance:108n*unit,agrBalance:20000000000n,contributed:paid,raised:paid,

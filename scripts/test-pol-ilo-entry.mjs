@@ -78,6 +78,38 @@ test('session and wallet must agree before mount and on every user operation',as
   }
 });
 
+test('only the same verified Polygon session resumes a suspended order draft',async()=>{
+  for(const change of ['none','account','provider','expiry','chain','pagehide','denied']){
+    const f=frame(),mounts=[],wallet=f.win.AegoraAccount;
+    const draft='0x'+'8'.repeat(64);
+    await connectPolIlo(f.win,f.doc,{},()=>({}),options=>{
+      mounts.push(options);
+      return {readOrderDraft:()=>draft,dispose(){}};
+    });
+    f.doc.hidden=true;delete f.data.walletReady;
+    await f.events.observe();
+    assert.equal(f.box.hidden,true);
+    assert.equal(await mounts[0].authorize(),false);
+    if(change==='account')wallet.address=f.data.account=f.auth.address='0x'+'b'.repeat(40);
+    if(change==='provider')wallet.provider={...wallet.provider};
+    if(change==='expiry')f.data.expires=String(++f.auth.expiry);
+    if(change==='pagehide')f.events.pagehide();
+    if(change==='chain'){
+      wallet.chainId=677n;await f.events['aegora:account']();wallet.chainId=137n;
+    }
+    f.doc.hidden=false;await f.events.observe();
+    assert.equal(mounts.length,1);
+    f.data.walletReady='true';
+    if(change==='denied'){
+      f.auth.address='other';await f.events.observe();
+      assert.equal(mounts.length,1);f.auth.address=f.data.account;
+    }
+    await f.events.observe();
+    assert.equal(mounts.length,2);
+    assert.equal(mounts[1].orderDraft,change==='none'?draft:undefined,change);
+  }
+});
+
 test('a slow auth result cannot remount after logout',async()=>{
   const f=frame();let resolve;
   f.win.AegoraAccess.status=()=>new Promise(ok=>resolve=ok);
@@ -103,5 +135,33 @@ test('entry deadline rejects late authorization and allows a fresh read without 
   finish(f.auth);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(mounts,1);
+  assert.equal(retry.hidden,true);
+});
+
+test('a timed-out return discards the unsubmitted order before retry and ignores the late reply',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const f=frame(),retry={},find=f.doc.getElementById,mounts=[];
+  f.doc.getElementById=id=>id==='pol-ilo-retry'?retry:find(id);
+  await connectPolIlo(f.win,f.doc,{},()=>({}),options=>{
+    mounts.push(options);
+    return {readOrderDraft:()=>'0x'+'8'.repeat(64),dispose(){}};
+  });
+  f.doc.hidden=true;delete f.data.walletReady;
+  await f.events.observe();
+  f.doc.hidden=false;f.data.walletReady='true';
+  const late=Promise.withResolvers();
+  f.win.AegoraAccess.status=()=>late.promise;
+  const returning=f.events.observe();
+  t.mock.timers.tick(15000);
+  await returning;
+  assert.equal(f.box.hidden,true);
+  assert.equal(retry.hidden,false);
+  f.win.AegoraAccess.status=async()=>f.auth;
+  retry.onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  late.resolve(f.auth);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(mounts.length,2);
+  assert.equal(mounts[1].orderDraft,undefined);
   assert.equal(retry.hidden,true);
 });

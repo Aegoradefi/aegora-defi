@@ -12,18 +12,23 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
   }
   const retry=doc.getElementById('pol-ilo-retry');
   if(retry)retry.onclick=()=>void sync();
-  let epoch=0,handle;
+  let epoch=0,handle,session;
   const drop=()=>{
     if(retry)retry.hidden=true;
     epoch++;handle?.dispose();handle=undefined;box.hidden=true;box.replaceChildren();
   };
   async function sync(){
+    // Only a tab suspension may carry unsubmitted text across the access check.
+    if(handle)session.orderDraft=doc.hidden?handle.readOrderDraft?.():undefined;
     drop();
     const tag=epoch,d=root.dataset,wallet=win.AegoraAccount;
     const account=wallet?.address,provider=wallet?.provider,expiry=Number(d.expires);
-    const valid=()=>tag===epoch && !doc.hidden && d.walletReady==='true' && d.chain==='137' &&
+    const sameWallet=()=>d.chain==='137' &&
       d.account===account && Number.isSafeInteger(expiry) && expiry>Date.now() &&
       wallet?.chainId===137n && wallet.address===account && wallet.provider===provider && !!provider?.request;
+    if(session && (!sameWallet() || session.account!==account || session.provider!==provider ||
+        session.expiry!==expiry))session=undefined;
+    const valid=()=>tag===epoch && !doc.hidden && d.walletReady==='true' && sameWallet();
     const authorize=async()=>{
       if(!valid())return false;
       const active=await win.AegoraAccess.status();
@@ -41,9 +46,12 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
       const chain=create(win.ethers,provider,release,account);
       if(!valid())return;
       status.textContent='';
-      handle=mount({box,chain,account,e:win.ethers,provider,authorize});
+      const orderDraft=session?.orderDraft;
+      session={account,provider,expiry};
+      handle=mount({box,chain,account,e:win.ethers,provider,authorize,orderDraft});
     }catch{
       if(tag===epoch){
+        session=undefined;
         drop();
         status.textContent='접속이 실패했습니다. Polygon 지갑과 회원 인증 상태를 확인한 뒤 재시도하세요.';
         if(retry)retry.hidden=false;
@@ -54,7 +62,7 @@ export function connectPolIlo(win,doc,release=polIloRelease,create=createPolIloC
   const changes=new win.MutationObserver(sync);
   changes.observe(root,{attributes:true,attributeFilter:['data-wallet-ready','data-account','data-chain','data-expires']});
   win.addEventListener('aegora:account',sync);
-  win.addEventListener('pagehide',drop);
+  win.addEventListener('pagehide',()=>{session=undefined;drop();});
   win.addEventListener('pageshow',ev=>{if(ev.persisted)void sync();});
   return sync();
 }
