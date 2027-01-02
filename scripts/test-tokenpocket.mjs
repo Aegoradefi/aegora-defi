@@ -666,3 +666,20 @@ test('one-touch mobile handoff keeps exactly the current referral and its own si
     assert.deepEqual(referral(ethers,target.href,origin,677),{ref,chainId:677,signature:signature??null});
   }
 });
+
+test('Polygon membership authenticates without an optional USDC request',async()=>{
+  const t=fixture({mobile:true});
+  t.location.pathname='/membership/';
+  t.state.chain='0x89';
+  t.context.AegoraChains.polygon.assets=[{symbol:'USDC',address:token,decimals:6}];
+  let reads=0;
+  const request=t.rpc.request;
+  t.rpc.request=async req=>{
+    if(req.method==='eth_call' && req.params[0].to===token)reads++;
+    return request(req);
+  };
+  await t.account.switchNetwork(137n);
+  assert.equal(t.account.address,first);
+  assert.equal(reads,0);
+  assert.ok(!t.calls.includes('eth_sendTransaction'));
+});
