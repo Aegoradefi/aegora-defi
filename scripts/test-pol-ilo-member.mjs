@@ -99,6 +99,38 @@ test('member ILO is inert on mount, fails closed on unauthorized identities and 
   assert.deepEqual(f.requests,[]);assert.equal(f.sends.length,0);
 });
 
+test('One Touch uses the single dashboard amount, invalidates consent and keeps the draft on a failed block read',async()=>{
+  const f=fixture(),amount={value:'120',setAttribute(){}},buttons=[{}],form={hidden:false};
+  let displayed;
+  const editor={amount,buttons,form,update:()=>{displayed=amount.value;}};
+  const v=f.mount({editor}),u=v.ui;
+  await v.ready;
+  assert.equal(u.field.hidden,true);
+  u.review.onclick();
+  assert.match(u.quote.textContent,/108 USDR \+ 20 AGR/);
+  u.accept.checked=true;u.accept.onchange();assert.equal(u.send.disabled,false);
+  amount.value='300';amount.oninput();
+  assert.equal(displayed,'300');assert.ok(u.send.disabled && u.reviewed.hidden && !u.accept.checked);
+  f.snapshot=async()=>{throw Object.assign(Error('network'),{code:'network',stage:'blockRead'});};
+  await v.refresh();
+  assert.ok(u.body.hidden && u.send.disabled);
+  assert.match(u.status.textContent,/블록 재확인 실패/);
+  amount.value='120';amount.oninput();
+  assert.match(u.status.textContent,/블록 재확인 실패/);
+  f.snapshot=null;await u.refresh.onclick();
+  assert.equal(amount.value,'120');assert.ok(!u.accept.checked && u.send.disabled);
+  await u.exit.onclick();assert.ok(form.hidden && !u.field.hidden);
+  u.amount.value='1.08';
+  f.snapshot=async()=>{throw Error('network');};await v.refresh();
+  assert.ok(u.body.hidden && !u.back.hidden);
+  f.snapshot=null;await u.back.onclick();
+  assert.ok(!form.hidden && u.field.hidden);
+  assert.equal(amount.value,'120');
+  u.review.onclick();assert.match(u.quote.textContent,/108 USDR/);
+  assert.equal(f.sends.length,0);
+  v.dispose();assert.equal(amount.oninput,editor.update);
+});
+
 test('only whole USDC within the available room, balance and caps; changed amount discards consent',async()=>{
   const f=fixture(),v=await load(f),u=v.ui;
   for(const invalid of ['','-100','0','99','120.0','120.1','120,50','1e2',' 120','1001','20001','0120','1 2 0']){

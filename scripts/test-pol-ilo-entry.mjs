@@ -6,22 +6,40 @@ import {connectPolIlo} from '../site/one-touch/pol-ilo-entry.mjs';
 import {polIloRelease} from '../site/one-touch/pol-ilo-chain.mjs';
 const site='https://aegora-defi.com',page='/dashboard/pol-ilo/';
 test('member document and explicit index require admission and ignore unsigned payment parameters',async()=>{
-  for(const path of [page,page+'index.html']){
+  for(const path of [page.slice(0,-1),page,page+'index.html']){
     const res=await worker.fetch(new Request(site+path+'?sale=old&amount=1000&ref=bad&chain=677'),{});
     assert.equal(res.status,303);
     const url=new URL(res.headers.get('Location'),site);
     assert.equal(url.pathname,'/membership/');assert.equal(url.searchParams.get('chain'),'137');
-    assert.equal(url.searchParams.get('next'),page+'?chain=137');assert.equal(url.searchParams.size,2);
+    assert.equal(url.searchParams.get('next'),'/dashboard/?chain=137#one-touch');assert.equal(url.searchParams.size,2);
     assert.match(res.headers.get('cache-control'),/no-store/);
   }
-  const html=await readFile(new URL('../dist/dashboard/pol-ilo/index.html',import.meta.url),'utf8');
-  assert.match(html,/pol-ilo-entry\.mjs/);
-  assert.doesNotMatch(html,/gsAGR|connect-v2|fee-review|one-touch\/entry\.mjs/);
+  await assert.rejects(readFile(new URL('../dist/dashboard/pol-ilo/index.html',import.meta.url)),{code:'ENOENT'});
+  for(const query of ['lang=ja','lang=fr&lang=ru','lang=unknown']){
+    const res=await worker.fetch(new Request(site+page+'?'+query),{});
+    const url=new URL(res.headers.get('Location'),site);
+    assert.equal(url.searchParams.get('lang'),query==='lang=ja'?'ja':null);
+    assert.equal(url.searchParams.get('next'),'/dashboard/?chain=137'+(query==='lang=ja'?'&lang=ja':'')+'#one-touch');
+  }
+});
+
+test('leaving One Touch detaches observers and rejects late session results',async()=>{
+  const f=frame(),panel={isConnected:true};
+  f.win.location.hash='#one-touch';
+  let finish,mounts=0,disconnected=false;
+  f.win.MutationObserver=class{observe(){} disconnect(){disconnected=true;}};
+  f.win.removeEventListener=(key,fn)=>{assert.equal(f.events[key],fn);delete f.events[key];};
+  f.win.AegoraAccess.status=()=>new Promise(resolve=>{finish=resolve;});
+  const pending=connectPolIlo(f.win,f.doc,{},()=>({}),()=>{mounts++;},{panel});
+  panel.disposeIlo();
+  finish(f.auth);await pending;
+  assert.equal(disconnected,true);assert.equal(mounts,0);
+  assert.deepEqual(f.events,{});assert.equal(f.box.hidden,true);
 });
 
 test('the member consent and public terms distinguish this vault, redemption and V2 fees',async()=>{
   const get=path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8');
-  for(const file of ['dashboard/pol-ilo/index.html','one-touch/pol-ilo-member.mjs'])
+  for(const file of ['one-touch/workspace.mjs','one-touch/pol-ilo-member.mjs'])
     assert.ok((await get(file)).includes('href="/whitepapers/terms/#polygon-ilo"'));
   const terms=await get('whitepapers/terms/index.html');
   const panel=terms.split('<section id="polygon-ilo">')[1].split('</section>')[0];

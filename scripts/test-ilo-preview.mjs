@@ -89,7 +89,7 @@ test('preview lives outside payment forms inside ILO and stays independent of wa
   const html=await read('index.html');
   const panel=html.match(/<section class="card" id="ilo-preview"[\s\S]*?<\/section>/)[0];
   assert.match(panel,/Polygon만 개시됐습니다. BOT·BNB는 납입 개시 전/);
-  assert.match(html,/href="\/dashboard\/pol-ilo\/\?chain=137"/);
+  assert.match(html,/href="\/dashboard\/\?chain=137#one-touch"/);
   assert.match(panel,/공동 준비금/);
   assert.match(panel,/서명이나 납입은 진행되지 않습니다/);
   assert.match(panel,/<select id="ilo-preview-network" data-ilo="network" [^>]*disabled>/);

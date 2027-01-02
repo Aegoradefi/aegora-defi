@@ -223,7 +223,7 @@ export function mountV2Operator({box,wallet,e}){
           <dt>금고</dt><dd>${p.sale}</dd><dt>USDR</dt><dd>${p.usdr}</dd><dt>AGR</dt><dd>${p.agr}</dd>
         </dl></details>
         <p>운영 서명이 끝났습니다. 다시 전송하거나 금고로 직접 송금하지 마세요. 현재 납입 가능 여부는 회원 화면에서 확인하세요.</p>
-        <a href="/dashboard/pol-ilo/?chain=137">Polygon 회원 납입·상환 화면 ↗</a>`);
+        <a href="/dashboard/?chain=137#one-touch">원터치 회원 납입·상환 ↗</a>`);
       return;
     }else if(adminPlan?.mode!=='network-ilo' || adminPlan.action!=='deploy' || adminPlan.max!=='20000000000'){
       say('신규 ILO 배포 계획을 기다리고 있습니다.');return;
