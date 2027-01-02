@@ -392,18 +392,26 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       const fallback=async()=>{
         const fail=stage=>{throw Object.assign(Error('network'),{stage});};
         try{await confirmSession();}catch{fail('sessionRead');}
+        // Older wallet WebViews support aborting fetch but lack AbortSignal.timeout.
+        const controller=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),30000);
         let response;
         try{
           response=await win.fetch('/api/polygon/ilo-finalized',{method:'POST',credentials:'same-origin',
-            cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
-        }catch(err){fail(err?.name==='TimeoutError'?'finalityTimeout':'finalityTransport');}
-        if(!alive(tag) || response.status===401)fail('sessionRead');
-        if(response.status===403)fail('finalityAccess');
-        if(!response.ok){
-          const problem=await response.json().catch(()=>null);
-          fail(problem?.stage==='membership'?'sessionRead':problem?.stage==='nodes'?'finalityServer':'finalityTransport');
-        }
-        return response.json();
+            cache:'no-store',redirect:'error',signal:controller.signal});
+          if(!alive(tag) || response.status===401)fail('sessionRead');
+          if(response.status===403)fail('finalityAccess');
+          if(!response.ok){
+            const problem=await response.json().catch(()=>null);
+            if(controller.signal.aborted)fail('finalityTimeout');
+            fail(problem?.stage==='membership'?'sessionRead':problem?.stage==='nodes'?'finalityServer':'finalityTransport');
+          }
+          return await response.json();
+        }catch(err){
+          if(controller.signal.aborted || err?.name==='TimeoutError')fail('finalityTimeout');
+          if(!response)fail('finalityTransport');
+          throw err;
+        }finally{clearTimeout(timer);}
       };
       s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
     }catch(err){
