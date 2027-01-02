@@ -227,11 +227,16 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   }
   function render(){
     const s=state,p=record?.pending;
-    const status=s.finalized?'모집 정산 완료':s.paused?'납입 일시 중지':s.ready?'신규 납입 가능':'신규 납입 닫힘';
+    const room=s.max-s.contributed,left=s.cap-s.raised;
+    const open=s.ready && !s.paused && !s.finalized && left>=s.min;
+    let status=s.finalized?'모집 정산 완료':s.paused?'납입 일시 중지':open?'신규 납입 가능':'신규 납입 닫힘';
+    if(open && room<s.min){
+      const reason=room===0n?'지갑 한도 도달':'지갑 잔여 한도가 최소 납입액 '+fmt(s.min)+' USDC 미만';
+      status='모집 중 · 이 지갑은 추가 납입 불가 ('+reason+')';
+    }
     text('state',status+' · 2027년 2월 5일 00시 UTC 종료');
     text('cash',fmt(s.balance));text('paid',fmt(s.contributed)+' USDC');
     text('usdr',fmt(s.usdrBalance));text('agr',fmt(s.agrBalance,9));
-    const room=s.max-s.contributed,left=s.cap-s.raised;
     text('limits','모집 잔여 '+fmt(left)+' / '+fmt(s.cap)+' USDC\n지갑 잔여 '+fmt(room)+' / '+fmt(s.max)+
       ' USDC · 최소 '+fmt(s.min)+' USDC\n현재 금고 승인액 '+fmt(s.allowance)+' USDC');
     text('identity','Polygon PoS · 137 · 확정 블록 '+BigInt(s.block)+'\n회원 '+owner+'\n납입 금고 '+sale+
@@ -266,7 +271,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     }
     text('position',hint);
     show('entry',!!(record && log.writable && (exit?pos && s.finalized && pos.limit>0n:
-      s.ready && !s.paused && !s.finalized && room>=s.min && left>=s.min)));
+      open && room>=s.min)));
     show('revoke',!!(record && log.writable && !exit && s.allowance>0n));
     text('unit',exit?'상환할 USDR':'납입할 USDC · 정수');
     amount.setAttribute('inputmode',exit?'decimal':'numeric');
