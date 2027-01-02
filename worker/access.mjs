@@ -3,7 +3,7 @@ import {adminRoute} from './admin.mjs';
 import {launchRoute,launchRecord} from './polygon-launch.mjs';
 import {macroIndex} from './macro-index.mjs';
 import {checkedGasDesk,gasRoute} from './membership-gas.mjs';
-import {referralsRoute,admitted} from './referrals.mjs';
+import {referralsRoute,admitted,admittedPolIlo} from './referrals.mjs';
 import {holdParent} from './lineage.mjs';
 import {hasStake} from './referral-stake.mjs';
 import {operator,chainId} from '../closed-beta/bot.mjs';
@@ -182,15 +182,15 @@ const sessionRetryTitles = {
 // Only retry temporary failures of the read-only gate. A negative result
 // or a different session must never become a successful retry.
 class EntryTimeout extends Error {}
-async function dashboardMember(req,env,polIlo){
+async function dashboardMember(req,env,authorize){
   const deadline=Date.now()+15000;
   let timer;
   async function check(){
     const session=await readSession(req,env);
-    if(!session || (polIlo && session.chainId!=='137'))return null;
+    if(!session)return null;
     for(let attempt=0;attempt<2;attempt++){
       try{
-        if(!await admitted(env,session))return null;
+        if(!await authorize(env,session))return null;
         if(Date.now()>=deadline)throw new EntryTimeout();
         if(session.expiry<=Date.now())return null;
         return session;
@@ -310,8 +310,9 @@ async function route(req,env) {
     let session;
     try{
       const dashboard=path.startsWith('/dashboard') && req.method==='GET';
-      session=dashboard?await dashboardMember(req,env,polIlo):await readSession(req,env);
-      const allowed=dashboard?!!session:(!polIlo || session?.chainId==='137') && await admitted(env,session);
+      const authorize=polIlo?admittedPolIlo:admitted;
+      session=dashboard?await dashboardMember(req,env,authorize):await readSession(req,env);
+      const allowed=dashboard?!!session:await authorize(env,session);
       if(!allowed){
         const gate=new URL('/membership/',url);
         gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
