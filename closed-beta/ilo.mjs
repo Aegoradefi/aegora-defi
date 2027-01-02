@@ -82,7 +82,9 @@ const termDays = anniversaryDays(purchaseDate,2);
 el('vesting-days').max = String(termDays);
 el('vesting-maturity').textContent = '360일째에 점진 해제가 끝납니다. 2년 잠금 해제일(오늘 구매 기준) · '+new Intl.DateTimeFormat(document.documentElement.lang,{dateStyle:'long',timeZone:'UTC'}).format(new Date(purchaseDate.getTime()+termDays*dayMs));
 
+const vestingQuoteKeys=['immediate','daily','cliff','dailyUnlock','available','locked'];
 function updateIloQuote() {
+  if (reader && !loaded) return;
   const amount = quantity();
   const price = loaded?.regularOpen ? loaded.regularPrice : (loaded?.usdtPerLot ?? 24000000n);
   const lot = loaded?.regularOpen ? tokenScale : (loaded?.gsAgrPerLot ?? 4000000000n);
@@ -91,7 +93,7 @@ function updateIloQuote() {
   const elapsed = el('vesting-days').value;
   const validDay = /^\d{1,3}$/.test(elapsed) && Number(elapsed) <= termDays;
   const values = total === null ? null : vestingAt(total,validDay ? Number(elapsed) : 0,linearDays,termDays);
-  for (const key of ['immediate','daily','cliff','dailyUnlock','available','locked']) {
+  for (const key of vestingQuoteKeys) {
     const needsDay = ['dailyUnlock','available','locked'].includes(key);
     el('ilo-'+key).textContent = formatAmount(values && (!needsDay || validDay) ? values[key] : null);
   }
@@ -120,6 +122,7 @@ function showTx(hash) {
   if (hash) link.href=chain.explorer+'/tx/'+hash;
 }
 function paint() {
+  if (reader && !loaded) return;
   if (chain) updateIloQuote();
   const s=loaded, n=quantity();
   showAmountError(amount,'amount-error',n);
@@ -157,7 +160,12 @@ function paint() {
 }
 function clear(message) {
   loaded=null; hideReferralAccount(); action.disabled=true;amount.disabled=true;
-  el('quote').textContent='—'; el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
+  const quoteIds=['quote','bot-gross','issued-usdr','exit-reserve',...vestingQuoteKeys.map(key=>'ilo-'+key)];
+  for (const id of quoteIds) {
+    const output=el(id);
+    if (output) output.textContent='—';
+  }
+  el('phase').textContent='확인 중';action.textContent='계약 확인 중';status(message);
 }
 async function refresh(message) {
   if (!reader) return;
@@ -167,8 +175,11 @@ async function refresh(message) {
     const s=await readSale(reader,cfg,chain,who,0n,null,selectedInvite());
     if (tag!==serial) return;
     loaded=s; paint();status(message || (who?'':chain.name+' · '+ '지갑 연결'));
-  } catch (err) {
-    if (tag===serial) { clear(err.shortMessage || err.message); el('phase').textContent='연결 확인 필요'; }
+  } catch {
+    if (tag!==serial) return;
+    clear('모집 계약 상태를 확인하지 못했습니다. 이 화면을 열어 두면 자동으로 다시 확인합니다.');
+    el('phase').textContent='연결 확인 필요';
+    action.textContent='연결 확인 필요';
   }
 }
 async function wallet() {
