@@ -21,25 +21,6 @@ test('one-touch opens inside the member dashboard next to the dashboard link',as
   assert.doesNotMatch(await file('one-touch/workspace.mjs'),/eth_sendTransaction|personal_sign|\/api\/one-touch/);
 });
 
-test('One Touch membership lookup works without WebView AbortSignal.timeout and keeps its 15s deadline',async t=>{
-  t.mock.timers.enable({apis:['setTimeout']});
-  const wallet={address:owner,chainId:137n};
-  const saved=AbortSignal.timeout;
-  AbortSignal.timeout=undefined;
-  try{
-    const ok=await participationStatus(wallet,137,async()=>Response.json(status));
-    assert.deepEqual(ok,status);
-    let signal;
-    const pending=participationStatus(wallet,137,async(_,options)=>{
-      signal=options.signal;
-      return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('timeout'))));
-    });
-    t.mock.timers.tick(14999);assert.equal(signal.aborted,false);
-    t.mock.timers.tick(1);assert.equal(signal.aborted,true);
-    await assert.rejects(pending,/unavailable/);
-  }finally{AbortSignal.timeout=saved;}
-});
-
 test('disabled member transactions explain that no wallet approval or signature will be requested',async()=>{
   const app=await file('app.js'),locale=await file('aegora-preview-language.js');
   assert.match(app,/aria-describedby="transaction-unavailable"/);
@@ -129,21 +110,15 @@ test('dashboard mock renders localized whole-number input and clears stale estim
         querySelector:selector=>elements.get(selector.match(/"([^"]+)"/)[1]),
         querySelectorAll:()=>buttons
       };
-      let editor;
-      await mount(panel,(host,form)=>{assert.equal(host,panel);editor=form;});
+      await mount(panel);
       assert.match(panel.html,/data-ot="amount"[^>]+inputmode="numeric"[^>]+placeholder="0"/);
       assert.ok(panel.html.includes(translated));
       assert.equal(elements.get('state').textContent,window.AegoraPreviewLocale.translate('지갑 확인 완료'));
       if(id===137){
-        assert.equal(elements.get('ilo').hidden,true);
-        assert.equal(elements.get('inline-ilo').hidden,false);
-        assert.equal(editor.amount,elements.get('amount'));
-        assert.equal(editor.buttons,buttons);
-        assert.equal(editor.form,elements.get('legacy-quote'));
-      }else{
-        assert.equal(editor,undefined);
-        assert.equal(elements.get('inline-ilo').hidden,true);
-      }
+        assert.equal(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
+        assert.doesNotMatch(elements.get('availability').textContent,/개시 전/);
+        elements.get('ilo').onclick({preventDefault:()=>assert.fail()});
+      }else assert.notEqual(elements.get('ilo').href,'/dashboard/pol-ilo/?chain=137');
       const amount=elements.get('amount'),error=elements.get('error');
       buttons[1].onclick();
       assert.equal(amount.value,'120');

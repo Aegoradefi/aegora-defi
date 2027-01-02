@@ -32,14 +32,10 @@ export async function participationStatus(wallet,id,lookup=fetch){
   const owner=wallet.address;
   if(!owner || ![137,677,56].includes(id) || wallet.chainId!==BigInt(id))throw Error('signin');
   const active=()=>wallet.address===owner && wallet.chainId===BigInt(id);
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),15000);
   let response,data;
   try{
-    ({response,data}=await readMembershipStatus(lookup,active,controller.signal));
-    if(controller.signal.aborted)throw Error('timeout');
+    ({response,data}=await readMembershipStatus(lookup,active,AbortSignal.timeout(15000)));
   }catch{throw Error(active()?'unavailable':'signin');}
-  finally{clearTimeout(timer);}
   if(response.status===401 || !active())throw Error('signin');
   if(!response.ok || typeof data?.joined!=='boolean')throw Error('unavailable');
   if(data.address!==owner || data.chainId!==String(id))throw Error('signin');

@@ -157,7 +157,7 @@ async function auth(req,env,url) {
 }
 
 const publicFiles = new Set([...sharedDashboardFiles,...siteFiles].map(path=>'/'+path).concat([
-  '/dashboard/pol-ilo','/dashboard/pol-ilo/','/dashboard/pol-ilo/index.html','/one-touch/','/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
+  '/dashboard/pol-ilo/','/one-touch/','/membership/','/ilo-access/','/ilo-access/wallet.mjs','/ilo-access/login.mjs','/bot.mjs','/operator.css',
   '/settlement','/settlement/','/whitepapers/terms','/whitepapers/terms/','/rwa-launch','/rwa-launch/','/dashboard','/dashboard/','/theme.css','/beta.css','/account.css','/access.js','/language.css','/language.js',
   '/mark.svg','/wallet.svg','/aegora-hex.png','/evm/ethers.umd.min.js','/chains.js','/ilo-config.json']));
 const operatorResources=new Set(['/ilo-launch/operator.css','/ilo-launch/operator.mjs','/ilo-launch/transactions.mjs',
@@ -324,11 +324,7 @@ async function route(req,env) {
     entry.searchParams.set('lang',locale);
     return new Response(null,{status:303,headers:{...noStore,Location:entry.pathname+entry.search}});
   }
-  // Bookmarks retain the original membership gate, never payment parameters.
-  const polIlo=/^\/dashboard\/pol-ilo(?:\/(?:index\.html)?)?$/.test(path);
-  const languages=url.searchParams.getAll('lang');
-  const lang=languages.length===1 && ['ko','zh','ja','fr','ru'].includes(languages[0])?languages[0]:null;
-  const oneTouch='/dashboard/?chain=137'+(lang?'&lang='+lang:'')+'#one-touch';
+  const polIlo=path==='/dashboard/pol-ilo/' || path==='/dashboard/pol-ilo/index.html';
   const memberPage=polIlo || (iloPage.test(path) && !['/','/index.html'].includes(path)) ||
     /^\/(dashboard|settlement|rwa-launch)(?:\/|\/index\.html)?$/.test(path);
   if(memberPage){
@@ -339,14 +335,12 @@ async function route(req,env) {
       const allowed=dashboard?!!session:(!polIlo || session?.chainId==='137') && await admitted(env,session);
       if(!allowed){
         const gate=new URL('/membership/',url);
-        gate.searchParams.set('next',polIlo?oneTouch:url.pathname+url.search);
-        if(polIlo && lang)gate.searchParams.set('lang',lang);
+        gate.searchParams.set('next',polIlo?'/dashboard/pol-ilo/?chain=137':url.pathname+url.search);
         if(polIlo)gate.searchParams.set('chain','137');
         if(!polIlo)for(const name of ['ref','recommId','sig'])for(const value of url.searchParams.getAll(name))gate.searchParams.append(name,value);
         return new Response(null,{status:303,headers:{...noStore,Location:gate.pathname+gate.search}});
       }
     }catch(error){return verificationUnavailable(req,url,error instanceof SessionUnavailable);}
-    if(polIlo)return new Response(null,{status:303,headers:{...noStore,Location:oneTouch}});
     const asset=await env.ASSETS.fetch(req);
     const headers=new Headers(asset.headers);
     for(const [key,value] of Object.entries(noStore))headers.set(key,value);

@@ -2,7 +2,7 @@ import {bindIloPreview} from './ilo-preview.mjs';
 import {bindPlan} from './principal.mjs?v=2';
 import {sendStep,savedProof,clearProof} from './bundle.mjs';
 import {polygon,polygonRoute,preferredNetwork,polygonSignup} from './polygon.mjs';
-import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=inline-ilo-copy-check-1';
+import {botHold,botPaused,orders,outputs,participationStatus,readAmount,referral,route,takeQuote} from './flow.mjs?v=status-recovery-1';
 
 const $=id=>document.getElementById(id);
 const wallet=window.AegoraAccount;
@@ -86,7 +86,6 @@ function network(chain){
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   showIloPreview?.(chain===137 && !polygonRoute);
   $('pol-ilo-link').hidden=chain!==137;
-  $('ilo-member-link').href=localPath('/dashboard/?chain=137','one-touch');
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;
@@ -115,7 +114,7 @@ function network(chain){
     progress(ask?2:1);
   }
   if(member){
-    $('intro').textContent=signup?'신규 ILO는 아래 납입·상환 메뉴에서 진행하세요.':'등록된 추천인으로 ILO에 참여하세요.';
+    $('intro').textContent=signup?'Polygon 신규 ILO는 POL 회원 납입·상환을 선택하세요.':'등록된 추천인으로 ILO에 참여하세요.';
     $('member-start').disabled=busy || chain!==137 || !polygonRoute;
   }
   $('stable-symbol').textContent=$('approval-symbol').textContent=token();

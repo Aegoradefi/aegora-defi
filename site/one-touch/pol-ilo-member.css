@@ -17,19 +17,3 @@
 .pol-ilo-member .pi-agree{display:flex;align-items:flex-start;gap:10px;font-size:14px}
 .pol-ilo-member input[type=checkbox]{flex:none;width:20px;height:20px;margin:2px 0;accent-color:#5839a3}
 .pol-ilo-member [data-ilo=proof],.pol-ilo-member [data-ilo=scan]{font-size:13px}
-
-#one-touch-panel :is([data-ot=member],[data-ot=legacy-quote]):not([hidden]){
-  display:grid;gap:12px;grid-template-columns:minmax(0,1fr)
-}
-#one-touch-panel #pol-ilo-state:empty{display:none}
-#one-touch-panel .pol-ilo-member button{background:#fff;border:1px solid var(--border);padding:9px 12px}
-#one-touch-panel .pol-ilo-member button:is([aria-pressed=true],[data-ilo=review],[data-ilo=send],[data-ilo=verify]){
-  background:var(--blue);color:#fff;border-color:var(--blue)
-}
-#one-touch-panel .pi-row button:is([data-ilo=deposit],[data-ilo=exit]){flex:auto}
-#one-touch-panel .pol-ilo-member .pi-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
-#one-touch-panel .pol-ilo-member [role=status]{color:#392966}
-#one-touch-panel .ot-conditions{border-top:1px solid var(--border);font-size:.9rem;color:var(--blue-ink)}
-#one-touch-panel .ot-conditions summary{cursor:pointer;padding:14px 0 6px;font-weight:650}
-#one-touch-panel .ot-conditions p{margin-bottom:8px}
-#one-touch-panel .ot-conditions a{display:inline-block;padding:10px 12px 10px 0}

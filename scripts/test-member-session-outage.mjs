@@ -235,11 +235,9 @@ test('POL dashboard automatically recovers once, without a BOT lookup or an auth
   f.state.rpcDown=true;
   const request=f.request(path);
   setTimeout(()=>{f.state.rpcDown=false;},150);
-  const admitted=await request;
-  assert.equal(admitted.status,303);
-  assert.equal(admitted.headers.get('location'),'/dashboard/?chain=137#one-touch');
+  assert.equal((await request).status,200);
   assert.equal(f.storeCalls.length,2);
-  assert.deepEqual(f.assets,[]);
+  assert.deepEqual(f.assets,[path]);
   assert.ok(f.rpcCalls.every(call=>call.id===137));
   f.state.member=false;
   assert.equal((await f.request(path)).status,303);
@@ -249,7 +247,7 @@ test('POL dashboard automatically recovers once, without a BOT lookup or an auth
   assert.equal(failed.status,503);
   assert.match(await failed.text(),/접속이 실패했습니다[^]*재시도/);
   assert.equal(f.storeCalls.length,5);
-  assert.deepEqual(f.assets,[]);
+  assert.deepEqual(f.assets,[path]);
 });
 
 test('only admitted Polygon sessions may request a common finalized header',async t=>{

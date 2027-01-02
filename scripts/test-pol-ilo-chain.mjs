@@ -405,9 +405,7 @@ test('reject disagreement, invalid evidence, account changes and refusals',async
       if(change==='chain')f.chainId='0x38';
       return proof;
     });
-    if(change==='normal')assert.ok((await task).ready);
-    else if(change==='hash'||change==='timestamp')await assert.rejects(task,{code:'finalityMismatch'});
-    else await assert.rejects(task);
+    if(change==='normal')assert.ok((await task).ready);else await assert.rejects(task);
     assert.equal(reads,['normal','denied','malformed'].includes(change)?0:1);
     assert.deepEqual(f.sims,[]);
   }

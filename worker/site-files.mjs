@@ -15,7 +15,7 @@ export const siteFiles = [
   'introduction/orbital-dawn.webp','introduction/orbital-dawn-mobile.webp',
   'invitation/invite.css','invitation/invite.js','invitation/qr.js',
   'invitation/QR-LICENSE.txt','invitation/strings.js',
-  'one-touch/pol-ilo-entry.mjs','one-touch/pol-ilo-member.css',
+  'dashboard/pol-ilo/index.html','one-touch/pol-ilo-entry.mjs','one-touch/pol-ilo-member.css',
   'one-touch/pol-ilo-chain.mjs','one-touch/pol-ilo-member.mjs',
   'one-touch/connect-v2.mjs','one-touch/deposit-v2.css','one-touch/deposit-v2.mjs','one-touch/v2-chain.mjs','one-touch/v2-release.mjs',
   'one-touch/workspace.mjs','one-touch/workspace.css','one-touch/ilo-preview.mjs',
