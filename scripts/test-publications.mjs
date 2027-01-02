@@ -68,6 +68,12 @@ test('home, whitepaper and dashboard offer the same versioned Korean deck', asyn
     doc.matchAll(/href="(\/whitepapers\/Aegora_Introduction_Deck_KO\.pdf\?v=\d+)"/g), m => m[1]));
   assert.deepEqual(links.map(list => list.length),[2,1,1]);
   assert.equal(new Set(links.flat()).size,1);
+  for (const doc of [home,paper,dashboard]) {
+    for (const [anchor] of doc.matchAll(/<a\b[^>]*href="\/whitepapers\/Aegora_Introduction_Deck_KO\.pdf[^"]*"[^>]*>[\s\S]*?<\/a>/g))
+      assert.match(anchor, /<time datetime="2026-12-22">2026-12-22<\/time>/);
+  }
+  assert.match(home, /스테이킹·외부 운용은 향후 DAO 상품 검토안/);
+  assert.match(paper, /향후 DAO 상품 검토안입니다\. <a href="#polygon-v2">금고 전용 일반 V2 안내/);
   const url = new URL('..' + '/dist' + links[0][0],import.meta.url);
   const pdf = await readFile(url);
   assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
