@@ -7,13 +7,13 @@ import ethers from '../public/evm/ethers.umd.min.js';
 const scripts=await Promise.all(['chains.js','simulator.js','aegora-dashboard-mode.js','app.js']
   .map(path=>readFile(new URL('../dist/'+path,import.meta.url),'utf8')));
 
-function dashboard(lang){
-  const nodes=new Map(),events=new Map();
+function dashboard(lang,hash='#stake'){
+  const nodes=new Map(),events=new Map(),pageEvents=new Map();
   const element=selector=>{
     if(['#clock','.hamb'].includes(selector))return null;
     if(!nodes.has(selector))nodes.set(selector,{
       classList:{toggle(){},contains(){return false;}},
-      querySelectorAll:()=>[],addEventListener(){},setAttribute(name,value){this[name]=value;}
+      querySelectorAll:()=>[],addEventListener(){},focus(){},setAttribute(name,value){this[name]=value;}
     });
     return nodes.get(selector);
   };
@@ -23,8 +23,8 @@ function dashboard(lang){
     getElementById:id=>element('#'+id),addEventListener:(name,fn)=>events.set(name,fn)
   };
   const fail=()=>assert.fail('A staking estimate must not call the wallet or network');
-  const window={AegoraAccount:{paint(){},provider:{request:fail}},addEventListener(){}};
-  const location=new URL('https://example.test/dashboard/?lang='+lang+'#stake');
+  const window={AegoraAccount:{paint(){},provider:{request:fail}},addEventListener(name,fn){pageEvents.set(name,fn);},scrollTo(){}};
+  const location=new URL('https://example.test/dashboard/?lang='+lang+'&ref=example'+hash);
   const context=vm.createContext({ethers,URL,URLSearchParams,document,window,location,fetch:fail});
   for(const script of scripts)vm.runInContext(script,context);
   return {
@@ -37,9 +37,19 @@ function dashboard(lang){
     },
     form(){return element('#main').innerHTML;},
     reward(){location.hash='#reward';vm.runInContext('render()',context);},
-    unstake(){
-      events.get('click')({target:{closest:()=>({matches:()=>false,dataset:{tab:'stake',value:'exit'}})}});
-    }
+    submit(){
+      let prevented=false;
+      events.get('submit')({target:{id:'operation'},preventDefault(){prevented=true;}});
+      assert.equal(prevented,true);
+    },
+    location,
+    navigate(hash){location.hash=hash;pageEvents.get('hashchange')();},
+    selectStake(value){
+      const before=location.hash;
+      events.get('click')({target:{closest:()=>({matches:()=>false,dataset:{tab:'stake',value}})}});
+      if(location.hash!==before)pageEvents.get('hashchange')();
+    },
+    unstake(){this.selectStake('exit');}
   };
 }
 
@@ -90,4 +100,29 @@ test('integer-only staking input error is translated for all supported dashboard
     assert.equal(localized===error,lang==='ko');
     assert.ok(localized);
   }
+});
+
+test('member unstaking preview retains its tab across reconnect and mobile back/forward',()=>{
+  const t=dashboard('fr');
+  assert.match(t.form(),/data-value="deposit" aria-pressed="true"/);
+  t.unstake();
+  assert.equal(t.location.hash,'#stake/exit');
+  assert.match(t.form(),/data-value="exit" aria-pressed="true"/);
+  assert.equal(t.location.search,'?lang=fr&ref=example');
+  assert.ok(t.quote('12').html.includes('11,4 AGR'));
+
+  // A new page instance simulates the original hash being restored after login.
+  const restored=dashboard('fr',t.location.hash);
+  assert.match(restored.form(),/data-value="exit" aria-pressed="true"/);
+  assert.ok(restored.quote('12').html.includes('11,4 AGR'));
+  assert.match(restored.form(),/aria-describedby="transaction-unavailable"/);
+  restored.submit(); // Even an implicit form submission must not invoke a wallet.
+  restored.navigate('#stake');
+  assert.match(restored.form(),/data-value="deposit" aria-pressed="true"/);
+  assert.ok(restored.quote('12').html.includes('12 sAGR'));
+  restored.navigate('#stake/exit');
+  assert.match(restored.form(),/data-value="exit" aria-pressed="true"/);
+  restored.selectStake('deposit');
+  assert.equal(restored.location.hash,'#stake');
+  assert.match(restored.form(),/data-value="deposit" aria-pressed="true"/);
 });
