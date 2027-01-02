@@ -1,10 +1,10 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
 import {botHold,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=inline-ilo-copy-check-1';
-import {connectDashboardIlo} from './pol-ilo-entry.mjs?v=inline-ilo-copy-check-1';
+import {connectDashboardIlo} from './pol-ilo-entry.mjs?v=ilo-block-f3-1';
 import {capabilities,preflight} from './preflight.mjs';
 import {chainPreview,iloLimits} from './ilo-preview.mjs';
-import {polIloRelease} from './pol-ilo-chain.mjs?v=ilo-finality-check-3';
+import {polIloRelease} from './pol-ilo-chain.mjs?v=ilo-block-f3-1';
 import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 

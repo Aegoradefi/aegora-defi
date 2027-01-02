@@ -92,6 +92,8 @@ function fixture(){
     case 'eth_accounts':return [f.account];
     case 'eth_getBlockByNumber':
       if(first==='finalized')return f.finality?f.finality():head;
+      if(f.numbered)f.numbered(first,tag);
+      if(Object.hasOwn(f,"blockReply"))return f.blockReply;
       if(first===open.number)return open;
       if(first===prior.number)return prior;
       assert.equal(first,head.number);
@@ -428,5 +430,43 @@ test('resolved unsupported tags recover for display only and never become finali
     let called=false;
     await assert.rejects(f.api.snapshot(undefined,()=>{called=true;return f.head;}));
     assert.equal(called,false);
+  }
+});
+
+test('numbered wallet reads distinguish finality, activation and closing failures without leaking provider text',async()=>{
+  for(const phase of ['F3-F','F3-A','F3-R']){
+    const f=fixture();
+    if(phase==='F3-F')f.finality=()=>null;
+    f.numbered=(number,full)=>{
+      if(full!==false)throw Error('bad flag');
+      if((number===f.open.number)===(phase==='F3-A')){
+        throw Object.assign(Error('private detail'),{code:phase==='F3-A'?123456:'-32602'});
+      }
+    };
+    await assert.rejects(f.api.snapshot(undefined,async()=>f.head),err=>{
+      assert.equal(err.stage,'blockRead');assert.equal(err.phase,phase);
+      assert.equal(err.rpcCode,phase==='F3-A'?undefined:-32602);
+      assert.equal(err.outcome,'rejected');assert.ok(Number.isInteger(err.elapsedMs));
+      assert.doesNotMatch(JSON.stringify(err),/private|123456/);
+      return true;
+    });
+    assert.deepEqual(f.sims,[]);
+    f.numbered=null;
+    assert.equal((await f.api.snapshot(undefined,async()=>f.head)).ready,true);
+  }
+});
+test('numbered requests use lowercase hex quantities with false even for uppercase evidence',async()=>{
+  const f=fixture(),seen=[];
+  f.finality=()=>null;f.numbered=(number,full)=>seen.push([number,full]);
+  await f.api.snapshot(undefined,async()=>({...f.head,number:f.head.number.toUpperCase()}));
+  assert.deepEqual(seen,[[f.head.number,false],[f.open.number,false],[f.head.number,false]]);
+});
+test('null and RPC error replies cannot stand in for the agreed block',async()=>{
+  for(const blockReply of [null,{error:{code:-32005,message:'private'}}]){
+    const f=fixture();f.finality=()=>null;f.blockReply=blockReply;
+    await assert.rejects(f.api.snapshot(undefined,async()=>f.head),{
+      code:'network',stage:'blockRead',phase:'F3-F',outcome:blockReply?'error':'empty',rpcCode:blockReply?.error.code
+    });
+    assert.deepEqual(f.sims,[]);
   }
 });

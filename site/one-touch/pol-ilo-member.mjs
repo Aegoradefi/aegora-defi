@@ -1,6 +1,6 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-check-3';
+import {blockReadLabel,polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-block-f3-1';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
@@ -426,7 +426,8 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize,editor
       s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
     }catch(err){
       if(err?.code==='network' && Object.hasOwn(readStages,err.stage)){
-        return readStages[err.stage]+'. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.';
+        const label=err.stage==='blockRead'?blockReadLabel(err):'';
+        return label+readStages[err.stage]+'. 지갑과 네트워크 연결을 확인한 뒤 다시 조회해 주세요.';
       }
       throw err;
     }

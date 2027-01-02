@@ -72,6 +72,15 @@ function quantity(v,code='network'){
   check(typeof v==='string' && /^0x(0|[1-9a-f][0-9a-f]*)$/i.test(v),code);
   return BigInt(v);
 }
+function rpcCode(value){
+  return [-32700,-32600,-32601,-32602,-32603,-32000,-32001,-32002,-32004,-32005,4001,4100,4200,4900,4901]
+    .find(code=>value===code || value===String(code));
+}
+export function blockReadLabel({phase,outcome,rpcCode:code,elapsedMs}){
+  if(!['F3-F','F3-A','F3-R'].includes(phase) || !Number.isInteger(elapsedMs) || elapsedMs<0 || elapsedMs>120000)return '';
+  const result=outcome==='rejected'?'요청 거절':outcome==='empty'?'응답값 없음':outcome==='error'?'오류 응답':'';
+  return result?'['+[phase,result,rpcCode(code),elapsedMs+'ms'].filter(Boolean).join(' · ')+'] ':'';
+}
 export function polIloQuote(paid){
   check(typeof paid==='bigint' && paid>=min && paid<=max && paid%unit===0n,'amount');
   const reserve=paid/10n;
@@ -98,7 +107,7 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
   async function rpc(method,...params){
     try{return await provider.request({method,params});}
     catch(cause){
-      // Retain only a fixed stage label. Never return provider text or request data.
+      // Never return provider text or request data.
       let stage='vaultRead';
       if(method==='eth_accounts' || method==='eth_chainId')stage='walletRead';
       else if(method==='eth_getBlockByNumber')stage=params[0]==='finalized'?'finalityRead':'blockRead';
@@ -111,7 +120,9 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
         if(name==='allowance')stage='allowanceRead';
       }
       const recoverable=stage==='finalityRead' && ![4001,4100,4900,4901].includes(Number(cause?.code));
-      throw Object.assign(Error('network'),{code:'network',stage,recoverable});
+      const error=Object.assign(Error('network'),{code:'network',stage,recoverable});
+      if(stage==='blockRead')error.rpcCode=rpcCode(cause?.code);
+      throw error;
     }
   }
   async function wallet(){
@@ -159,17 +170,25 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
       throw Object.assign(Error('network'),{code:'network',stage});
     }
     await wallet();
-    const local=await canonical(agreed.number,agreed.hash,'finalityMismatch');
+    const local=await canonical(agreed.number,agreed.hash,'F3-F','finalityMismatch');
     check(local.timestamp===agreed.timestamp,'finalityMismatch');
     return validateHead(local);
   }
-  async function canonical(number,hash,mismatchCode='stale'){
-    const block=await rpc('eth_getBlockByNumber',number,false);
+  async function canonical(number,hash,phase,mismatchCode='stale'){
+    const tag='0x'+quantity(number).toString(16),start=Date.now();
+    const failure=(outcome,code)=>Object.assign(Error('network'),{
+      code:'network',stage:'blockRead',phase,outcome,rpcCode:rpcCode(code),elapsedMs:Math.max(0,Date.now()-start)
+    });
+    let block;
+    try{block=await rpc('eth_getBlockByNumber',tag,false);}
+    catch(err){throw failure('rejected',err.rpcCode);}
+    if(block==null || block==='' || block==='0x')throw failure('empty');
+    if(Object.hasOwn(block,'error'))throw failure('error',block.error?.code);
     check(same(block?.number,number) && same(block.hash,hash),mismatchCode);
     return block;
   }
   async function recheck(block){
-    await canonical(block.number,block.hash);
+    await canonical(block.number,block.hash,'F3-R');
     await wallet();
     fresh(block);
   }
@@ -262,7 +281,7 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     check(number>after,'mismatch');
     check(number<=BigInt(head.number),'pending');
     const [tx,block]=await Promise.all([
-      rpc('eth_getTransactionByHash',hash),canonical(receipt.blockNumber,receipt.blockHash)
+      rpc('eth_getTransactionByHash',hash),canonical(receipt.blockNumber,receipt.blockHash,hash===activationTx?'F3-A':'receipt')
     ]);
     const index=quantity(receipt.transactionIndex,'mismatch');
     check(tx && same(receipt.transactionHash,hash) && same(tx.hash,hash) &&
