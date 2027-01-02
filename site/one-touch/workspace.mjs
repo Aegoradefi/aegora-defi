@@ -1,10 +1,10 @@
 // The dashboard session belongs to an existing member. Never turn it into
 // a signup proof, or silently use that wallet as the next member's referrer.
-import {botHold,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=status-recovery-1';
-import {beginEntry} from '../membership/status.mjs?v=member-entry-1';
+import {botHold,participationStatus,referral,readAmount,outputs,route,saveQuote} from './flow.mjs?v=inline-ilo-1';
+import {connectDashboardIlo} from './pol-ilo-entry.mjs?v=inline-ilo-1';
 import {capabilities,preflight} from './preflight.mjs';
 import {chainPreview,iloLimits} from './ilo-preview.mjs';
-import {polIloRelease} from './pol-ilo-chain.mjs?v=99919360';
+import {polIloRelease} from './pol-ilo-chain.mjs?v=ilo-finality-2';
 import {v2Release} from './v2-release.mjs';
 import {polygon,polygonRoute} from './polygon.mjs';
 
@@ -57,8 +57,9 @@ export async function verifyInvite(e,raw,id,origin,lookup=fetch){
   return {ref:invite.ref,url:next.href};
 }
 
-export async function mount(panel){
+export async function mount(panel,connect=connectDashboardIlo){
   if(!panel.isConnected)return;
+  panel.disposeIlo?.();
   const wallet=window.AegoraAccount,owner=wallet.address,id=Number(wallet.chainId);
   const lang=document.documentElement.lang.split('-')[0];
   const display=(raw,decimals)=>ethers.formatUnits(raw,decimals).replace(/\.0$/,'').replace('.',['fr','ru'].includes(lang)?',':'.');
@@ -87,6 +88,19 @@ export async function mount(panel){
           <div><span>ILO · <b data-ot="reward-name">AGR</b></span><strong data-ot="reward">—</strong></div>
           ${directPreview?'<div><span>'+text('공동 준비금')+' · USDC</span><strong data-ot="reserve">—</strong></div>':''}
         </div>
+        </div>
+        <div data-ot="inline-ilo" hidden>
+          <p role="status" id="pol-ilo-state"></p>
+          <button type="button" class="ot-secondary" hidden id="pol-ilo-retry">재시도</button>
+          <section id="pol-ilo-member" aria-label="ILO 납입 및 상환" hidden></section>
+          <details class="ot-conditions">
+            <summary>참여 조건과 약관</summary>
+            <p>네이티브 USDC 전용 · 최소 100 USDC부터 정수로 납입합니다. 계약 주소로 직접 송금하지 마세요.</p>
+            <p>120 USDC 납입 시 108 USDR과 20 AGR이 발행됩니다. 공동 준비금 12 USDC는 개인 상환 대상에서 제외됩니다.</p>
+            <p>2027년 2월 5일 00시 UTC 종료 · 정산 전 중도 상환은 불가능합니다. 정산 후 주문별 최초 발행 USDR의 하루 최대 1%까지 상환할 수 있습니다. 수수료는 상환액의 5%이며 양도할 수 없는 AGR은 비례 소각됩니다.</p>
+            <a href="/whitepapers/terms/#polygon-ilo" target="_blank" rel="noopener noreferrer">참여 약관 ↗</a>
+            <a href="https://polygonscan.com/tx/${polIloRelease?.activationTx}" target="_blank" rel="noopener noreferrer">개시 거래 확인 ↗</a>
+          </details>
         </div>
         <p data-ot="availability"></p>
         <button data-ot="check" type="button" class="ot-secondary" hidden>${text('POL 납입 사전 점검')}</button>
@@ -120,7 +134,7 @@ export async function mount(panel){
     el('reward-name').textContent=id===137 && polygonRoute?'gsAGR':'AGR';
     const link=el('ilo');
     const normal=id===137 && current.local && !polygonRoute && v2Release?.chainId===137 && !!v2Release.sale;
-    el('legacy-quote').hidden=normal;
+    el('legacy-quote').hidden=normal && !direct;
     if(normal)current.url='/one-touch/?mode=member&chain=137';
     const note=id===56?'BNB의 USDT 납입은 준비 중입니다.':
       !current.local?(id===137?'BOT에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.':'POL에 가입된 지갑입니다. 가입한 네트워크로 전환하세요.'):
@@ -128,8 +142,9 @@ export async function mount(panel){
       '기존 추천인이 유지됩니다. 다시 가입할 필요가 없습니다.';
     el('availability').textContent=text(direct?'가입한 지갑의 기존 추천 관계가 유지됩니다.':normal?'Polygon 일반 납입 화면에서 수량과 조건을 확인하세요. 자동 스테이킹은 적용되지 않습니다.':note);
     if(direct){
-      link.href='/dashboard/pol-ilo/?chain=137';
-      link.textContent=text('POL 회원 납입·상환');
+      link.hidden=true;
+      el('inline-ilo').hidden=false;
+      el('availability').hidden=true;
     }else if(current.url){
       link.href=current.url;link.textContent=text(normal?'V2 일반 납입 · 주문 조회 · 출금':'원터치 ILO 참여');
     }else if(id===677 && current.local){
@@ -141,9 +156,8 @@ export async function mount(panel){
     el('body').hidden=false;
     const amount=el('amount'),buttons=panel.querySelectorAll('[data-value]');
     const check=el('check'),diagnostic=el('diagnostic'),budget=el('budget');
-    check.hidden=id!==137 || !current.local || !polygonRoute;
-    if(id===137 && !polygonRoute && !normal){
-      if(direct)el('availability').textContent=text('공동 준비금 10%는 개인 상환 대상에서 제외됩니다. AGR은 양도할 수 없으며 상환 시 비례 소각됩니다.');
+    check.hidden=direct || id!==137 || !current.local || !polygonRoute;
+    if(!direct && id===137 && !polygonRoute && !normal){
       const detail=document.createElement('a');
       detail.href='/one-touch/?chain=137'+(['zh','ja','fr','ru'].includes(lang)?'&lang='+lang:'')+'#ilo-preview';
       detail.textContent=text('ILO 상환 조건 · 120 USDC 예시');
@@ -215,16 +229,18 @@ export async function mount(panel){
       }
       el('error').hidden=!raw || !!q;amount.setAttribute('aria-invalid',String(!el('error').hidden));
     };
-    // Carry a quote only. The destination independently verifies the wallet,
-    // network, sale and allowance. Never initiate a signing request here.
+    amount.oninput=update;
+    for(const button of buttons)button.onclick=()=>{amount.value=button.dataset.value;amount.oninput();};
+    if(direct){
+      // The estimate is editable during read failures. Only the verified member
+      // panel can review an amount, and it recomputes the quote independently.
+      const editor={amount,buttons,update,form:el('legacy-quote')};
+      await connect(panel,editor);
+      return;
+    }
+    // Carry only a draft to the legacy flow.
     link.onclick=event=>{
       if(!live()){event.preventDefault();return;}
-      if(direct){
-        if(event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
-        event.preventDefault();
-        beginEntry(link,el('state'),false);
-        return;
-      }
       if(normal || !current.url)return;
       let value;
       try{value=estimate(amount.value,id).value;}catch{
@@ -232,8 +248,6 @@ export async function mount(panel){
       }
       saveQuote(owner,polygonRoute,value);
     };
-    amount.oninput=update;
-    for(const button of buttons)button.onclick=()=>{amount.value=button.dataset.value;update();};
   }catch{
     if(live()){el('state').textContent=text('회원 확인 실패');el('retry').hidden=false;}
   }

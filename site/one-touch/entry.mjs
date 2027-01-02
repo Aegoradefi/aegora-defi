@@ -86,6 +86,7 @@ function network(chain){
   $('principal-plan').hidden=chain!==137 || !!polygonRoute;
   showIloPreview?.(chain===137 && !polygonRoute);
   $('pol-ilo-link').hidden=chain!==137;
+  $('ilo-member-link').href=localPath('/dashboard/?chain=137','one-touch');
   $('bot').setAttribute('aria-pressed',String(chain===677));$('pol').setAttribute('aria-pressed',String(chain===137));
   const signup=chain===137 && !polygonRoute;
   if(!matchesWallet(needsReferral))needsReferral=null;

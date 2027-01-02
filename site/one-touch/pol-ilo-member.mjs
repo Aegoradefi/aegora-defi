@@ -140,18 +140,11 @@ function journal(owner,store,locks){
 }
 
 const markup=`
-  <div class="pi-row"><h2>Polygon ILO</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
+  <div class="pi-row"><h2>납입 · 상환</h2><button data-ilo="refresh" type="button">다시 조회</button></div>
   <p role="status" aria-live="polite" data-ilo="status"></p>
+  <button type="button" data-ilo="back" hidden>납입으로 돌아가기</button>
   <div data-ilo="body" hidden>
     <strong data-ilo="state"></strong>
-    <dl class="pi-grid">
-      <div><dt>지갑 USDC</dt><dd data-ilo="cash"></dd></div>
-      <div><dt>내 누적 납입</dt><dd data-ilo="paid"></dd></div>
-      <div><dt>ILO USDR</dt><dd data-ilo="usdr"></dd></div>
-      <div><dt>ILO AGR</dt><dd data-ilo="agr"></dd></div>
-    </dl>
-    <p data-ilo="limits"></p>
-    <details><summary>확정 블록과 계약 확인</summary><p data-ilo="identity"></p></details>
     <section data-ilo="receipt" hidden><h3>최근 확정 거래</h3><p data-ilo="proof"></p>
       <a data-ilo="scan" target="_blank" rel="noopener noreferrer"></a></section>
     <section data-ilo="pending" hidden>
@@ -172,7 +165,7 @@ const markup=`
         <p data-ilo="position"></p>
       </section>
       <section data-ilo="entry" hidden>
-        <label><span data-ilo="unit"></span><input data-ilo="amount" autocomplete="off" inputmode="numeric" placeholder="금액 입력"></label>
+        <label data-ilo="field"><span data-ilo="unit"></span><input data-ilo="amount" autocomplete="off" inputmode="numeric" placeholder="금액 입력"></label>
         <button type="button" data-ilo="review">금액 검토</button>
       </section>
       <button type="button" data-ilo="revoke" hidden>남은 USDC 승인 취소 검토</button>
@@ -185,9 +178,17 @@ const markup=`
         <button type="button" data-ilo="send" disabled></button>
       </section>
     </div>
+    <dl class="pi-grid">
+      <div><dt>지갑 USDC</dt><dd data-ilo="cash"></dd></div>
+      <div><dt>내 누적 납입</dt><dd data-ilo="paid"></dd></div>
+      <div><dt>ILO USDR</dt><dd data-ilo="usdr"></dd></div>
+      <div><dt>ILO AGR</dt><dd data-ilo="agr"></dd></div>
+    </dl>
+    <p data-ilo="limits"></p>
+    <details><summary>확정 블록과 계약 확인</summary><p data-ilo="identity"></p></details>
   </div>`;
 
-export function mountPolIloMember({box,e,provider,account,chain,authorize}){
+export function mountPolIloMember({box,e,provider,account,chain,authorize,editor}){
   box.hidden=true;
   const owner=e.getAddress(account);
   check(owner!==e.ZeroAddress && same(chain?.owner,owner) && same(chain?.sale,sale) &&
@@ -203,8 +204,11 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
   const text=(name,value)=>{el(name).textContent=value;};
   const show=(name,on)=>{el(name).hidden=!on;};
   const tell=notice=>{text('status',notice);};
-  const amount=el('amount'),accept=el('accept'),send=el('send'),order=el('order'),hash=el('hash');
-  const controls=box.querySelectorAll('input,select,button');
+  const accept=el('accept'),send=el('send'),order=el('order'),hash=el('hash');
+  const controls=[...box.querySelectorAll('input,select,button')];
+  const depositAmount=editor?.amount??el('amount');
+  let amount=depositAmount;
+  if(editor)controls.push(depositAmount,...editor.buttons);
   let disposed=false,busy=false,queued=false,generation=0,state,record,review,selected='',exit=false,pendingRevision;
   const alive=tag=>!disposed && tag===generation;
   function clear(){
@@ -239,6 +243,10 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       ' USDC\n금고 주소로 직접 송금하지 마세요.');
     receipt(record?.last);
     show('pending',!!p);show('normal',!p);
+    if(editor){
+      editor.form.hidden=!!p || exit;
+      show('field',exit);
+    }
     if(p){
       text('waiting',steps[p.step]+' · '+fmt(BigInt(p.amount))+(p.step==='withdraw'?' USDR':' USDC')+'\n주문 ID '+p.id);
       if(p.hash || pendingRevision!==record.rev)hash.value=p.hash||'';
@@ -274,6 +282,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
       record.last.paid && record.last.id===s.nextOrderId){
       const paid=BigInt(record.last.paid);if(paid%units===0n)amount.value=String(paid/units);
     }
+    if(!exit)editor?.update();
   }
   function currentQuote(revoke){
     if(revoke){
@@ -378,7 +387,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     });
   }
   async function load(tag){
-    clear();state=record=null;show('body',false);
+    clear();state=record=null;show('body',false);show('back',false);
     const confirmSession=async()=>{
       try{await auth(tag);}catch(err){
         if(!alive(tag))throw err;
@@ -433,6 +442,11 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     if(disposed || busy)return;
     busy=true;
     for(const item of controls)item.disabled=true;
+    // The dashboard amount is only a local calculator while reads are pending.
+    if(editor && !action && !exit){
+      depositAmount.disabled=false;
+      for(const button of editor.buttons)button.disabled=false;
+    }
     let result='';
     try{
       if(action){
@@ -456,6 +470,7 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     }finally{
       busy=false;
       if(!disposed){
+        show('back',exit && el('body').hidden);
         for(const item of controls)item.disabled=false;
         send.disabled=true;el('verify').disabled=!log.writable;
       }
@@ -490,8 +505,9 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     else void refresh();
   });
   el('refresh').onclick=refresh;
-  el('deposit').onclick=()=>{exit=false;selected='';amount.value='';return refresh();};
-  el('exit').onclick=()=>{exit=true;selected=record?.orders[0]||'';amount.value='';return refresh();};
+  el('deposit').onclick=()=>{exit=false;selected='';amount=depositAmount;return refresh();};
+  el('back').onclick=el('deposit').onclick;
+  el('exit').onclick=()=>{exit=true;selected=record?.orders[0]||'';amount=el('amount');amount.value='';return refresh();};
   order.oninput=()=>{
     clear();selected='';show('entry',false);text('position','');amount.value='';
   };
@@ -501,7 +517,20 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     selected=id;return refresh();
   };
   el('orders').onchange=()=>{order.value=el('orders').value;return el('find').onclick();};
-  amount.oninput=()=>{clear();tell('금액을 검토한 뒤 이번 단계에 동의하세요.');};
+  el('amount').oninput=()=>{clear();tell('금액을 검토한 뒤 이번 단계에 동의하세요.');};
+  if(editor){
+    depositAmount.oninput=()=>{
+      editor.update();
+      clear();
+      if(!busy && state && !el('entry').hidden)tell('금액을 검토한 뒤 이번 단계에 동의하세요.');
+    };
+    cleanups.push(()=>{
+      depositAmount.oninput=editor.update;
+      depositAmount.disabled=false;
+      for(const button of editor.buttons)button.disabled=false;
+      editor.form.hidden=false;
+    });
+  }
   el('review').onclick=()=>inspect();
   el('revoke').onclick=()=>inspect(true);
   accept.onchange=()=>{send.disabled=busy||!review||!accept.checked;};
