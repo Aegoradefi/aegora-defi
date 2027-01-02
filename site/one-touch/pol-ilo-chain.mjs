@@ -139,13 +139,25 @@ export function createPolIloChain(e,provider,release,account,clock=()=>Math.floo
     await wallet();
     try{
       const block=await rpc('eth_getBlockByNumber','finalized',false);
-      if(block!=null || !displayFallback)return validateHead(block);
+      // Some bridges resolve an unsupported tag as an empty result or JSON-RPC
+      // error. Never accept that response as a block or ignore conflicting fields.
+      if(!displayFallback)return validateHead(block);
+      const envelope=block?.jsonrpc==='2.0' && !Array.isArray(block) &&
+        Object.keys(block).every(k=>['jsonrpc','id','error','result'].includes(k));
+      const missing=block==null || block==='' || block==='0x' ||
+        (envelope && block.result===null && !Object.hasOwn(block,'error')) ||
+        (envelope && !Object.hasOwn(block,'result') && [-32601,-32602,4200].includes(block.error?.code));
+      if(!missing)return validateHead(block);
     }catch(err){
       if(!displayFallback || !err.recoverable)throw err;
     }
     let agreed;
     try{agreed=validateHead(await displayFallback());}
-    catch{throw Object.assign(Error('network'),{code:'network',stage:'finalityRead'});}
+    catch(err){
+      const stage=['sessionRead','finalityAccess','finalityServer','finalityTimeout','finalityTransport'].includes(err?.stage)
+        ?err.stage:'finalityEvidence';
+      throw Object.assign(Error('network'),{code:'network',stage});
+    }
     await wallet();
     const local=await canonical(agreed.number,agreed.hash);
     check(local.timestamp===agreed.timestamp,'stale');

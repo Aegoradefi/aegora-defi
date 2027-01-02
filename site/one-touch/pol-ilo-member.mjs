@@ -1,6 +1,6 @@
 // Only the authenticated entry can mount this view. It never opens the sale,
 // requests wallet access, switches networks, or retries a wallet request.
-import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-1';
+import {polIloQuote,polIloExitQuote} from './pol-ilo-chain.mjs?v=ilo-finality-2';
 
 const sale='0x16F831A1195469a26efe49bAd0A3Fb1f5F623Cf1';
 const stable='0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359';
@@ -8,7 +8,13 @@ const steps={approve:'USDC 승인',reset:'기존 승인 취소',subscribe:'ILO �
 const readStages={
   walletRead:'지갑 계정 또는 네트워크 조회 실패',
   wrongChain:'Polygon PoS 네트워크가 선택되지 않았습니다',
-  finalityRead:'Polygon 확정 블록 조회 실패',
+  finalityRead:'[F2-W] 지갑의 확정 블록 응답을 확인할 수 없습니다',
+  sessionRead:'[F2-S] 회원 인증을 다시 확인할 수 없습니다',
+  finalityAccess:'[F2-A] 확정 블록 요청이 거절됐습니다',
+  finalityServer:'[F2-N] 서버에서 두 Polygon 노드의 공통 확정 블록을 확인하지 못했습니다',
+  finalityTimeout:'[F2-T] 확정 블록 서버 응답 시간이 초과됐습니다',
+  finalityTransport:'[F2-C] 확정 블록 서버에 연결할 수 없습니다',
+  finalityEvidence:'[F2-V] 서버의 확정 블록 정보가 유효하지 않습니다',
   blockRead:'Polygon 블록 재확인 실패',
   proofRead:'ILO 개시 거래 조회 실패',
   codeRead:'계약 코드 조회 실패',
@@ -384,10 +390,19 @@ export function mountPolIloMember({box,e,provider,account,chain,authorize}){
     try{
       // Display only. Transaction preparation and receipt verification still require wallet finality.
       const fallback=async()=>{
-        await confirmSession();
-        const response=await win.fetch('/api/polygon/ilo-finalized',{method:'POST',credentials:'same-origin',
-          cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
-        if(!response.ok || !alive(tag))throw Error('network');
+        const fail=stage=>{throw Object.assign(Error('network'),{stage});};
+        try{await confirmSession();}catch{fail('sessionRead');}
+        let response;
+        try{
+          response=await win.fetch('/api/polygon/ilo-finalized',{method:'POST',credentials:'same-origin',
+            cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+        }catch(err){fail(err?.name==='TimeoutError'?'finalityTimeout':'finalityTransport');}
+        if(!alive(tag) || response.status===401)fail('sessionRead');
+        if(response.status===403)fail('finalityAccess');
+        if(!response.ok){
+          const problem=await response.json().catch(()=>null);
+          fail(problem?.stage==='membership'?'sessionRead':problem?.stage==='nodes'?'finalityServer':'finalityTransport');
+        }
         return response.json();
       };
       s=await bounded(chain.snapshot(exit&&selected?selected:undefined,exit?undefined:fallback),'snapshotTimeout',readTimeout);
